@@ -17,6 +17,12 @@ This document records delivery milestones and verification for completed reposit
 - Use. Keep Noise Suppression off while sending Spotify through the virtual mic. The desktop sender can re-enable it from the voice popover when wanted for voice filtering.
 - Delivery. Publish the isolated commit to `origin/main` with a normal fast-forward push after scoped verification and privacy review.
 
+## spr shortcut — chore(fish): add sprite directory shortcut
+
+- Add `spr` in the Fortnite directory section. It expands to `cd ~/Pictures/fn-sprites`. Preview reported zero conflicts and the README gate passed.
+- Verified: merged the row into the migration-preserved live catalog; refresh-config exited zero and the installed checker captured the exact Space expansion without executing it. Delivery target is origin/main.
+- Manual check: type `spr` and Space in a new fish shell, then cancel. Remove the source and live rows and refresh to roll back.
+
 ## tbo shortcut — chore(fish): add tbo OBS directory shortcut
 
 - Complete: tbo expands to `cd /mnt/usb-8tb/obs` in the existing directory-related command section; no conflicts were commented.

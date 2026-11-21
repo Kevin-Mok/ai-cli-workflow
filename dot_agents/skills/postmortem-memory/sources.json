@@ -7327,6 +7327,15 @@
     },
     {
       "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-11-21-spr-shell-inspection.md"
+      ],
+      "sha256": "f5352c3212e2e5618fa9e4c7ff8bd3e7a1351fc717da483525396f6dd3500df4",
+      "reviewed_on": "2026-11-21",
+      "findings": [],
+      "decision": "No new learning. Existing fish startup restrictions and preserved-catalog guidance apply."
+    },
+    {
+      "aliases": [
         "/home/example/linux-config/docs/postmortem/2026-11-21-screensaver-sandbox-regression.md"
       ],
       "decision": "No new general finding. A private runtime directory and scoped display access recovered X11 verification as documented by the existing sandbox guidance.",
