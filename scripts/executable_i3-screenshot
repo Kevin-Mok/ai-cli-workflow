@@ -2,7 +2,7 @@
 set -euo pipefail
 
 case "${1:-region}" in
-    region) capture=(--select --hidecursor --highlight --color=1,1,1,1 --shader=i3-dim) ;;
+    region) capture=(--select --hidecursor --highlight "--color=1,1,1,1" --shader=i3-dim) ;;
     window) capture=(--hidecursor --window "$(xdotool getactivewindow)") ;;
     *)
         [ "${CLI_PLAIN:-0}" = 1 ] || printf '❌ ' >&2
@@ -11,6 +11,9 @@ case "${1:-region}" in
         ;;
 esac
 folder="${2:-$HOME/Pictures/screenshots/desktop/unsorted}"
+if [[ -z "${2:-}" ]] && ! (mkdir -p -- "$folder" && [[ -w "$folder" ]]) 2>/dev/null; then
+    folder="$HOME/Screenshots"
+fi
 mkdir -p "$folder"
 image="$folder/screenshot-$(date +%F_%T).png"
 maim "${capture[@]}" "$image"

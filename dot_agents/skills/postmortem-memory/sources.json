@@ -7327,6 +7327,15 @@
     },
     {
       "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-11-23-isolated-i3-screenshot-socket.md"
+      ],
+      "decision": "No new learning: the fixture needed its own explicit IPC endpoint and readiness check, consistent with existing endpoint verification guidance. The corrected isolated check verified the installed screenshot fallback.",
+      "findings": [],
+      "reviewed_on": "2026-11-23",
+      "sha256": "184145050170195876366b126adb201b2a84a513b3c168234148871ff0fcfa09"
+    },
+    {
+      "aliases": [
         "/home/kevin/linux-config/docs/postmortem/2026-11-21-spr-shell-inspection.md"
       ],
       "sha256": "f5352c3212e2e5618fa9e4c7ff8bd3e7a1351fc717da483525396f6dd3500df4",

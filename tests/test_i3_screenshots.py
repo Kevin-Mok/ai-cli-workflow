@@ -25,4 +25,21 @@ with tempfile.TemporaryDirectory() as tmp:
             result=subprocess.run([str(script),mode,str(folder)],env={**env,'CANCEL':'1'})
             assert result.returncode != 0
             assert (root/'clipboard').read_bytes()==b'unchanged'
-print('PASS: region/window preserve filenames, directories, clipboard and cancellation')
+    primary = root / 'Pictures/screenshots/desktop/unsorted/screenshot-2026-11-03_12:34:56.png'
+    primary.unlink()
+    subprocess.run([str(script), 'region'], env=env, check=True)
+    assert primary.read_bytes() == b'PNG'
+
+    blocked_home = root / 'unavailable-primary'
+    blocked_home.mkdir()
+    (blocked_home / 'Pictures').touch()
+    blocked_env = {**env, 'HOME': str(blocked_home)}
+    for mode in ['region', 'window']:
+        screenshot = blocked_home / 'Screenshots/screenshot-2026-11-03_12:34:56.png'
+        subprocess.run([str(script), mode], env=blocked_env, check=True)
+        assert screenshot.read_bytes() == (blocked_home / 'clipboard').read_bytes() == b'PNG'
+        screenshot.unlink()
+    result = subprocess.run([str(script), 'region', str(blocked_home / 'Pictures/explicit')], env=blocked_env)
+    assert result.returncode != 0
+    assert not screenshot.exists(), 'an explicit destination must not silently fall back'
+print('PASS: region/window preserve filenames, directories, clipboard and cancellation, with local fallback')
