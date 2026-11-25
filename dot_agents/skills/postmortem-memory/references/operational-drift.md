@@ -2,6 +2,16 @@
 
 Use these reviewed findings to compare a failure with prior evidence. Check applicability and diagnostics before choosing a remedy; keep its verification scope and limits explicit.
 
+## local-q11-base-layer-modifiers
+
+- Status: **verified_fix**. Confidence: **confirmed** for the stored assignments. Verification scope: **runtime** VIA readback.
+- Symptoms: Q11 physical Alt triggers desktop shortcuts bound to Super even though X11's modifier groups and i3 bindings agree.
+- Applicability: Wired Q11 ANSI `3434:01e0`, VIA protocol 11, with Windows desired at position 2 and Alt at position 4 from left Ctrl.
+- Diagnostics: Use the physical checker to identify emitted key order and compare the corresponding VIA cells on layers 0 and 2. Do not infer the switch position from the host key order alone.
+- Remedy: When Win is correct and Mac still has Option and Command in these two cells, back up the original Mac values and write standard Windows and Alt keycodes to just those cells.
+- Verification: Independent hardware VIA readback confirmed both base layers match and the neighboring Ctrl and third key stayed as before. The user confirmed the issue was fixed. A cold reconnect and separate physical checks in both switch positions remain open.
+- Source: [Q11 Alt and Super incident](../../../../docs/postmortem/2026-11-25-keychron-alt-super.md).
+
 ## local-screensaver-launcher-mode-drift
 
 - Status: **verified_workaround**; root-cause confidence: **confirmed**; verification scope: **workaround**.

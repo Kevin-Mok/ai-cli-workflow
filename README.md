@@ -1285,6 +1285,16 @@ this.
   **Right Alt** (X11 keycode **108**, `Alt_R` in `Mod1`) uses the same **1–9, 0** shortcuts for workspaces **1–10**.
   **Super+1** or **Super+F11** selects workspace 11; **Alt+Super+1** sets 1800 K.
   **Super+2–0** also selects the corresponding Redshift presets.
+  For this Keychron Q11 layout, count left Ctrl as position 1. Windows is position 2
+  and Alt is position 4. Run `~/scripts/check-q11-modifiers` from the X11 desktop
+  and tap positions 2 and 4 in its window. Use `--alt-position 3` for adjacent
+  Windows and Alt keys. The check requires Python Tk (`python3-tk` on Ubuntu).
+  Run `~/scripts/q11-pin-modifiers status` to read both keyboard layers directly.
+  On the matching Q11 ANSI firmware and original mapping, `apply` sets the two
+  Mac-layer keys to match Win and saves the originals under
+  `${XDG_STATE_HOME:-$HOME/.local/state}/q11-modifiers/`. Use `restore` to undo that change.
+  Install only the two helpers from the repo with
+  `chezmoi apply ~/scripts/check-q11-modifiers ~/scripts/q11-pin-modifiers`.
   **Ctrl+Alt+Up/Down** increases/decreases temperature by **250 K** (cooler/warmer),
   bounded at 1000–6500 K. Presets, `rds`, `rx` and login share the saved temperature.
   The first adjustment defaults to 6500 K if no value has been saved; direct

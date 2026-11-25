@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Match the second and fourth Q11 ANSI modifier positions across both base layers."""
+
+import argparse
+from contextlib import closing
+import os
+from pathlib import Path
+import select
+import sys
+
+
+ROW = 5
+COLUMNS = (2, 4)
+ORIGINAL = (0x7F02, 0x7F04)
+TARGET = (0x00E3, 0x00E2)
+KEY_NAMES = {0x00E3: "Windows", 0x00E2: "Alt", 0x7F02: "Option", 0x7F04: "Command"}
+
+
+class ViaKeyboard:
+    def __init__(self):
+        interfaces = []
+        for entry in Path("/sys/class/hidraw").glob("hidraw*"):
+            device = entry / "device"
+            if "HID_ID=0003:00003434:000001E0" not in (device / "uevent").read_text():
+                continue
+            if bytes.fromhex("06 60 ff 09 61") in (device / "report_descriptor").read_bytes():
+                interfaces.append(Path("/dev") / entry.name)
+        if len(interfaces) != 1:
+            raise ValueError("Connect exactly one wired Keychron Q11 ANSI with VIA support.")
+        self.fd = os.open(interfaces[0], os.O_RDWR | os.O_NONBLOCK)
+
+    def close(self):
+        os.close(self.fd)
+
+    def request(self, *data):
+        request = bytes(data)
+        if os.write(self.fd, b"\0" + request.ljust(32, b"\0")) != 33:
+            raise OSError("incomplete VIA request")
+        if not select.select([self.fd], [], [], 2)[0]:
+            raise OSError("VIA response timeout")
+        response = os.read(self.fd, 32)
+        if len(response) != 32 or not response.startswith(request):
+            raise OSError("unexpected VIA response")
+        return response
+
+    def keys(self, layer):
+        return tuple(int.from_bytes(self.request(4, layer, ROW, col)[4:6], "big")
+                     for col in COLUMNS)
+
+    def set_key(self, col, value):
+        self.request(5, 0, ROW, col, *value.to_bytes(2, "big"))
+
+
+def save_original(backup):
+    expected = "7f02 7f04\n"
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with backup.open("x") as stream:
+            stream.write(expected)
+    except FileExistsError:
+        if backup.read_text() != expected:
+            raise ValueError("Existing backup differs. Preserve it and inspect the keyboard in VIA.")
+
+
+def change_keys(keyboard, current, target):
+    attempted = []
+    try:
+        for col, previous, next_value in zip(COLUMNS, current, target):
+            attempted.append((col, previous))
+            keyboard.set_key(col, next_value)
+        if keyboard.keys(0) != target or keyboard.keys(2) != TARGET:
+            raise OSError("VIA readback differs from requested mapping")
+    except (OSError, KeyboardInterrupt):
+        for col, previous in reversed(attempted):
+            keyboard.set_key(col, previous)
+        if keyboard.keys(0) != current:
+            raise OSError("VIA rollback could not be verified")
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("status", "apply", "restore"), nargs="?", default="status")
+    parser.add_argument("--plain", action="store_true", help="omit terminal emojis")
+    parser.add_argument("--details", action="store_true", help="show device diagnostics")
+    args = parser.parse_args()
+
+    def report(icon, text, *, error=False):
+        print(text if args.plain else f"{icon} {text}", file=sys.stderr if error else sys.stdout)
+
+    def describe(values):
+        names = " then ".join(KEY_NAMES.get(value, "unknown key") for value in values)
+        if args.details:
+            codes = " ".join(f"{value:04x}" for value in values)
+            return f"{names} ({codes})"
+        return names
+
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    backup = state / "q11-modifiers" / "mac-layer-original.txt"
+    try:
+        with closing(ViaKeyboard()) as keyboard:
+            version = int.from_bytes(keyboard.request(1)[1:3], "big")
+            if version != 11 or keyboard.request(0x11)[1] != 4:
+                raise ValueError("This Q11 firmware layout is unsupported. Inspect it in VIA.")
+            mac, win = keyboard.keys(0), keyboard.keys(2)
+            if args.action == "status":
+                for label, values in (("Mac", mac), ("Win", win)):
+                    report("⌨️", f"{label} layer, positions 2 and 4: {describe(values)}")
+                return int(mac != TARGET or win != TARGET)
+            before, after = (ORIGINAL, TARGET) if args.action == "apply" else (TARGET, ORIGINAL)
+            if win != TARGET or mac not in (before, after):
+                raise ValueError("Stored bindings differ from the expected values. Inspect the two positions in VIA.")
+            if args.action == "apply":
+                save_original(backup)
+            elif not backup.is_file() or backup.read_text() != "7f02 7f04\n":
+                raise ValueError("The original Mac-layer backup is missing or differs. Verify it before restoring.")
+            if mac != after:
+                change_keys(keyboard, mac, after)
+            report("✅", f"Mac layer, positions 2 and 4: {describe(after)}. Original saved in {backup}.")
+            return 0
+    except ValueError as error:
+        report("❌", str(error), error=True)
+    except (OSError, KeyboardInterrupt) as error:
+        report("❌", "Q11 operation interrupted or unavailable. Reconnect the keyboard and run status.", error=True)
+        if args.details:
+            print(error, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

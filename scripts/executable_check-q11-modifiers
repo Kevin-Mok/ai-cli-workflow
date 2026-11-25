@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Check the positions of the two left Q11 modifiers in an X11 session."""
+
+import argparse
+import sys
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--alt-position", type=int, choices=(3, 4), default=4,
+                        help="physical Alt position counting left Ctrl as 1 (default: 4)")
+    parser.add_argument("--plain", action="store_true", help="omit terminal emojis")
+    parser.add_argument("--details", action="store_true", help="show Tk startup errors")
+    args = parser.parse_args()
+
+    def report(status, icon, message):
+        print(message if args.plain else f"{icon} {message}",
+              file=sys.stderr if status else sys.stdout)
+        return status
+
+    try:
+        import tkinter as tk
+    except ImportError as error:
+        if args.details:
+            print(error, file=sys.stderr)
+        return report(2, "❌", "Install Python Tk (python3-tk on Ubuntu) and retry.")
+
+    try:
+        window = tk.Tk()
+    except tk.TclError as error:
+        if args.details:
+            print(error, file=sys.stderr)
+        return report(2, "❌", "Open this check from a terminal in your X11 desktop session.")
+
+    window.title("Q11 modifier check")
+    instruction = tk.StringVar(value="Tap position 2, immediately to the right of left Ctrl.")
+    countdown = tk.StringVar()
+    tk.Label(window, textvariable=instruction, padx=24, pady=20).pack()
+    tk.Label(window, textvariable=countdown, pady=8).pack()
+
+    keys = []
+    timed_out = False
+
+    def record(event):
+        if event.keysym == "Escape":
+            window.destroy()
+            return
+        keys.append(event.keysym)
+        if len(keys) == 2:
+            window.destroy()
+        else:
+            instruction.set(f"Now tap position {args.alt_position}, counting left Ctrl as 1.")
+
+    def tick(remaining):
+        nonlocal timed_out
+        if remaining == 0:
+            timed_out = True
+            window.destroy()
+            return
+        countdown.set(f"Click this window to focus it. Esc cancels. {remaining}s left.")
+        window.after(1000, tick, remaining - 1)
+
+    window.bind("<KeyPress>", record)
+    window.focus_set()
+    tick(30)
+    window.mainloop()
+
+    if keys == ["Super_L", "Alt_L"]:
+        return report(0, "✅", f"Positions 2 and {args.alt_position}: Windows then Alt.")
+    if keys == ["Alt_L", "Super_L"]:
+        return report(1, "⚠️", "Alt then Windows detected. Check the Q11 switch and saved keymap.")
+    if len(keys) == 2:
+        return report(1, "⚠️", f"Unexpected keys: {keys[0]} then {keys[1]}. Tap the requested positions again.")
+    if timed_out:
+        return report(2, "⏱️", "Timed out. Rerun and click the check window before tapping the keys.")
+    return report(2, "↩️", "Cancelled before both keys were checked.")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

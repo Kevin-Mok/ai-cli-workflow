@@ -97,6 +97,20 @@
       ]
     },
     {
+      "id": "local-q11-base-layer-modifiers",
+      "reference": "references/operational-drift.md#local-q11-base-layer-modifiers",
+      "status": "verified_fix",
+      "symptoms": ["Q11 physical Alt triggers i3 shortcuts bound to Super while the host modifier groups are correct."],
+      "applicability": "Wired Q11 ANSI 3434:01e0, VIA protocol 11, with Windows desired at position 2 and Alt at position 4 from left Ctrl.",
+      "diagnostics": ["Check physical modifiers and compare the corresponding VIA cells on layers 0 and 2 before changing the keyboard."],
+      "confidence": "confirmed",
+      "remedy": "When Win is correct and Mac still has Option and Command in the two target cells, back up the Mac values and write standard Windows and Alt keycodes to those cells.",
+      "verification": "Independent hardware VIA readback confirmed both base layers report Windows then Alt and the neighboring cells stayed as before.",
+      "verification_scope": "runtime",
+      "limitations": "The user confirmed recovery. A cold reconnect and separate physical checks in both switch positions were not observed.",
+      "sources": ["294b8f6c7e86a8920ea1dca92830e47efb8f0f4919030cd24fa46f3832abe9d8"]
+    },
+    {
       "applicability": "GTK3/X11 frame-clock callback calling Gtk.Layout.move on settled visible widgets.",
       "confidence": "confirmed",
       "diagnostics": [
@@ -7324,6 +7338,14 @@
       "findings": [],
       "reviewed_on": "2026-11-25",
       "sha256": "78bc046299986616e16d61ca753ef2b53c4494aa59db33bf14a4973d78917515"
+    },
+    {
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-11-25-keychron-alt-super.md"
+      ],
+      "findings": ["local-q11-base-layer-modifiers"],
+      "reviewed_on": "2026-11-25",
+      "sha256": "294b8f6c7e86a8920ea1dca92830e47efb8f0f4919030cd24fa46f3832abe9d8"
     },
     {
       "aliases": [
