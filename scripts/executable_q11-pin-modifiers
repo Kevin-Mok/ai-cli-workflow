@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Match the second and fourth Q11 ANSI modifier positions across both base layers."""
+"""Manage the left Q11 ANSI modifiers and Launcher from the terminal."""
 
 import argparse
 from contextlib import closing
@@ -10,10 +10,14 @@ import sys
 
 
 ROW = 5
-COLUMNS = (2, 4)
+MODIFIERS = ((0, 2), (0, 4), (2, 2), (2, 4))
 ORIGINAL = (0x7F02, 0x7F04)
 TARGET = (0x00E3, 0x00E2)
-KEY_NAMES = {0x00E3: "Windows", 0x00E2: "Alt", 0x7F02: "Option", 0x7F04: "Command"}
+LAUNCHER = ((0, 3), (2, 3))
+LAUNCHER_ORIGINAL = (0x7F04, 0x00E2)
+LAUNCHER_TARGET = (0x0073, 0x0073)
+KEY_NAMES = {0x00E3: "Windows", 0x00E2: "Alt", 0x7F02: "Option", 0x7F04: "Command",
+             0x0073: "F24"}
 
 
 class ViaKeyboard:
@@ -43,16 +47,16 @@ class ViaKeyboard:
             raise OSError("unexpected VIA response")
         return response
 
-    def keys(self, layer):
+    def keys(self, cells):
         return tuple(int.from_bytes(self.request(4, layer, ROW, col)[4:6], "big")
-                     for col in COLUMNS)
+                     for layer, col in cells)
 
-    def set_key(self, col, value):
-        self.request(5, 0, ROW, col, *value.to_bytes(2, "big"))
+    def set_key(self, cell, value):
+        layer, col = cell
+        self.request(5, layer, ROW, col, *value.to_bytes(2, "big"))
 
 
-def save_original(backup):
-    expected = "7f02 7f04\n"
+def save_original(backup, expected):
     backup.parent.mkdir(parents=True, exist_ok=True)
     try:
         with backup.open("x") as stream:
@@ -62,18 +66,19 @@ def save_original(backup):
             raise ValueError("Existing backup differs. Preserve it and inspect the keyboard in VIA.")
 
 
-def change_keys(keyboard, current, target):
+def change_keys(keyboard, cells, current, target):
     attempted = []
     try:
-        for col, previous, next_value in zip(COLUMNS, current, target):
-            attempted.append((col, previous))
-            keyboard.set_key(col, next_value)
-        if keyboard.keys(0) != target or keyboard.keys(2) != TARGET:
+        for cell, previous, next_value in zip(cells, current, target):
+            if previous != next_value:
+                attempted.append((cell, previous))
+                keyboard.set_key(cell, next_value)
+        if keyboard.keys(cells) != target:
             raise OSError("VIA readback differs from requested mapping")
     except (OSError, KeyboardInterrupt):
-        for col, previous in reversed(attempted):
-            keyboard.set_key(col, previous)
-        if keyboard.keys(0) != current:
+        for cell, previous in reversed(attempted):
+            keyboard.set_key(cell, previous)
+        if keyboard.keys(cells) != current:
             raise OSError("VIA rollback could not be verified")
         raise
 
@@ -81,6 +86,7 @@ def change_keys(keyboard, current, target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("status", "apply", "restore"), nargs="?", default="status")
+    parser.add_argument("--launcher", action="store_true", help="manage only the third key on both base layers")
     parser.add_argument("--plain", action="store_true", help="omit terminal emojis")
     parser.add_argument("--details", action="store_true", help="show device diagnostics")
     args = parser.parse_args()
@@ -96,27 +102,41 @@ def main():
         return names
 
     state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    backup = state / "q11-modifiers" / "mac-layer-original.txt"
+    if args.launcher:
+        cells, original, target = LAUNCHER, LAUNCHER_ORIGINAL, LAUNCHER_TARGET
+        backup = state / "q11-modifiers" / "launcher-original.txt"
+        positions = "position 3"
+        mac_count = 1
+    else:
+        cells, original, target = MODIFIERS, ORIGINAL + TARGET, TARGET + TARGET
+        backup = state / "q11-modifiers" / "mac-layer-original.txt"
+        positions = "positions 2 and 4"
+        mac_count = 2
+    saved_values = original if args.launcher else ORIGINAL
+    expected_backup = " ".join(f"{value:04x}" for value in saved_values) + "\n"
     try:
         with closing(ViaKeyboard()) as keyboard:
             version = int.from_bytes(keyboard.request(1)[1:3], "big")
             if version != 11 or keyboard.request(0x11)[1] != 4:
                 raise ValueError("This Q11 firmware layout is unsupported. Inspect it in VIA.")
-            mac, win = keyboard.keys(0), keyboard.keys(2)
+            current = keyboard.keys(cells)
             if args.action == "status":
-                for label, values in (("Mac", mac), ("Win", win)):
-                    report("⌨️", f"{label} layer, positions 2 and 4: {describe(values)}")
-                return int(mac != TARGET or win != TARGET)
-            before, after = (ORIGINAL, TARGET) if args.action == "apply" else (TARGET, ORIGINAL)
-            if win != TARGET or mac not in (before, after):
-                raise ValueError("Stored bindings differ from the expected values. Inspect the two positions in VIA.")
+                for label, values in (("Mac", current[:mac_count]), ("Win", current[mac_count:])):
+                    report("⌨️", f"{label} layer, {positions}: {describe(values)}")
+                return int(current != target)
+            after = target if args.action == "apply" else original
+            if current not in (original, target):
+                raise ValueError(f"Stored bindings differ from the expected values. Inspect {positions} before changing them.")
             if args.action == "apply":
-                save_original(backup)
-            elif not backup.is_file() or backup.read_text() != "7f02 7f04\n":
-                raise ValueError("The original Mac-layer backup is missing or differs. Verify it before restoring.")
-            if mac != after:
-                change_keys(keyboard, mac, after)
-            report("✅", f"Mac layer, positions 2 and 4: {describe(after)}. Original saved in {backup}.")
+                save_original(backup, expected_backup)
+            elif not backup.is_file() or backup.read_text() != expected_backup:
+                raise ValueError("The original backup is missing or differs. Verify it before restoring.")
+            if current != after:
+                change_keys(keyboard, cells, current, after)
+            report("✅", f"Mac layer, {positions}: {describe(after[:mac_count])}.")
+            if args.launcher:
+                report("✅", f"Win layer, {positions}: {describe(after[mac_count:])}.")
+            report("📦", f"Original saved in {backup}.")
             return 0
     except ValueError as error:
         report("❌", str(error), error=True)

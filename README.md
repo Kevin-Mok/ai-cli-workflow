@@ -1295,6 +1295,16 @@ this.
   `${XDG_STATE_HOME:-$HOME/.local/state}/q11-modifiers/`. Use `restore` to undo that change.
   Install only the two helpers from the repo with
   `chezmoi apply ~/scripts/check-q11-modifiers ~/scripts/q11-pin-modifiers`.
+  On the wired Q11 ANSI, the key between Windows and Alt is **Launcher**.
+  **Windows+Launcher+4** opens Ranger at
+  `~/Pictures/screenshots/desktop/unsorted` on i3 workspace 4.
+  **Windows+Alt+F4** also opens it. X11 maps Launcher (F24) to Mod3.
+  Add more Windows+Launcher shortcuts alongside the Ranger binding in the i3 config.
+  Use `~/scripts/q11-pin-modifiers --launcher status --details` to read both
+  firmware layers, `--launcher apply` to write the tracked mapping, or
+  `--launcher restore` to restore position 3 from its local backup.
+  The keyboard retains the mapping across reconnects. The repo also records
+  these keys in [the VIA layout export](keychron_q11_ansi_knob.layout.json).
   **Ctrl+Alt+Up/Down** increases/decreases temperature by **250 K** (cooler/warmer),
   bounded at 1000–6500 K. Presets, `rds`, `rx` and login share the saved temperature.
   The first adjustment defaults to 6500 K if no value has been saved; direct

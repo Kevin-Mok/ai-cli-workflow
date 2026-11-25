@@ -7341,6 +7341,15 @@
     },
     {
       "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-11-25-q11-ranger-physical-chord.md"
+      ],
+      "decision": "No new general remedy. Existing i3 execution-path guidance distinguishes XTEST from physical input. The Q11 trace confirmed a successful physical chord after refresh, while the earlier failed press was not captured.",
+      "findings": [],
+      "reviewed_on": "2026-11-25",
+      "sha256": "4969fd01885f0a7b7e95ee07408997b4a1622a553cf1a82adc6d98a9a7ee2607"
+    },
+    {
+      "aliases": [
         "/home/kevin/linux-config/docs/postmortem/2026-11-25-keychron-alt-super.md"
       ],
       "findings": ["local-q11-base-layer-modifiers"],
