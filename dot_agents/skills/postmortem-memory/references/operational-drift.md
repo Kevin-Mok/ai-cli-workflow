@@ -128,13 +128,13 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 
 ## local-discord-krisp-music-dropouts
 
-- Status: **verified_fix**. Root-cause confidence: **supported**. Verification scope: **runtime**.
+- Status: **unresolved**. Root-cause confidence: **hypothesis**. Verification scope: **runtime** for the local observations.
 - Symptoms: Music cuts in and out in Discord while the virtual microphone receives continuous audio.
-- Applicability: The sending desktop account uses the virtual mic for music and has Krisp enabled.
-- Diagnostic checks: Check the cable monitor and virtual mic for gaps or clipping, then inspect Noise Suppression on the sending account.
-- Remedy: Turn off Krisp on that account and repeat the listening check in the same call.
-- Verification evidence: Both local endpoints carried continuous signal and capture stayed attached when Krisp was turned off. The user confirmed music played correctly afterward.
-- Limitations: One live call was confirmed. Reconnect behavior, network bitrate, and other causes of dropouts were not tested.
+- Applicability: The sending desktop account uses the virtual mic for music with voice processing enabled.
+- Diagnostic checks: Compare the cable monitor and virtual mic. Inspect the full Input Profile because Standard suppression can remain active after disabling Krisp.
+- Remedy under test: Use Studio on the sending account and compare quiet and loud passages on the receiving account.
+- Verification evidence: Music initially improved with Krisp off, then cut out again. Two local probes carried continuous signal. Discord remained attached to the virtual mic after switching to Studio.
+- Limitations: Listener continuity with Studio, reconnect behavior, and network delivery are unverified.
 - Source: [Discord audio dropouts](../../../../docs/postmortem/2026-11-30-spotify-discord-audio-dropouts.md).
 
 ## local-spotify-cable-missing-playback

@@ -28,3 +28,24 @@ audio. Verified the switch was off and Spotify playback and Discord capture
 were still on the same unmuted cable and mic. The user then confirmed that
 Spotify played correctly in Discord. The check covers that call. It did not
 measure the outbound bitrate or test a reconnect.
+
+## Recurrence
+
+The user then reported alternating clear audio, dropouts, and variable quality.
+The saved Krisp finding applies only to the initial improvement. Desktop Spotify
+and Discord still used the same cable and mic. Discord's popover confirmed that
+Krisp was off, but the Custom profile still showed Standard noise suppression,
+automatic input sensitivity, and echo cancellation. Compare a fresh paired local
+probe and test the sender's Studio input profile, which Discord describes as an
+open mic without processing.
+
+The fresh probe collected 30.04 seconds at each local endpoint. There were no
+100 ms blocks below −60 dBFS. The monitor ranged from −40.9 to −11.4 dBFS RMS
+and the virtual mic from −45.0 to −14.8 dBFS. This verifies the local route
+during the sample. It does not measure network delivery or establish when a
+listener heard the dropouts.
+
+Changed the sending account from Custom to Studio. The client showed Studio
+selected after the change. Discord's capture remained active and unmuted on
+the same virtual mic. Check received music through quiet and loud passages
+before calling the recurrence resolved. Restore Custom to undo this change.

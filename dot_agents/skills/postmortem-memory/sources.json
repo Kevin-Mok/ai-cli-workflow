@@ -37,21 +37,21 @@
     {
       "id": "local-discord-krisp-music-dropouts",
       "reference": "references/operational-drift.md#local-discord-krisp-music-dropouts",
-      "status": "verified_fix",
+      "status": "unresolved",
       "symptoms": [
         "Music cuts in and out in Discord voice while the virtual microphone receives a continuous signal."
       ],
-      "applicability": "The sending Discord desktop account uses a music-only virtual microphone and Krisp noise suppression is enabled.",
+      "applicability": "The sending Discord desktop account uses a music-only virtual microphone with one or more voice processing options enabled.",
       "diagnostics": [
-        "Check for gaps or clipping at the cable monitor and virtual microphone, then inspect Noise Suppression on the sending account."
+        "Compare the cable monitor and virtual microphone, then inspect the full Input Profile. The in-call Krisp switch does not show whether Standard noise suppression is active."
       ],
-      "confidence": "supported",
-      "remedy": "Turn off Krisp for the sending account and repeat the listening check in the same call.",
-      "verification": "Both bridge endpoints had continuous signal during the probe. Discord's Krisp switch changed from on to off while its capture stayed attached. The user confirmed music played correctly afterward.",
+      "confidence": "hypothesis",
+      "remedy": "Test Studio on the sending account and compare quiet and loud passages from the receiving account.",
+      "verification": "Music briefly improved after disabling Krisp and then cut out again. Two local probes showed continuous signal. Studio was selected and the Discord stream kept recording from the same mic.",
       "verification_scope": "runtime",
-      "limitations": "One live call was confirmed. Reconnect behavior, network bitrate, and other causes of intermittent audio were not tested.",
+      "limitations": "Listener continuity with Studio, reconnect behavior, and network delivery are unverified.",
       "sources": [
-        "8aa2c27b1ec2cf5506168866dc08804d208c3e1cc954835fcd6ef6db192ee070"
+        "4654a4c2a239f9d43f7118df7ed16a3513f0914354b226d24be8ecd6193c223d"
       ]
     },
     {
@@ -7209,7 +7209,7 @@
         "local-discord-krisp-music-dropouts"
       ],
       "reviewed_on": "2026-11-30",
-      "sha256": "8aa2c27b1ec2cf5506168866dc08804d208c3e1cc954835fcd6ef6db192ee070"
+      "sha256": "4654a4c2a239f9d43f7118df7ed16a3513f0914354b226d24be8ecd6193c223d"
     },
     {
       "aliases": [

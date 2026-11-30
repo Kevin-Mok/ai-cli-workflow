@@ -2,6 +2,13 @@
 
 This document records delivery milestones and verification for completed repository work.
 
+## Discord Studio follow-up — `docs(audio): record Discord Studio dropout test`
+
+- The dropouts returned after the initial improvement. The sending account still used Standard noise suppression, automatic sensitivity, and echo cancellation under Custom.
+- The cable monitor and virtual mic each carried 30.04 seconds with no near-silent 100 ms blocks. Studio was selected on the live desktop client. The unmuted capture stayed on Spotify Virtual Mic.
+- Listener-side continuity and network delivery remain unverified. To undo the test, select Custom. If dropouts persist with Studio, compare network stats from the receiving client with a fresh local bridge sample.
+- The previous milestone is the initial observation. This follow-up updates the incident, reviewed guidance, and desktop smoke check using only the observed session changes.
+
 ## Discord audio — `docs(audio): record Spotify bridge and Krisp fixes`
 
 - Complete. Restored music input by using the player routed to Spotify Cable. For the desktop dropout, verified clean local audio and turned off Krisp on the sending account. The user confirmed the music played correctly afterward.

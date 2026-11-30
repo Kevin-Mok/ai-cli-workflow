@@ -16,8 +16,8 @@ searches run before completion and any commit; do not use them to fill the hando
 - **Expected** — There is one `spotify_cable`, one `spotify_virtual_mic`, and one `spotify_cable.monitor`. Discord Web offers **Spotify Virtual Mic**. The regular speakers and physical microphone remain the defaults when connected.
 - **Action** — Follow the [Spotify virtual mic handoff](handoffs/2026-11-25-spotify-virtual-mic.md) to play Spotify in Firefox and connect Vole to Discord voice in Chrome. Pause Spotify, then play audio through Chrome with Spotify paused. On a planned reconnect, check the active Discord recording again.
 - **Expected** — Firefox Spotify routes to Spotify Cable and Chrome playback routes to the regular output. Listeners hear music from Vole when Spotify plays and silence when it pauses, including while Chrome plays unrelated audio. After reconnect, the named virtual mic works or the handoff's monitor fallback restores the Discord stream.
-- **Action** — When using Discord desktop to send music, select **Spotify Virtual Mic**, turn off **Noise Suppression** on the sending account, and listen from a second account for 20 seconds. Pause Spotify at the end.
-- **Expected** — The music plays continuously and stops when Spotify pauses. If it still cuts out, compare the cable monitor and virtual mic for gaps before changing any audio routing.
+- **Action** — When using Discord desktop to send music, select **Spotify Virtual Mic** on the sending account and set **Voice & Video → Input Profile → Studio**. Listen through quiet and loud passages from a second account, then pause Spotify.
+- **Expected** — The music plays continuously and stops when Spotify pauses. If the received audio cuts out, compare the cable monitor and virtual mic for gaps. If both are continuous, check packet loss and jitter on the receiving client during a dropout.
 
 ## Native Firstmate with Codex
 
