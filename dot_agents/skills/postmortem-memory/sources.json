@@ -14508,6 +14508,15 @@
       "findings": [
         "local-screensaver-fullscreen-motion"
       ]
+    },
+    {
+      "sha256": "0484b0160a3825bea0eabc5031f6e7425d160e2edc2b1a3693faa365a82b8f39",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-11-30-dust-cutoff-preparation.md"
+      ],
+      "reviewed_on": "2026-11-30",
+      "findings": [],
+      "decision": "No new reusable finding. Existing file discovery and literal context checks cover the read-only probes and rejected draft patches."
     }
   ],
   "review": {

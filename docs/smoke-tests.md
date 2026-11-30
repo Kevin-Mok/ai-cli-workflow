@@ -885,8 +885,8 @@ checks use invented temporary data; real notes are never repository fixtures.
   Expected: The helper identifies the season as C7S4, shows the August 20 through November 1, 2026 schedule, prints a nearest-whole-number percentage, and reports labeled elapsed and remaining whole-day counts rather than an ended message before that timestamp. With a current level, for example `fn 75`, it also reports the whole-day difference ahead of or behind the pace required to reach level 200 by season end and estimates how many whole days remain to reach level 200 at the current level pace. It also shows average levels earned per elapsed season day.
   See the [C7S4 variable-expansion postmortem](postmortem/2026-08-24-fn-progress-fish-variable-expansion.md).
 
-- Action: Run `fn-budget -d 187 -e 12 -a 5 --as-of 2026-11-26`, then run `fn-budget --extractors 12 --as-of 2026-11-26` and `dust-budget 187 --as-of 2026-11-26`.
-  Expected: The combined run shows eight dates and daily use and remaining stock for all three resources. The first day uses 23,375 dust, two extractors, and one accelerator. The final row is December 3 with zero of each left. The other runs show the selected resource on the same calendar.
+- Action: Run `fn-budget -d 187 -e 12 -a 5 --as-of 2026-11-26`, then run `dust-budget 187d --as-of 2026-12-05` and `fn-budget --extractors 3 --cutoff 2026-12-05 --as-of 2026-12-04`.
+  Expected: Both commands use Toronto time with any system time zone. The default cutoff is December 5 at 1:57:47 PM EST. The combined run shows ten dates. It uses 18,700 dust, two extractors, and one accelerator on the first date and finishes December 5 with zero of each left. The Dust-only run spends 187 on December 5. The date override spends all three extractors on December 4 and ends at midnight Toronto time.
 
 - Action: Connect a Pixel 9 over USB, unlock it, set USB mode to
   `File transfer`, then run `/home/example/scripts/mount-pixel-9`.

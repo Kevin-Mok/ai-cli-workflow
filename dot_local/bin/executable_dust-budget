@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Allocate Fortnite inventory across the local dates before season cutoff."""
+"""Allocate Fortnite inventory across Toronto dates before season cutoff."""
 
 import argparse
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 import os
 import re
 import sys
+from zoneinfo import ZoneInfo
 
 
-DEFAULT_CUTOFF = date(2026, 12, 4)
+TORONTO = ZoneInfo("America/Toronto")
+DEFAULT_CUTOFF = datetime(2026, 12, 5, 13, 57, 47, tzinfo=TORONTO)
 
 
 def dust_amount(value: str) -> int:
@@ -58,9 +60,11 @@ def main() -> None:
     parser.add_argument("-e", "--extractors", type=int, help="number of Portable Extractors")
     parser.add_argument("-a", "--accelerators", type=int, help="number of Extraction Accelerators")
     parser.add_argument("--cutoff", type=calendar_date,
-                        help=f"first date after spending ends (YYYY-MM-DD, default: {DEFAULT_CUTOFF})")
+                        help=f"override with Toronto midnight on YYYY-MM-DD "
+                             f"(default: {DEFAULT_CUTOFF:%Y-%m-%d %H:%M:%S %Z})")
     parser.add_argument("--target", type=dust_amount, help="dust to keep at season end (default: 0)")
-    parser.add_argument("--as-of", type=calendar_date, default=date.today(), help="first spending date (default: today)")
+    parser.add_argument("--as-of", type=calendar_date,
+                        help="first spending date (default: today in Toronto)")
     parser.add_argument("--plain", action="store_true", help="omit emoji decoration")
     args = parser.parse_args()
 
@@ -88,12 +92,22 @@ def main() -> None:
     if any(balance < 0 for _, _, balance, _ in resources):
         parser.error("item counts must be nonnegative")
 
-    cutoff = args.cutoff or args.end_date or DEFAULT_CUTOFF
-    days = (cutoff - args.as_of).days
+    now = datetime.now(TORONTO)
+    as_of = args.as_of or now.date()
+    cutoff = args.cutoff or args.end_date
+    if cutoff is None:
+        end = DEFAULT_CUTOFF
+        if args.as_of is None and now >= end:
+            parser.error("no spending days left; season cutoff has passed")
+        days = (end.date() - as_of).days + (end.time() != time.min)
+        cutoff_label = f"{end:%Y-%m-%d %H:%M:%S %Z}"
+    else:
+        days = (cutoff - as_of).days
+        cutoff_label = f"{cutoff} at midnight Toronto time"
     if days <= 0:
         parser.error("no spending days left; cutoff must be later than the first spending date")
 
-    print(f"{decoration('📅 ')}Spending days: {days} (cutoff {cutoff} at local midnight)")
+    print(f"{decoration('📅 ')}Spending days: {days} (cutoff {cutoff_label})")
     separator = decoration("–") or "-"
     single = len(resources) == 1
     columns = []
@@ -115,7 +129,7 @@ def main() -> None:
     print()
     print("  ".join(["Date      ", *columns]))
     for offset in range(days):
-        row = [str(args.as_of + timedelta(days=offset))]
+        row = [str(as_of + timedelta(days=offset))]
         for balance, daily, extra, width in budgets:
             spend = daily + (offset < extra)
             left = balance - daily * (offset + 1) - min(offset + 1, extra)

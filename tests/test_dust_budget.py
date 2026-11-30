@@ -1,9 +1,15 @@
 """CLI checks for calendar-based dust spending plans."""
 
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
+import io
+import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 
 COMMAND = Path(__file__).resolve().parents[1] / "dot_local/bin/executable_dust-budget"
@@ -12,6 +18,7 @@ COMMAND = Path(__file__).resolve().parents[1] / "dot_local/bin/executable_dust-b
 def budget(*args, as_of="2026-11-25"):
     return subprocess.run(
         [sys.executable, str(COMMAND), *args, "--as-of", as_of, "--plain"],
+        env={**os.environ, "TZ": "Pacific/Kiritimati"},
         capture_output=True,
         text=True,
     )
@@ -40,15 +47,38 @@ class DustBudgetTest(unittest.TestCase):
     def test_short_balance_uses_thousands_and_default_cutoff(self):
         result = budget("187")
         rows = self.rows(result)
-        self.assertIn("cutoff 2026-12-04", result.stdout)
-        self.assertEqual(len(rows), 9)
-        self.assertEqual(rows[0], ["2026-11-25", "20,778", "166,222"])
-        self.assertEqual(rows[-1], ["2026-12-03", "20,777", "0"])
+        self.assertIn("cutoff 2026-12-05 13:57:47 EST", result.stdout)
+        self.assertEqual(len(rows), 11)
+        self.assertEqual(rows[0], ["2026-11-25", "17,000", "170,000"])
+        self.assertEqual(rows[-1], ["2026-12-05", "17,000", "0"])
 
     def test_exact_balance_and_cutoff_override(self):
         rows = self.rows(budget("187d", "2026-12-02", "--target", "87",
                                 as_of="2026-12-01"))
         self.assertEqual(rows, [["2026-12-01", "100", "87"]])
+
+    def test_live_budget_expires_at_the_cutoff_instant(self):
+        cases = [
+            ("2026-12-05T00:30:00+00:00", 2),
+            ("2026-12-05T18:57:46+00:00", 1),
+            ("2026-12-05T18:57:47+00:00", None),
+        ]
+        for utc_time, spending_days in cases:
+            with self.subTest(utc_time=utc_time):
+                now = datetime.fromisoformat(utc_time)
+                with patch("datetime.datetime", wraps=datetime) as clock, \
+                     patch.object(sys, "argv", [str(COMMAND), "187d", "--plain"]), \
+                     redirect_stdout(io.StringIO()) as stdout, \
+                     redirect_stderr(io.StringIO()) as stderr:
+                    clock.now.side_effect = lambda zone=None: now.astimezone(zone or timezone.utc)
+                    if spending_days is not None:
+                        runpy.run_path(str(COMMAND), run_name="__main__")
+                        self.assertIn(f"Spending days: {spending_days}", stdout.getvalue())
+                    else:
+                        with self.assertRaises(SystemExit) as error:
+                            runpy.run_path(str(COMMAND), run_name="__main__")
+                        self.assertEqual(error.exception.code, 2)
+                        self.assertIn("season cutoff has passed", stderr.getvalue())
 
     def test_reserve_and_one_remaining_day(self):
         rows = self.rows(budget("178,000", "2026-12-04", "--target", "25k",
@@ -58,9 +88,9 @@ class DustBudgetTest(unittest.TestCase):
     def test_combined_inventory_uses_exact_items_and_shared_dates(self):
         rows = self.rows(budget("-d", "187", "-e", "12", "-a", "5",
                                 "--target", "25k", as_of="2026-11-26"))
-        self.assertEqual(len(rows), 8)
-        self.assertEqual(rows[0], ["2026-11-26", "20,250", "166,750", "2", "10", "1", "4"])
-        self.assertEqual(rows[-1], ["2026-12-03", "20,250", "25,000", "1", "0", "0", "0"])
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(rows[0], ["2026-11-26", "16,200", "170,800", "2", "10", "1", "4"])
+        self.assertEqual(rows[-1], ["2026-12-05", "16,200", "25,000", "1", "0", "0", "0"])
 
     def test_extractors_only_with_cutoff_override(self):
         rows = self.rows(budget("--extractors", "3", "--cutoff", "2026-12-02",
