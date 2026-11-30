@@ -126,6 +126,28 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Sources:
   - [33f83e3-aux-speaker-audio.md](/home/example/linux-config/.worktrees/vps-aws-bootstrap-prompt/docs/postmortem/33f83e3-aux-speaker-audio.md) (SHA-256 `68876a67a7c5`; 2 alias(es), all retained in [sources.json](../sources.json)).
 
+## local-discord-krisp-music-dropouts
+
+- Status: **verified_fix**. Root-cause confidence: **supported**. Verification scope: **runtime**.
+- Symptoms: Music cuts in and out in Discord while the virtual microphone receives continuous audio.
+- Applicability: The sending desktop account uses the virtual mic for music and has Krisp enabled.
+- Diagnostic checks: Check the cable monitor and virtual mic for gaps or clipping, then inspect Noise Suppression on the sending account.
+- Remedy: Turn off Krisp on that account and repeat the listening check in the same call.
+- Verification evidence: Both local endpoints carried continuous signal and capture stayed attached when Krisp was turned off. The user confirmed music played correctly afterward.
+- Limitations: One live call was confirmed. Reconnect behavior, network bitrate, and other causes of dropouts were not tested.
+- Source: [Discord audio dropouts](../../../../docs/postmortem/2026-11-30-spotify-discord-audio-dropouts.md).
+
+## local-spotify-cable-missing-playback
+
+- Status: **verified_fix**. Root-cause confidence: **confirmed**. Verification scope: **runtime**.
+- Symptoms: Discord reports no input with Spotify Virtual Mic selected while music plays.
+- Applicability: Discord is linked and unmuted while Spotify plays to a different sink.
+- Diagnostic checks: Compare the player's output with Spotify Cable, then measure the cable monitor and named microphone.
+- Remedy: Play Spotify through the player routed to Spotify Cable. Keep Discord on the named microphone.
+- Verification evidence: The named mic was silent with the desktop player on analog. Both monitor and mic carried signal with Firefox as the sole cable input, and the user confirmed audio was working.
+- Limitations: The native player move, reconnect behavior, and network encoder bitrate were not verified.
+- Source: [Spotify virtual mic incident](../../../../docs/postmortem/2026-11-30-spotify-virtual-mic-no-input.md).
+
 ## local-mime-drift-reconcile
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.

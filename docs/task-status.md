@@ -2,6 +2,14 @@
 
 This document records delivery milestones and verification for completed repository work.
 
+## Discord audio — `docs(audio): record Spotify bridge and Krisp fixes`
+
+- Complete. Restored music input by using the player routed to Spotify Cable. For the desktop dropout, verified clean local audio and turned off Krisp on the sending account. The user confirmed the music played correctly afterward.
+- Scope. The session helper missed the edits. The two incident reports and their ledger entries came from observed writes. This milestone and the desktop smoke check document the confirmed result. The commit uses an isolated checkout of the upstream tip so other local commits and dirty files stay out of delivery.
+- Verification. The paired bridge probe captured 18.09 seconds per endpoint without clipping or 100 ms gaps below −60 dBFS. The desktop capture stayed unmuted after the Krisp switch changed. Reconnect and delivered bitrate remain unmeasured.
+- Use. Keep Noise Suppression off while sending Spotify through the virtual mic. The desktop sender can re-enable it from the voice popover when wanted for voice filtering.
+- Delivery. Publish the isolated commit to `origin/main` with a normal fast-forward push after scoped verification and privacy review.
+
 ## tbo shortcut — chore(fish): add tbo OBS directory shortcut
 
 - Complete: tbo expands to `cd /mnt/usb-8tb/obs` in the existing directory-related command section; no conflicts were commented.

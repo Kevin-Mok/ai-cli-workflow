@@ -35,6 +35,46 @@
   ],
   "findings": [
     {
+      "id": "local-discord-krisp-music-dropouts",
+      "reference": "references/operational-drift.md#local-discord-krisp-music-dropouts",
+      "status": "verified_fix",
+      "symptoms": [
+        "Music cuts in and out in Discord voice while the virtual microphone receives a continuous signal."
+      ],
+      "applicability": "The sending Discord desktop account uses a music-only virtual microphone and Krisp noise suppression is enabled.",
+      "diagnostics": [
+        "Check for gaps or clipping at the cable monitor and virtual microphone, then inspect Noise Suppression on the sending account."
+      ],
+      "confidence": "supported",
+      "remedy": "Turn off Krisp for the sending account and repeat the listening check in the same call.",
+      "verification": "Both bridge endpoints had continuous signal during the probe. Discord's Krisp switch changed from on to off while its capture stayed attached. The user confirmed music played correctly afterward.",
+      "verification_scope": "runtime",
+      "limitations": "One live call was confirmed. Reconnect behavior, network bitrate, and other causes of intermittent audio were not tested.",
+      "sources": [
+        "8aa2c27b1ec2cf5506168866dc08804d208c3e1cc954835fcd6ef6db192ee070"
+      ]
+    },
+    {
+      "id": "local-spotify-cable-missing-playback",
+      "reference": "references/operational-drift.md#local-spotify-cable-missing-playback",
+      "status": "verified_fix",
+      "symptoms": [
+        "Discord reports no input even though Spotify Virtual Mic is selected and music is playing."
+      ],
+      "applicability": "The capture is linked and unmuted, and the intended player is routed to a device other than Spotify Cable.",
+      "diagnostics": [
+        "Compare the active player's sink with Spotify Cable and measure both its monitor and the named mic before changing Discord's capture."
+      ],
+      "confidence": "confirmed",
+      "remedy": "Use the player routed to Spotify Cable and keep Discord's capture on Spotify Virtual Mic.",
+      "verification": "The virtual mic was silent with the desktop player on analog. With Firefox as the sole cable input, both the monitor and mic carried signal, and the user confirmed audio was working.",
+      "verification_scope": "runtime",
+      "limitations": "The native player move, reconnect behavior, and network encoder bitrate were not verified.",
+      "sources": [
+        "5f5b030a39949c08d4b05a3e1da9f64ad7877beb1c6115af01362d692702efa9"
+      ]
+    },
+    {
       "applicability": "GTK3/X11 frame-clock callback calling Gtk.Layout.move on settled visible widgets.",
       "confidence": "confirmed",
       "diagnostics": [
@@ -7161,6 +7201,26 @@
     }
   ],
   "reports": [
+    {
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-11-30-spotify-discord-audio-dropouts.md"
+      ],
+      "findings": [
+        "local-discord-krisp-music-dropouts"
+      ],
+      "reviewed_on": "2026-11-30",
+      "sha256": "8aa2c27b1ec2cf5506168866dc08804d208c3e1cc954835fcd6ef6db192ee070"
+    },
+    {
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-11-30-spotify-virtual-mic-no-input.md"
+      ],
+      "findings": [
+        "local-spotify-cable-missing-playback"
+      ],
+      "reviewed_on": "2026-11-30",
+      "sha256": "5f5b030a39949c08d4b05a3e1da9f64ad7877beb1c6115af01362d692702efa9"
+    },
     {
       "aliases": [
         "/home/kevin/linux-config/docs/postmortem/2026-11-28-spotify-mic-desktop-access.md"
