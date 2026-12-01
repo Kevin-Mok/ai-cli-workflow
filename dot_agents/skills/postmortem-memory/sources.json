@@ -14577,6 +14577,16 @@
       "reviewed_on": "2026-11-30",
       "findings": [],
       "decision": "No new reusable finding. Existing file discovery and literal context checks cover the read-only probes and rejected draft patches."
+    },
+    {
+      "sha256": "cad4b3e2bd28ec38db34d2899156337711979fca2d17aaba4eb8134757273ca4",
+      "aliases": [
+        "/home/kevin/linux-config/.worktrees/spotify-headphone-monitor/docs/postmortem/2026-12-01-spotify-headphone-routing.md",
+        "/home/kevin/linux-config/docs/postmortem/2026-12-01-spotify-headphone-routing.md"
+      ],
+      "reviewed_on": "2026-12-01",
+      "findings": [],
+      "decision": "No new cross-project finding. Existing parent-directory guidance covers installation. Hardware channel mapping and native Spotify reconnect evidence belong in the ALC897 smoke check."
     }
   ],
   "review": {

@@ -12,6 +12,9 @@ searches run before completion and any commit; do not use them to fill the hando
 
 ## Spotify through the Vole Chrome microphone
 
+- **Action** — On the ALC897 PC with the motherboard set to Pro Audio, start desktop Spotify after login. Select Spotify Virtual Mic in Discord and play a track. Listen through each jack and from a second Discord account, then pause.
+- **Expected** — The track reaches both jacks and the caller. Pausing silences all three. Chrome stays on the motherboard. After a planned Pulse restart, run `bash tests/test_spotify_headphone_links.sh` to verify the restored routes.
+
 - **Action** — After a reboot or a planned PipeWire Pulse restart, run `pactl list short sinks` and `pactl list short sources` before starting playback. Open Chrome Discord Web's microphone picker.
 - **Expected** — There is one `spotify_cable`, one `spotify_virtual_mic`, and one `spotify_cable.monitor`. Discord Web offers **Spotify Virtual Mic**. The regular speakers and physical microphone remain the defaults when connected.
 - **Action** — Follow the [Spotify virtual mic handoff](handoffs/2026-11-25-spotify-virtual-mic.md) to play Spotify in Firefox and connect Vole to Discord voice in Chrome. Pause Spotify, then play audio through Chrome with Spotify paused. On a planned reconnect, check the active Discord recording again.
