@@ -157,3 +157,14 @@ Use the three installed smoke commands, the budget suite under UTC, and the
 targeted postmortem check for release verification. Local main already has
 other commits that are absent upstream. Preserve both histories by applying
 the same scoped patch to a checkout of the configured upstream for delivery.
+
+## Full weapon upgrades
+
+Count complete Grey -> Legendary upgrades from spendable dust after the reserve.
+Show the daily rate and a per-date Upgrades column, carrying unspent upgrade dust forward.
+Each costs 300 + 600 + 1,200 + 2,500 = 4,600 dust. Verify the threshold,
+remainder and item-only output with the dust budget CLI suite.
+
+Delivery milestone `feat(cli): budget full weapon upgrades per day`. All ten
+dust-budget tests and the season-progress regression passed. With 192k over
+five days, the installed CLI reports 8, 8, 9, 8, 8 upgrades and 3,400 dust left.

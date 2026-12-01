@@ -891,7 +891,7 @@ checks use invented temporary data; real notes are never repository fixtures.
   See the [C7S4 variable-expansion postmortem](postmortem/2026-08-24-fn-progress-fish-variable-expansion.md).
 
 - Action: Run `fn-budget -d 187 -e 12 -a 5 --as-of 2026-11-26`, then run `dust-budget 187d --as-of 2026-12-05` and `fn-budget --extractors 3 --cutoff 2026-12-05 --as-of 2026-12-04`.
-  Expected: Both commands use Toronto time with any system time zone. The default cutoff is December 5 at 1:57:47 PM EST. The combined run shows ten dates. It uses 18,700 dust, two extractors, and one accelerator on the first date and finishes December 5 with zero of each left. The Dust-only run spends 187 on December 5. The date override spends all three extractors on December 4 and ends at midnight Toronto time.
+  Expected: Both commands use Toronto time with any system time zone. The default cutoff is December 5 at 1:57:47 PM EST. The combined run shows ten dates and `Grey -> Legendary: 4/day` (40 total) with 3,000 spendable dust left. It uses 18,700 dust, two extractors, and one accelerator on the first date and finishes December 5 with zero of each left. The Dust-only run shows zero full upgrades and spends 187 on December 5. The date override spends all three extractors on December 4 and ends at midnight Toronto time.
 
 - Action: Connect a Pixel 9 over USB, unlock it, set USB mode to
   `File transfer`, then run `/home/example/scripts/mount-pixel-9`.

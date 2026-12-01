@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 TORONTO = ZoneInfo("America/Toronto")
 DEFAULT_CUTOFF = datetime(2026, 12, 5, 13, 57, 47, tzinfo=TORONTO)
+FULL_WEAPON_COST = 300 + 600 + 1_200 + 2_500  # Green, blue, purple, orange.
 
 
 def dust_amount(value: str) -> int:
@@ -109,6 +110,12 @@ def main() -> None:
 
     print(f"{decoration('📅 ')}Spending days: {days} (cutoff {cutoff_label})")
     separator = decoration("–") or "-"
+    if dust is not None:
+        weapons, leftover = divmod(dust - target, FULL_WEAPON_COST)
+        per_day, extra_days = divmod(weapons, days)
+        rate = f"{per_day:,}{separator}{per_day + 1:,}" if extra_days else f"{per_day:,}"
+        print(f"{decoration('🔧 ')}Grey -> Legendary: {rate}/day ({weapons:,} total, "
+              f"{FULL_WEAPON_COST:,} dust each, {leftover:,} spendable dust left)")
     single = len(resources) == 1
     columns = []
     budgets = []
@@ -126,14 +133,21 @@ def main() -> None:
         columns.extend((f"{use_label:>{width}}", f"{left_label:>{width}}"))
         budgets.append((balance, daily, extra, width))
 
+    if dust is not None:
+        columns.append("Upgrades")
+    carry = 0
     print()
     print("  ".join(["Date      ", *columns]))
     for offset in range(days):
         row = [str(as_of + timedelta(days=offset))]
-        for balance, daily, extra, width in budgets:
+        for index, (balance, daily, extra, width) in enumerate(budgets):
             spend = daily + (offset < extra)
             left = balance - daily * (offset + 1) - min(offset + 1, extra)
+            if dust is not None and index == 0:
+                upgrades, carry = divmod(carry + spend, FULL_WEAPON_COST)
             row.extend((f"{spend:>{width},}", f"{left:>{width},}"))
+        if dust is not None:
+            row.append(f"{upgrades:>8,}")
         print("  ".join(row))
 
 

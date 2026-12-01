@@ -25,6 +25,24 @@ def budget(*args, as_of="2026-11-25"):
 
 
 class DustBudgetTest(unittest.TestCase):
+    def test_full_weapon_upgrades_use_only_spendable_dust(self):
+        for balance, count, leftover in [
+            ("4699d", 0, "4,599"), ("4700d", 1, "0"), ("187k", 40, "2,900")
+        ]:
+            with self.subTest(balance=balance):
+                result = budget("-d", balance, "-e", "2", "--target", "100")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(
+                    f"({count} total, "
+                    f"4,600 dust each, {leftover} spendable dust left)", result.stdout
+                )
+        self.assertNotIn("Grey -> Legendary", budget("-e", "1").stdout)
+
+    def test_daily_upgrades_carry_dust_forward(self):
+        result = budget("192", "-e", "19", "-a", "24", as_of="2026-12-01")
+        self.assertIn("Grey -> Legendary: 8-9/day (41 total", result.stdout)
+        self.assertEqual([row[-1] for row in self.rows(result)], ["8", "8", "9", "8", "8"])
+
     def rows(self, result):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(result.stdout.isascii())
@@ -37,8 +55,8 @@ class DustBudgetTest(unittest.TestCase):
         result = budget("178k", "2026-12-04")
         rows = self.rows(result)
         self.assertEqual(len(rows), 9)
-        self.assertEqual(rows[0], ["2026-11-25", "19,778", "158,222"])
-        self.assertEqual(rows[-1], ["2026-12-03", "19,777", "0"])
+        self.assertEqual(rows[0], ["2026-11-25", "19,778", "158,222", "4"])
+        self.assertEqual(rows[-1], ["2026-12-03", "19,777", "0", "4"])
         self.assertEqual(
             [row[1] for row in rows], ["19,778"] * 7 + ["19,777"] * 2
         )
@@ -49,13 +67,13 @@ class DustBudgetTest(unittest.TestCase):
         rows = self.rows(result)
         self.assertIn("cutoff 2026-12-05 13:57:47 EST", result.stdout)
         self.assertEqual(len(rows), 11)
-        self.assertEqual(rows[0], ["2026-11-25", "17,000", "170,000"])
-        self.assertEqual(rows[-1], ["2026-12-05", "17,000", "0"])
+        self.assertEqual(rows[0], ["2026-11-25", "17,000", "170,000", "3"])
+        self.assertEqual(rows[-1], ["2026-12-05", "17,000", "0", "4"])
 
     def test_exact_balance_and_cutoff_override(self):
         rows = self.rows(budget("187d", "2026-12-02", "--target", "87",
                                 as_of="2026-12-01"))
-        self.assertEqual(rows, [["2026-12-01", "100", "87"]])
+        self.assertEqual(rows, [["2026-12-01", "100", "87", "0"]])
 
     def test_live_budget_expires_at_the_cutoff_instant(self):
         cases = [
@@ -83,14 +101,14 @@ class DustBudgetTest(unittest.TestCase):
     def test_reserve_and_one_remaining_day(self):
         rows = self.rows(budget("178,000", "2026-12-04", "--target", "25k",
                                 as_of="2026-12-03"))
-        self.assertEqual(rows, [["2026-12-03", "153,000", "25,000"]])
+        self.assertEqual(rows, [["2026-12-03", "153,000", "25,000", "33"]])
 
     def test_combined_inventory_uses_exact_items_and_shared_dates(self):
         rows = self.rows(budget("-d", "187", "-e", "12", "-a", "5",
                                 "--target", "25k", as_of="2026-11-26"))
         self.assertEqual(len(rows), 10)
-        self.assertEqual(rows[0], ["2026-11-26", "16,200", "170,800", "2", "10", "1", "4"])
-        self.assertEqual(rows[-1], ["2026-12-05", "16,200", "25,000", "1", "0", "0", "0"])
+        self.assertEqual(rows[0], ["2026-11-26", "16,200", "170,800", "2", "10", "1", "4", "3"])
+        self.assertEqual(rows[-1], ["2026-12-05", "16,200", "25,000", "1", "0", "0", "0", "4"])
 
     def test_extractors_only_with_cutoff_override(self):
         rows = self.rows(budget("--extractors", "3", "--cutoff", "2026-12-02",
