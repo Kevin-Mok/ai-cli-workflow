@@ -1,0 +1,8 @@
+#!/bin/sh
+
+if ! SUDO_ASKPASS="${SUDO_ASKPASS:-$HOME/.local/libexec/vesktop-askpass}" "$HOME/scripts/update-vesktop.sh"; then
+    [ "${CLI_PLAIN:-0}" = 1 ] || printf '⚠️  ' >&2
+    printf 'Vesktop update failed or was cancelled. Opening the installed version.\n' >&2
+fi
+
+exec /usr/bin/vesktop "$@"

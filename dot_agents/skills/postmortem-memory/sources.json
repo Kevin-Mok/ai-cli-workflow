@@ -7224,6 +7224,15 @@
   ],
   "reports": [
     {
+      "sha256": "7433dcea33ec691fe7a1c400d9c038886588a3e314864480c73633f6a7d49d66",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-12-03-vesktop-fish-startup-sandbox.md"
+      ],
+      "reviewed_on": "2026-12-03",
+      "findings": [],
+      "decision": "No new learning. Repeats the documented read-only Fish startup side effects and the no-config inspection workaround."
+    },
+    {
       "sha256": "d97107e460559aa727aded13903bd98f12c248e5ab1ebf97cafc3120ba428ac3",
       "aliases": [
         "/home/kevin/linux-config/docs/postmortem/2026-12-03-discord-notification-silent-mode.md"

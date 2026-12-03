@@ -1412,6 +1412,8 @@ Kitty's native history limit is 500,000 lines; tmux keeps its separate
   Expected: The script immediately prints that it is checking Chrome, refreshes APT metadata, then displays the installed and refreshed candidate versions. It upgrades `google-chrome-stable` only when installed is older, re-reads the candidate after installation, and accepts installed versions equal to or newer than that candidate. A failed policy query prints an actionable error instead of exiting silently. `--check` remains read-only and uses cached metadata. Relaunch Chrome and check `chrome://settings/help` afterward.
 - Action: Run `sudo ./scripts/executable_update-vesktop.sh` on a Debian or Ubuntu host with network access to Vesktop's official download endpoint.
   Expected: The script prints the installed and latest upstream Vesktop versions, downloads and installs the official amd64 `.deb` when needed, and ends with matching installed and latest versions.
+- Action: Quit Vesktop from the tray and reopen it with `vesktop`, Mod4+D, and the app menu. When an update is available and sudo needs authentication, try the app menu once with the password prompt cancelled and again with authentication completed.
+  Expected: The updater checks before the app opens. Cancelling the Zenity prompt opens the installed version. Completing the update opens the newer version. An up-to-date launch opens without prompting.
 
 ## Shared Postmortem Memory
 

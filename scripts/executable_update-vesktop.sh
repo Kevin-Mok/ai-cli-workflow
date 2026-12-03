@@ -60,6 +60,10 @@ require_root() {
     exit 1
   fi
 
+  if [ ! -t 0 ] && [ -n "${SUDO_ASKPASS:-}" ]; then
+    exec sudo -A "$0" "$@"
+  fi
+
   exec sudo "$0" "$@"
 }
 
@@ -68,7 +72,7 @@ get_installed_version() {
 }
 
 get_latest_deb_url() {
-  "$CURL_BIN" -fsSIL "$DOWNLOAD_URL" |
+  "$CURL_BIN" -fsSIL --connect-timeout 5 --max-time 15 "$DOWNLOAD_URL" |
     awk '$1 ~ /^[Ll]ocation:$/ && $2 ~ /\/vesktop_[^/]+_amd64\.deb/ {url=$2; sub(/\r$/, "", url)} END {print url}'
 }
 

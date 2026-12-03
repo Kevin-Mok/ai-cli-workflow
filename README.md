@@ -1061,6 +1061,7 @@ this.
 
 ### Editor, Terminal, And Media
 
+- The Vesktop launcher checks the official Debian release before opening the app. If a newer package is available, it asks for sudo in the terminal or through a Zenity password prompt on the desktop. Vesktop still opens if the check fails or you cancel authentication.
 - [Monitor-aware Kitty fonts](docs/kitty-monitor-font-sizing.md) preserve each
   terminal's main-display size (new terminals default to19pt) and
   scale it to 0.743× on DVI-D-0 and 0.595× on HDMI-0. The i3-started user service
