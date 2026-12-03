@@ -1872,10 +1872,19 @@ restore the original DND state afterward. No sudo is needed.
   Expected: Automatic intro/TTS stays silent; the explicit preview speaks.
   A phrase already playing when paused may finish, but later stages stay silent.
 - Action: Middle-click the notification block from both Notis and DND, then
-  trigger normal Codex/Grok/Discord notifications. Wait for another bar refresh.
+  trigger normal Codex/Grok notifications and run
+  `~/scripts/codex-notification-sound smoke discord-dm --plain`. Wait for another
+  bar refresh.
   Expected: The block shows `🔇Silent`; popups display but automatic clips and
   speech stay silent. Explicit previews still play. The mode survives refreshes
   without changing clip, speech or volume settings.
+- Action: With Discord's built-in **New Message** sound off and `discord-speech`
+  enabled, receive a real Discord message while the client is in the background.
+  Compare a new message in Silent with one in Notis, then restore your original
+  mode.
+  Expected: The popup appears in both modes. Silent has no chime or speech.
+  Matching messages in Notis speak once. The synthetic probe above tests only
+  the shared notification player.
 - Action: Left-click `DND` or `Silent`, then trigger a new normal Codex completion/question.
   Expected: New automatic audio plays normally. Suppressed hook events do not
   replay; Dunst's queued popups retain their existing resume behavior.

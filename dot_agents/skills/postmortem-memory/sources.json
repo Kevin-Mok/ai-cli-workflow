@@ -35,6 +35,28 @@
   ],
   "findings": [
     {
+      "applicability": "Vesktop or Discord with Dunst popups, the shared notification player and the i3 Silent marker.",
+      "confidence": "confirmed",
+      "diagnostics": [
+        "Verify the installed bar mode, Dunst state and the shared player's response to a synthetic notification.",
+        "Check app identity and media role without retaining message contents.",
+        "Check the native New Message switches in each running client."
+      ],
+      "id": "local-vesktop-native-chime-in-silent-mode",
+      "limitations": "A generic Playback stream supplies no chime-only selector. The synthetic notification exercises the shared player. A fresh real incoming message and listening were not observed.",
+      "reference": "references/dnd-audio.md#local-vesktop-native-chime-in-silent-mode",
+      "remedy": "Turn off the app's built-in message sounds when the user chooses shared spoken alerts. Keep desktop notifications enabled for delivery to the shared player.",
+      "sources": [
+        "d97107e460559aa727aded13903bd98f12c248e5ab1ebf97cafc3120ba428ac3"
+      ],
+      "status": "verified_workaround",
+      "symptoms": [
+        "The left i3 notification block shows Silent while Discord can still play a native message chime."
+      ],
+      "verification": "Both sound switches were verified off after reopening Vesktop settings and were off in official Discord. The synthetic Vesktop DM reached Dunst in Silent without an observed mpv stream. DND and notification suites passed 17 and 113 tests respectively.",
+      "verification_scope": "workaround"
+    },
+    {
       "id": "local-discord-krisp-music-dropouts",
       "reference": "references/operational-drift.md#local-discord-krisp-music-dropouts",
       "status": "unresolved",
@@ -7201,6 +7223,16 @@
     }
   ],
   "reports": [
+    {
+      "sha256": "d97107e460559aa727aded13903bd98f12c248e5ab1ebf97cafc3120ba428ac3",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-12-03-discord-notification-silent-mode.md"
+      ],
+      "reviewed_on": "2026-12-03",
+      "findings": [
+        "local-vesktop-native-chime-in-silent-mode"
+      ]
+    },
     {
       "aliases": [
         "/home/kevin/linux-config/docs/postmortem/2026-11-30-spotify-discord-audio-dropouts.md"

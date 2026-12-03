@@ -24,6 +24,14 @@ usual behavior unless Silent mode is active. No daemon restart is needed.
 Use `codex-notification-sound smoke tagged` for a synthetic Codex popup without
 TTS when Codex speech is enabled; DND queues that popup until resumed.
 
+Discord controls its built-in message chime separately. To use the bar for
+Discord message audio, turn off **New Message** and **New Message in the channel
+I’m currently reading** in Discord's
+**User Settings → Notifications → Sounds** and keep desktop notifications and
+`discord-speech` enabled. Matching desktop notifications speak in **Notis** and
+display silently in **Silent**. Re-enable the corresponding sound to bring back
+the native chime in that client.
+
 ## Choose, preview and disable
 
 These commands require no sudo. After applying the GUI dotfiles, select the bundled `~/scripts/sire.mp3`, which says only "Sire" in Ryan's voice before the notification message is read. It was generated offline with `en_US-ryan-high` at pace 0.95 from the text `Sire.`. On an existing installation, the older question clip may also be available at `~/scripts/can-i-ask-you-a-question.mp3`; selecting Sire leaves it intact. Quote filenames containing spaces:
