@@ -15,6 +15,13 @@ the preserved rules below before acting; active user/developer instructions gove
   exclude only unsafe or unattributed hunks, and continue with eligible work.
   Missing upstream or push failure leaves local commits intact. Planning-only
   requests remain read-only; secrets and unrelated-work exclusions still apply.
+- Before any commit or push, review loose untracked files. Include eligible
+  source in the appropriate commit, archive one-off local records reversibly,
+  and add or tighten scoped `.gitignore` rules for recurring generated or
+  machine-local files in the same change. Make routine disposition decisions
+  independently. If intent, ownership, or safe handling is unclear, ask about
+  those paths before committing or pushing. Never hide source or discard work
+  to make the checkout look clean.
 - For commit delivery, follow [Handoff Format](#handoff-format). Include the
   verified commit hash and actual push status (remote and branch) in **Verified**.
   Include `Full commit message:` with the recorded Conventional Commit subject

@@ -443,6 +443,11 @@ listing is cached-only; opening a picker can generate recaps unless disabled.
 - Action: Invoke `$commit-plan-push` alone in a disposable dirty repository with a configured upstream.
   Expected: It plans coherent commits, runs checks, commits safe changes and pushes
   once after verification without requesting separate execution authorization.
+- Action: Run `commit-plan-push` with reviewable source and a recurring
+  generated file in a disposable checkout.
+  Expected: The source appears in its related commit, the generated file
+  matches a narrow tracked ignore rule, and unclear ownership is surfaced
+  before publication.
 - Action: Invoke `commit-plan-push` in planning-only mode with the same mixed scope.
   Expected: It plans every eligible group with warnings and companion docs,
   preserves prerequisite chronology, and performs no Git writes.

@@ -259,7 +259,9 @@ separately authorized install update if cached labels persist.
 - [`commit-plan-push`](dot_agents/skills/commit-plan-push/SKILL.md) makes a
   best-effort pass over the entire dirty worktree, separates safe changes into
   chronological commits, pushes once after the series, and reports residuals
-  when a file cannot be safely shipped. Invoking `$commit-plan-push` authorizes
+  when a file cannot be safely shipped. Before delivery, it reviews untracked
+  files and uses scoped ignore rules for recurring generated or machine-local
+  artifacts. Invoking `$commit-plan-push` authorizes
   planning, committing, and pushing. Its explicit planning-only mode returns safe
   groups, checks and exclusions without staging, committing or pushing.
 - [`commit-session`](dot_agents/skills/commit-session/SKILL.md) makes a

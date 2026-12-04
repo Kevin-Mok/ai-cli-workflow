@@ -35,6 +35,126 @@
   ],
   "findings": [
     {
+      "id": "firstmate-herdr-pi-quit-readiness",
+      "reference": "references/execution-environments.md#firstmate-herdr-pi-quit-readiness",
+      "status": "verified_fix",
+      "symptoms": [
+        "An isolated real Pi exit fixture reports an idle agent and retains the /quit draft after an early submit."
+      ],
+      "applicability": "A real terminal fixture drives a Pi slash command while managed-tool initialization is still running.",
+      "diagnostics": [
+        "Read the pane viewport for an exact retained draft and compare native agent status with actual Pi readiness."
+      ],
+      "confidence": "confirmed",
+      "remedy": "Wait for a status drawn by the real session. Type once, confirm the exact rendered draft, and retry Enter only while the same live agent retains that draft.",
+      "verification": "The original failed four local runs. The repair passed three focused Docker runs, a delayed-start native run, and the affected Linux gate with all 62 checks green.",
+      "verification_scope": "runtime",
+      "limitations": "The verification used pinned Pi 1.8 and Herdr 0.7.4. The isolated delayed-start run did not need the conditional second Enter.",
+      "sources": [
+        "7a9ee7982e21f32dc02ee0c8ed530cd3d40549cc68bf5dd73c4fa1904e441bf1"
+      ]
+    },
+    {
+      "id": "firstmate-portable-shard-timing-hints",
+      "reference": "references/execution-environments.md#firstmate-portable-shard-timing-hints",
+      "status": "verified_fix",
+      "symptoms": [
+        "A portable serial shard finishes its selected scripts successfully but reaches the GitHub job limit before the job can complete."
+      ],
+      "applicability": "A deterministic CI packing model underestimates repeated successful durations of slow scripts in the canceled shard.",
+      "diagnostics": [
+        "Compare successful per-script timing markers from multiple runs with the stored weights. Repack with observed per-script maxima and verify the executable shard lists and complete coverage before changing timeouts."
+      ],
+      "confidence": "confirmed",
+      "remedy": "Refresh only the stale measured hints and preserve the number of shards, runner limits and test assertions.",
+      "verification": "Two measured hint refreshes preserved all 214 serial scripts across nine shards. The regression replays 26 successful observed script times over the executable shard listings and passes with the refreshed placement.",
+      "verification_scope": "code",
+      "limitations": "The replay proves allocation and modeled headroom. GitHub Actions was disabled for this repository, so there is no hosted run measuring the new layout.",
+      "sources": [
+        "7a9ee7982e21f32dc02ee0c8ed530cd3d40549cc68bf5dd73c4fa1904e441bf1"
+      ]
+    },
+    {
+      "id": "firstmate-herdr-focus-fixture-sampling",
+      "reference": "references/execution-environments.md#firstmate-herdr-focus-fixture-sampling",
+      "status": "verified_fix",
+      "symptoms": [
+        "The real Herdr fallback fixture restores the original focus but fails to observe a brief wrong-focus state."
+      ],
+      "applicability": "A fixture whose asynchronous observer races an immediate corrective action after a real Herdr pane close.",
+      "diagnostics": [
+        "Check real focus between the close and the restoration, verify the exact final anchor, and exercise an unreadable observation so it cannot prove a shift."
+      ],
+      "confidence": "confirmed",
+      "remedy": "Observe the real close at its synchronous boundary. Require the expected readable spacer workspace and tab on defective releases while preserving the exact final anchor check.",
+      "verification": "On real Herdr 0.7.4 the exact assertion accepted four readable spacer observations and verified the final anchor. Unreadable-only input and the wrong spacer tab were rejected.",
+      "verification_scope": "runtime",
+      "limitations": "The evidence covers pinned Herdr 0.7.4 locally. Native macOS, focus-preserving releases and hosted Actions were not exercised by this proof.",
+      "sources": [
+        "7a9ee7982e21f32dc02ee0c8ed530cd3d40549cc68bf5dd73c4fa1904e441bf1"
+      ]
+    },
+    {
+      "id": "firstmate-remote-watch-fixture-deadline",
+      "reference": "references/execution-environments.md#firstmate-remote-watch-fixture-deadline",
+      "status": "verified_fix",
+      "symptoms": [
+        "The remote lifecycle test kills a live watcher before a valid secondmate relaunch can publish its expected wake."
+      ],
+      "applicability": "Remote watcher completion tests whose fixture deadline is shorter than the existing production relaunch and probe budget.",
+      "diagnostics": [
+        "Compare the fixture elapsed deadline with the runtime budget. Retain watcher logs and time the real launch, ledger, and durable wake before attributing the failure to delivery."
+      ],
+      "confidence": "confirmed",
+      "remedy": "Use an elapsed deadline that covers the production relaunch and surrounding work. Keep completion, durable wake, and endpoint assertions and show watcher logs on expiry.",
+      "verification": "The original full suite reproduced the failure with real uutils and no injected delay. The exact repaired fixture passed all 31 checks with a deliberately delayed remote launch and one durable wake at 84 seconds.",
+      "verification_scope": "runtime",
+      "limitations": "Local runtime evidence covers the fixture and does not establish GitHub runner success or a production timing guarantee.",
+      "sources": [
+        "41c69f42acf7779510492a62090f781083f6738b51fc4d17f036c578f9f2539b"
+      ]
+    },
+    {
+      "id": "firstmate-bash32-command-substitution-parser",
+      "reference": "references/execution-environments.md#firstmate-bash32-command-substitution-parser",
+      "status": "verified_fix",
+      "symptoms": [
+        "Stock Bash 3.2 reports an unexpected case delimiter inside a command substitution that parses under Bash 5."
+      ],
+      "applicability": "Shell fixtures covered by stock macOS Bash 3.2 compatibility checks.",
+      "diagnostics": [
+        "Run the oldest supported Bash parser on the exact fixture. Then execute the unchanged behavioral assertions."
+      ],
+      "confidence": "confirmed",
+      "remedy": "Use a scalar condition when it preserves the behavior of a parser-sensitive case within a command substitution.",
+      "verification": "GNU Bash 3.2.57 reproduced the hosted parse failure. The changed fixture passed the full transport suite on Bash 3.2.57 and Bash 5 with real uutils.",
+      "verification_scope": "code",
+      "limitations": "Local compatibility checks do not establish a native macOS job result.",
+      "sources": [
+        "7a9ee7982e21f32dc02ee0c8ed530cd3d40549cc68bf5dd73c4fa1904e441bf1"
+      ]
+    },
+    {
+      "id": "firstmate-test-fixture-process-accumulation",
+      "reference": "references/execution-environments.md#firstmate-test-fixture-process-accumulation",
+      "status": "verified_fix",
+      "symptoms": [
+        "Later watcher cases time out in the full suite as earlier cases slow, while the target passes in isolation."
+      ],
+      "applicability": "Independent process-owning tests that retain completed homes, watchers, or hosts until suite exit.",
+      "diagnostics": [
+        "Compare the focused case with a constrained run that retains completed fixtures. Check whether the wake is eventually acknowledged."
+      ],
+      "confidence": "confirmed",
+      "remedy": "Retire each completed fixture through exact-PID cleanup after its assertions. Keep the exit trap for failed cases.",
+      "verification": "The same two-CPU run failed with twelve leftover stacks and passed after retiring them. All 75 supervisor cases passed with real uutils and their original order and limits.",
+      "verification_scope": "runtime",
+      "limitations": "This establishes fixture contention and cleanup behavior in the tested setup. Hosted rerun results are separate.",
+      "sources": [
+        "7a9ee7982e21f32dc02ee0c8ed530cd3d40549cc68bf5dd73c4fa1904e441bf1"
+      ]
+    },
+    {
       "applicability": "Vesktop or Discord with Dunst popups, the shared notification player and the i3 Silent marker.",
       "confidence": "confirmed",
       "diagnostics": [
@@ -14628,6 +14748,30 @@
       "reviewed_on": "2026-12-01",
       "findings": [],
       "decision": "No new cross-project finding. Existing parent-directory guidance covers installation. Hardware channel mapping and native Spotify reconnect evidence belong in the ALC897 smoke check."
+    },
+    {
+      "sha256": "41c69f42acf7779510492a62090f781083f6738b51fc4d17f036c578f9f2539b",
+      "aliases": [
+        "/home/kevin/coding/firstmate/docs/postmortem/2026-12-03-remote-liveness-ci.md"
+      ],
+      "reviewed_on": "2026-12-03",
+      "findings": [
+        "firstmate-remote-watch-fixture-deadline"
+      ]
+    },
+    {
+      "sha256": "7a9ee7982e21f32dc02ee0c8ed530cd3d40549cc68bf5dd73c4fa1904e441bf1",
+      "aliases": [
+        "/home/kevin/coding/firstmate/docs/postmortem/2026-12-03-ci-portable-followup.md"
+      ],
+      "reviewed_on": "2026-12-03",
+      "findings": [
+        "firstmate-bash32-command-substitution-parser",
+        "firstmate-test-fixture-process-accumulation",
+        "firstmate-herdr-focus-fixture-sampling",
+        "firstmate-portable-shard-timing-hints",
+        "firstmate-herdr-pi-quit-readiness"
+      ]
     }
   ],
   "review": {

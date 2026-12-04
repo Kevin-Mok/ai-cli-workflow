@@ -39,3 +39,11 @@ session.jsonl
 
 # Generated prompt upload archives.
 /prompts/**/*.zip
+
+# Generated Lavish power demo screenshots, measurements, and export.
+/.lavish/lavish-power-demo/after-1980x1080.png
+/.lavish/lavish-power-demo/before-1980x1080.png
+/.lavish/lavish-power-demo/discord-twitter-preview.png
+/.lavish/lavish-power-demo/measurements.json
+/.lavish/lavish-power-demo/narrow-390x844.png
+/.lavish/lavish-power-demo/portable.html

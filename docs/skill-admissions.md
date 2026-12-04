@@ -64,3 +64,16 @@ public-source-only relocation. Triggered reference loads remain additional.
 [Prompt ZIP PASS, 2026-11-06](skill-admissions-prompt-zip.md).
 
 [lc](skill-admissions-lc.md).
+
+## Loose-file delivery rule — PASS (2026-12-03)
+
+Value 4 and uniqueness 1. The 496-byte rule adds an estimated 124 tokens to
+the existing on-demand delivery reference and zero tokens to the AGENTS body.
+Weighted cost is 124 and the score is 7.26. Commit-plan-push, commit-dirty, and
+commit-session cover different scopes. The shared rule gives all three the
+same untracked-file disposition before staging or publication.
+
+The frozen routing check remained 46 of 51 and all seven admission tests
+passed. The size and installed inventory checks reported the same existing
+warnings on clean upstream and the candidate. The generated and authored
+demo paths exercise the new scope. The staged privacy scan gates delivery.

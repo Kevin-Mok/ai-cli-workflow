@@ -490,3 +490,69 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Bounded authorized host execution can use ignored task-local TMPDIR on available storage. Relocated extensionless CommonJS fixtures may inherit a repository ESM package; isolate their temporary-root package context only. Long Bash here-docs can still allocate /tmp; correctly shell-quoted Python -c writes avoid that dependency.
 - Verification:21focused/615full89files/typecheck/build, unchanged assertions/timeouts; isolated confluence4pass. Root disk/sandbox remain unresolved. No automatic cleanup, global change, market execution or general permission bypass.
 - Source: [Night ENOSPC](/home/example/coding/jay-tradingview/docs/postmortem/2026-10-31-night-sandbox-enospc.md) (SHA-256 9f7184fae756cb76e71a3a50dfe6ef7ed618624e94d82ed38dddaaae91243782).
+
+## firstmate-bash32-command-substitution-parser
+
+- Status: **verified_fix**. Root-cause confidence: **confirmed**. Verification scope: **code**.
+- Symptoms: Stock Bash 3.2 reports an unexpected case delimiter inside a command substitution that parses under Bash 5.
+- Applicability: Shell fixtures covered by stock macOS Bash 3.2 compatibility checks.
+- Diagnostic checks: Run the oldest supported Bash parser on the exact fixture. Then execute the unchanged behavioral assertions.
+- Remedy: Use a scalar condition when it preserves the behavior of a parser-sensitive case within a command substitution.
+- Verification evidence: GNU Bash 3.2.57 reproduced the hosted parse failure. The changed fixture passed the full transport suite on Bash 3.2.57 and Bash 5 with real uutils.
+- Limitations: Local compatibility checks do not establish a native macOS job result.
+- Source: [Firstmate CI portability follow-up](/home/kevin/coding/firstmate/docs/postmortem/2026-12-03-ci-portable-followup.md)
+
+## firstmate-test-fixture-process-accumulation
+
+- Status: **verified_fix**. Root-cause confidence: **confirmed**. Verification scope: **runtime**.
+- Symptoms: Later watcher cases time out in the full suite as earlier cases slow, while the target passes in isolation.
+- Applicability: Independent process-owning tests that retain completed homes, watchers, or hosts until suite exit.
+- Diagnostic checks: Compare the focused case with a constrained run that retains completed fixtures. Check whether the wake is eventually acknowledged.
+- Remedy: Retire each completed fixture through exact-PID cleanup after its assertions. Keep the exit trap for failed cases.
+- Verification evidence: The same two-CPU run failed with twelve leftover stacks and passed after retiring them. All 75 supervisor cases passed with real uutils and their original order and limits.
+- Limitations: This establishes fixture contention and cleanup behavior in the tested setup. Hosted rerun results are separate.
+- Source: [Firstmate CI portability follow-up](/home/kevin/coding/firstmate/docs/postmortem/2026-12-03-ci-portable-followup.md)
+
+## firstmate-remote-watch-fixture-deadline
+
+- Status: **verified_fix**. Root-cause confidence: **confirmed**. Verification scope: **runtime**.
+- Symptoms: The remote lifecycle test kills a live watcher before a valid secondmate relaunch can publish its expected wake.
+- Applicability: Remote watcher completion tests whose fixture deadline is shorter than the existing production relaunch and probe budget.
+- Diagnostic checks: Compare the fixture elapsed deadline with the runtime budget. Retain watcher logs and time the real launch, ledger, and durable wake before attributing the failure to delivery.
+- Remedy: Use an elapsed deadline that covers the production relaunch and surrounding work. Keep completion, durable wake, and endpoint assertions and show watcher logs on expiry.
+- Verification evidence: The original full suite reproduced the failure with real uutils and no injected delay. The exact repaired fixture passed all 31 checks with a deliberately delayed remote launch and one durable wake at 84 seconds.
+- Limitations: Local runtime evidence covers the fixture and does not establish GitHub runner success or a production timing guarantee.
+- Source: [Firstmate remote liveness CI timeout](/home/kevin/coding/firstmate/docs/postmortem/2026-12-03-remote-liveness-ci.md) (SHA-256 `41c69f42acf7779510492a62090f781083f6738b51fc4d17f036c578f9f2539b`).
+
+## firstmate-herdr-focus-fixture-sampling
+
+- Status: **verified_fix**. Root-cause confidence: **confirmed**. Verification scope: **runtime**.
+- Symptoms: The real Herdr fallback fixture restores the original focus but fails to observe a brief wrong-focus state.
+- Applicability: A fixture whose asynchronous observer races an immediate corrective action after a real Herdr pane close.
+- Diagnostic checks: Check real focus between the close and the restoration, verify the exact final anchor, and exercise an unreadable observation so it cannot prove a shift.
+- Remedy: Observe the real close at its synchronous boundary. Require the expected readable spacer workspace and tab on defective releases while preserving the exact final anchor check.
+- Verification evidence: On real Herdr 0.7.4 the exact assertion accepted four readable spacer observations and verified the final anchor. Unreadable-only input and the wrong spacer tab were rejected.
+- Limitations: The evidence covers pinned Herdr 0.7.4 locally. Native macOS, focus-preserving releases and hosted Actions were not exercised by this proof.
+- Source: [Firstmate CI portability follow-up](/home/kevin/coding/firstmate/docs/postmortem/2026-12-03-ci-portable-followup.md) (SHA-256 `7a9ee7982e21f32dc02ee0c8ed530cd3d40549cc68bf5dd73c4fa1904e441bf1`).
+
+## firstmate-portable-shard-timing-hints
+
+- Status: **verified_fix**. Root-cause confidence: **confirmed**. Verification scope: **code**.
+- Symptoms: A portable serial shard finishes its selected scripts successfully but reaches the GitHub job limit before the job can complete.
+- Applicability: A deterministic CI packing model underestimates repeated successful durations of slow scripts in the canceled shard.
+- Diagnostic checks: Compare successful per-script timing markers from multiple runs with the stored weights. Repack with observed per-script maxima and verify the executable shard lists and complete coverage before changing timeouts.
+- Remedy: Refresh only the stale measured hints and preserve the number of shards, runner limits and test assertions.
+- Verification evidence: Two measured hint refreshes preserved all 214 serial scripts across nine shards. The regression replays 26 successful observed script times over the executable shard listings and passes with the refreshed placement.
+- Limitations: The replay proves allocation and modeled headroom. GitHub Actions was disabled for this repository, so there is no hosted run measuring the new layout.
+- Source: [Firstmate CI portability follow-up](/home/kevin/coding/firstmate/docs/postmortem/2026-12-03-ci-portable-followup.md) (SHA-256 `7a9ee7982e21f32dc02ee0c8ed530cd3d40549cc68bf5dd73c4fa1904e441bf1`).
+
+## firstmate-herdr-pi-quit-readiness
+
+- Status and confidence: Verified fix, confirmed in a real local terminal.
+- Applicability: A Pi slash command is sent while managed tools are initializing.
+- Symptom: Herdr reports an idle agent while Pi keeps the unsent draft.
+- Diagnosis: Capture the visible exact draft and wait for a status drawn by the Pi session.
+- Remedy: Type once and observe the draft before pressing Enter. A second Enter requires the same live agent and exact draft.
+- Verification: Four focused failures reproduced the defect. Three focused Docker runs, one delayed-start native run, and the exact affected gate passed the corrected fixture.
+- Limit: The delayed-start sample submitted on the first Enter.
+- Source: [Firstmate CI portability follow-up](/home/kevin/coding/firstmate/docs/postmortem/2026-12-03-ci-portable-followup.md).
