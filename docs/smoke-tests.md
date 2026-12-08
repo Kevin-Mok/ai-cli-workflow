@@ -886,12 +886,13 @@ checks use invented temporary data; real notes are never repository fixtures.
 
 ## Fish Helpers
 
-- Action: Run `fish -c 'source ~/.config/fish/functions/fn-progress.fish; fn-progress'` during C7S4.
-  Expected: The helper identifies the season as C7S4, shows the August 20 through November 1, 2026 schedule, prints a nearest-whole-number percentage, and reports labeled elapsed and remaining whole-day counts rather than an ended message before that timestamp. With a current level, for example `fn 75`, it also reports the whole-day difference ahead of or behind the pace required to reach level 200 by season end and estimates how many whole days remain to reach level 200 at the current level pace. It also shows average levels earned per elapsed season day.
+- Action: During Fortnite Infinite Season 1, run `fn-progress`, `fn-progress 75`, and `fn-progress 120` in Fish. In an interactive shell, `fn` expands to `fn-progress`.
+  Expected: The season heading shows days left, the March 3, 2027 Toronto deadline, and a whole-number percentage. A supplied level adds a separate section with pace and the estimated time to goal. At level 120 it says `Goal reached.`
+  Run `fn-progress 20 -k 7` to see a separate `Infinite Kills: 7 of 40` section after the level. It opens with 33 to go and a suggested interval or daily rate, followed by pace and the projection. The date-by-date table is available through `fn-budget -k 7`.
   See the [C7S4 variable-expansion postmortem](postmortem/2026-08-24-fn-progress-fish-variable-expansion.md).
 
-- Action: Run `fn-budget -d 187 -e 12 -a 5 --as-of 2026-11-26`, then run `dust-budget 187d --as-of 2026-12-05` and `fn-budget --extractors 3 --cutoff 2026-12-05 --as-of 2026-12-04`.
-  Expected: Both commands use Toronto time with any system time zone. The default cutoff is December 5 at 1:57:47 PM EST. The combined run shows ten dates and `Grey -> Legendary: 4/day` (40 total) with 3,000 spendable dust left. It uses 18,700 dust, two extractors, and one accelerator on the first date and finishes December 5 with zero of each left. The Dust-only run shows zero full upgrades and spends 187 on December 5. The date override spends all three extractors on December 4 and ends at midnight Toronto time.
+- Action: Run `fn-budget --kills 35 --as-of 2027-03-01`, then `fn-budget -d 187 -k 37 --target 25k --as-of 2027-03-02` and `fn-budget -k 42 --as-of 2027-03-03`.
+  Expected: The first run schedules 2, 2, and 1 kills and reaches 40 on March 3 in Toronto time. The combined run ends March 3 at 40 kills and 25,000 dust. The last run schedules zero kills and keeps the total at 42.
 
 - Action: Connect a Pixel 9 over USB, unlock it, set USB mode to
   `File transfer`, then run `/home/example/scripts/mount-pixel-9`.

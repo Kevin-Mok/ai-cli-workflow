@@ -311,3 +311,6 @@
 - 2026-11-17: Gate conveyor layout calls on actual slides and final placement. GTK3 can resize visible children on repeated moves to the same coordinates. Count widget draws separately from sink buffers when investigating stutter. See [settled layout investigation](../docs/postmortem/2026-11-17-screensaver-settled-layout-stutter.md).
 
 - 2026-12-03: The i3 Silent marker gates the shared player. Check each Discord client's message-sound preferences when its own chime still plays. A generic Vesktop `Playback` stream provides no evidence for a chime-only mixer rule. See [Discord Silent mode](../docs/postmortem/2026-12-03-discord-notification-silent-mode.md).
+
+- 2026-12-08: For installed Fish function checks with `--no-config`, prepend the installed function directory to `fish_function_path` so the function and its dependencies can autoload. Compare installed bytes separately before diagnosing a failed refresh. See [the clean Fish probe](../docs/postmortem/2026-12-08-fn-progress-clean-fish.md).
+- 2026-12-08: Verify optional flags through the command the user actually invokes. The standalone Fortnite budget accepted `-k` while `fn-progress 20 -k 7` silently omitted the kills summary. See [the kills flag incident](../docs/postmortem/2026-12-08-fn-progress-kills-flag.md).

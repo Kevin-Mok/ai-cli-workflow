@@ -14637,6 +14637,24 @@
       "reviewed_on": "2026-12-01",
       "findings": [],
       "decision": "No new cross-project finding. Existing parent-directory guidance covers installation. Hardware channel mapping and native Spotify reconnect evidence belong in the ALC897 smoke check."
+    },
+    {
+      "sha256": "11a4ab13334dde8caa995828458672cd767eac9a593187eb9e90fad8cecfe8c1",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-12-08-fn-progress-clean-fish.md"
+      ],
+      "reviewed_on": "2026-12-08",
+      "findings": [],
+      "decision": "No new reusable finding. The November 15 FN shell incident already recommends an explicit function path in clean Fish. The corrected probe verified the installed function at levels 75 and 120."
+    },
+    {
+      "sha256": "5b2325ab7f9bbfd193a675a239827ea75d1bce80bdad36db4256c9df3bce1ff6",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-12-08-fn-progress-kills-flag.md"
+      ],
+      "reviewed_on": "2026-12-08",
+      "findings": [],
+      "decision": "No new general finding. The focused wrapper regression and installed combined invocation verify the CLI argument contract. The existing kill calculator remains the shared source."
     }
   ],
   "review": {

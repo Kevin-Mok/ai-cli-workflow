@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Allocate Fortnite inventory across Toronto dates before season cutoff."""
+"""Budget Fortnite Infinite kills and Sprite Dust by Toronto date."""
 
 import argparse
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
+from decimal import Decimal
 import os
 import re
 import sys
@@ -10,8 +11,9 @@ from zoneinfo import ZoneInfo
 
 
 TORONTO = ZoneInfo("America/Toronto")
-DEFAULT_CUTOFF = datetime(2026, 12, 5, 13, 57, 47, tzinfo=TORONTO)
-FULL_WEAPON_COST = 300 + 600 + 1_200 + 2_500  # Green, blue, purple, orange.
+SEASON_START = date(2026, 12, 5)
+SEASON_LAST_DAY = date(2027, 3, 3)
+KILL_GOAL = 40
 
 
 def dust_amount(value: str) -> int:
@@ -50,22 +52,59 @@ def decoration(icon: str) -> str:
     return "" if "--plain" in sys.argv or os.getenv("CLI_PLAIN") == "1" else icon
 
 
+def print_kill_pace(current: int, needed: int, elapsed: Decimal, season_days: int) -> None:
+    print(f"{decoration('🎯 ')}Infinite Kills: {current:,} of {KILL_GOAL}")
+    if not needed:
+        print("   Goal reached.")
+        return
+
+    remaining_days = season_days - elapsed
+    daily_rate = needed / remaining_days
+    interval = remaining_days / needed
+    if interval >= 1:
+        unit = "day" if interval == 1 else "days"
+        action = f"1 kill every {interval:.2g} {unit} ({daily_rate:.2f}/day)"
+    else:
+        action = f"{daily_rate:.2f} kills/day (1 every {interval * 24:.2g} hours)"
+    print(f"   {needed} to go. Aim for {action}.")
+
+    pace_delta = round(Decimal(current) * season_days / KILL_GOAL - elapsed)
+    position = "On pace"
+    if pace_delta:
+        side = "ahead of" if pace_delta > 0 else "behind"
+        unit = "day" if abs(pace_delta) == 1 else "days"
+        position = f"{abs(pace_delta):,} {unit} {side} pace"
+    print(f"   {position} (season target: {KILL_GOAL / season_days:.2f}/day).")
+    if elapsed:
+        current_pace = f"   Averaging {current / elapsed:.2f} kills/day."
+        if current:
+            days_to_goal = needed * elapsed / current
+            if days_to_goal < 1:
+                current_pace += " Less than a day to goal."
+            else:
+                projected_days = round(days_to_goal)
+                unit = "day" if projected_days == 1 else "days"
+                current_pace += f" About {projected_days:,} {unit} to goal."
+        print(current_pace)
+
+
 def main() -> None:
-    parser = DustParser(description="Plan daily Fortnite inventory use before season end.")
+    parser = DustParser(description="Plan Sprite Dust spending and Infinite Kills before season end.")
     parser.add_argument("balance", nargs="?", type=balance_amount,
                         help="positional shorthand for --dust")
     parser.add_argument("end_date", nargs="?", type=calendar_date,
                         help="positional shorthand for --cutoff after a dust balance")
     parser.add_argument("-d", "--dust", type=balance_amount,
                         help="Sprite Dust in thousands, such as 187 or 187k; 187d is exact dust")
-    parser.add_argument("-e", "--extractors", type=int, help="number of Portable Extractors")
-    parser.add_argument("-a", "--accelerators", type=int, help="number of Extraction Accelerators")
+    parser.add_argument("-k", "--kills", type=int,
+                        help=f"current Infinite Kills count (goal: {KILL_GOAL})")
     parser.add_argument("--cutoff", type=calendar_date,
                         help=f"override with Toronto midnight on YYYY-MM-DD "
-                             f"(default: {DEFAULT_CUTOFF:%Y-%m-%d %H:%M:%S %Z})")
+                             f"(default: after {SEASON_LAST_DAY})")
     parser.add_argument("--target", type=dust_amount, help="dust to keep at season end (default: 0)")
     parser.add_argument("--as-of", type=calendar_date,
-                        help="first spending date (default: today in Toronto)")
+                        help="first budget date (default: today in Toronto)")
+    parser.add_argument("--summary", action="store_true", help="omit the daily table")
     parser.add_argument("--plain", action="store_true", help="omit emoji decoration")
     args = parser.parse_args()
 
@@ -81,73 +120,68 @@ def main() -> None:
     if dust is not None and target > dust:
         parser.error("end target exceeds the current balance")
 
-    resources = [
-        (name, label, balance, reserve) for name, label, balance, reserve in (
-            ("Dust", "Dust", dust, target),
-            ("Extractors", "Extract", args.extractors, 0),
-            ("Accelerators", "Accel", args.accelerators, 0),
-        ) if balance is not None
-    ]
-    if not resources:
-        parser.error("provide at least one balance with --dust, --extractors, or --accelerators")
-    if any(balance < 0 for _, _, balance, _ in resources):
-        parser.error("item counts must be nonnegative")
+    kills = args.kills
+    if dust is None and kills is None:
+        parser.error("provide --dust or --kills")
+    if kills is not None and kills < 0:
+        parser.error("Infinite Kills must be nonnegative")
 
     now = datetime.now(TORONTO)
     as_of = args.as_of or now.date()
     cutoff = args.cutoff or args.end_date
     if cutoff is None:
-        end = DEFAULT_CUTOFF
-        if args.as_of is None and now >= end:
-            parser.error("no spending days left; season cutoff has passed")
-        days = (end.date() - as_of).days + (end.time() != time.min)
-        cutoff_label = f"{end:%Y-%m-%d %H:%M:%S %Z}"
+        as_of = max(as_of, SEASON_START)
+        cutoff = SEASON_LAST_DAY + timedelta(days=1)
+        cutoff_label = f"last day {SEASON_LAST_DAY}, Toronto time"
+        if args.as_of is None and as_of >= cutoff:
+            parser.error("no budget days left; season cutoff has passed")
     else:
-        days = (cutoff - as_of).days
-        cutoff_label = f"{cutoff} at midnight Toronto time"
+        cutoff_label = f"cutoff {cutoff} at midnight Toronto time"
+    days = (cutoff - as_of).days
     if days <= 0:
-        parser.error("no spending days left; cutoff must be later than the first spending date")
+        parser.error("no budget days left; cutoff must be later than the first budget date")
 
-    print(f"{decoration('📅 ')}Spending days: {days} (cutoff {cutoff_label})")
+    if not args.summary or dust is not None:
+        print(f"{decoration('📅 ')}Budget days: {days} ({cutoff_label})")
     separator = decoration("–") or "-"
+    resources = []
     if dust is not None:
-        weapons, leftover = divmod(dust - target, FULL_WEAPON_COST)
-        per_day, extra_days = divmod(weapons, days)
-        rate = f"{per_day:,}{separator}{per_day + 1:,}" if extra_days else f"{per_day:,}"
-        print(f"{decoration('🔧 ')}Grey -> Legendary: {rate}/day ({weapons:,} total, "
-              f"{FULL_WEAPON_COST:,} dust each, {leftover:,} spendable dust left)")
-    single = len(resources) == 1
+        resources.append((dust, dust - target, -1, "Spend", "Dust left"))
+    if kills is not None:
+        resources.append((kills, max(0, KILL_GOAL - kills), 1, "Kills to get", "Kills total"))
+
     columns = []
     budgets = []
-    for name, label, balance, reserve in resources:
-        daily, extra = divmod(balance - reserve, days)
-        rate = f"{daily:,}{separator}{daily + 1:,}" if extra else f"{daily:,}"
-        if single:
-            print(f"{decoration('📊 ')}Daily budget: {rate} {name.lower()}")
-            print(f"{decoration('🎯 ')}End target: {reserve:,}")
-            use_label, left_label = "Spend", f"{name} left"
+    for current, amount, direction, daily_label, total_label in resources:
+        daily, extra = divmod(amount, days)
+        if direction < 0:
+            rate = f"{daily:,}{separator}{daily + 1:,}" if extra else f"{daily:,}"
+            print(f"{decoration('📊 ')}Daily budget: {rate} dust")
+            print(f"{decoration('🎯 ')}End target: {target:,}")
         else:
-            print(f"{decoration('📊 ')}{name}: {rate}/day, end target {reserve:,}")
-            use_label, left_label = f"{label} use", f"{label} left"
-        width = max(len(left_label), len(f"{balance:,}"))
-        columns.extend((f"{use_label:>{width}}", f"{left_label:>{width}}"))
-        budgets.append((balance, daily, extra, width))
+            if dust is not None:
+                print()
+            season_days = (cutoff - min(SEASON_START, as_of)).days
+            elapsed = Decimal(season_days - days)
+            if args.as_of is None and as_of == now.date():
+                elapsed += Decimal(now.hour * 3600 + now.minute * 60 + now.second) / 86400
+            print_kill_pace(current, amount, elapsed, season_days)
+        largest_total = max(current, current + direction * amount)
+        width = max(len(daily_label), len(total_label), len(f"{largest_total:,}"))
+        columns.extend((f"{daily_label:>{width}}", f"{total_label:>{width}}"))
+        budgets.append((current, direction, daily, extra, width))
 
-    if dust is not None:
-        columns.append("Upgrades")
-    carry = 0
+    if args.summary:
+        return
+
     print()
     print("  ".join(["Date      ", *columns]))
     for offset in range(days):
         row = [str(as_of + timedelta(days=offset))]
-        for index, (balance, daily, extra, width) in enumerate(budgets):
-            spend = daily + (offset < extra)
-            left = balance - daily * (offset + 1) - min(offset + 1, extra)
-            if dust is not None and index == 0:
-                upgrades, carry = divmod(carry + spend, FULL_WEAPON_COST)
-            row.extend((f"{spend:>{width},}", f"{left:>{width},}"))
-        if dust is not None:
-            row.append(f"{upgrades:>8,}")
+        for current, direction, daily, extra, width in budgets:
+            amount = daily + (offset < extra)
+            total = current + direction * (daily * (offset + 1) + min(offset + 1, extra))
+            row.extend((f"{amount:>{width},}", f"{total:>{width},}"))
         print("  ".join(row))
 
 
