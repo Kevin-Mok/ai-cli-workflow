@@ -18,7 +18,16 @@ This snapshot is recovery evidence, not an automatic system installer. Reinstall
 
 Select **Front and Rear Analog** in the desktop audio settings. With the
 [ALC897 PipeWire drop-in](60-alc897-dual-output.conf) loaded, this output plays
-ordinary stereo through both jacks. If both jacks are quiet at a high desktop
+ordinary stereo through both jacks. To restore the drop-in on this ALC897
+desktop, open a terminal in the repository, pause playback, and run:
+
+```sh
+install -Dm644 docs/audio/60-alc897-dual-output.conf ~/.config/pipewire/pipewire-pulse.conf.d/60-alc897-dual-output.conf
+systemctl --user restart pipewire-pulse
+pactl set-default-sink alc897_dual_output
+```
+
+If both jacks are quiet at a high desktop
 volume, read the shared hardware Master and the default sink first.
 
 ```sh
@@ -32,8 +41,7 @@ the hardware Master shows the same attenuation, pause playback and lower
 the desktop slider before setting the hardware Master to unity.
 
 ```sh
-pactl set-sink-volume alc897_dual_output 50%
-amixer -c Generic_1 sset Master 87
+./scripts/executable_set-dual-jack-audio --restore-headphone-gain
 ```
 
 Use the desktop slider to raise volume gradually. The user confirmed a

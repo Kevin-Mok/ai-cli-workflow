@@ -9,7 +9,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/executable_set-dual-jack
 
 
 class DualJackAudioTest(unittest.TestCase):
-    def run_script(self, listing, fail=False, *args):
+    def run_script(self, listing, fail=False, *args, default_sink="alc897_dual_output"):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'aplay').write_text('#!/bin/sh\nprintf "%s\\n" "$CARD_LIST"\n')
@@ -17,11 +17,15 @@ class DualJackAudioTest(unittest.TestCase):
                 '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALL_LOG"\n'
                 'test "$MIXER_FAIL" != 1\n'
             )
-            for name in ('aplay', 'amixer'):
+            (root / 'pactl').write_text(
+                '#!/bin/sh\nprintf "pactl %s\\n" "$*" >> "$CALL_LOG"\n'
+                'if [ "$1" = get-default-sink ]; then printf "%s\\n" "$DEFAULT_SINK"; fi\n'
+            )
+            for name in ('aplay', 'amixer', 'pactl'):
                 (root / name).chmod(0o755)
             env = dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}',
                        CARD_LIST=listing, CALL_LOG=str(root / 'calls'),
-                       MIXER_FAIL=str(int(fail)))
+                       MIXER_FAIL=str(int(fail)), DEFAULT_SINK=default_sink)
             result = subprocess.run(['bash', str(SCRIPT), *args], env=env,
                                     text=True, capture_output=True)
             calls = (root / 'calls').read_text() if (root / 'calls').exists() else ''
@@ -32,6 +36,26 @@ class DualJackAudioTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls.splitlines(), [f'-q -c 7 sset {name} unmute' for name in ('Master', 'Front', 'Surround')])
         self.assertIn('🔊', result.stdout)
+
+    def test_headphone_gain_lowers_desktop_volume_before_setting_master(self):
+        result, calls = self.run_script(
+            'card 7: Generic [HD-Audio], device 0: ALC897 Analog', False,
+            '--restore-headphone-gain',
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('pactl get-default-sink', calls.splitlines())
+        self.assertEqual(calls.splitlines()[-2:], [
+            'pactl set-sink-volume alc897_dual_output 50%',
+            '-q -c 7 sset Master 87',
+        ])
+
+    def test_headphone_gain_requires_dual_output_default(self):
+        result, calls = self.run_script(
+            'card 7: Generic [HD-Audio], device 0: ALC897 Analog', False,
+            '--restore-headphone-gain', default_sink='other_sink',
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls.splitlines(), ['pactl get-default-sink'])
 
     def test_other_hardware_is_untouched(self):
         result, calls = self.run_script('card 0: HDMI [HDMI], device 0: HDMI')

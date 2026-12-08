@@ -7,10 +7,16 @@ if [[ ${1:-} == --plain ]]; then
   shift
 fi
 if [[ ${1:-} == --help ]]; then
-  printf '%sUsage: set-dual-jack-audio [--plain]\n' "$prefix"
+  printf '%sUsage: set-dual-jack-audio [--plain] [--restore-headphone-gain]\n' "$prefix"
   printf 'Unmute ALC897 front headphones and rear speakers without changing volume.\n'
+  printf 'With --restore-headphone-gain, start at 50%% desktop volume and restore 0 dB hardware gain. Pause playback first.\n'
   printf 'Requires alsa-utils and the installed dual-jack HDA retask mapping. No sudo.\n'
   exit 0
+fi
+restore_gain=0
+if [[ ${1:-} == --restore-headphone-gain ]]; then
+  restore_gain=1
+  shift
 fi
 if (( $# )); then
   printf '%sUnknown option; use --help.\n' "$prefix" >&2
@@ -29,10 +35,28 @@ if [[ -z $card ]]; then
   printf '%sSkipping dual-jack audio: no ALC897 card found.\n' "$prefix"
   exit 0
 fi
+if (( restore_gain )); then
+  if ! default_sink=$(pactl get-default-sink 2>/dev/null) || [[ $default_sink != alc897_dual_output ]]; then
+    printf '%sSelect Front and Rear Analog in PipeWire before restoring headphone gain.\n' "$prefix" >&2
+    exit 1
+  fi
+fi
 for control in Master Front Surround; do
   if ! amixer -q -c "$card" sset "$control" unmute 2>/dev/null; then
     printf '%sCould not unmute %s on ALC897 card %s; check the dual-jack mapping.\n' "$prefix" "$control" "$card" >&2
     exit 1
   fi
 done
-printf '%sFront headphones + rear speakers enabled; volume unchanged.\n' "$prefix"
+if (( restore_gain )); then
+  if ! pactl set-sink-volume "$default_sink" 50% 2>/dev/null; then
+    printf '%sCould not lower desktop volume; hardware gain was not increased.\n' "$prefix" >&2
+    exit 1
+  fi
+  if ! amixer -q -c "$card" sset Master 87 2>/dev/null; then
+    printf '%sCould not restore ALC897 Master; desktop volume is at 50%%.\n' "$prefix" >&2
+    exit 1
+  fi
+  printf '%sFront and rear enabled; desktop volume 50%% and hardware Master 0 dB.\n' "$prefix"
+else
+  printf '%sFront headphones + rear speakers enabled; volume unchanged.\n' "$prefix"
+fi

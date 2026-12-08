@@ -40,3 +40,13 @@ scope helper found no parsed write records. The recorded writes and original
 commit identify the audio files directly. Unrelated dirty files and local
 commits stay in the original checkout. The postmortem ledger check uses the
 registered source path after comparing its bytes with the delivery copy.
+
+## Executable gain recovery
+
+The saved PipeWire drop-in provides the front/rear channel mapping. The
+`set-dual-jack-audio --restore-headphone-gain` option replays the proven gain
+change on demand. It verifies the selected PipeWire output before lowering
+desktop volume to 50% and setting hardware Master to raw 87. Normal startup
+uses the existing unmute-only behavior. The new tests initially failed on the
+unknown flag and then passed, checking call order and the unrelated-sink
+guard. The user previously verified the equivalent live commands by listening.
