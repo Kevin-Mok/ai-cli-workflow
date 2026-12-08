@@ -23,3 +23,20 @@ Lookup `PipeWire silent front headphone rear line out dual jack` surfaced the re
 During a short Disney+ sample, the analog output's PipeWire error count remained at 25 and Chrome's increased from 17 to 19. The two new loopbacks stayed at zero. These counters alone cannot attribute the earlier intermittent front-jack silence. Save this as `fix(audio): mirror stereo to both analog jacks`; no additional live changes after the user's halt request.
 
 Use `pactl get-default-sink` to check routing. For rollback, remove the saved drop-in from the live config directory and restart the user `pipewire-pulse` service, then select `alsa_output.pci-0000_30_00.6.pro-output-0`. The earlier physical volume was 71% and the hardware Master was raw 56. A fresh login has not been tested.
+
+## December 7 headphone volume
+
+Both jacks were quiet with headphones at roughly 90%. The live default was
+at 88% (−3.33 dB), and the shared ALSA Master was raw 67 (−15 dB). Lowered the
+default sink to 50% before setting Master to raw 87. Fresh reads confirmed
+0 dB Master, unity on both DACs, and the same dual-output default. The user
+confirmed the listening level was comfortable. A later read still showed
+unity. Reboot persistence remains unverified. The gain remedy and rollback
+are in [the audio recovery guide](../docs/audio/README.md).
+
+The delivery branch replays the original routing commit `c4d4579` as
+`63cd2d4` atop upstream main, followed by this gain documentation. The
+scope helper found no parsed write records. The recorded writes and original
+commit identify the audio files directly. Unrelated dirty files and local
+commits stay in the original checkout. The postmortem ledger check uses the
+registered source path after comparing its bytes with the delivery copy.

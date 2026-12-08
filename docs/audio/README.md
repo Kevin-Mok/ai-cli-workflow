@@ -14,6 +14,35 @@ Pins `0x1b` (front/top) and `0x14` (rear green) share output association 1. The 
 
 This snapshot is recovery evidence, not an automatic system installer. Reinstalling boot firmware on this exact motherboard needs administrator access and a reboot; do not apply it to other hardware. No system firmware or module configuration was changed in this task.
 
+## Restore headphone volume
+
+Select **Front and Rear Analog** in the desktop audio settings. With the
+[ALC897 PipeWire drop-in](60-alc897-dual-output.conf) loaded, this output plays
+ordinary stereo through both jacks. If both jacks are quiet at a high desktop
+volume, read the shared hardware Master and the default sink first.
+
+```sh
+amixer -c Generic_1 sget Master
+pactl get-default-sink
+```
+
+On this host, both jacks were quiet with the desktop slider at 88% and
+hardware Master at −15 dB. If the default sink is `alc897_dual_output` and
+the hardware Master shows the same attenuation, pause playback and lower
+the desktop slider before setting the hardware Master to unity.
+
+```sh
+pactl set-sink-volume alc897_dual_output 50%
+amixer -c Generic_1 sset Master 87
+```
+
+Use the desktop slider to raise volume gradually. The user confirmed a
+comfortable listening level after this adjustment. Spotify Cable uses its
+own playback route and may play louder, so start Spotify at a low app volume.
+No sudo is required. To undo this specific adjustment, set Master to raw 67
+before restoring the previous desktop volume. Mixer gain after reboot is
+still unverified.
+
 ## Verification and rollback
 
 Run the helper, then use `paplay` with the system front-left and front-right samples and listen to both devices. Repeat after a fresh i3 login. Both speakers must be powered and the rear cable must use the green output jack. Actual listening establishes audible output; an unmuted mixer alone does not.
