@@ -7224,6 +7224,15 @@
   ],
   "reports": [
     {
+      "sha256": "df2c9e5980fbe1dfa5f9c778b7bbe2e59de22e4ec090b8e3942177d53fd77040",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-12-06-alc897-dual-output.md"
+      ],
+      "reviewed_on": "2026-12-06",
+      "findings": [],
+      "decision": "The saved ALC897 route is specific to this machine. Existing desktop-access guidance covers the sandbox issue. The intermittent physical dropout remains unresolved."
+    },
+    {
       "sha256": "7433dcea33ec691fe7a1c400d9c038886588a3e314864480c73633f6a7d49d66",
       "aliases": [
         "/home/kevin/linux-config/docs/postmortem/2026-12-03-vesktop-fish-startup-sandbox.md"
