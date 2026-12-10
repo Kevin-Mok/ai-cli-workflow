@@ -32,6 +32,16 @@ I’m currently reading** in Discord's
 display silently in **Silent**. Re-enable the corresponding sound to bring back
 the native chime in that client.
 
+## ChatGPT Desktop message previews
+
+Opt in locally by writing `chatgpt-speaker.json` beside `sound.json` containing
+`{"title":"<exact desktop notification sender title>"}`. Match the exact ChatGPT
+desktop app and title; unmatched notifications stay silent. This speaks at most
+two brief prose sentences with a slower voice and a separate playback level.
+Paths, terminal instructions and full links are not dictated. The existing
+speech switch, Dunst pause and Silent mode still apply; Discord speech settings
+are unchanged. Remove or rename the local opt-in file to disable just this route.
+
 ## Choose, preview and disable
 
 These commands require no sudo. After applying the GUI dotfiles, select the bundled `~/scripts/sire.mp3`, which says only "Sire" in Ryan's voice before the notification message is read. It was generated offline with `en_US-ryan-high` at pace 0.95 from the text `Sire.`. On an existing installation, the older question clip may also be available at `~/scripts/can-i-ask-you-a-question.mp3`; selecting Sire leaves it intact. Quote filenames containing spaces:
