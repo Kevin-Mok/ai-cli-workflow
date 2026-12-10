@@ -83,6 +83,8 @@ ownership and cutoff; a `/goal` supplies work instructions, not supervision.
 
 ### Product lead and Firstmate
 
+When the initial plan or a source runs dry, read the [next-card procedure](references/next-card.md) to infer, verify, and refill work.
+
 The product lead gives Firstmate an outcome and priority, not a finite task
 list. At each meaningful checkpoint Firstmate returns the evidence, its
 recommended next card with a pass test, and an independent fallback. The lead
