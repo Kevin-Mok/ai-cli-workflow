@@ -54,6 +54,33 @@ without asking, so morning can scan it. Workarounds stay in their section.
 - Check on the session, for example with a scheduled read-only watcher that
   alerts only on a stall, a block, or repeated test failures.
 
+## Budgeted unattended runs
+
+For a timed, quota-capped run, use a host controller that survives Codex
+turns. Give it the approved branch, private plan, one exact session, baseline,
+floor, handoff time and deadline. Arm an independent host cutoff before
+dispatch. Only the controller can admit work; it records the exact owned turn,
+polls fresh quota, lowers effort when the projected pace exceeds the allowance,
+and interrupts only its own turn. Never launch if ownership, quota or stop
+controls cannot be verified.
+
+Firstmate coordinates; execute checkpoints in the actual project checkout.
+Do not use a temporary watcher heartbeat from a fleet-management chat as
+evidence that a project run can survive handoffs. Keep fleet supervision and
+job supervision separate; do not disable or spoof fleet hooks. Run two bounded
+live proof checkpoints in the planned project scope with the same controller,
+verify both results and no overlap, and independently verify an exact-turn
+stop path before claiming unattended readiness. Mock tests alone do not prove
+handoff or cutoff.
+
+Record a ranked ready queue. At each terminal receipt, verify the proof, budget
+and deadline, then dispatch the next useful independent card. A blocked card
+holds that card, not unrelated cards. An ownership or budget fault stops model
+work. Never burn quota just to reach the floor. Keep the detailed execution
+plan and separate Caveman Lite owner brief from `$coordinated-plan`.
+For a timed run, the verified host controller is authoritative for budget,
+ownership and cutoff; a `/goal` supplies work instructions, not supervision.
+
 ## Running It As A Goal
 
 An agent session that finishes its goal goes idle and may ignore rules added
@@ -74,14 +101,11 @@ everything it needs, so it does not depend on earlier messages:
 
 The session treats the goal text as authoritative over earlier messages.
 
-Launch unattended sessions with full permissions (Codex:
-`--dangerously-bypass-approvals-and-sandbox`) so no approval prompt can block
-the run. The goal text must say the session has full permissions, approval
-prompts will not appear, and it must never wait for approval. Full permissions
-do not relax the hard safety rules: no secrets, never `main`, no force-push,
-no destructive git or commands outside the work tree, no spending money, no
-live trading, no private files to a public remote, no `chezmoi apply`. Repeat
-them in the goal text; they still bind.
+Launch with the approved workspace scope and without waiting on prompts.
+If permissions are insufficient, record the blocker and continue independent
+work; do not bypass approval or sandbox controls. Repeat the hard rules in
+the goal: keep private data out of Git, no main/force push, no destructive
+changes, no unrelated deployment or spending.
 
 If the goal completes early, set a new one with the same text and the new
 work. Do not start a second session on the same repo: extra sessions edit the
