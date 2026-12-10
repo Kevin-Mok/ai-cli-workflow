@@ -15,6 +15,15 @@ the preserved rules below before acting; active user/developer instructions gove
   exclude only unsafe or unattributed hunks, and continue with eligible work.
   Missing upstream or push failure leaves local commits intact. Planning-only
   requests remain read-only; secrets and unrelated-work exclusions still apply.
+- **CPP** means commit-plan-push. **CPPA** applies CPP separately to every
+  repository touched by the task. Identify each root and upstream; count a
+  repository once even if multiple checkouts exist.
+- After every commit, run `git status --short` in the delivery checkout.
+  Before the next commit, account for any residual: finish the intended group,
+  isolate remaining work, or report why it stays. Preserve unrelated edits and
+  private files; never discard, force-clean, or automatically stash them to
+  make the status empty. Distinguish a clean delivery checkout from other
+  checkouts with pre-existing work.
 - A request to commit includes pushing to the appropriate confirmed review
   branch unless the user says local-only. Update the user after verifying
   the remote ref. If a PR is involved, include its link and current status;
