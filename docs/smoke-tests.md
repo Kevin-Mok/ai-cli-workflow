@@ -884,6 +884,28 @@ checks use invented temporary data; real notes are never repository fixtures.
 - Action: Start a fresh i3 session on a multi-monitor setup, press `Menu` on the monitor you are actively using, and grant microphone permission or install Dark Reader in the dedicated Speechnotes browser profile if needed. Press `Menu` again while the Speechnotes window is focused.
   Expected: i3 startup prewarms a hidden Speechnotes app window, the first `Menu` press recalls it nearly instantly on the current monitor in a centered `1180x820` floating window instead of between displays, extensions remain installable in the dedicated profile, and a second `Menu` press while it is focused hides it back to scratchpad instead of opening another browser window.
 
+## Temporary Wi-Fi switch
+
+- Action: In a local terminal with Ethernet connected, install the desktop
+  helper as documented in the [README](../README.md#shells-and-shared-shortcuts).
+  Run `wifi-menu status`, then run `sudo wifi-menu`. Choose the phone hotspot
+  in the Wi-Fi section, exit the picker, and confirm with Y.
+  Expected: The initial IPv4 route uses `enp42s0`. A successful switch shows
+  `wlp41s0` as the IPv4 or IPv6 route. Declining the switch or choosing a
+  network without a default route keeps Ethernet connected.
+- Action: If the hotspot is missing from an open picker, close the picker
+  and run `nmcli -f SSID,SIGNAL,SECURITY device wifi list ifname wlp41s0 --rescan yes`.
+  If the hotspot appears, reopen `sudo wifi-menu` and scroll to the Wi-Fi section.
+  Expected: The rescan shows the advertised hotspot name and the fresh picker
+  can display it. Refreshing the scan leaves Ethernet connected.
+- Action: Run `sudo wifi-menu ethernet`. Separately, enter Wi-Fi mode again,
+  leave the Ethernet cable attached, reboot normally, and run `wifi-menu status`.
+  Expected: The restore command and the reboot each return the default IPv4
+  route to `enp42s0`. The restore command disconnects the hotspot once the
+  wired route is ready. If the cable is unplugged, Ethernet autoconnect is
+  enabled and Wi-Fi stays available. An IPv6-only wired restore also keeps Wi-Fi
+  connected if it still provides the IPv4 route.
+
 ## Fish Helpers
 
 - Action: During Fortnite Infinite Season 1, run `fn-progress`, `fn-progress 75`, and `fn-progress 120` in Fish. In an interactive shell, `fn` expands to `fn-progress`.

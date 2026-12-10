@@ -7224,6 +7224,33 @@
   ],
   "reports": [
     {
+      "sha256": "f07b6a08617bf07a0641cd5a617f25ec7a3991723e8f3faa50522e1f8a05baa0",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-12-10-wifi-menu-route-probe-privacy.md"
+      ],
+      "reviewed_on": "2026-12-10",
+      "findings": [],
+      "decision": "No new generalized learning. Reserved documentation addresses preserved the route lookup without introducing public address literals into the staged script and test."
+    },
+    {
+      "sha256": "26b0cf21da336dd1194181e621ddbdcf530ef117b402783f263cfaa1e9a46450",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-12-10-pixel-hotspot-picker-visibility.md"
+      ],
+      "reviewed_on": "2026-12-10",
+      "findings": [],
+      "decision": "No new generalized learning. The original picker omission and Chrome failure did not reproduce in fresh sessions. The rescan and reopen procedure is documented in the network smoke test."
+    },
+    {
+      "sha256": "2158fb9f35883ea18b8a540e2db863b3970338de6fa9670b3992d0ccb5b4d6da",
+      "aliases": [
+        "/home/kevin/linux-config/docs/postmortem/2026-12-10-wifi-menu-fish-inspection.md"
+      ],
+      "reviewed_on": "2026-12-10",
+      "findings": [],
+      "decision": "No new learning. The startup-free Fish probe repeated the documented workaround for sandbox-denied runtime and alias writes."
+    },
+    {
       "sha256": "df2c9e5980fbe1dfa5f9c778b7bbe2e59de22e4ec090b8e3942177d53fd77040",
       "aliases": [
         "/home/kevin/linux-config/docs/postmortem/2026-12-06-alc897-dual-output.md"

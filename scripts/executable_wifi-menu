@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+wired_device=enp42s0
+wired_profile=netplan-enp42s0
+wifi_device=wlp41s0
+# Documentation addresses let the kernel select a route without sending traffic.
+ipv4_probe=192.0.2.1
+ipv6_probe=2001:db8::1
+plain=0
+details=0
+
+message() {
+    local icon=$1
+    shift
+    if (( ! plain )); then
+        printf '%s ' "$icon"
+    fi
+    printf '%s\n' "$*"
+}
+
+fail() {
+    message ❌ "$@" >&2
+    exit 1
+}
+
+usage() {
+    message ℹ️ 'Usage: wifi-menu [--plain] [--details] [wifi|ethernet|status]'
+    printf '%s\n' '  wifi      Pick a Wi-Fi network and use it until Ethernet is restored or the PC reboots.' \
+        '  ethernet  Restore the normal wired connection.' \
+        '  status    Show which interfaces carry the default routes.'
+}
+
+device_for_route() {
+    local route
+    route=$(ip "$1" route get "$2" 2>/dev/null) || return 0
+    awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i+1); exit } }' <<< "$route"
+}
+
+show_routes() {
+    local ipv4 ipv6
+    ipv4=$(device_for_route -4 "$ipv4_probe")
+    ipv6=$(device_for_route -6 "$ipv6_probe")
+    message 🌐 "IPv4 route: ${ipv4:-none}"
+    message 🌐 "IPv6 route: ${ipv6:-none}"
+}
+
+uses_device() {
+    [[ $(device_for_route -4 "$ipv4_probe") == "$1" ||
+       $(device_for_route -6 "$ipv6_probe") == "$1" ]]
+}
+
+nm_change() {
+    if (( details )); then
+        nmcli "$@" >&2
+    else
+        nmcli "$@" >/dev/null 2>&1
+    fi
+}
+
+restore_ethernet() {
+    local carrier
+    nm_change device set "$wired_device" autoconnect yes || return 1
+    if uses_device "$wired_device"; then
+        return 0
+    fi
+    carrier=$(nmcli -g WIRED-PROPERTIES.CARRIER device show "$wired_device") || return 1
+    if [[ $carrier == off ]]; then
+        message 🔌 'Ethernet autoconnect is enabled. Plug in the Ethernet cable to restore the wired route.'
+        return 0
+    fi
+    nm_change --wait 15 connection up id "$wired_profile" ifname "$wired_device" &&
+        uses_device "$wired_device"
+}
+
+recover_ethernet() {
+    trap - INT TERM HUP
+    message ⚠️ 'The Wi-Fi switch did not complete. Restoring Ethernet…' >&2
+    if restore_ethernet && uses_device "$wired_device"; then
+        message ✅ 'Ethernet restored.' >&2
+    else
+        message ⚠️ 'Check the Ethernet cable and run sudo wifi-menu --details ethernet.' >&2
+    fi
+}
+
+switch_wifi() {
+    local profile ipv4 ipv6 reply wired_state
+    message 📶 'Select a Wi-Fi network, then quit the picker to return here.'
+    nmtui-connect || fail 'The Wi-Fi picker could not finish.'
+
+    profile=$(nmcli -g GENERAL.CONNECTION device show "$wifi_device") ||
+        fail 'Could not read the Wi-Fi connection.'
+    ipv4=$(ip -4 route show default dev "$wifi_device")
+    ipv6=$(ip -6 route show default dev "$wifi_device")
+    [[ -n $profile && $profile != -- && ( -n $ipv4 || -n $ipv6 ) ]] ||
+        fail 'Wi-Fi has no default route. Select a connected Wi-Fi network and try again.'
+    profile=$(printf '%s' "$profile" | tr -d '[:cntrl:]')
+    message 📶 "Use Wi-Fi ($profile) until you restore Ethernet or reboot? [y/N]"
+    if ! read -r reply || [[ $reply != [yY] ]]; then
+        message ℹ️ 'Kept the current Ethernet setting.'
+        return 0
+    fi
+
+    wired_state=$(LC_ALL=C nmcli -g GENERAL.STATE device show "$wired_device") ||
+        fail 'Could not read the Ethernet device.'
+    message 🔄 'Switching the default route to Wi-Fi…'
+    trap 'recover_ethernet; exit 130' INT TERM HUP
+    # An inactive device may reject disconnect, but can still have autoconnect enabled.
+    case ${wired_state%% *} in
+        20|30|120) nm_change device set "$wired_device" autoconnect no || { recover_ethernet; return 1; } ;;
+        *) nm_change --wait 10 device disconnect "$wired_device" || { recover_ethernet; return 1; } ;;
+    esac
+    if ! uses_device "$wifi_device"; then
+        recover_ethernet
+        return 1
+    fi
+    trap - INT TERM HUP
+    show_routes
+}
+
+while (( $# )); do
+    case $1 in
+        --plain) plain=1 ;;
+        --details) details=1 ;;
+        *) break ;;
+    esac
+    shift
+done
+
+(( $# <= 1 )) || { usage >&2; exit 2; }
+case ${1:-wifi} in
+    -h|--help) usage ;;
+    status) show_routes ;;
+    wifi) switch_wifi ;;
+    ethernet)
+        wifi_route_family=0
+        if [[ $(device_for_route -4 "$ipv4_probe") == "$wifi_device" ]]; then
+            wifi_route_family=4
+        elif [[ $(device_for_route -6 "$ipv6_probe") == "$wifi_device" ]]; then
+            wifi_route_family=6
+        fi
+        message 🔄 'Restoring the normal Ethernet connection…'
+        restore_ethernet || fail 'Could not restore Ethernet. Check the cable or retry with --details.'
+        if (( wifi_route_family )) && uses_device "$wired_device"; then
+            if (( wifi_route_family == 4 )) && [[ $(device_for_route -4 "$ipv4_probe") != "$wired_device" ]]; then
+                show_routes
+                fail 'Ethernet has not taken the IPv4 route. Kept Wi-Fi connected.'
+            fi
+            nm_change --wait 10 device disconnect "$wifi_device" ||
+                fail 'Ethernet is back, but Wi-Fi did not disconnect. Retry with --details.'
+        fi
+        show_routes
+        ;;
+    *) usage >&2; exit 2 ;;
+esac

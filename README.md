@@ -1058,6 +1058,14 @@ this.
 - [`dot_config/fish/config.fish.tmpl`](dot_config/fish/config.fish.tmpl)
   is the main interactive shell setup and loads the large helper surface
   under [`dot_config/fish/functions/`](dot_config/fish/functions/).
+- On the desktop with `enp42s0` and `wlp41s0`, install the
+  [Wi-Fi picker](scripts/executable_wifi-menu) from the repository root with
+  `sudo install -o root -g root -m 0755 scripts/executable_wifi-menu /usr/local/bin/wifi-menu`.
+  Run `sudo wifi-menu` (Fish shortcut `wm`) to pick a network, exit the picker,
+  and confirm the temporary switch. Run `sudo wifi-menu ethernet` to return
+  to the normal wired profile or `wifi-menu status` to see the current routes.
+  Ethernet autoconnect resumes at reboot. NetworkManager can remember networks
+  you join in the picker. See the [network smoke test](docs/smoke-tests.md#temporary-wi-fi-switch).
 
 ### Editor, Terminal, And Media
 
