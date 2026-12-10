@@ -8,6 +8,8 @@ Store the reusable procedure in this repo; store work-specific plans in the
 owning repo or a private, ignored Firstmate run directory. Planning must not
 grant permission to launch or change the model, tier, usage cap, or stop time.
 
+- [x] Require a pre-quiet-time blocker scan and state the cutoff in both docs.
+
 ## Decisions and progress
 
 - [x] Keep the planning exchange separate from Night execution, context

@@ -8,9 +8,12 @@ description: Use for a Dot and Firstmate coordinated plan with an Astra Max plan
 ## Exchange
 
 1. **Dot → Firstmate:** Send the owner's outcome, priorities, authority, repo and
-   current base, time/quota cap and stop conditions. State what requires owner
-   input and when questions must stop. Prefer the existing verified Firstmate
-   Codex session; confirm the session, model, effort, and tier before sending.
+   current base, time/quota cap and stop conditions. Prefer the existing
+   verified Firstmate Codex session; confirm session, model, effort, and tier.
+   Before the agreed quiet time, scan for foreseeable blockers and ask only
+   about decisions or actions requiring the owner. Put the cutoff in both docs.
+   After it, log new questions and continue independent work; do not ping unless
+   the owner asks or explicitly authorized an exception.
 2. **Firstmate → Dot:** Use Codex Plan mode with Astra Max, Standard (not Fast),
    for a bounded, read-only inspection of actual files, interfaces, fixtures,
    dependencies, and failure evidence. No execution, extra workers, or external
