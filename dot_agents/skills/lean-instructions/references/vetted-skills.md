@@ -201,6 +201,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
 ```json
 {
   "active": {
+    "repo:coordinated-plan": {"candidate": "repo:coordinated-plan", "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.", "description_sha256": "11a21454a03770aa7d8efe322cc13501db40d6c1b073a4f64731d04dcc8186bf", "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
     "external:higgsfield:higgsfield-brandkit": {
       "candidate": "external:higgsfield:higgsfield-brandkit",
       "description": "Create and extend complete visual brand systems through the Higgsfield CLI and bundled deterministic local tooling: palettes, SVG logo marks, typography, mockups, social graphics, packaging, signage, merchandise, posters, presentation decks, and editable PPTX/PDF brandbooks. Preserves official supplied assets, persists approvals locally, and regenerates only dependent outputs. Use when: \"create a brand kit\", \"make a visual identity\", \"design a logo and brandbook\", \"apply this logo to branded assets\", \"make packaging or signage\", or \"extend our existing branding\". Chain with higgsfield-generate for general image production and Marketing Studio brand-kits when importing website metadata for ads. NOT for unbranded image generation (use higgsfield-generate), product catalog photography (use higgsfield-product-photoshoot), website implementation (use higgsfield-websites), or native Figma/Canva/PSD/AI delivery.",
@@ -1181,6 +1182,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
   ],
   "schema_version": 1,
   "unranked": {
+    "installed:agents:coordinated-plan": {"verdict": "UNSCORED", "job": "Source mirror."},
+    "repo:coordinated-plan": {"verdict": "PASS", "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.", "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor."},
     "builtin:imagegen": {
       "description": "Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts. Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector. Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas.",
       "description_basis": "detected public skill frontmatter",

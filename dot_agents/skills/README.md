@@ -49,6 +49,8 @@ tests and documentation accompany the change they describe.
 
 ## Explicit Task Workflows
 
+- [`coordinated-plan`](coordinated-plan/SKILL.md): Write a joint Firstmate execution
+  handoff and a separate short owner brief.
 - [`night`](night/SKILL.md): Run an explicitly requested unattended overnight job
   on a local branch, commit and push checkpoints, and leave a handoff note.
 - [`morning`](morning/SKILL.md): Read the night handoff and branch, summarize the

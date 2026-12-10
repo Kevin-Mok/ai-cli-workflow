@@ -28,6 +28,30 @@
       "checks": "public",
       "nonregression": "overnight-before.json + overnight-previous46.json; lexical proxy only",
       "source_ref": "8662fa3c30da549fbdb20b8477c80e015e7d5236"
+    },
+    {
+      "date": "2026-12-10",
+      "name": "coordinated-plan",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 166,
+      "body_bytes": 3409,
+      "description_tokens": 41.5,
+      "body_tokens": 852.25,
+      "weighted_cost": 126.725,
+      "score": 7.89110278161373,
+      "evidence": "An accepted budgeted-run scope was insufficient as an implementation handoff; the operator requested repo-grounded joint design before executor dispatch.",
+      "distinct": "Owns two-party design exchange, checked executable cards, and a planner/executor boundary. Night governs execution, context-handoff preserves state, and commit-plan-push governs delivery.",
+      "case_ids": [
+        "dot-firstmate-coordinated-plan"
+      ],
+      "precedents": [
+        "existing:night",
+        "existing:context-handoff",
+        "existing:commit-plan-push"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [
