@@ -15,6 +15,10 @@ the preserved rules below before acting; active user/developer instructions gove
   exclude only unsafe or unattributed hunks, and continue with eligible work.
   Missing upstream or push failure leaves local commits intact. Planning-only
   requests remain read-only; secrets and unrelated-work exclusions still apply.
+- A request to commit includes pushing to the appropriate confirmed review
+  branch unless the user says local-only. Update the user after verifying
+  the remote ref. If a PR is involved, include its link and current status;
+  a pushed branch alone is not a published or merged PR.
 - For commit delivery, follow [Handoff Format](#handoff-format). Include the
   verified commit hash and actual push status (remote and branch) in **Verified**.
   Include `Full commit message:` with the recorded Conventional Commit subject

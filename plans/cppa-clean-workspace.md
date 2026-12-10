@@ -11,3 +11,5 @@ Apply commit-plan-push separately to each repository touched by a task. Check th
 
 ## Rollback and review
 Revert this documentation commit to remove the default. An empty delivery checkout does not imply the owner's separate workspace is clean. No destructive clean, automatic stash, or changes to personal files are part of this policy.
+
+Follow-up: document push-by-default on a commit request, local-only exception, and verified push/PR updates. Validate with the staged diff and privacy gate.
