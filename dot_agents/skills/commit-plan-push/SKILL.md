@@ -14,6 +14,11 @@ An explicit planning-only request overrides this default.
 
 Prioritize files touched during the current session and favor including safe related files over omitting them. Cover the full requested worktree, including reviewable companion files; touched-file priority must not invert prerequisite chronology.
 
+**CPP** means commit-plan-push for the requested repository. **CPPA** applies
+that workflow separately to every repository touched by the task. Identify
+each root and upstream, do not process the same repository twice through
+different checkouts, and report repos with no eligible changes.
+
 ## Planning-only mode
 
 Use for `commit-plan`, `commit plan`, `plan to commit all dirty`, grouping dirty
@@ -52,9 +57,11 @@ Single-commit workflows push after the commit passes verification; multi-commit 
      generated output, or machine-local files were included;
    - create a concise Conventional Commit-style subject with a minimal body of
      concrete bullets; and
-   - record its short SHA and run any commit-specific validation that the
+   - record its short SHA, run `git status --short`, and run any commit-specific validation that the
      change requires. If one commit fails, record the failure and continue with
      independent safe groups whenever possible.
+   - account for every dirty path before the next commit. Use separate clean
+     delivery state when necessary without moving or hiding unrelated work.
 8. Always make a best-effort delivery attempt. After the planned groups, rerun
    status and make another safe commit attempt for any remaining reviewable
    change. Do not claim a clean worktree if prohibited or unresolved residuals

@@ -134,6 +134,11 @@ Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Ad
 - Keep relevant documentation and ExecPlan updates in the same commit as their
   implementation. Stage only intended files or hunks and inspect the staged diff
   before committing.
+- After every commit, run `git status --short` in the delivery checkout. If
+  changes remain, account for them before the next commit: finish the intended
+  group, isolate pending work, or report the precise residual. Preserve
+  unrelated edits and private files; never force-clean, discard, or auto-stash
+  just to make the status empty.
 - Push the configured upstream only when the target is clear. Do not amend,
   rebase, squash, reset, force-push, or rewrite history unless explicitly asked.
 
