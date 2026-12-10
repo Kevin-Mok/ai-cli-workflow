@@ -81,6 +81,18 @@ plan and separate Caveman Lite owner brief from `$coordinated-plan`.
 For a timed run, the verified host controller is authoritative for budget,
 ownership and cutoff; a `/goal` supplies work instructions, not supervision.
 
+### Product lead and Firstmate
+
+The product lead gives Firstmate an outcome and priority, not a finite task
+list. At each meaningful checkpoint Firstmate returns the evidence, its
+recommended next card with a pass test, and an independent fallback. The lead
+checks the evidence and privately affirms, reprioritizes, or extends the queue
+within the approved outcome. Firstmate takes the next safe card without
+waiting for the reply; do not spend a turn solely to talk. Keep decisions and
+proof in the run handoff, not in the owner's status feed. Before DONE,
+show the refill check or name the actual scope, safety, budget, or time limit.
+A delivery hold goes to the lead while independent work continues.
+
 ## Running It As A Goal
 
 An agent session that finishes its goal goes idle and may ignore rules added
