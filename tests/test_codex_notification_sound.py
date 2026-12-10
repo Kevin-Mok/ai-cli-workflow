@@ -350,6 +350,33 @@ class InstallationTests(unittest.TestCase):
 
 
 class SpeechTests(PlaybackTests):
+    def test_chatgpt_desktop_speaks_only_the_configured_sender(self):
+        self.configure()
+        setting = self.helper.setting_path().with_name('chatgpt-speaker.json')
+        setting.write_text(json.dumps({'title': 'Charlie'}))
+        cases = [
+            ('ChatGPT', 'Charlie', '<b>Ready</b> at https://example.com/path', True),
+            ('ChatGPT', 'Another topic', 'Do not read this', False),
+            ('ChatGPT', 'Charlie', '', False),
+            ('fake', 'Charlie', 'Do not read this', False),
+        ]
+        with patch.object(self.helper, 'speech_enabled', return_value=True):
+            for app, title, body, expected in cases:
+                with self.subTest(app=app, title=title, body=body), patch.object(self.helper, 'play') as play:
+                    self.assertEqual(self.helper.main([app,title,body,'','NORMAL']), 0)
+                    if expected:
+                        play.assert_called_once_with('Charlie. Ready at link', speech_only=True, voice_volume=100, length_scale=1.08)
+                    else:
+                        play.assert_not_called()
+        self.assertEqual(
+            self.helper.chatgpt_desktop_message('Charlie', 'Plan saved. Open with nvim /home/example/path/to/plan.md. More detail.'),
+            'Charlie. Plan saved. More detail.',
+        )
+        self.assertIsNone(self.helper.chatgpt_desktop_message('Charlie', '/home/example/path/to/plan.md'))
+        with patch.object(self.helper, 'speech_enabled', return_value=False), patch.object(self.helper, 'play') as play:
+            self.helper.main(['ChatGPT','Charlie','Do not read this','','NORMAL'])
+            play.assert_not_called()
+
     def test_grok_notification_reads_body_after_clip(self):
         self.configure()
         message = f'Grok finished: café $(touch {self.root / "nope"}); "ready"'
