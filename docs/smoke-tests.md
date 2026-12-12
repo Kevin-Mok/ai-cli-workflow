@@ -2097,3 +2097,5 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
   Expected: The guard detects the exported universal variable, erases it with `set -eU`, re-verifies as clear, and explains the claude-CLI Pro-billing protection. Remove the dummy value afterwards.
 - Action: Finish any OpenCode prompt in an unfocused terminal with `dot_config/opencode/cli.json` attention enabled and the `fm-done-speak` plugin loaded.
   Expected: A desktop notification appears and the Piper Ryan voice reads a short summary of the last assistant message; failures log without breaking the session. First activation may need an OpenCode TUI or service restart.
+- Action: Run `fm-pr-comment-webhook --repo OWNER/REPO` with Firstmate open, then leave a comment on one of that repo's PRs.
+  Expected: The log prints `note issue_comment <delivery> rc=0 queued ...` within about ten seconds and Firstmate wakes with a captain inbox note naming the PR comment URL. A reply whose body contains `<!-- fm-fix-worker -->` logs `skip`, so the fix worker never re-triggers itself. Ctrl-C stops forwarding and GitHub removes the temporary `cli` webhook.

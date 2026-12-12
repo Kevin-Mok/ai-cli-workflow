@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Forward GitHub PR feedback to Firstmate as a durable inbox note.
+
+Usage:
+  fm-pr-comment-webhook --repo OWNER/REPO [--port 8765] [--fm-home DIR]
+  fm-pr-comment-webhook --replay EVENT PAYLOAD.json --repo OWNER/REPO [--fm-home DIR]
+
+Runs `gh webhook forward` (gh extension cli/gh-webhook) for issue_comment,
+pull_request_review and pull_request_review_comment events and a local HMAC-
+checked receiver on 127.0.0.1. Each new piece of PR feedback becomes one
+`fm-inbox.sh note`, which wakes Firstmate; Firstmate dispatches the fix worker.
+The GitHub delivery id is the note's request id, so a redelivery never
+queues a second note.
+
+Loop guard: feedback whose body contains FIX_MARKER (the fix worker's own
+replies) or that comes from a bot account is ignored. --replay feeds one saved
+payload through the same filter, for testing without GitHub.
+"""
+import argparse
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import signal
+import subprocess
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+FIX_MARKER = "<!-- fm-fix-worker -->"
+EVENTS = "issue_comment,pull_request_review,pull_request_review_comment"
+
+
+def feedback(event, p):
+    """Return (pr_number, url, author, body) for actionable PR feedback, else None."""
+    if event == "issue_comment":
+        if p.get("action") != "created" or "pull_request" not in p.get("issue", {}):
+            return None
+        c, n = p["comment"], p["issue"]["number"]
+    elif event == "pull_request_review":
+        if p.get("action") != "submitted":
+            return None
+        c, n = p["review"], p["pull_request"]["number"]
+    elif event == "pull_request_review_comment":
+        if p.get("action") != "created":
+            return None
+        c, n = p["comment"], p["pull_request"]["number"]
+    else:
+        return None
+    body = c.get("body") or ""
+    user = c.get("user") or {}
+    if FIX_MARKER in body or user.get("type") == "Bot":
+        return None
+    if event == "pull_request_review" and not body.strip():
+        return None  # bare review shell; its inline comments arrive separately
+    return n, c.get("html_url", ""), user.get("login", "?"), body
+
+
+def note(args, event, delivery, p):
+    fb = feedback(event, p)
+    if not fb:
+        print(f"skip {event} {delivery}", flush=True)
+        return
+    n, url, author, body = fb
+    text = (
+        f"PR feedback on {args.repo}#{n} by {author}: {url}\n"
+        f"Standing request: dispatch a Claude Opus 5.5 medium-effort worker to apply "
+        f"every actionable fix on that PR's existing branch, then reply on the PR "
+        f"with {FIX_MARKER} and what changed.\n\nFeedback excerpt:\n{body[:1500]}"
+    )
+    env = dict(os.environ, FM_HOME=args.fm_home)
+    inbox = os.path.join(args.fm_home, "bin", "fm-inbox.sh")
+    r = subprocess.run([inbox, "note", "--request-id", f"gh-{delivery}", "--", text],
+                       env=env, capture_output=True, text=True)
+    print(f"note {event} {delivery} rc={r.returncode} {r.stdout.strip()} {r.stderr.strip()}", flush=True)
+
+
+def serve(args, secret):
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            sig = self.headers.get("X-Hub-Signature-256", "")
+            want = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(sig, want):
+                self.send_response(401); self.end_headers(); return
+            self.send_response(204); self.end_headers()
+            note(args, self.headers.get("X-GitHub-Event", ""),
+                 self.headers.get("X-GitHub-Delivery", "unknown"), json.loads(raw))
+
+        def log_message(self, *a):
+            pass
+
+    return ThreadingHTTPServer(("127.0.0.1", args.port), H)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--fm-home", default=os.path.expanduser("~/coding/firstmate"))
+    ap.add_argument("--replay", nargs=2, metavar=("EVENT", "PAYLOAD"))
+    args = ap.parse_args()
+
+    if args.replay:
+        with open(args.replay[1]) as f:
+            note(args, args.replay[0], "replay-" + hashlib.sha256(f.name.encode()).hexdigest()[:12], json.load(f))
+        return
+
+    secret = secrets.token_hex(20)
+    srv = serve(args, secret)
+    fwd = subprocess.Popen(["gh", "webhook", "forward", f"--repo={args.repo}", f"--events={EVENTS}",
+                            f"--url=http://127.0.0.1:{args.port}/webhook", f"--secret={secret}"])
+    signal.signal(signal.SIGTERM, lambda *_: (fwd.terminate(), sys.exit(0)))
+    print(f"listening 127.0.0.1:{args.port} for {args.repo} ({EVENTS})", flush=True)
+    import threading
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    sys.exit(fwd.wait())
+
+
+if __name__ == "__main__":
+    main()

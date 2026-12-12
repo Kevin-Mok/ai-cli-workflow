@@ -44,6 +44,19 @@ OpenCode Go (`opencode-go/glm-5.3`) in isolated Git worktrees via persistent
 TUI sessions; never headless `opencode run`. OpenCode config lives at
 `dot_config/opencode/opencode.json` with `disabled_providers: ["openai"]`.
 
+### PR feedback webhook
+
+`fm-pr-comment-webhook --repo OWNER/REPO` (chezmoi source:
+`dot_local/bin/executable_fm-pr-comment-webhook`) turns new PR comments and
+reviews into a Firstmate inbox note, so Firstmate dispatches a fix worker
+(for example Claude Opus 5.5, medium effort) that opens a stacked fix PR and
+replies on the reviewed PR. It wraps `gh webhook forward` (extension
+`cli/gh-webhook`) with an HMAC-checked receiver on `127.0.0.1:8765`; nothing is
+exposed publicly. The GitHub delivery ID deduplicates notes, and bot comments
+or replies containing `<!-- fm-fix-worker -->` are ignored to prevent loops.
+It runs only while the command runs. Test offline with
+`--replay issue_comment payload.json`.
+
 ### Shell env isolation and keys
 
 Never export `ANTHROPIC_API_KEY` in `fish` or `bash` configs. A globally
