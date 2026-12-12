@@ -2099,3 +2099,10 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
   Expected: A desktop notification appears and the Piper Ryan voice reads a short summary of the last assistant message; failures log without breaking the session. First activation may need an OpenCode TUI or service restart.
 - Action: Run `fm-pr-comment-webhook --repo OWNER/REPO` with Firstmate open, then leave a comment on one of that repo's PRs.
   Expected: The log prints `note issue_comment <delivery> rc=0 queued ...` within about ten seconds and Firstmate wakes with a captain inbox note naming the PR comment URL. A reply whose body contains `<!-- fm-fix-worker -->` logs `skip`, so the fix worker never re-triggers itself. Ctrl-C stops forwarding and GitHub removes the temporary `cli` webhook.
+
+## Claude Code native plugins
+
+- Action: Run `claude-plugins-sync`, then `systemctl --user list-timers claude-plugins-sync.timer --no-pager`.
+  Expected: Every plugin prints `ok` or `new`, exit 0, and the timer shows the next 05:15 run.
+- Action: Run `rf`, then `ls ~/.claude/skills`.
+  Expected: No symlink duplicates a plugin skill (e.g. no `impeccable`, `polish`, `hallmark`); custom skills such as `commit-session` stay linked, and `~/.agents/skills` is unchanged for Codex.

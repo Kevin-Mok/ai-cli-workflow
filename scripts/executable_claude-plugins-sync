@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Install and refresh the Claude Code plugins that replace symlinked upstream
+# skills. Idempotent: adds missing marketplaces, installs missing plugins, then
+# pulls every marketplace and updates every listed plugin. Run daily by
+# claude-plugins-sync.timer; safe to run by hand.
+set -uo pipefail
+
+# marketplace-name  github-repo
+marketplaces=(
+  "taste-skill          Leonxlnx/taste-skill"
+  "hallmark             nutlope/hallmark"
+  "impeccable           pbakaus/impeccable"
+  "last30days-skill     mvanhorn/last30days-skill"
+  "sentry-skills        getsentry/skills"
+  "cursor-plugins       cursor/plugins"
+  "ui-ux-pro-max-skill  nextlevelbuilder/ui-ux-pro-max-skill"
+  "emilkowalski         emilkowalski/skills"
+  "scroll-world         oso95/scroll-world"
+)
+
+plugins=(
+  superpowers@claude-plugins-official
+  frontend-design@claude-plugins-official
+  playwright@claude-plugins-official
+  skill-creator@claude-plugins-official
+  taste-skill@taste-skill
+  hallmark@hallmark
+  impeccable@impeccable
+  last30days@last30days-skill
+  sentry-skills@sentry-skills
+  pstack@cursor-plugins
+  ui-ux-pro-max@ui-ux-pro-max-skill
+  emil@emilkowalski
+  scroll-world@scroll-world
+)
+
+if ! command -v claude >/dev/null 2>&1; then
+  echo "claude not found; skipping plugin sync" >&2
+  exit 0
+fi
+
+failed=0
+known=$(claude plugin marketplace list 2>/dev/null)
+for row in "${marketplaces[@]}"; do
+  read -r name repo <<<"$row"
+  grep -qw -- "$name" <<<"$known" && continue
+  echo "add marketplace $name ($repo)"
+  claude plugin marketplace add "$repo" || { echo "FAIL marketplace $name" >&2; failed=1; }
+done
+
+echo "update marketplaces"
+claude plugin marketplace update || failed=1
+
+installed=$(claude plugin list 2>/dev/null)
+for p in "${plugins[@]}"; do
+  if grep -qF -- "$p" <<<"$installed"; then
+    claude plugin update "$p" -y >/dev/null 2>&1 \
+      && echo "ok   $p" || { echo "FAIL update $p" >&2; failed=1; }
+  else
+    claude plugin install "$p" -y \
+      && echo "new  $p" || { echo "FAIL install $p" >&2; failed=1; }
+  fi
+done
+
+exit "$failed"

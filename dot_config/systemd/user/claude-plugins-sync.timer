@@ -1,0 +1,10 @@
+[Unit]
+Description=Update Claude Code plugins at 5:15 AM daily
+
+[Timer]
+OnCalendar=*-*-* 05:15:00
+Persistent=true
+Unit=claude-plugins-sync.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Install and update Claude Code plugins from linux-config
+
+[Service]
+Type=oneshot
+ExecStart=%h/scripts/claude-plugins-sync
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=claude-plugins-sync

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Install/refresh Claude Code plugins and enable their daily update timer.
+# Reruns when the plugin list or units change.
+# sync: {{ include "scripts/executable_claude-plugins-sync" | sha256sum }}
+# timer: {{ include "dot_config/systemd/user/claude-plugins-sync.timer" | sha256sum }}
+set -uo pipefail
+"{{ .chezmoi.homeDir }}/scripts/claude-plugins-sync" || echo "claude-plugins-sync reported failures" >&2
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload
+    systemctl --user enable --now claude-plugins-sync.timer
+fi
