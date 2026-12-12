@@ -36,6 +36,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - Always select Google Chrome for link previews, never Firefox.
 - Web search is always allowed: use it without asking whenever current external information would help, retry a cancelled search once, and prefer the highest-quality available provider, falling back to fetching authoritative pages directly when results stay thin.
 - Answer in terse caveman style: short sentences, no filler. End every substantive reply with the 3 most important commands that give verifiable proof or run what is needed; confirm each works before listing it.
+- Post GitHub PR comments and reviews without asking for approval. When reviewing a PR you did not open, leave every actionable finding as numbered fixes the author can implement.
 
 - Do not break production behavior unless explicitly asked. Prefer small, safe, reversible changes and minimal diffs.
 - Preserve pre-existing user work. Before the first modifying command in a Git
