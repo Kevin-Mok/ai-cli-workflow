@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Daily skill refresh (skills-update.timer, 09:00). Pulls every skill from its
+# source, then relinks Claude:
+#   1. Apply repo-tracked skills (linux-config -> ~/.agents/skills) unless a live
+#      skill was edited outside chezmoi; then it only warns, so local edits are
+#      never overwritten (copy them into the repo first).
+#   2. Install/update Claude plugins (claude-plugins-sync).
+#   3. Relink Claude skills (link-claude-skills).
+# ~/.codex/skills/upstreams clones are retired leftovers (docs/design-skills.md)
+# and are deliberately not pulled. Restart agent sessions to load updates.
+set -uo pipefail
+source_dir="${LINUX_CONFIG_SOURCE:-$HOME/linux-config}"
+failed=0
+step() { printf '\n== %s\n' "$1"; }
+
+step "repo skills (~/.agents/skills)"
+if command -v chezmoi >/dev/null 2>&1; then
+    if ! status=$(chezmoi -S "$source_dir" status "$HOME/.agents/skills" 2>&1); then
+        echo "FAIL chezmoi cannot read the source state:" >&2
+        echo "$status" >&2
+        failed=1
+        status=""
+    fi
+    # Column 1 != space: the live file changed since chezmoi last wrote it.
+    drift=$(grep -E '^[^ ]' <<<"$status" || true)
+    if [ -n "$drift" ]; then
+        echo "SKIP live skills edited outside the repo; copy them in first:" >&2
+        echo "$drift" >&2
+        failed=1
+    elif [ -n "$status" ]; then
+        chezmoi -S "$source_dir" apply --no-tty "$HOME/.agents/skills" && echo "ok   applied" || failed=1
+    else
+        echo "ok   up to date"
+    fi
+fi
+
+step "claude plugins"
+"$HOME/scripts/claude-plugins-sync" || failed=1
+
+step "claude skill links"
+"$HOME/scripts/link-claude-skills" && echo "ok   $(ls "$HOME/.claude/skills" | wc -l) linked" || failed=1
+
+exit "$failed"

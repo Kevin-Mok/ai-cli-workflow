@@ -1,10 +1,13 @@
 [Unit]
-Description=Install and update Claude Code plugins from linux-config
+Description=Pull latest skills from source and refresh Claude plugins/links
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=%h/scripts/claude-plugins-sync
+ExecStart=%h/scripts/skills-update
+Environment=LINUX_CONFIG_SOURCE=%h/linux-config
 Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=claude-plugins-sync
+SyslogIdentifier=skills-update

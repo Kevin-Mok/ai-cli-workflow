@@ -63,6 +63,12 @@ The approved cull removes repo installation and exposure of `21st-ai`,
 vendored or bootstrapped. The upstream repositories and existing home-directory
 copies are untouched by this change.
 
+Claude Code follows the same cull: `scripts/executable_claude-plugins-sync` does
+not install the Superpowers, UI/UX Pro Max or scroll-world plugins, and
+`scripts/executable_link-claude-skills` does not link the retired
+`~/.codex/skills` copies. Claude does use the upstream Impeccable plugin, while
+Codex keeps the pinned copy; see `docs/claude-plugins.md`.
+
 Superpowers service/timer sources are removed. `sync-superpowers-release`,
 including `--dry-run`, is now a compatibility no-op. Its setup command's
 `--enable` is refused, while `--check` reports only the disabled repo integration

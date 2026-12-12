@@ -2106,7 +2106,7 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
 
 ## Claude Code native plugins
 
-- Action: Run `claude-plugins-sync`, then `systemctl --user list-timers claude-plugins-sync.timer --no-pager`.
-  Expected: Every plugin prints `ok` or `new`, exit 0, and the timer shows the next 05:15 run.
+- Action: Run `skills-update`, then `systemctl --user list-timers skills-update.timer --no-pager`.
+  Expected: Every plugin prints `ok` or `new`, exit 0, and the timer shows the next 09:00 run.
 - Action: Run `rf`, then `ls ~/.claude/skills`.
   Expected: No symlink duplicates a plugin skill (e.g. no `impeccable`, `polish`, `hallmark`); custom skills such as `commit-session` stay linked, and `~/.agents/skills` is unchanged for Codex.

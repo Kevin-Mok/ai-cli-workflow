@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Symlink Codex skills into Claude's ~/.claude/skills/<name>/SKILL.md layout so
+# supporting files stay reachable. Source: ~/.agents/skills/* (repo-tracked,
+# shared with Codex). Codex-only ~/.codex/skills entries are not linked: each is
+# either a Claude plugin now (caveman, impeccable) or retired by the design-skill
+# cull (21st-*, review-animations, scroll-world; docs/design-skills.md).
+# Skills a native Claude plugin supplies (see claude-plugins-sync) are not
+# linked, so Claude loads the auto-updated plugin copy only. Sources are never
+# modified. Run by chezmoi apply and by skills-update.
+set -euo pipefail
+claude_skills_dir="$HOME/.claude/skills"
+installed_plugins="$HOME/.claude/plugins/installed_plugins.json"
+mkdir -p "$claude_skills_dir"
+
+# Older split skills whose upstream plugin now ships them under another name.
+superseded=(
+    # impeccable plugin: one skill with these as subcommands
+    adapt arrange audit bolder clarify colorize critique delight distill
+    extract harden normalize onboard optimize overdrive polish quieter
+    typeset teach-impeccable
+    # taste-skill plugin ships this name; pstack plugin replaces the Codex bridge
+    design-taste-frontend pstack
+)
+
+# Skill names provided by installed plugins (same name = plugin wins).
+plugin_skills=""
+if [ -f "$installed_plugins" ] && command -v jq >/dev/null 2>&1; then
+    while IFS= read -r path; do
+        [ -d "$path" ] || continue
+        plugin_skills+=$(find "$path" -name SKILL.md -not -path '*/node_modules/*' \
+            -printf '%h\n' 2>/dev/null | xargs -r -n1 basename)$'\n'
+    done < <(jq -r '.plugins[][].installPath' "$installed_plugins" 2>/dev/null)
+fi
+
+from_plugin() {
+    local s
+    for s in "${superseded[@]}"; do [ "$s" = "$1" ] && return 0; done
+    grep -qxF -- "$1" <<<"$plugin_skills"
+}
+
+# Our links point into a source dir; anything else is hand-made and left alone.
+ours() { case "$(readlink "$1")" in "$HOME/.agents/skills/"*|"$HOME/.codex/skills/"*) return 0 ;; esac; return 1; }
+
+declare -A claimed=()
+for root in "$HOME/.agents/skills"; do
+    for skill_dir in "$root"/*/; do
+        [ -d "$skill_dir" ] || continue
+        skill_dir=${skill_dir%/}
+        skill_name=$(basename "$skill_dir")
+        [ "$skill_name" = upstreams ] && continue
+        [ -f "$skill_dir/SKILL.md" ] || continue
+        [ -n "${claimed[$skill_name]:-}" ] && continue
+        claimed[$skill_name]=1
+
+        legacy_link="$claude_skills_dir/${skill_name}.md"
+        if [ -L "$legacy_link" ] && [ "$(readlink "$legacy_link")" = "$skill_dir/SKILL.md" ]; then
+            rm -f -- "$legacy_link"
+        fi
+
+        skill_link="$claude_skills_dir/$skill_name"
+        if from_plugin "$skill_name"; then
+            [ -L "$skill_link" ] && ours "$skill_link" && rm -f -- "$skill_link"
+            continue
+        fi
+
+        if [ -L "$skill_link" ]; then
+            [ "$(readlink "$skill_link")" = "$skill_dir" ] && continue
+            rm -f -- "$skill_link"
+        elif [ -e "$skill_link" ]; then
+            # Warn and keep going so one hand-made path cannot block every later skill.
+            echo "Skipping non-symlink Claude skill path: $skill_link" >&2
+            continue
+        fi
+        ln -s "$skill_dir" "$skill_link"
+    done
+done
+
+# Drop our links whose source skill disappeared.
+for link in "$claude_skills_dir"/*; do
+    [ -L "$link" ] && ours "$link" && [ ! -e "$link" ] && rm -f -- "$link"
+done
+exit 0

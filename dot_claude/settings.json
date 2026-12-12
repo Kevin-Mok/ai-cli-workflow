@@ -97,7 +97,6 @@
     "claude-mem@thedotmack": true,
     "typescript-lsp@claude-plugins-official": true,
     "explanatory-output-style@claude-plugins-official": true,
-    "superpowers@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
@@ -107,9 +106,12 @@
     "last30days@last30days-skill": true,
     "sentry-skills@sentry-skills": true,
     "pstack@cursor-plugins": true,
-    "ui-ux-pro-max@ui-ux-pro-max-skill": true,
     "emil@emilkowalski": true,
-    "scroll-world@scroll-world": true
+    "mattpocock-skills@mattpocock": true,
+    "ponytail@ponytail": true,
+    "modern-web-guidance@googlechrome": true,
+    "higgsfield@higgsfield": true,
+    "caveman@caveman": true
   },
   "extraKnownMarketplaces": {
     "taste-skill": {
@@ -148,22 +150,40 @@
         "repo": "cursor/plugins"
       }
     },
-    "ui-ux-pro-max-skill": {
-      "source": {
-        "source": "github",
-        "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
-      }
-    },
     "emilkowalski": {
       "source": {
         "source": "github",
         "repo": "emilkowalski/skills"
       }
     },
-    "scroll-world": {
+    "mattpocock": {
       "source": {
         "source": "github",
-        "repo": "oso95/scroll-world"
+        "repo": "mattpocock/skills"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    },
+    "googlechrome": {
+      "source": {
+        "source": "github",
+        "repo": "GoogleChrome/modern-web-guidance"
+      }
+    },
+    "higgsfield": {
+      "source": {
+        "source": "github",
+        "repo": "higgsfield-ai/skills"
+      }
+    },
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman"
       }
     }
   },

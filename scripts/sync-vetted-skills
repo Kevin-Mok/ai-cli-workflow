@@ -49,7 +49,11 @@ def collect(root, home):
     installers = {path.name: path.read_text() for path in installer_files if path.is_file()}
     mirror = [name for name, text in installers.items()
               if '.agents/skills' in text and '.claude/skills' in text]
+    # Claude-only plugin set; listed and governed in docs/claude-plugins.md.
+    claude_plugins = [name for name, text in installers.items() if '/scripts/claude-plugins-sync' in text]
     for name, text in installers.items():
+        if name in claude_plugins:
+            continue
         if re.search(r'SKILL\.md|/skills|plugin add', text) and name not in mirror and not re.search(r'codex plugin add [\w-]+@[\w-]+', text):
             raise ValueError(f'{name}: unrecognized skill installer; add explicit inventory support')
     for directory, scope in (('dot_agents/skills', 'repo-authored'),
