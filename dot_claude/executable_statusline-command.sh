@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Codex-style Claude Code status line:
-#   model · dir (branch) · ctx used% used/size · tokens in/out · $cost · session
+#   model · dir (branch) · ctx · tokens in/out · $cost (API only) · 5h/7d plan limits · session
 # Reads the statusLine JSON on stdin. Prefers the native context_window fields;
 # falls back to the transcript's latest assistant usage when they are absent.
 input=$(cat)
@@ -48,6 +48,23 @@ out="\033[01;35m${model:-claude}\033[00m $d \033[01;34m${dir}\033[00m"
 [ -n "$branch" ] && out+=" \033[00;36m(${branch})\033[00m"
 out+=" $d ctx ${cc}${bar} ${pct}%\033[00m $(human "$used")/$(human "$size")"
 [ -n "$tin$tout" ] && out+=" $d tok ↑$(human "$tin") ↓$(human "$tout")"
-[ -n "$cost" ] && out+=" $d \$$(printf '%.2f' "$cost")"
+# cost is an API-price estimate; only meaningful when billed per token (no plan rate_limits).
+[ -n "$cost" ] && [ -z "$(j '.rate_limits')" ] && out+=" $d \$$(printf '%.2f' "$cost")"
+
+# Subscription usage limits (native rate_limits; absent for API-key sessions).
+limit() { # label pct resets_at
+  [ -n "$2" ] || return
+  local p=${2%.*} c='\033[01;32m' left=$(( ${3:-0} - $(date +%s) )) eta=""
+  [ "$p" -ge 50 ] && c='\033[01;33m'; [ "$p" -ge 80 ] && c='\033[01;31m'
+  if [ "$left" -gt 0 ]; then
+    if   [ "$left" -ge 86400 ]; then eta="$((left/86400))d$((left%86400/3600))h"
+    elif [ "$left" -ge 3600 ];  then eta="$((left/3600))h$((left%3600/60))m"
+    else eta="$((left/60))m"; fi
+    eta=" \033[02m↻${eta}\033[00m"
+  fi
+  out+=" $d $1 ${c}${p}%\033[00m${eta}"
+}
+limit 5h "$(j '.rate_limits.five_hour.used_percentage')" "$(j '.rate_limits.five_hour.resets_at')"
+limit 7d "$(j '.rate_limits.seven_day.used_percentage')" "$(j '.rate_limits.seven_day.resets_at')"
 [ -n "$sid" ] && out+=" $d \033[02m${sid:0:8}\033[00m"
 printf '%b' "$out"
