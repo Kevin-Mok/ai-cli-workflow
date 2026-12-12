@@ -1,51 +1,111 @@
 {
-  "statusLine": {
-    "type": "command",
-    "command": "bash ~/.claude/statusline-command.sh"
-  },
   "permissions": {
     "allow": [
-      "Read(**)",
-      "Edit(*)",
-      "WebFetch",
-      "Bash(maestro:*)",
-      "Bash(eas:*)",
-      "Bash(npx:*)",
       "Bash(adb:*)",
-      "Bash(grep:*)",
-      "Bash(find:*)",
-      "Bash(python3:*)",
-      "Bash(redbot-launcher info:*)",
-      "Bash(xargs cat:*)",
-      "WebSearch",
-      "Bash(paste:*)",
-      "Bash(python:*)",
-      "Bash(git checkout:*)",
-      "Bash(git add:*)",
-      "Bash(xargs:*)",
-      "Bash(git push:*)",
       "Bash(cat:*)",
-      "Bash(git log:*)",
-      "Bash(npm run typecheck:*)",
-      "Bash(npm run build:*)",
-      "Bash(wc:*)",
-      "Bash(ls:*)",
-      "Bash(du:*)",
-      "Bash(lsof:*)",
       "Bash(convert:*)",
-      "Bash(for img in night-sky.webp circuit-board-city.webp motorcycle-night.webp aurora-lights.webp dashboard-futuristic.webp)",
       "Bash(do)",
-      "Bash(done)"
+      "Bash(done)",
+      "Bash(du:*)",
+      "Bash(eas:*)",
+      "Bash(find:*)",
+      "Bash(for img in night-sky.webp circuit-board-city.webp motorcycle-night.webp aurora-lights.webp dashboard-futuristic.webp)",
+      "Bash(git add:*)",
+      "Bash(git checkout:*)",
+      "Bash(git log:*)",
+      "Bash(git push:*)",
+      "Bash(grep:*)",
+      "Bash(ls:*)",
+      "Bash(lsof:*)",
+      "Bash(maestro:*)",
+      "Bash(npm run build:*)",
+      "Bash(npm run typecheck:*)",
+      "Bash(npx:*)",
+      "Bash(paste:*)",
+      "Bash(python3:*)",
+      "Bash(python:*)",
+      "Bash(redbot-launcher info:*)",
+      "Bash(wc:*)",
+      "Bash(xargs cat:*)",
+      "Bash(xargs:*)",
+      "Edit(*)",
+      "Edit(~/.bashrc)",
+      "Edit(~/.config/fish/**)",
+      "Edit(~/linux-config/dot_config/fish/**)",
+      "Read(**)",
+      "WebFetch",
+      "WebSearch"
     ],
-    "defaultMode": "acceptEdits",
+    "deny": [
+      "mcp__context-mode__ctx_execute",
+      "mcp__context-mode__ctx_execute_file",
+      "mcp__context-mode__ctx_batch_execute",
+      "mcp__context-mode__ctx_fetch_and_index",
+      "mcp__context-mode__ctx_doctor",
+      "mcp__context-mode__ctx_upgrade",
+      "mcp__context-mode__ctx_purge",
+      "mcp__context-mode__ctx_insight"
+    ],
+    "ask": [
+      "mcp__context-mode__ctx_index"
+    ],
+    "defaultMode": "bypassPermissions",
     "additionalDirectories": [
       "~/"
     ]
   },
-  "model": "sonnet",
+  "model": "opus",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "gh-axi",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "chrome-devtools-axi",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "lavish-axi",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash ~/.claude/statusline-command.sh"
+  },
   "enabledPlugins": {
     "claude-mem@thedotmack": true,
     "typescript-lsp@claude-plugins-official": true,
     "explanatory-output-style@claude-plugins-official": true
-  }
+  },
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  },
+  "tui": "fullscreen",
+  "editorMode": "vim",
+  "verbose": true,
+  "preferredNotifChannel": "kitty",
+  "skipDangerousModePermissionPrompt": true
 }
