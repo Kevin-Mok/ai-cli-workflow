@@ -181,7 +181,9 @@ set -x EDITOR nvim
 set -x VISUAL nvim 
 set -U fish_help_browser firefox 
 
-builtin cd $last_dir && ls > /dev/null
+# Restore last_dir only for shells opened in $HOME; a shell launched into a
+# specific directory (tmux -c, treehouse get, firstmate workers) keeps it.
+test "$PWD" = "$HOME"; and builtin cd $last_dir && ls > /dev/null
 # builtin cd $last_dir
 bind \ce edit_command_buffer
 bind \cr forward-word

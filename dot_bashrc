@@ -127,7 +127,8 @@ export BASH_IT="$DIR_BASH_IT"
 # store current working dir after every command so can launch new
 # terminals from same dir (for i3)
 PROMPT_COMMAND='pwd > "${HOME}/.cwd"'
-[[ -f "${HOME}/.cwd" ]] && cd "$(< ${HOME}/.cwd)"
+# Restore the last directory only for shells opened in $HOME (not treehouse/tmux -c shells).
+[[ -f "${HOME}/.cwd" && "$PWD" == "$HOME" ]] && cd "$(< ${HOME}/.cwd)"
 
 # Lock and Load a custom theme file
 # location /.bash_it/themes/
