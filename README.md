@@ -1120,6 +1120,14 @@ this.
   scrollback, while the repo-owned `st-terminal` launcher still
   resolves `st` or `stterm` at runtime on hosts where the binary name
   differs.
+- [`dot_config/opencode/themes/opencode-transparent.json`](dot_config/opencode/themes/opencode-transparent.json)
+  plus the `theme` block in [`dot_config/opencode/cli.json`](dot_config/opencode/cli.json)
+  keep the OpenCode TUI background unpainted, so Kitty's existing
+  `background_opacity 0.9` shows the wallpaper behind OpenCode text. The
+  theme copies the built-in default colors and sets the main, raised, and
+  diff backgrounds to `transparent`; select it with `/themes` or the
+  `cli.json` setting, and restart the OpenCode TUI after adding or
+  changing the file.
 - [`scripts/executable_apply-pywal-theme`](scripts/executable_apply-pywal-theme)
   is the repo-owned wallpaper and theme entrypoint. It wraps `wal`,
   boosts saturation, brightens unsafe terminal text, refreshes kitty, regenerates contrast-safe i3 bar

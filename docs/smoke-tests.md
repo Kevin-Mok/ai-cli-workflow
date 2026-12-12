@@ -1177,6 +1177,8 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: `st` keeps a deep local scrollback buffer so you can continue moving upward through old output instead of stopping after one screen.
 - Action: While still scrolled up in `st`, drag-select older output, press `Ctrl+Shift+C`, then paste it elsewhere with `Ctrl+Shift+V`.
   Expected: The copied text comes from the scrolled-back output, and the copy/paste shortcuts match the normal terminal habit without forcing tmux copy mode for basic selection.
+- Action: Restart the OpenCode TUI in kitty after applying this repo's config, then compare its background with an ordinary kitty shell on the same wallpaper.
+  Expected: The OpenCode text area, panels, and dialogs show the wallpaper behind text at the same 0.9 opacity as the shell; borders and hover/selection highlights stay visible. `/themes` lists `opencode-transparent` as the selected theme.
 
 ### Kitty and Codex overviews
 

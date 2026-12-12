@@ -415,3 +415,12 @@ This document records delivery milestones and verification for completed reposit
 - Rollback: restore the two Redshift bindings in source and preserved live i3 config, validate and reload; this intercepts Kitty font keys again.
 - Cursor prompt: Verify Ctrl+Alt+Up/Down reaches Kitty using an isolated display and preserve unrelated working-tree edits.
 - Delivery: focused commit followed by origin/main push; resulting hash and actual push status reported in chat. No implementation remains; active-desktop key injection and unrelated mouse-wheel deprecations are outside scope.
+
+## OpenCode transparent theme — feat(opencode): add transparent TUI theme
+
+- Scope: `dot_config/opencode/cli.json` gains the `theme` block; new `dot_config/opencode/themes/opencode-transparent.json` copies the built-in v2.5.1 default theme with the main, raised, and diff backgrounds set to `transparent`. README and the `## Terminal` smoke check document the change in the same commit.
+- Source reconciliation: the live `~/.config/opencode/cli.json` and theme file were written first, then copied into this repo because the managed targets were newer; `opencode.json` and the plugins directory needed no changes.
+- Verified: both source JSON files parse and match the live targets byte-for-byte; `chezmoi diff` on the two opencode paths is empty; the staged diff passed the public privacy gate. Full `refresh-config` was not run because it would import or apply unrelated dirty managed sources from other sessions (for example `vetted-skills.md` and `delivery.md`); the per-path copy follows the repo's scoped-refresh precedent.
+- Manual check: restart the OpenCode TUI in kitty and confirm the wallpaper shows behind text at the existing 0.9 opacity; `/themes` lists `opencode-transparent` as selected.
+- Rollback: remove the `theme` block from `cli.json` or select the built-in `opencode` theme with `/themes`, then delete the theme file and re-apply.
+- Delivery: focused commit and configured `origin/main` push; resulting hash and actual push status reported in chat.

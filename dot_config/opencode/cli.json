@@ -4,5 +4,9 @@
     "notifications": true,
     "sound": true,
     "volume": 0.4
+  },
+  "theme": {
+    "name": "opencode-transparent",
+    "mode": "dark"
   }
 }
