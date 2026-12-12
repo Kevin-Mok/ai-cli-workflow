@@ -98,15 +98,20 @@ with subtitles into `/mnt/usb-8tb/yt/xqc-vibe-coding`.
 - [x] Update `docs/yt-dl.md`, `docs/smoke-tests.md`, `README.md`.
 - [x] Apply with chezmoi and verify the installed `~/scripts/yt-dl`
   matches the source.
-- [ ] Live run: `--playlist --srt` to `/mnt/usb-8tb/yt/xqc-vibe-coding`
-  (background, logged); verify per-video VERIFIED lines, SRT sidecars, and
-  the final summary; expect 11/12 with entry #12 recorded as unavailable.
+- [x] Live run: `--playlist --srt` to `/mnt/usb-8tb/yt/xqc-vibe-coding`
+  (background, logged); completed Dec 12 2026 with exit 0 and
+  `playlist finished: 12/12 videos verified` — the predicted unavailable
+  entry #12 (`8H6lWUq6MPY`) became available again (its flat-list NA
+  state was transient) and verified at 1080p60 av1+opus; 12 MKVs, 11 GB
+  total. SRTs: 3 of 12 landed before YouTube's timedtext 429 rate limit
+  cleared; the remaining 9 are backfilled by re-running the same command
+  (skip-download re-verify plus the subtitle pass), launched after this
+  run completed.
 - [x] Commit focused files (script, tests, docs hunks, postmortem, ledger
   updates, this plan): the staged set was published intact but inside
   concurrent-session commit `d2ff6fe` (see the deviation note below and
   `docs/postmortem/2026-12-12-concurrent-staged-commit-mixing.md`); this
-  documentation follow-up records the attribution. The live-run checkbox
-  above stays open until the background run's final summary is observed.
+  documentation follow-up records the attribution.
 
 ## Risks, Edge Cases, Rollback
 
@@ -186,6 +191,19 @@ with subtitles into `/mnt/usb-8tb/yt/xqc-vibe-coding`.
   final summary pending; expectation is
   `playlist finished: 11/12 videos verified` with entry #12 FAILED and
   `.en.srt` sidecars for the 11 verified videos.
+- Live run completed Dec 12 2026 (exit 0):
+  `✅ yt-dl: playlist finished: 12/12 videos verified`; 12 VERIFIED
+  lines, 12 MKVs (11 GB) in `/mnt/usb-8tb/yt/xqc-vibe-coding`. The
+  predicted entry-#12 failure did not occur: `8H6lWUq6MPY` downloaded
+  with the title "xQc's Vibe-Coded Roblox Game Is Finally Ready For
+  Release" and spot-checked at av1 1080p60 with opus audio, so its
+  earlier flat-list NA/unavailable state was transient. SRT outcome: 3
+  of 12 saved (`drains-oceans…#3`, `takes-his-slop…#4`,
+  `ready-for-release`) — YouTube's timedtext endpoint 429-rate-limited
+  the rest during the run (the subtitle pass warned and continued by
+  design). Backfill: the same command re-run skips the 12 existing
+  files, re-verifies them, and retries only the 9 missing subtitle
+  fetches; launched in the background after completion.
 - Delivery deviation (Dec 12 2026): the fully staged, guard-verified set
   was published by a concurrent session's commit `d2ff6fe` under its own
   claude status-line subject; `origin/main` already carried it, so history
