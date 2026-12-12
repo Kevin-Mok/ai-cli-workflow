@@ -204,6 +204,14 @@ with subtitles into `/mnt/usb-8tb/yt/xqc-vibe-coding`.
   design). Backfill: the same command re-run skips the 12 existing
   files, re-verifies them, and retries only the 9 missing subtitle
   fetches; launched in the background after completion.
+- Backfill completed Dec 12 2026 (exit 0, 12/12 re-verified): 5 of 12
+  SRTs now on disk (entries 2, 3, 4, 6, 12). The remaining 7 subtitle
+  fetches all failed on `HTTP Error 429: Too Many Requests` — the
+  timedtext rate limit persisted through both runs, so a later rerun
+  (same command; existing files skip and only missing subs retry) is
+  the recovery path once the limit cools. The "new upload" the user
+  reported (`8H6lWUq6MPY`) was entry 12 itself, already on disk with
+  its SRT.
 - Delivery deviation (Dec 12 2026): the fully staged, guard-verified set
   was published by a concurrent session's commit `d2ff6fe` under its own
   claude status-line subject; `origin/main` already carried it, so history
