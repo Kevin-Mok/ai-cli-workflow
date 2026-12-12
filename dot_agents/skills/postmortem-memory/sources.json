@@ -191,6 +191,28 @@
       "verification_scope": "runtime"
     },
     {
+      "applicability": "Any PipeWire client whose stream is muted at the sink-input layer while the client shows normal output state.",
+      "confidence": "supported",
+      "diagnostics": [
+        "Measure the delivered media levels with ffmpeg volumedetect before suspecting the download.",
+        "List pactl sink-inputs for the client and check the server-level Mute and Corked flags."
+      ],
+      "id": "local-pipewire-stream-server-mute",
+      "limitations": "The origin of the server-level mute was not identified; recurrence needs wireplumber stream-state inspection. Download verification proves stream presence, not audibility.",
+      "reference": "references/dnd-audio.md#local-pipewire-stream-server-mute",
+      "remedy": "Unmute the specific sink-input with pactl set-sink-input-mute <id> 0, then uncork the paused client; re-inspect for Mute: no.",
+      "sources": [
+        "38716a1051f3e2281e3f955cf1fbb2e84290d619789851a83900bd196e243236"
+      ],
+      "status": "verified_fix",
+      "symptoms": [
+        "mpv shows a selected audio track and an open PipeWire AO but plays silently while mpv itself reports no muted state."
+      ],
+      "topic": "dnd-audio",
+      "verification": "Both playlist MKVs measured mean about -25 dB with max about -5.8 dB. The running mpv sink-input 100010 showed Mute: yes and Corked: yes; after pactl set-sink-input-mute 100010 0 it reported Mute: no.",
+      "verification_scope": "runtime"
+    },
+    {
       "applicability": "Account-wide Codex allowance replay with integer reset deadlines drifting six to ten seconds within a coherent quota progression.",
       "confidence": "confirmed",
       "diagnostics": [
@@ -9368,6 +9390,17 @@
       ],
       "reviewed_on": "2026-12-12",
       "sha256": "b3c25b81f2acc9f4060fb1b9cdb52a4cd4494d92a7ca659b2c0cbe1af4200765"
+    },
+    {
+      "aliases": [
+        "/home/example/linux-config/docs/postmortem/2026-12-12-mpv-stream-server-mute.md"
+      ],
+      "decision": "Delivered media was intact; the client's sink-input was muted server-side and paused. Levels-first measurement plus sink-input Mute/Corked inspection resolved it with one unmute.",
+      "findings": [
+        "local-pipewire-stream-server-mute"
+      ],
+      "reviewed_on": "2026-12-12",
+      "sha256": "38716a1051f3e2281e3f955cf1fbb2e84290d619789851a83900bd196e243236"
     },
     {
       "aliases": [

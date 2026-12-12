@@ -27,3 +27,16 @@ Use the existing desktop pause state for direct event audio as well as daemon-tr
 - **verification_scope**: workaround
 - **limitations**: A generic Playback stream supplies no chime-only selector. The synthetic probe does not exercise the native chime. A real new Discord message and listening were not observed.
 - **Report**: [Discord Silent mode](../../../../docs/postmortem/2026-12-03-discord-notification-silent-mode.md)
+
+## local-pipewire-stream-server-mute
+
+- **status**: verified_fix
+- **symptoms**: mpv shows a selected audio track and an open PipeWire AO but plays silently while mpv itself reports no muted state.
+- **applicability**: Any PipeWire client whose stream is muted at the sink-input layer while the client shows normal output state.
+- **diagnostics**: ['Measure the delivered media levels with ffmpeg volumedetect before suspecting the download.', 'List pactl sink-inputs for the client and check the server-level Mute and Corked flags.']
+- **confidence**: supported
+- **remedy**: Unmute the specific sink-input with pactl set-sink-input-mute <id> 0, then uncork the paused client; re-inspect for Mute: no.
+- **verification**: Both playlist MKVs measured mean about -25 dB with max about -5.8 dB. The running mpv sink-input 100010 showed Mute: yes and Corked: yes; after pactl set-sink-input-mute 100010 0 it reported Mute: no.
+- **verification_scope**: runtime
+- **limitations**: The origin of the server-level mute was not identified; recurrence needs wireplumber stream-state inspection. Download verification proves stream presence, not audibility.
+- **Report**: [mpv stream server mute](../../../../docs/postmortem/2026-12-12-mpv-stream-server-mute.md)
