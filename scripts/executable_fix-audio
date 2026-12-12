@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Diagnose and fix silent PipeWire streams caused by server-level mutes.
+
+A stream muted at the audio-server layer is invisible to the playing
+client, so mpv (or any player) shows normal output with no sound. Default
+invocation unmutes such streams; --check reports only.
+"""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+
+def _cli_message(text, icon):
+    """Decorate human output; CLI_PLAIN=1 or --plain keeps it undecorated."""
+    plain = os.environ.get('CLI_PLAIN') == '1' or '--plain' in sys.argv
+    return ('' if plain else icon + ' ') + text
+
+
+def run_pactl(arguments):
+    result = subprocess.run(['pactl', *arguments],
+                            capture_output=True, text=True, timeout=15)
+    if result.returncode:
+        raise ValueError(f"pactl {' '.join(arguments)} failed with exit {result.returncode}")
+    return result.stdout
+
+
+def listing_blocks(text, header_pattern):
+    """Split a pactl listing into per-entry text blocks."""
+    blocks, current = [], []
+    for line in text.splitlines():
+        if re.match(header_pattern, line):
+            if current:
+                blocks.append('\n'.join(current))
+            current = [line]
+        elif current:
+            current.append(line)
+    if current:
+        blocks.append('\n'.join(current))
+    return blocks
+
+
+def field(block, pattern):
+    match = re.search(pattern, block, re.MULTILINE)
+    return match.group(1).strip() if match else None
+
+
+def load_sinks():
+    """Map sink names and indices to mute/volume state."""
+    sinks = {}
+    for block in listing_blocks(run_pactl(['list', 'sinks']), r'Sink #'):
+        index = field(block, r'Sink #(\d+)')
+        name = field(block, r'\tName: (.+)$')
+        if not name:
+            continue
+        volume = re.search(r'(\d+)%', block)
+        sinks[name] = {'index': index, 'mute': field(block, r'\tMute: (\w+)$') == 'yes',
+                       'volume': volume.group(1) if volume else '?'}
+    return sinks
+
+
+def load_sink_inputs():
+    """Return client streams with app name, sink index, mute and cork state."""
+    entries = []
+    for block in listing_blocks(run_pactl(['list', 'sink-inputs']), r'Sink Input #'):
+        name = field(block, r'application\.name = "([^"]*)"') \
+            or field(block, r'media\.name = "([^"]*)"') \
+            or field(block, r'application\.process\.binary = "([^"]*)"') or 'unknown'
+        entries.append({
+            'id': field(block, r'Sink Input #(\d+)'),
+            'app': name,
+            'sink': field(block, r'\tSink: (\d+)$') or '?',
+            'mute': field(block, r'\tMute: (\w+)$') == 'yes',
+            'corked': field(block, r'\tCorked: (\w+)$') == 'yes',
+        })
+    return entries
+
+
+def main():
+    parser = argparse.ArgumentParser(description=_cli_message(__doc__, '🔧'))
+    parser.add_argument('pattern', nargs='?',
+                        help='optional app-name substring filter, e.g. mpv')
+    parser.add_argument('--check', action='store_true',
+                        help='report only; exit 1 if any mute exists (never change state)')
+    parser.add_argument('--plain', action='store_true',
+                        help='ASCII output without emojis')
+    args = parser.parse_args()
+    if not shutil.which('pactl'):
+        print(_cli_message('fix-audio: missing pactl; install pipewire-pulse '
+                           '(pulseaudio-utils) and ensure it is on PATH', '❌'))
+        return 1
+    try:
+        print(_cli_message('fix-audio: scanning PipeWire audio chain...', '🔍'))
+        default_sink = run_pactl(['get-default-sink']).strip()
+        sinks = load_sinks()
+        entries = load_sink_inputs()
+    except (ValueError, subprocess.TimeoutExpired) as error:
+        print(_cli_message(f'fix-audio: {error}; check pipewire-pulse is running', '❌'))
+        return 1
+
+    muted_default = sinks.get(default_sink, {}).get('mute', False)
+    default_line = f'Default sink: {default_sink}'
+    default_state = sinks.get(default_sink)
+    if default_state:
+        default_line += f' ({default_state["volume"]}%, ' + \
+                        ('muted' if default_state['mute'] else 'not muted') + ')'
+    if muted_default:
+        if args.check:
+            default_line += ' — MUTED (fix: pactl set-sink-mute ' + default_sink + ' 0)'
+        else:
+            try:
+                run_pactl(['set-sink-mute', default_sink, '0'])
+                default_line += ' — MUTED, unmuted now'
+            except (ValueError, subprocess.TimeoutExpired) as error:
+                print(_cli_message(f'fix-audio: {error}', '❌'))
+                return 1
+    print(_cli_message(default_line, '📢'))
+
+    if args.pattern:
+        needle = args.pattern.lower()
+        entries = [entry for entry in entries if needle in entry['app'].lower()]
+    if args.pattern and not entries:
+        print(_cli_message(f'No streams match "{args.pattern}"; is the client running?',
+                           '❌'))
+        return 1
+
+    mutes = 1 if muted_default else 0
+    fixed = 0
+    for entry in entries:
+        sink_name = next((name for name, state in sinks.items()
+                          if state['index'] == entry['sink']), entry['sink'])
+        parts = []
+        if entry['mute']:
+            mutes += 1
+            if args.check:
+                parts.append('MUTED (run fix-audio without --check)')
+            else:
+                try:
+                    run_pactl(['set-sink-input-mute', entry['id'], '0'])
+                    fixed += 1
+                    parts.append('MUTED, unmuted now')
+                except (ValueError, subprocess.TimeoutExpired) as error:
+                    print(_cli_message(f'fix-audio: {error}', '❌'))
+                    return 1
+        if entry['corked']:
+            parts.append('paused in its client; press play there')
+        state = ' — '.join(parts) if parts else 'audible'
+        print(_cli_message(f'[{entry["id"]}] {entry["app"]} → {sink_name} — {state}', '🔊'))
+
+    if args.check:
+        if mutes:
+            print(_cli_message(f'{mutes} item(s) still muted (default sink counts as one); '
+                              'run fix-audio without --check.', '❌'))
+            return 1
+        print(_cli_message('All scanned audio is audible.', '✅'))
+        print(_cli_message('If one specific file is still silent, measure its levels: '
+                           'ffmpeg -ss 60 -t 30 -i FILE -af volumedetect -f null -', '💡'))
+        return 0
+    fixed_total = fixed + (1 if muted_default else 0)
+    if fixed_total:
+        print(_cli_message(f'fix-audio unmuted {fixed_total} item(s); sound should be restored.',
+                           '🔊'))
+        return 0
+    print(_cli_message('All scanned streams are audible.', '✅'))
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

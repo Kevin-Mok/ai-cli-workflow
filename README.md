@@ -1371,6 +1371,15 @@ this.
   reports whether 4K was verified; optional `--srt` saves best-effort English
   subtitles beside each video;
   see [usage, dependencies, and offline/live checks](docs/yt-dl.md).
+- [`fix-audio`](scripts/executable_fix-audio) restores sound when a player
+  shows normal output but is silent: it reports the default sink and every
+  client stream's true server-level mute and pause state, unmutes
+  server-muted streams by default, and never touches volumes, routing, or
+  pause states. `--check` reports only and exits nonzero while mutes
+  remain; an app-name argument filters streams (e.g. `fix-audio mpv`).
+  For wrong-sink routing or audio-service restarts use
+  `fix-aux-speaker-audio` instead;
+  see [usage and offline checks](docs/fix-audio.md).
 - [`dot_taskrc`](dot_taskrc) and [`dot_taskopenrc`](dot_taskopenrc) set
   up Taskwarrior and Taskopen with contexts, urgency tuning, sync
   targets, and note workflows.

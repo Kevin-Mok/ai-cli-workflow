@@ -200,7 +200,7 @@
       "id": "local-pipewire-stream-server-mute",
       "limitations": "The origin of the server-level mute was not identified; recurrence needs wireplumber stream-state inspection. Download verification proves stream presence, not audibility.",
       "reference": "references/dnd-audio.md#local-pipewire-stream-server-mute",
-      "remedy": "Unmute the specific sink-input with pactl set-sink-input-mute <id> 0, then uncork the paused client; re-inspect for Mute: no.",
+      "remedy": "Unmute the specific sink-input with pactl set-sink-input-mute <id> 0, then uncork the paused client; re-inspect for Mute: no. The reusable fix-audio helper reports the whole chain and applies this by default; --check reports only.",
       "sources": [
         "38716a1051f3e2281e3f955cf1fbb2e84290d619789851a83900bd196e243236"
       ],
@@ -209,7 +209,7 @@
         "mpv shows a selected audio track and an open PipeWire AO but plays silently while mpv itself reports no muted state."
       ],
       "topic": "dnd-audio",
-      "verification": "Both playlist MKVs measured mean about -25 dB with max about -5.8 dB. The running mpv sink-input 100010 showed Mute: yes and Corked: yes; after pactl set-sink-input-mute 100010 0 it reported Mute: no.",
+      "verification": "Both playlist MKVs measured mean about -25 dB with max about -5.8 dB. The running mpv sink-input 100010 showed Mute: yes and Corked: yes; after pactl set-sink-input-mute 100010 0 it reported Mute: no. fix-audio live check: a deliberately muted opencode stream was flagged by --check (exit 1), restored by default mode (exit 0), and a final --check passed clean.",
       "verification_scope": "runtime"
     },
     {
@@ -9400,7 +9400,7 @@
         "local-pipewire-stream-server-mute"
       ],
       "reviewed_on": "2026-12-12",
-      "sha256": "38716a1051f3e2281e3f955cf1fbb2e84290d619789851a83900bd196e243236"
+      "sha256": "86aacb292757c05d086e1f64a019a0f6f901c5130820a37d41abaacf59a23995"
     },
     {
       "aliases": [
