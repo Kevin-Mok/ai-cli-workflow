@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Download one YouTube video at yt-dlp's best available quality with audio."""
+"""Download one YouTube video at yt-dlp's best available quality with audio.
+
+With --playlist, download every listed video of a YouTube playlist instead.
+With --srt, also save best-effort English subtitles beside each video.
+"""
 import argparse
 from fractions import Fraction
 import json
@@ -22,6 +26,14 @@ def _cli_message(text, icon):
     return ('' if plain else icon + ' ') + text
 
 
+class DownloadError(ValueError):
+    """Downloader failure carrying yt-dlp's exit code for propagation."""
+
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
+
+
 def video_url(value):
     """Accept video links only and discard playlist/tracking parameters."""
     try:
@@ -30,6 +42,11 @@ def video_url(value):
         video_id = ''
         if url.scheme not in ('https', 'http') or url.username or url.password:
             raise ValueError
+        if host in ('youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com') \
+                and url.path == '/playlist':
+            if parse_qs(url.query).get('list', [''])[0]:
+                raise argparse.ArgumentTypeError(
+                    'playlist URL: add --playlist to download every video in it')
         if host == 'youtu.be':
             video_id = url.path.removeprefix('/')
         elif host in ('youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'):
@@ -42,6 +59,36 @@ def video_url(value):
     except ValueError:
         raise argparse.ArgumentTypeError('expected a YouTube video URL with an 11-character video ID') from None
     return f'https://www.youtube.com/watch?v={video_id}'
+
+
+def playlist_url(value):
+    """Accept playlist links or video links carrying a list= parameter."""
+    try:
+        url = urlsplit(value)
+        host = url.hostname
+        hosts = ('youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com')
+        playlist_id = ''
+        if url.scheme not in ('https', 'http') or url.username or url.password:
+            raise ValueError
+        if host in hosts and url.path == '/playlist':
+            playlist_id = parse_qs(url.query).get('list', [''])[0]
+        elif (host in hosts and (url.path == '/watch'
+                                 or re.fullmatch(r'/(shorts|live|embed)/[\w-]{11}', url.path))) \
+                or host == 'youtu.be':
+            playlist_id = parse_qs(url.query).get('list', [''])[0]
+        if not re.fullmatch(r'[A-Za-z0-9_-]+', playlist_id):
+            raise ValueError
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            'expected a YouTube playlist URL or a video URL with a list= parameter') from None
+    return f'https://www.youtube.com/playlist?list={playlist_id}'
+
+
+def youtube_url(value):
+    """Validate the URL against the selected mode: video or playlist."""
+    if '--playlist' in sys.argv[1:]:
+        return playlist_url(value)
+    return video_url(value)
 
 
 def download_stem(title):
@@ -64,6 +111,30 @@ def fetch_metadata(url, runtime):
     if info['id'] != parse_qs(urlsplit(url).query)['v'][0]:
         raise ValueError('metadata video ID mismatch')
     return info
+
+
+def fetch_playlist_entries(url, runtime):
+    """List playlist entries without downloading; listing warnings are benign."""
+    result = subprocess.run([
+        'yt-dlp', '--ignore-config', '--flat-playlist', *runtime,
+        '--socket-timeout', '30', '--retries', '3',
+        '--skip-download', '--dump-single-json', '--', url,
+    ], capture_output=True, text=True, timeout=300)
+    if result.stderr:
+        print(result.stderr, end='', file=sys.stderr)
+    if result.returncode:
+        raise ValueError('playlist listing failed; see yt-dlp diagnostics above')
+    try:
+        info = json.loads(result.stdout)
+        entries = info['entries'] or []
+        reported = info.get('playlist_count')
+    except (json.JSONDecodeError, KeyError, TypeError):
+        raise ValueError('playlist listing returned no usable entries') from None
+    if reported is not None and reported != len(entries):
+        raise ValueError(
+            f'playlist listing incomplete: {len(entries)} of {reported} entries listed; '
+            'retry, and report the playlist if it persists')
+    return entries
 
 
 def video_rank(width, height, fps):
@@ -108,9 +179,102 @@ def verify_quality(artifact, url, runtime):
           f'with audio; highest reported resolution/frame rate; {four_k}.', '✅'), file=sys.stderr)
 
 
+def download_video(url, output, runtime, want_srt=False):
+    """Fetch metadata, download one video, and verify its saved quality."""
+    print(_cli_message('yt-dl: Fetching video information and starting download...', '⏳'),
+          file=sys.stderr, flush=True)
+    info = fetch_metadata(url, runtime)
+    stem = download_stem(info['title'])
+    with tempfile.TemporaryDirectory(prefix='yt-dl-report-') as report_dir:
+        report = Path(report_dir) / 'filepath.txt'
+        result = subprocess.run([
+            'yt-dlp', '--ignore-config', '--no-playlist', '--no-overwrites', *runtime,
+            '--no-simulate', '--no-write-info-json', '--quiet', '--progress',
+            '--socket-timeout', '30', '--retries', '3',
+            '--format', 'bv*+ba/b', '--format-sort', 'res,fps', '--format-sort-force',
+            '--merge-output-format', 'mkv', '--paths', str(output),
+            '--output', stem + '.%(ext)s',
+            '--print-to-file', 'after_move:filepath', str(report),
+            '--', url,
+        ], stdout=sys.stderr, text=True)
+        paths = report.read_text().strip().splitlines() if report.exists() else []
+    if result.returncode:
+        raise DownloadError('download failed; see yt-dlp diagnostics above', result.returncode)
+    if len(paths) != 1:
+        raise ValueError('downloader did not report exactly one completed file')
+    artifact = Path(paths[0]).resolve()
+    if artifact.parent != output or not artifact.is_file() or artifact.stat().st_size == 0:
+        raise ValueError('downloader reported a missing, empty, or unexpected output file')
+    print(_cli_message('yt-dl: Checking downloaded quality...', '⏳'), file=sys.stderr, flush=True)
+    verify_quality(artifact, url, runtime)
+    if want_srt:
+        fetch_subtitles(url, stem, output, runtime)
+    return artifact
+
+
+def fetch_subtitles(url, stem, output, runtime):
+    """Save best-effort English SRT beside an already-downloaded video.
+
+    Subtitles never fail a verified video: any error is reported and kept.
+    """
+    print(_cli_message(f'yt-dl: Fetching subtitles for {stem}...', '📝'), file=sys.stderr, flush=True)
+    try:
+        subprocess.run([
+            'yt-dlp', '--ignore-config', '--no-playlist', '--skip-download', *runtime,
+            '--no-write-info-json', '--quiet', '--socket-timeout', '30', '--retries', '3',
+            '--write-subs', '--write-auto-subs', '--sub-langs', 'en',
+            '--convert-subs', 'srt', '--paths', str(output),
+            '--output', stem + '.%(ext)s', '--', url,
+        ], stdout=sys.stderr, text=True, timeout=180)
+        matches = sorted(output.glob(stem + '*.srt'))
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        print(_cli_message(f'yt-dl: no English subtitles saved for {stem}: {error}', '⚠️'), file=sys.stderr)
+        return
+    for match in matches:
+        print(_cli_message(f'yt-dl: subtitles saved: {match}', '📝'), file=sys.stderr)
+    if not matches:
+        print(_cli_message(f'yt-dl: no English subtitles saved for {stem} '
+                           '(unavailable or fetch failed; see diagnostics above)', '⚠️'), file=sys.stderr)
+
+
+def download_playlist(url, output, runtime, want_srt=False):
+    """Download every listed playlist video, then report a summary."""
+    print(_cli_message('yt-dl: Fetching playlist entries...', '⏳'), file=sys.stderr, flush=True)
+    entries = fetch_playlist_entries(url, runtime)
+    if not entries:
+        raise ValueError('playlist has no downloadable entries')
+    failures = 0
+    for index, entry in enumerate(entries, 1):
+        entry_id = entry.get('id') or ''
+        label = f'[{index}/{len(entries)}] {entry_id} {entry.get("title") or ""}'.rstrip()
+        print(_cli_message(f'yt-dl: {label}', '🎬'), file=sys.stderr, flush=True)
+        try:
+            if not re.fullmatch(r'[A-Za-z0-9_-]{11}', entry_id):
+                raise ValueError('playlist entry is unavailable or has no valid video ID')
+            artifact = download_video(f'https://www.youtube.com/watch?v={entry_id}', output, runtime,
+                                      want_srt=want_srt)
+        except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError,
+               subprocess.TimeoutExpired) as error:
+            failures += 1
+            print(_cli_message(f'yt-dl: FAILED {label}: {error}', '❌'), file=sys.stderr)
+            continue
+        print(artifact)
+    summary = f'playlist finished: {len(entries) - failures}/{len(entries)} videos verified'
+    if failures:
+        print(_cli_message(f'yt-dl: {summary}; {failures} failed (see FAILED lines above)', '❌'),
+              file=sys.stderr)
+        return 1
+    print(_cli_message(f'yt-dl: {summary}', '✅'), file=sys.stderr)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=_cli_message(__doc__, '🧰'))
-    parser.add_argument('url', type=video_url)
+    parser.add_argument('url', type=youtube_url)
+    parser.add_argument('--playlist', action='store_true',
+                        help='download every video in the playlist instead of one video')
+    parser.add_argument('--srt', action='store_true',
+                        help='also save best-effort English subtitles (SRT) beside each video')
     parser.add_argument('-o', '--output-dir', type=Path,
                         default=Path('/mnt/linux-files-3/yt-vids'),
                         help='destination directory (default: /mnt/linux-files-3/yt-vids)')
@@ -123,35 +287,14 @@ def main():
     try:
         output = args.output_dir.expanduser().resolve()
         output.mkdir(parents=True, exist_ok=True)
-        print(_cli_message('yt-dl: Fetching video information and starting download...', '⏳'),
-              file=sys.stderr, flush=True)
-        info = fetch_metadata(args.url, runtime)
-        stem = download_stem(info['title'])
-        with tempfile.TemporaryDirectory(prefix='yt-dl-report-') as report_dir:
-            report = Path(report_dir) / 'filepath.txt'
-            result = subprocess.run([
-                'yt-dlp', '--ignore-config', '--no-playlist', '--no-overwrites', *runtime,
-                '--no-simulate', '--no-write-info-json', '--quiet', '--progress',
-                '--socket-timeout', '30', '--retries', '3',
-                '--format', 'bv*+ba/b', '--format-sort', 'res,fps', '--format-sort-force',
-                '--merge-output-format', 'mkv', '--paths', str(output),
-                '--output', stem + '.%(ext)s',
-                '--print-to-file', 'after_move:filepath', str(report),
-                '--', args.url,
-            ], stdout=sys.stderr, text=True)
-            paths = report.read_text().strip().splitlines() if report.exists() else []
-        if result.returncode:
-            print(_cli_message('yt-dl: download failed; see yt-dlp diagnostics above', '❌'), file=sys.stderr)
-            return result.returncode if result.returncode > 0 else 128 - result.returncode
-        if len(paths) != 1:
-            raise ValueError('downloader did not report exactly one completed file')
-        artifact = Path(paths[0]).resolve()
-        if artifact.parent != output or not artifact.is_file() or artifact.stat().st_size == 0:
-            raise ValueError('downloader reported a missing, empty, or unexpected output file')
-        print(_cli_message('yt-dl: Checking downloaded quality...', '⏳'), file=sys.stderr, flush=True)
-        verify_quality(artifact, args.url, runtime)
+        if args.playlist:
+            return download_playlist(args.url, output, runtime, want_srt=args.srt)
+        artifact = download_video(args.url, output, runtime, want_srt=args.srt)
         print(artifact)
         return 0
+    except DownloadError as error:
+        print(_cli_message(f'yt-dl: {error}', '❌'), file=sys.stderr)
+        return error.code if error.code > 0 else 128 - error.code
     except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError,
             subprocess.TimeoutExpired) as error:
         print(_cli_message(f'yt-dl: {error}', '❌'), file=sys.stderr)

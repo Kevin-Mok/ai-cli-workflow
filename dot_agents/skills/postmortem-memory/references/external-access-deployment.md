@@ -136,6 +136,18 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Sources:
   - [2026-09-19-yt-dlp-installed-version.md](/home/example/linux-config/.worktrees/vps-aws-bootstrap-prompt/docs/postmortem/2026-09-19-yt-dlp-installed-version.md) (SHA-256 `c49a07a07687`; 2 alias(es), all retained in [sources.json](../sources.json)).
 
+## local-n-challenge-player-update
+
+- Status: **verified_fix**; root-cause confidence: **supported**; verification scope: **runtime**.
+- Symptoms: n challenge solving failed with a JavaScript TypeError from the EJS solver; wrapper fails every playlist entry at metadata with extractor warnings
+- Applicability: YouTube wrapper verification fails on every entry with metadata warnings right after YouTube ships new player code.
+- Diagnostic checks: Check the effective binary's version with command -v and --version before changing flags.; Match the exact WARNING text against upstream yt-dlp site-bug issues before debugging locally.
+- Remedy: Update the installed yt-dlp through its supported updater to the release fixing the player class, then rerun the unchanged wrapper; keep warning-fatal verification rather than relaxing it.
+- Verification evidence: Updater raised 2026.10.26 to 2026.12.06; reproducer fetch returned 34 formats with empty stderr, and the live playlist run downloaded without warnings.
+- Limitations: Solver fixes stay version-gated against future player changes; metadata verification is bounded and no retry logic covers an organically intermittent verify-time warning.
+- Sources:
+  - [2026-12-12-yt-playlist-n-challenge.md](/home/example/linux-config/docs/postmortem/2026-12-12-yt-playlist-n-challenge.md) (SHA-256 `8a166819266b`; 1 alias(es), all retained in [sources.json](../sources.json)).
+
 ## local-mixed-camera-command-activation
 
 - Status: **activation_pending**; root-cause confidence: **confirmed**; verification scope: **code**.

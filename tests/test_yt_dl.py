@@ -12,6 +12,7 @@ import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts' / 'executable_yt-dl'
 URL = 'https://www.youtube.com/watch?v=oLOzkH0zVZo'
+PLAYLIST_URL = 'https://www.youtube.com/playlist?list=PLfixture123'
 
 
 class DownloaderTest(unittest.TestCase):
@@ -25,30 +26,62 @@ class DownloaderTest(unittest.TestCase):
         self.env = dict(os.environ, PATH=str(self.bin), HOME=str(self.root))
         fake = self.bin / 'yt-dlp'
         fake.write_text(f'#!{sys.executable}\n' + '''
-import json, os, pathlib, sys
+import json, os, pathlib, re, sys, unicodedata
+from urllib.parse import parse_qs, urlsplit
 a = sys.argv[1:]
+url = a[a.index('--') + 1] if '--' in a else ''
+def video_id(u):
+    parsed = urlsplit(u)
+    if parsed.hostname == 'youtu.be':
+        return parsed.path.removeprefix('/')
+    return parse_qs(parsed.query).get('v', [''])[0]
+TITLES = {'oLOzkH0zVZo': 'My VIDEO: A Great Day!', 'abcdefghijk': 'Second VIDEO: Another Day!'}
+def slug(title):
+    normalized = unicodedata.normalize('NFKD', title).encode('ascii', 'ignore').decode()
+    return re.sub(r'[^a-z0-9]+', '-', normalized.lower()).strip('-')[:160].rstrip('-') or 'video'
+if '--flat-playlist' in a:
+    assert '--dump-single-json' in a and '--skip-download' in a and '--ignore-config' in a, a
+    assert url == 'https://www.youtube.com/playlist?list=PLfixture123', a
+    entries = [] if os.environ.get('EMPTY_PLAYLIST') else [
+        {'id': vid, 'title': TITLES[vid]} for vid in ('oLOzkH0zVZo', 'abcdefghijk')]
+    print(json.dumps({'id': 'PLfixture123', 'title': 'Fixture Playlist',
+                      'playlist_count': 0 if os.environ.get('EMPTY_PLAYLIST') else int(os.environ.get('PLAYLIST_COUNT', '2')),
+                      'entries': entries}))
+    sys.exit(0)
 if '--dump-single-json' in a:
     assert '--skip-download' in a and '--ignore-config' in a, a
     if os.environ.get('METADATA_WARNING'):
         print('WARNING: Some formats may be missing', file=sys.stderr)
-    print(json.dumps({'id': 'oLOzkH0zVZo', 'title': 'My VIDEO: A Great Day!', 'formats': [
+    print(json.dumps({'id': video_id(url), 'title': TITLES.get(video_id(url), 'My VIDEO: A Great Day!'), 'formats': [
         {'vcodec': 'av01', 'acodec': 'none', 'width': 1920 if os.environ.get('ONLY_1080') else 3840, 'height': 1080 if os.environ.get('ONLY_1080') else 2160, 'fps': float(os.environ.get('SOURCE_FPS', '60')), 'url': 'https://example.invalid/video'},
         {'vcodec': 'avc1', 'acodec': 'none', 'width': 1920, 'height': 1080, 'fps': float(os.environ.get('SOURCE_FPS', '60')), 'url': 'https://example.invalid/low'}]}))
     sys.exit(0)
+if '--write-subs' in a:
+    assert '--skip-download' in a and '--ignore-config' in a and '--no-playlist' in a, a
+    assert a[a.index('--sub-langs') + 1] == 'en', a
+    assert a[a.index('--convert-subs') + 1] == 'srt', a
+    assert a[a.index('--output') + 1] == slug(TITLES.get(video_id(url), 'My VIDEO: A Great Day!')) + '.%(ext)s', a
+    if os.environ.get('SUB_FAIL'):
+        print('fixture subtitle failure', file=sys.stderr)
+        sys.exit(5)
+    out_srt = pathlib.Path(a[a.index('--paths') + 1]) / (slug(TITLES.get(video_id(url), 'My VIDEO: A Great Day!')) + '.en.srt')
+    out_srt.write_text('1\\n00:00:00,000 --> 00:00:01,000\\nfixture caption\\n')
+    sys.exit(0)
 required = ['--ignore-config', '--no-playlist', '--no-overwrites', '--no-simulate', '--no-write-info-json']
 assert all(x in a for x in required), a
-assert a[-2] == '--' and a[-1] == 'https://www.youtube.com/watch?v=oLOzkH0zVZo', a
-assert a[a.index('--print-to-file') + 1] == 'after_move:filepath', a
-assert a[a.index('--output') + 1] == 'my-video-a-great-day.%(ext)s', a
+assert a[-2] == '--' and a[-1].startswith('https://www.youtube.com/watch?v='), a
+title = TITLES.get(video_id(url), 'My VIDEO: A Great Day!')
+assert a[a.index('--output') + 1] == slug(title) + '.%(ext)s', a
 assert a[a.index('--format') + 1] == 'bv*+ba/b', a
 assert a[a.index('--merge-output-format') + 1] == 'mkv', a
-if os.environ.get('FAIL_DOWNLOAD'):
+assert a[a.index('--print-to-file') + 1] == 'after_move:filepath', a
+if os.environ.get('FAIL_DOWNLOAD') or (os.environ.get('FAIL_SECOND_VIDEO') and video_id(url) == 'abcdefghijk'):
     print('fixture network failure', file=sys.stderr)
     sys.exit(7)
 if '--progress' in a and '--no-progress' not in a:
     assert '--quiet' in a, a
     print('[download] 50.0% at 1MiB/s ETA 00:01', flush=True)
-out = pathlib.Path(a[a.index('--paths') + 1]) / 'my-video-a-great-day.mp4'
+out = pathlib.Path(a[a.index('--paths') + 1]) / (slug(title) + '.mp4')
 if not os.environ.get('MISSING_OUTPUT'):
     if not out.exists():
         out.write_bytes(b'' if os.environ.get('EMPTY_OUTPUT') else b'fixture media')
@@ -257,6 +290,83 @@ print(json.dumps({'streams': [
         result = self.invoke(URL, '-o', str(self.output))
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.output.read_text(), 'keep')
+
+    def test_playlist_downloads_every_entry_in_order(self):
+        result = self.invoke('--playlist', URL + '&list=PLfixture123', '-o', str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip().splitlines(), [
+            str(self.output / 'my-video-a-great-day.mp4'),
+            str(self.output / 'second-video-another-day.mp4')])
+        self.assertIn('[1/2]', result.stderr)
+        self.assertIn('[2/2]', result.stderr)
+        self.assertIn('playlist finished: 2/2', result.stderr)
+        self.assertTrue((self.output / 'second-video-another-day.mp4').is_file())
+
+    def test_playlist_flag_accepts_playlist_only_url(self):
+        result = self.invoke('--playlist', PLAYLIST_URL, '-o', str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(result.stdout.strip().splitlines()), 2)
+
+    def test_playlist_url_without_flag_hints_at_playlist_mode(self):
+        result = self.invoke(PLAYLIST_URL)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('--playlist', result.stderr)
+
+    def test_playlist_flag_rejects_urls_without_a_playlist(self):
+        result = self.invoke('--playlist', URL, '-o', str(self.output))
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, '')
+
+    def test_playlist_entry_failure_continues_to_next_video(self):
+        self.env['FAIL_SECOND_VIDEO'] = '1'
+        result = self.invoke('--playlist', URL + '&list=PLfixture123', '-o', str(self.output))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout.strip().splitlines(),
+                         [str(self.output / 'my-video-a-great-day.mp4')])
+        self.assertIn('FAILED [2/2] abcdefghijk', result.stderr)
+        self.assertIn('playlist finished: 1/2', result.stderr)
+        self.assertTrue((self.output / 'my-video-a-great-day.mp4').is_file())
+
+    def test_playlist_incomplete_listing_is_failure(self):
+        self.env['PLAYLIST_COUNT'] = '3'
+        result = self.invoke('--playlist', URL + '&list=PLfixture123', '-o', str(self.output))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('incomplete', result.stderr)
+
+    def test_playlist_without_entries_is_failure(self):
+        self.env['EMPTY_PLAYLIST'] = '1'
+        result = self.invoke('--playlist', PLAYLIST_URL, '-o', str(self.output))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('no downloadable entries', result.stderr)
+
+    def test_srt_flag_saves_english_srt_beside_video(self):
+        result = self.invoke(URL, '--srt', '-o', str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.output / 'my-video-a-great-day.en.srt').is_file())
+        self.assertIn('subtitles saved', result.stderr)
+        self.assertEqual(result.stdout.strip(), str(self.output / 'my-video-a-great-day.mp4'))
+
+    def test_no_srt_by_default(self):
+        result = self.invoke(URL, '-o', str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(self.output.glob('*.srt')), [])
+
+    def test_subtitle_failure_does_not_fail_verified_video(self):
+        self.env['SUB_FAIL'] = '1'
+        result = self.invoke(URL, '--srt', '-o', str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(self.output.glob('*.srt')), [])
+        self.assertIn('no English subtitles saved', result.stderr)
+        self.assertIn('fixture subtitle failure', result.stderr)
+
+    def test_playlist_with_srt_saves_each_entry(self):
+        result = self.invoke('--playlist', URL + '&list=PLfixture123', '--srt', '-o', str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.output / 'my-video-a-great-day.en.srt').is_file())
+        self.assertTrue((self.output / 'second-video-another-day.en.srt').is_file())
+        self.assertIn('playlist finished: 2/2', result.stderr)
 
 
 if __name__ == '__main__':

@@ -2635,6 +2635,29 @@
       "verification_scope": "runtime"
     },
     {
+      "applicability": "YouTube wrapper verification fails on every entry with metadata warnings right after YouTube ships new player code.",
+      "confidence": "supported",
+      "diagnostics": [
+        "Check the effective binary's version with command -v and --version before changing flags.",
+        "Match the exact WARNING text against upstream yt-dlp site-bug issues before debugging locally."
+      ],
+      "id": "local-n-challenge-player-update",
+      "limitations": "Solver fixes stay version-gated against future player changes; metadata verification is bounded and no retry logic covers an organically intermittent verify-time warning.",
+      "reference": "references/external-access-deployment.md#local-n-challenge-player-update",
+      "remedy": "Update the installed yt-dlp through its supported updater to the release fixing the player class, then rerun the unchanged wrapper; keep warning-fatal verification rather than relaxing it.",
+      "sources": [
+        "8a166819266b0dab80d5152c9ea5078fb0b9f7d961b8ce5d56e0316d9a20c3b7"
+      ],
+      "status": "verified_fix",
+      "symptoms": [
+        "n challenge solving failed with a JavaScript TypeError from the EJS solver",
+        "wrapper fails every playlist entry at metadata with extractor warnings"
+      ],
+      "topic": "external-access-deployment",
+      "verification": "Updater raised 2026.10.26 to 2026.12.06; reproducer fetch returned 34 formats with empty stderr, and the live playlist run downloaded without warnings.",
+      "verification_scope": "runtime"
+    },
+    {
       "applicability": "A refresh intentionally captures live Codex/Git configuration before an otherwise protected broad apply.",
       "confidence": "confirmed",
       "diagnostics": [
@@ -9322,6 +9345,17 @@
       ],
       "reviewed_on": "2026-10-05",
       "sha256": "c49a07a07687af9b6b2323de54b034d9ea8ccff643784c150273c9d54d500993"
+    },
+    {
+      "aliases": [
+        "/home/example/linux-config/docs/postmortem/2026-12-12-yt-playlist-n-challenge.md"
+      ],
+      "decision": "Version-gated upstream player breakage; updater remedy confirmed, so a new finding supersedes relaxing warning-fatal policy.",
+      "findings": [
+        "local-n-challenge-player-update"
+      ],
+      "reviewed_on": "2026-12-12",
+      "sha256": "8a166819266b0dab80d5152c9ea5078fb0b9f7d961b8ce5d56e0316d9a20c3b7"
     },
     {
       "aliases": [

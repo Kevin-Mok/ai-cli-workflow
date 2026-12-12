@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Codex-style Claude Code status line:
-#   model · dir (branch) · ctx · tokens in/out · $cost (API only) · 5h/7d plan limits · session
+#   model · dir (branch) · ctx · tokens in/out · 5h/7d plan limits · session
 # Reads the statusLine JSON on stdin. Prefers the native context_window fields;
 # falls back to the transcript's latest assistant usage when they are absent.
 input=$(cat)
@@ -12,7 +12,6 @@ human() { awk -v n="${1:-0}" 'BEGIN{ if(n>=1e6) printf "%.1fM",n/1e6; else if(n>
 model=$(j '.model.display_name'); model_id=$(j '.model.id')
 cwd=$(j '.workspace.current_dir'); [ -n "$cwd" ] || cwd=$(j '.cwd')
 sid=$(j '.session_id'); transcript=$(j '.transcript_path')
-cost=$(j '.cost.total_cost_usd')
 
 # Context window: native fields first.
 size=$(j '.context_window.context_window_size')
@@ -48,8 +47,6 @@ out="\033[01;35m${model:-claude}\033[00m $d \033[01;34m${dir}\033[00m"
 [ -n "$branch" ] && out+=" \033[00;36m(${branch})\033[00m"
 out+=" $d ctx ${cc}${bar} ${pct}%\033[00m $(human "$used")/$(human "$size")"
 [ -n "$tin$tout" ] && out+=" $d tok ↑$(human "$tin") ↓$(human "$tout")"
-# cost is an API-price estimate; only meaningful when billed per token (no plan rate_limits).
-[ -n "$cost" ] && [ -z "$(j '.rate_limits')" ] && out+=" $d \$$(printf '%.2f' "$cost")"
 
 # Subscription usage limits (native rate_limits; absent for API-key sessions).
 limit() { # label pct resets_at

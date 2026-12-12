@@ -1361,13 +1361,15 @@ this.
   SATA disk. Run `bash scripts/hdd-init-wizard.sh --dry-run` first; then run
   `bash scripts/hdd-init-wizard.sh` as your normal user to select a disk.
   The wizard uses `sudo` for disk and fstab changes and never installs packages.
-- [`yt-dl`](scripts/executable_yt-dl) downloads one YouTube video with audio at
+- [`yt-dl`](scripts/executable_yt-dl) downloads one YouTube video — or every
+  listed playlist video with `--playlist` — with audio at
   yt-dlp's best available quality, without a resolution cap or MP4 preference.
   Downloads default to `/mnt/linux-files-3/yt-vids`; override with `-o DIR`.
   Uses lowercase kebab-case title-only filenames without IDs or JSON sidecars.
   Shows live download percentage, speed, and ETA, then
   immediately checks the saved resolution/frame rate against fresh formats and
-  reports whether 4K was verified;
+  reports whether 4K was verified; optional `--srt` saves best-effort English
+  subtitles beside each video;
   see [usage, dependencies, and offline/live checks](docs/yt-dl.md).
 - [`dot_taskrc`](dot_taskrc) and [`dot_taskopenrc`](dot_taskopenrc) set
   up Taskwarrior and Taskopen with contexts, urgency tuning, sync

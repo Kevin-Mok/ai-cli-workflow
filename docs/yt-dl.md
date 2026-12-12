@@ -1,9 +1,10 @@
 # YouTube downloader
 
-Download one YouTube video with audio and check that its saved resolution
-and frame rate match the best formats reported by yt-dlp. Install the
-required tools, choose an output folder, run `yt-dl` with the video link,
-then read the download and verification result.
+Download one YouTube video — or every video in a playlist with `--playlist` —
+with audio, and check that each saved resolution and frame rate matches the
+best formats reported by yt-dlp. Install the required tools, choose an output
+folder, run `yt-dl` with the link, then read the download and verification
+result.
 
 Run `yt-dl` after chezmoi apply (Python 3.9+, current yt-dlp, ffmpeg, and ffprobe on
 PATH). No sudo is needed.
@@ -14,6 +15,8 @@ for your environment, including its current JavaScript runtime requirements.
 ```bash
 yt-dl 'https://www.youtube.com/watch?v=oLOzkH0zVZo'
 yt-dl 'https://www.youtube.com/watch?v=oLOzkH0zVZo' --output-dir /tmp/my-videos
+yt-dl --srt 'https://www.youtube.com/watch?v=oLOzkH0zVZo' --output-dir /tmp/my-videos
+yt-dl --playlist 'https://www.youtube.com/playlist?list=EXAMPLE' --output-dir /tmp/my-playlist
 yt-dl --help
 ```
 
@@ -21,8 +24,9 @@ The default directory is `/mnt/linux-files-3/yt-vids`. Override it with
 `-o /path/to/videos` or `--output-dir /path/to/videos`. The destination must be
 writable; filesystem errors are reported without falling back to another drive.
 Watch, youtu.be, shorts, live, and embed video URLs are accepted. Playlist-only
-URLs are rejected; playlist and tracking parameters on video links are removed.
-Only one video is downloaded. Ambient yt-dlp configuration is ignored; no
+URLs are rejected with a hint to add `--playlist`; playlist and tracking
+parameters on video links are removed. Without the flag exactly one video is
+downloaded. Ambient yt-dlp configuration is ignored; no
 browser cookies are read.
 
 The script uses `bv*+ba/b`: yt-dlp's best available video, adding its best
@@ -65,6 +69,45 @@ or unavailable metadata returns nonzero and prints no success path. The file
 is retained; use `-o` with a fresh directory to replace an older low-quality
 download without overwriting it. This check uses fresh metadata, not an old
 sidecar, and has 60-second probe and 180-second extraction timeouts.
+
+## Playlist downloads
+
+Add `--playlist` to download every listed video of a playlist instead of one
+video. Accept either a `youtube.com/playlist?list=...` link or any accepted
+video link carrying a `list=` parameter; entries are processed in listed
+order. Each entry reuses the exact single-video pipeline: full metadata
+fetch for naming, the same format selection and merge, and the strict
+per-video quality verification, so every saved file meets the
+resolution/frame-rate guarantee above. One absolute media path per verified
+video is printed to stdout in playlist order; stderr shows `[i/N]` entry
+progress and a final `playlist finished: N/M videos verified` summary.
+
+The playlist is listed once with `--flat-playlist` before downloading. If
+the playlist count reported by yt-dlp differs from the listed entries, the
+run fails instead of silently downloading a subset. Listing-level warnings
+are not fatal (real playlists emit benign "unavailable video is hidden"
+notices); per-video format warnings stay fatal as before. An entry that is
+unavailable, fails to download, or fails verification is reported as a
+`FAILED [i/N] <id>: <reason>` line and the run continues with the next
+entry. Exit code is 0 only when every listed entry verified, otherwise 1;
+entries YouTube still lists as unavailable are a normal cause. Re-running
+resumes: already-downloaded files are skipped and re-verified. Duplicate
+titles inside one playlist collide under the preserved-name rule; use a
+separate directory in that case.
+
+## Subtitles
+
+Add `--srt` in either mode to also save English subtitles. After a video is
+downloaded and verified, a separate best-effort pass fetches English
+subtitles (manual first, auto-generated otherwise), converts them to SRT,
+and writes them beside the video with the same title stem, e.g.
+`my-video-title.en.srt`. The pass also covers already-existing videos, so
+adding `--srt` to a completed run backfills subtitles without
+redownloading. Subtitles never fail a verified video: when no English
+subtitles exist or the fetch fails, the run prints a warning and continues.
+The requested language is exactly `en` — broad patterns like `en.*` also
+match YouTube's many auto-translated variants, which slows fetching and can
+trip rate limits.
 
 The script enables Node when installed; Deno remains enabled by yt-dlp by
 default. Follow upstream version requirements. Verification means highest
