@@ -4672,13 +4672,14 @@
       "reference": "references/paths-ownership.md#local-shared-index-commit-race",
       "remedy": "Enforce explicit reviewed path scope at commit creation. If scope contamination has already been published, pause and obtain the user decision; here the user chose to preserve history and document the incident. Prevention remains unverified.",
       "sources": [
-        "80a19a4bbc8805f0f7be65008bfa3976212559566772978389eaad090b78fbe1"
+        "80a19a4bbc8805f0f7be65008bfa3976212559566772978389eaad090b78fbe1",
+        "b3c25b81f2acc9f4060fb1b9cdb52a4cd4494d92a7ca659b2c0cbe1af4200765"
       ],
       "status": "unresolved",
       "symptoms": [
         "Reviewed session-only staged paths expand before commit in a shared working tree."
       ],
-      "verification": "Five reviewed files became twelve in commit 5451db5. It was local at the initial remote check, but another session subsequently published it and follow-up f8f044e; fresh HEAD, origin/main and ls-remote agree on f8f044e. Recovery not attempted. User chose to keep published history intact and close delivery with a documentation follow-up.",
+      "verification": "Five reviewed files became twelve in commit 5451db5. It was local at the initial remote check, but another session subsequently published it and follow-up f8f044e; fresh HEAD, origin/main and ls-remote agree on f8f044e. Recovery not attempted. User chose to keep published history intact and close delivery with a documentation follow-up. Second instance 2026-12-12: a staged-set guard aborted correctly once the index was reset, but a long stage-to-commit window still let concurrent d2ff6fe publish nine reviewed yt-dl files under another session's subject; content verified intact and history kept per the same preserve-and-document decision.",
       "verification_scope": "none"
     },
     {
@@ -9356,6 +9357,17 @@
       ],
       "reviewed_on": "2026-12-12",
       "sha256": "8a166819266b0dab80d5152c9ea5078fb0b9f7d961b8ce5d56e0316d9a20c3b7"
+    },
+    {
+      "aliases": [
+        "/home/example/linux-config/docs/postmortem/2026-12-12-concurrent-staged-commit-mixing.md"
+      ],
+      "decision": "Second confirmed instance of the unresolved shared-index commit race; staged-set guard helped but the long stage-to-commit window remained. Preserved published history per the standing user decision and closed with this documentation follow-up.",
+      "findings": [
+        "local-shared-index-commit-race"
+      ],
+      "reviewed_on": "2026-12-12",
+      "sha256": "b3c25b81f2acc9f4060fb1b9cdb52a4cd4494d92a7ca659b2c0cbe1af4200765"
     },
     {
       "aliases": [

@@ -302,15 +302,19 @@
 
 - 2026-11-16 pywal comfort: contrast is a legibility floor, not a comfort metric. A verifier that requires maximum HLS saturation and maximum twelve-way separation can certify precisely the neon syntax a reader rejects. Test restrained perceptual chroma, neutral body text and semantic normal/bright pairs alongside contrast; keep full-library evidence separate from subjective visual acceptance.
 - 2026-11-16 wallpaper history: when a helper gains persistent state, existing integration tests that override HOME/cache must also override XDG_STATE_HOME. Run a poisoned-parent-state check: a passing test suite can otherwise silently append test-fixture paths to the caller's real history.
+
 - 2026-11-16 refresh-config: ordinary and private_ chezmoi sources can own the same target and block even status. Retain private ownership, compare bytes before consolidating and keep backup state outside the source tree (resolve symlinks). Different contents must stop without mutation; tests should use the canonical tracked source, not an untracked duplicate.
+
 - 2026-11-16 local-first refresh: chezmoi MM means actual differs from last-written and target, so it cannot distinguish local-only from simultaneous repo/local edits. Back up the repo source before local-priority re-add; templates are skipped by re-add, so changed rendered templates must stop explicitly rather than claim successful import. Real CLI fixtures should cover both directions and concurrent edits.
 
 - 2026-11-17: A mapping helper returning changed=false proves only that the template already matches. Check attributable pending changes and unpushed shortcut commits before treating a repeated fish-alias request as fully delivered.
 - 2026-11-17: When the screensaver policy treats any sampled non-bar change as activity, compare at native resolution in color. Downsampling and thresholds can report a quiet desktop despite visible changes. Distinguish a verified detector blind spot from the unrecoverable frames of the original incident. See [fullscreen motion incident](../docs/postmortem/2026-11-17-screensaver-fullscreen-motion.md).
-
 - 2026-11-17: Gate conveyor layout calls on actual slides and final placement. GTK3 can resize visible children on repeated moves to the same coordinates. Count widget draws separately from sink buffers when investigating stutter. See [settled layout investigation](../docs/postmortem/2026-11-17-screensaver-settled-layout-stutter.md).
+
+- 2026-11-25: Test i3 login routing on an isolated display and compare full workspace names. A shell wrapper can silently strip Pango quotes and create another workspace with the same numeric prefix. Prefer native i3 assignments for destination placement.
 
 - 2026-12-03: The i3 Silent marker gates the shared player. Check each Discord client's message-sound preferences when its own chime still plays. A generic Vesktop `Playback` stream provides no evidence for a chime-only mixer rule. See [Discord Silent mode](../docs/postmortem/2026-12-03-discord-notification-silent-mode.md).
 
 - 2026-12-08: For installed Fish function checks with `--no-config`, prepend the installed function directory to `fish_function_path` so the function and its dependencies can autoload. Compare installed bytes separately before diagnosing a failed refresh. See [the clean Fish probe](../docs/postmortem/2026-12-08-fn-progress-clean-fish.md).
 - 2026-12-08: Verify optional flags through the command the user actually invokes. The standalone Fortnite budget accepted `-k` while `fn-progress 20 -k 7` silently omitted the kills summary. See [the kills flag incident](../docs/postmortem/2026-12-08-fn-progress-kills-flag.md).
+- 2026-12-12: Concurrent sessions share one Git index: a staged set can be published by another session's commit under its own subject. Re-verify the staged file set immediately before committing, keep the stage-to-commit window minimal, and commit focused work before starting long background steps. See [the staged-commit mixing incident](../docs/postmortem/2026-12-12-concurrent-staged-commit-mixing.md).

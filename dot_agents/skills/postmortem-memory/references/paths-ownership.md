@@ -231,6 +231,7 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification evidence: Five reviewed files became twelve in commit 5451db5. It was local at the initial remote check, but another session subsequently published it and follow-up f8f044e; fresh HEAD, origin/main and ls-remote agree on f8f044e. Recovery not attempted. User chose to keep published history intact and close delivery with a documentation follow-up.
 - Limitations: Concurrent actor identity is unknown; no recovery or prevention test has passed.
 - Source: [ctp staging race](/home/example/linux-config/docs/postmortem/2026-10-08-ctp-session-staging-race.md).
+- Source: [2026-12-12-concurrent-staged-commit-mixing.md](/home/example/linux-config/docs/postmortem/2026-12-12-concurrent-staged-commit-mixing.md) (SHA-256 `b3c25b81f2ac`; second instance: a staged-set guard aborted correctly, but a long stage-to-commit window still let a concurrent session publish nine reviewed yt-dl files; content verified intact and published history kept).
 
 ## local-git-index-same-filesystem-publish
 

@@ -101,8 +101,12 @@ with subtitles into `/mnt/usb-8tb/yt/xqc-vibe-coding`.
 - [ ] Live run: `--playlist --srt` to `/mnt/usb-8tb/yt/xqc-vibe-coding`
   (background, logged); verify per-video VERIFIED lines, SRT sidecars, and
   the final summary; expect 11/12 with entry #12 recorded as unavailable.
-- [ ] Commit focused files (script, tests, docs hunks, postmortem, ledger
-  updates, this plan) and report per the handoff format.
+- [x] Commit focused files (script, tests, docs hunks, postmortem, ledger
+  updates, this plan): the staged set was published intact but inside
+  concurrent-session commit `d2ff6fe` (see the deviation note below and
+  `docs/postmortem/2026-12-12-concurrent-staged-commit-mixing.md`); this
+  documentation follow-up records the attribution. The live-run checkbox
+  above stays open until the background run's final summary is observed.
 
 ## Risks, Edge Cases, Rollback
 
@@ -182,3 +186,15 @@ with subtitles into `/mnt/usb-8tb/yt/xqc-vibe-coding`.
   final summary pending; expectation is
   `playlist finished: 11/12 videos verified` with entry #12 FAILED and
   `.en.srt` sidecars for the 11 verified videos.
+- Delivery deviation (Dec 12 2026): the fully staged, guard-verified set
+  was published by a concurrent session's commit `d2ff6fe` under its own
+  claude status-line subject; `origin/main` already carried it, so history
+  was preserved per the standing decision recorded for the first instance
+  of `local-shared-index-commit-race`. Post-hoc integrity checks confirmed
+  the committed content matches this plan exactly (script flags, 311/771
+  ledger counts with the new finding once, doc hunks). This documentation
+  follow-up commit records the attribution, registers the second instance
+  against the existing finding, and appends the local lesson. Lesson for
+  multi-session work: stage and commit in one tight sequence — the guard
+  caught the first clobbered index, but a long stage-to-commit window
+  still lost the race.
