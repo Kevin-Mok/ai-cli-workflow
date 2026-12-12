@@ -1,49 +1,86 @@
-# Use Firstmate natively with Codex
+# Use Firstmate natively with Claude Code
 
-Kevin uses Codex in `/home/kevin/coding/firstmate` as the native Firstmate
-coordinator. Open or resume that conversation, describe the project outcome,
-and let Firstmate delegate and supervise Codex workers. This guide covers
-startup, everyday requests, the CTO role, and returning to existing work.
+Kevin uses the `claude` CLI in `/home/kevin/coding/firstmate` as the native
+Firstmate coordinator on the flat Claude Pro plan (C$28/mo,
+claude-opus-5-5 / claude-sonnet-5-5) with Stop-hook supervision. Open or
+resume that conversation, describe the project outcome, and let Firstmate
+delegate and supervise OpenCode Go workers. This guide covers startup,
+everyday requests, the CTO role, planning, and returning to existing work.
 
 ## The setup
 
-**You → Firstmate acting as CTO → Codex workers**
+**You → Firstmate acting as CTO (Claude Code, Claude Pro) → OpenCode Go
+workers**
 
 Firstmate is the directory of instructions, skills and helper scripts that
-Codex reads when it starts there. Its primary conversation already coordinates
-multiple projects. It is not an MCP server or a separate program to install.
-The separate `firstmate-cto` launcher, outer chat, custom prompts and Fleet
-monitor have been retired; they are not part of Kevin's current setup.
+the coordinator reads when it starts there. Its primary conversation already
+coordinates multiple projects. It is not an MCP server or a separate program
+to install.
 
 - Firstmate source and instructions: `/home/kevin/coding/firstmate`.
 - Machine policy and this operator guide: `/home/kevin/linux-config`.
 - Durable coordinator preferences: the owning home's private `data/captain.md`.
 - Project implementation: workers assigned by Firstmate, not the coordinator.
 
+### Planner and read-only reviewer
+
+`~/.local/bin/fm-plan-review` (chezmoi source:
+`dot_local/bin/executable_fm-plan-review`) is the default planner and strict
+evidence reviewer. It loads keys only from `~/.config/firstmate/keys.env`.
+
+```fish
+fm-plan-review --mode neon --prompt "Plan the change." --file path/to/evidence
+fm-plan-review --mode fable --prompt "0-to-1 architecture for X."
+```
+
+- `--mode neon` (default): `gemini-4-neon`, `store=false`,
+  `thinkingLevel: HIGH` — bounded, read-only planning and review.
+- `--mode fable`: `claude-fable-5-2`, prompt-cached, drawing only the small
+  prepaid reserve — reserved for 0-to-1 architectural blueprints.
+
+### Workers
+
+OpenCode Go (`opencode-go/glm-5.3`) in isolated Git worktrees via persistent
+TUI sessions; never headless `opencode run`. OpenCode config lives at
+`dot_config/opencode/opencode.json` with `disabled_providers: ["openai"]`.
+
+### Shell env isolation and keys
+
+Never export `ANTHROPIC_API_KEY` in `fish` or `bash` configs. A globally
+exported key makes the `claude` CLI bill the $5.00 prepaid API credit
+instead of Claude Pro. Both API keys live only in
+`~/.config/firstmate/keys.env` (`chmod 600`, never committed):
+
+```fish
+mkdir -p ~/.config/firstmate
+printf 'GEMINI_API_KEY="paste-your-AIza-key-here"\nANTHROPIC_FABLE_API_KEY="paste-your-sk-ant-key-here"\n' > ~/.config/firstmate/keys.env
+chmod 600 ~/.config/firstmate/keys.env
+```
+
+Verify the whole setup with `fm-verify-keys`: it clears stray fish universal
+`ANTHROPIC_API_KEY` variables, smoke-tests both keys (`NEON_OK` /
+`FABLE_OK`), and prints the request ID and token usage of one minimal
+billable Fable call — a 200 there proves the prepaid credit is live and
+being drawn down (a zero balance returns HTTP 400 `credit_balance_too_low`).
+
+### Hard constraint
+
+Zero OpenAI models or APIs anywhere in the pipeline.
+
 ## Open your existing Firstmate
 
 From any shell directory, no sudo is needed:
 
-codex resume -C /home/kevin/coding/firstmate
-
-`-C` (uppercase) is short for `--cd`: it sets Codex's working root to the
-Firstmate directory even when your terminal is in another directory. It does not
-change your terminal shell's directory. `resume` opens the saved-conversation picker.
-
-**Expected:**
-
-```text
-Codex shows saved conversations for the Firstmate working directory.
-Select the existing primary Firstmate conversation and press Enter.
-Type requests at the Codex input prompt.
+```fish
+cd /home/kevin/coding/firstmate
+claude --resume
 ```
 
-Choose the owning primary, not a ship worker, review, or retired outer CTO
-conversation. A title or directory filter alone does not prove ownership.
-If the primary is already open, return to its existing terminal instead of
-opening another client for the same conversation. For a custom `FM_HOME`,
-reuse that home's established launch environment; do not substitute the default
-home or guess one from a screenshot.
+`claude --resume` opens the saved-conversation picker for that directory.
+Choose the owning primary, not a ship worker or review conversation. If the
+primary is already open, return to its existing terminal instead of opening
+another client for the same conversation. For a custom `FM_HOME`, reuse that
+home's established launch environment.
 
 As your first message, ask for identity and status without changing the run:
 
@@ -53,29 +90,21 @@ priorities, verified results, human pauses, blockers and the next checkpoint.
 Do not start or resume paused work from this status request.
 ```
 
-If startup reports a conflicting session owner, stop and return to the existing
-primary. Do not clear its ownership record, run startup twice or kill another
-session to make a new one open.
+If startup reports a conflicting session owner, stop and return to the
+existing primary. Do not clear its ownership record or run startup twice.
 
 ## Start a genuinely new Firstmate session
 
-Use this only when you are establishing a new primary, not replacing the owner
-of an existing fleet. No sudo is needed:
+Use this only when establishing a new primary:
 
-codex -C /home/kevin/coding/firstmate
-
-**Expected:**
-
-```text
-Codex opens with Firstmate as its working directory and reads its instructions.
-The primary runs or verifies its normal startup and reports its context.
-Any normal folder or hook approval still requires review in Codex.
+```fish
+cd /home/kevin/coding/firstmate
+claude
 ```
 
-Do not type shell commands into an agent message box. Codex reads Firstmate's
-`AGENTS.md`; the primary follows its startup contract and confirms its home.
-There is no need to manually run the internal startup or worker-spawn scripts.
-Do not bypass hook trust or change the model or permission settings to launch it.
+Do not type shell commands into an agent message box. The primary follows
+its startup contract and confirms its home. Do not bypass hook trust or
+change model or permission settings to launch it.
 
 ## Give Firstmate the CTO role
 
@@ -84,7 +113,7 @@ ordinary chat message in the owning Firstmate conversation:
 
 ```text
 Act as my CTO within your existing Firstmate role. Maintain my stated priorities,
-delegate implementation to Codex workers, make routine reversible decisions,
+delegate implementation to OpenCode Go workers, make routine reversible decisions,
 and report verified outcomes, blockers and decisions that need me.
 
 Save these durable operating preferences in this home's data/captain.md through
@@ -93,32 +122,23 @@ coordinator. Preserve human pauses and task-specific permissions. This setup
 message does not authorize starting or resuming work. Confirm what you saved.
 ```
 
-Firstmate's existing memory workflow owns that private preference file. The
-file is included in its normal startup context. This guide records Kevin's
-chosen setup; it does not claim those preferences have already been saved in
-any live Firstmate home. Shared preferences for existing secondmates belong
-in the primary's `data/captain-shared.md` through Firstmate's native procedure.
-You do not need to create a secondmate merely to use the CTO title.
-
 ## Ask for work
 
-Name the repository, outcome, acceptance checks and delivery permission. The
-primary onboards projects through its project-management workflow and assigns
-isolated workers. Example chat message:
+Name the repository, outcome, acceptance checks and delivery permission.
+Example chat message:
 
 ```text
 For ChartClutch, fix drawings disappearing after a page reload. Preserve existing
-saved drawings. Verify with regression tests and a browser reload. Use Codex
+saved drawings. Verify with regression tests and a browser reload. Use OpenCode Go
 workers and the project's established validation workflow. Commit the verified
 change locally; do not push or merge. Report the commit, checks and remaining risks.
 ```
 
 For a bounded unattended run, also provide an explicit duration or deadline,
-ordered scope, push destination if authorized, and restart permission. Preserve
-existing human pauses; opening Codex is not permission to resume them. Merge
+ordered scope, push destination if authorized, and restart permission. Merge
 permission and push permission are separate from permission to implement.
 
-Useful messages typed into the Firstmate Codex input (not the shell):
+Useful messages typed into the Firstmate conversation:
 
 | Input | Purpose |
 | --- | --- |
@@ -130,27 +150,21 @@ Useful messages typed into the Firstmate Codex input (not the shell):
 ## Leave and return
 
 When the primary is hosted in tmux, **Alt+D** detaches with Kevin's existing
-bindings; **Ctrl+Space**, then **w** selects a window by its current name.
-Those keys apply only inside tmux. Running Codex directly does not itself create
-a tmux session. Detaching preserves the running process; exiting Codex does not
-prove workers have stopped. Ask the primary to pause first when that is wanted.
-Resume through the saved-conversation picker above, and reconcile status before
-assigning work. The computer must stay awake and connected for local work.
-
-Codex's native Firstmate supervision uses bounded foreground checkpoints.
-A live process, an idle input prompt or a native goal alone does not prove
-supervision is active. Have the primary confirm its current monitoring and next
-checkpoint; it follows the protocol emitted by its own startup.
+bindings. Detaching preserves the running process; exiting the coordinator
+does not prove workers have stopped. Ask the primary to pause first when that
+is wanted, and reconcile status before assigning work. The computer must stay
+awake and connected for local work.
 
 ## Reference and migration notes
 
 - [Installed Firstmate overview](/home/kevin/coding/firstmate/README.md).
 - [Native primary contract](/home/kevin/coding/firstmate/AGENTS.md).
 - [Captain preferences](/home/kevin/coding/firstmate/docs/configuration.md#captain-preferences-datacaptainmd--datacaptain-sharedmd).
-- [Codex supervision protocol](/home/kevin/coding/firstmate/docs/supervision-protocols/codex.md).
-- [Shared smoke checks](smoke-tests.md#native-firstmate-with-codex).
+- [Claude Code supervision protocol](/home/kevin/coding/firstmate/docs/supervision-protocols/claude.md).
+- [OpenCode supervision protocol](/home/kevin/coding/firstmate/docs/supervision-protocols/opencode.md).
+- [Key verification smoke checks](smoke-tests.md#firstmate-api-key-verification).
 
-Old CTO plans and incident reports remain historical evidence. Saved conversations,
-private routes and runtime notes were retained; do not treat their former tmux
-window numbers, owner IDs or deadlines as current startup instructions. The
-obsolete read-only Fleet monitor can be removed without stopping Firstmate workers.
+The coordinator moved from Codex to Claude Code (Claude Pro) in December
+2026; OpenCode Go replaced Codex workers. Older Codex-era guides and
+incident reports remain historical evidence in Git history — do not treat
+their commands or window layouts as current instructions.

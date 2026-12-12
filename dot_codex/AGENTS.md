@@ -34,6 +34,8 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - When the user writes `lc` in a prompt, interpret it as `/home/kevin/linux-config`.
 
 - Always select Google Chrome for link previews, never Firefox.
+- Web search is always allowed: use it without asking whenever current external information would help, retry a cancelled search once, and prefer the highest-quality available provider, falling back to fetching authoritative pages directly when results stay thin.
+- Answer in terse caveman style: short sentences, no filler. End every substantive reply with the 3 most important commands that give verifiable proof or run what is needed; confirm each works before listing it.
 
 - Do not break production behavior unless explicitly asked. Prefer small, safe, reversible changes and minimal diffs.
 - Preserve pre-existing user work. Before the first modifying command in a Git

@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+import argparse, json, os, sys, urllib.request, urllib.error
+
+KEYS_PATH = os.path.expanduser("~/.config/firstmate/keys.env")
+
+def load_keys():
+    if not os.path.exists(KEYS_PATH):
+        sys.exit(f"Missing {KEYS_PATH}")
+    with open(KEYS_PATH) as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+def call_neon(system_prompt, user_prompt):
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key or key.startswith("paste-"):
+        sys.exit("GEMINI_API_KEY not configured in ~/.config/firstmate/keys.env")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent?key={key}"
+    payload = {
+        "store": False,
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": {"thinkingConfig": {"thinkingLevel": "HIGH"}}
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    parts = data["candidates"][0]["content"]["parts"]
+    return "\n".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
+
+def call_fable(system_prompt, user_prompt):
+    key = os.environ.get("ANTHROPIC_FABLE_API_KEY")
+    if not key or key.startswith("paste-"):
+        sys.exit("ANTHROPIC_FABLE_API_KEY not configured in ~/.config/firstmate/keys.env")
+    url = "https://api.anthropic.com/v1/messages"
+    payload = {
+        "model": "claude-fable-5-2",
+        "max_tokens": 16384,
+        "thinking": {"type": "adaptive"},
+        "output_config": {"effort": "high"},
+        "system": [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}],
+        "messages": [{"role": "user", "content": user_prompt}],
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-api-key": key,
+            "anthropic-version": "2023-06-01",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return "\n".join(b["text"] for b in data["content"] if b.get("type") == "text")
+
+def main():
+    parser = argparse.ArgumentParser(description="Read-only Firstmate planner/reviewer")
+    parser.add_argument("--mode", choices=["neon", "fable"], default="neon")
+    parser.add_argument("--prompt", required=True, help="Planning or review instruction")
+    parser.add_argument("--file", action="append", default=[], help="Read-only evidence file(s)")
+    args = parser.parse_args()
+
+    load_keys()
+    system_prompt = (
+        "You are a read-only architectural planner and strict evidence reviewer for Firstmate. "
+        "Output concrete, file-by-file implementation specs or bounded next-step cards. "
+        "Never assume unverified metrics, never propose OpenAI models/APIs, and do not modify files."
+    )
+    chunks = [args.prompt]
+    for path in args.file:
+        with open(path, "r", errors="replace") as f:
+            chunks.append(f"\n--- FILE: {path} (READ-ONLY) ---\n{f.read()}")
+    full_prompt = "\n".join(chunks)
+
+    try:
+        out = call_neon(system_prompt, full_prompt) if args.mode == "neon" else call_fable(system_prompt, full_prompt)
+        print(out)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"API error {e.code}: {e.read().decode('utf-8', errors='replace')}")
+
+if __name__ == "__main__":
+    main()

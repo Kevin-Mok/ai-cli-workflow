@@ -11,7 +11,7 @@ disallowed-tools: AskUserQuestion
 
 I'm stepping away. Work on this tonight: $ARGUMENTS
 
-In Codex, the task is whatever text follows `$night` in my message.
+In Claude, the task is whatever text follows `$night` in my message.
 
 ## Required Workflow
 
@@ -56,7 +56,7 @@ without asking, so morning can scan it. Workarounds stay in their section.
 
 ## Budgeted unattended runs
 
-For a timed, quota-capped run, use a host controller that survives Codex
+For a timed, quota-capped run, use a host controller that survives Claude
 turns. Give it the approved branch, private plan, one exact session, baseline,
 floor, handoff time and deadline. Arm an independent host cutoff before
 dispatch. Only the controller can admit work; it records the exact owned turn,
@@ -182,7 +182,7 @@ have handled, the owner or a reviewer/watcher may restart it, but only after I
 have said restarts are OK for this run. Note that permission in the `/goal`
 text and in `NIGHT_NOTE.md`.
 
-- Never run more than one Codex session per repo. Check `ps` and
+- Never run more than one Claude session per repo. Check `ps` and
   `systemd-inhibit --list` first.
 - Relaunch with the same `/goal` text plus the anti-blocking rules and the
   current `NIGHT_NOTE.md` state, so approvals and scope changes carry over.
