@@ -64,3 +64,5 @@ public-source-only relocation. Triggered reference loads remain additional.
 [Prompt ZIP PASS, 2026-11-06](skill-admissions-prompt-zip.md).
 
 [lc](skill-admissions-lc.md).
+
+[Pull-rebase when upstream is newer rule PASS, 2026-12-12](skill-admissions-pull-rebase-push.md).
