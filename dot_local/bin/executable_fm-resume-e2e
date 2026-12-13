@@ -1,0 +1,305 @@
+#!/usr/bin/env bash
+# fm-resume-e2e: end-to-end dry-run of the flat-rate atomic-slice resume pipeline.
+#
+# Creates a throwaway git worktree of the job-search repo, runs three fresh
+# `opencode run` slice processes (plus an optional stateless claude prose
+# gate) with deterministic shell gates and 1:1 atomic commits, prints a
+# scorecard, then removes the worktree and branch. Nothing is pushed and no
+# PR is opened.
+#
+# Stack rules: dot_claude/CLAUDE.md.tmpl in linux-config; model routing:
+# fm-model-router. Every slice is a brand-new opencode run process with zero
+# starting context, per the atomic slice standard.
+#
+# PII policy: no redaction anywhere in this pipeline. The resume goes on
+# Kevin's private GitHub and the same details are already public on his
+# GitHub. A provider content-filter refusal (PII trip) is a
+# model-availability event: the chain routes past it, never blocks and never
+# redacts. gemini-4-argon is excluded from the vision chain because its
+# server-side filter rejects personal resume pages (verified 2026-12-13) and
+# it is not locally configurable.
+#
+# The claude prose gate is OFF by default (Kevin's raincheck while the
+# Claude 5-hr limit is hit); pass --with-claude to include it.
+#
+# Usage:
+#   fm-resume-e2e [--repo <path>] [--branch <name>] [--worktree <rel-path>]
+#                 [--job <file>] [--tex <file>] [--vision-models <a,b,c>]
+#                 [--with-claude] [--keep] [--plain] [--details]
+#
+# Options:
+#   --repo <path>        job-search repo (default /home/kevin/coding/job-search-discord-mvp)
+#   --branch <name>      throwaway branch (default e2e-pipeline-test)
+#   --worktree <rel>     worktree path relative to the repo (default worktrees/e2e-pipeline-test)
+#   --job <file>         job description text file
+#   --tex <file>         base resume tex (copied into the worktree; original never edited)
+#   --vision-models <a,b,c>  slice-03 model chain, tried in order
+#                        (default zai-coding-plan/glm-5.4,opencode/nemotron-3.5-super-vl-free)
+#   --with-claude        also run the stateless claude sonnet prose gate
+#   --keep               keep the worktree and branch for inspection
+#   --plain              ASCII output (or CLI_PLAIN=1)
+#   --details            print each failed slice run's full log
+#
+# Exit status: 0 only if every required gate passes.
+
+set -euo pipefail
+
+REPO=/home/kevin/coding/job-search-discord-mvp
+BRANCH=e2e-pipeline-test
+WT_REL=worktrees/e2e-pipeline-test
+JOB_FILE=/home/kevin/coding/firstmate/data/2026-12-11-resume-recruiter-night/cases/pheedloop-49014/official-description.txt
+TEX_FILE=/home/kevin/coding/firstmate/data/pheedloop-rev13/rev-13/resume.tex
+VISION_MODELS='zai-coding-plan/glm-5.4,opencode/nemotron-3.5-super-vl-free'
+WITH_CLAUDE=0
+KEEP=0
+PLAIN=0
+DETAILS=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO="$2"; shift 2 ;;
+    --branch) BRANCH="$2"; shift 2 ;;
+    --worktree) WT_REL="$2"; shift 2 ;;
+    --job) JOB_FILE="$2"; shift 2 ;;
+    --tex) TEX_FILE="$2"; shift 2 ;;
+    --vision-models) VISION_MODELS="$2"; shift 2 ;;
+    --with-claude) WITH_CLAUDE=1; shift ;;
+    --keep) KEEP=1; shift ;;
+    --plain) PLAIN=1; shift ;;
+    --details) DETAILS=1; shift ;;
+    -h|--help) grep '^#' "$0" | tail -n +2 | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "fm-resume-e2e: unknown argument: $1 (try --help)" >&2; exit 2 ;;
+  esac
+done
+[ "${CLI_PLAIN:-0}" = 1 ] && PLAIN=1
+
+LOGDIR="/tmp/opencode/fm-resume-e2e/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$LOGDIR/artifacts"
+
+note() { if [ "$PLAIN" = 1 ]; then printf '%s\n' "$*"; else printf '📝 %s\n' "$*"; fi; }
+ok()   { if [ "$PLAIN" = 1 ]; then printf 'PASS %s\n' "$*"; else printf '✅ %s\n' "$*"; fi; }
+bad()  { if [ "$PLAIN" = 1 ]; then printf 'FAIL %s\n' "$*"; else printf '❌ %s\n' "$*"; fi; }
+fail_log() { if [ "$DETAILS" = 1 ]; then cat "$1"; else note "run log: $1 (rerun with --details to show it)"; fi; }
+
+row_names=() ; row_verdicts=() ; row_details=() ; row_models=() ; row_secs=()
+record() { # <stage> <verdict PASS|FAIL|SKIP> <detail> <model> <seconds>
+  row_names+=("$1"); row_verdicts+=("$2"); row_details+=("$3"); row_models+=("$4"); row_secs+=("$5")
+}
+epoch_now() { date +%s; }
+
+WT="$REPO/$WT_REL"
+E2E_T0=$(epoch_now)
+
+# shellcheck disable=SC2329  # invoked via: trap cleanup EXIT
+cleanup() {
+  if [ "$KEEP" = 0 ] && [ -d "$WT" ]; then
+    git -C "$REPO" worktree remove --force "$WT_REL" >/dev/null 2>&1 || true
+    git -C "$REPO" branch -D "$BRANCH" >/dev/null 2>&1 || true
+    record "F cleanup" "PASS" "worktree+branch removed" "-" 0
+  else
+    record "F cleanup" "SKIP" "--keep: worktree+branch kept at $WT" "-" 0
+  fi
+}
+trap cleanup EXIT
+
+# ---------- preflight ----------
+for tool in opencode fm-model-router jq pdflatex pdfinfo pdftoppm; do
+  command -v "$tool" >/dev/null 2>&1 || { bad "missing required tool: $tool"; exit 2; }
+done
+for fpath in "$REPO" "$JOB_FILE" "$TEX_FILE"; do
+  [ -e "$fpath" ] || { bad "missing required path: $fpath"; exit 2; }
+done
+if git -C "$REPO" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+  bad "branch $BRANCH already exists in $REPO; delete it or pass --branch"
+  exit 2
+fi
+
+# ---------- stage A: router check ----------
+A_MODEL=$(fm-model-router)
+A_WINDOW=$(fm-model-router --json | jq -r '.window')
+A_KIND=$(fm-model-router --json | jq -r '.toronto')
+if [ -n "$A_MODEL" ]; then
+  record "A router check" "PASS" "selects $A_MODEL ($A_WINDOW)" "$A_MODEL" 0
+  note "stage A: $(TZ=America/Toronto date) -> $A_MODEL ($A_WINDOW)"
+else
+  record "A router check" "FAIL" "router printed no model" "none" 0
+fi
+
+# ---------- prompts (self-contained; each slice is a fresh process) ----------
+read -r -d '' SLICE01_PROMPT <<'P01' || true
+Atomic resume-pipeline slice 01 (E2E dry run): bullet mapping. Work only with the files named here; write exactly one new file.
+
+Read e2e-job-description.txt (the target job posting) and content/resume-bullet-bank.md (bullet IDs look like R###-B##).
+
+Choose the 6 to 10 strongest bank bullets for this posting. Rules: only bank bullets, keep exact bank wording and qualifiers, one wording per distinct source ID, every bullet keeps its bank metric, no Java proficiency claims.
+
+Write .slice-01-plan.json at the repo root as a JSON object: {"job":"e2e","bullets":[{"bank_id":"...","text":"...","requirement":"...","metric":"..."}]} with 6 to 10 bullet entries. requirement = the posting duty or skill the bullet answers.
+
+Do not edit any other file. Do not commit.
+P01
+
+read -r -d '' SLICE02_PROMPT <<'P02' || true
+Atomic resume-pipeline slice 02 (E2E dry run): LaTeX patch plus one-page gate. Work only with the files named here.
+
+Read .slice-01-plan.json and e2e-kevin-mok-resume.tex.
+
+Edit ONLY e2e-kevin-mok-resume.tex: apply the plan bullets into the experience content, replacing the weakest existing bullets where they overlap, keeping LaTeX structure, dates and section layout intact, and keeping the page to one.
+
+Then compile and gate:
+mkdir -p build
+pdflatex -no-shell-escape -interaction=nonstopmode -halt-on-error -output-directory build e2e-kevin-mok-resume.tex
+run it twice so references settle, then cp build/e2e-kevin-mok-resume.pdf build/resume.pdf
+pdfinfo build/resume.pdf must show Pages: 1
+pdftoppm -png -r 200 -f 1 -l 1 build/resume.pdf build/preview-page
+confirm build/preview-page-1.png exists
+
+Do not edit any other tracked file. Do not commit.
+P02
+
+read -r -d '' SLICE03_PROMPT <<'P03' || true
+Atomic resume-pipeline slice 03 (E2E dry run): vision layout audit. Work only with the files named here; write exactly one new file.
+
+View build/preview-page-1.png (the rendered one-page resume). Also read e2e-kevin-mok-resume.tex and .slice-01-plan.json for context.
+
+Write .slice-03-review.md at the repo root. Its FIRST line must be exactly: Score: N/10 with N a single integer 0 to 10 — a harsh technical recruiter layout score. Then short sections: Layout (margins, spacing, alignment, overflow, section balance, font consistency) and Bullets (3 to 5 numbered notes tied to the on-page experience bullets and their metrics).
+
+Do not modify any other file. Do not commit.
+P03
+
+# ---------- helpers ----------
+router_models_from_log() {
+  local primary fallback
+  primary=$(sed -n 's/.*fm-model-router: \([^ ]*\).*/\1/p' "$1" | head -1)
+  fallback=$(sed -n 's/.*retrying with \([^ ]*\).*/\1/p' "$1" | tail -1)
+  if [ -n "${fallback:-}" ]; then printf '%s -> %s' "$primary" "$fallback"; else printf '%s' "${primary:-router}"; fi
+}
+
+# run_router_slice <log> <title> <prompt>
+run_router_slice() { fm-model-router --run -- --archived --title "$2" --auto "$3" >"$1" 2>&1; }
+# run_model_slice <model> <title> <prompt> <log>
+run_model_slice() { opencode run --archived -m "$1" --title "$2" --auto "$3" >"$4" 2>&1; }
+
+# ---------- worktree setup ----------
+T0=$(epoch_now)
+if git -C "$REPO" worktree add "$WT_REL" -b "$BRANCH" main >"$LOGDIR/worktree-add.log" 2>&1 \
+   && cp "$JOB_FILE" "$WT/e2e-job-description.txt" \
+   && cp "$TEX_FILE" "$WT/e2e-kevin-mok-resume.tex" \
+   && git -C "$WT" add e2e-job-description.txt e2e-kevin-mok-resume.tex \
+   && git -C "$WT" commit -q -m "e2e: stage job posting and base resume inputs"; then
+  record "0 worktree setup" "PASS" "branch $BRANCH + inputs committed" "-" $(( $(epoch_now) - T0 ))
+  # Slice processes must run inside the worktree, not wherever this script
+  # was invoked from: fresh `opencode run` sessions inherit this cwd.
+  cd "$WT"
+else
+  record "0 worktree setup" "FAIL" "see $LOGDIR/worktree-add.log" "-" $(( $(epoch_now) - T0 ))
+  bad "worktree setup failed"; exit 1
+fi
+
+# ---------- stage B: slice 01 bullet mapping ----------
+T0=$(epoch_now)
+if run_router_slice "$LOGDIR/slice-01.log" "E2E slice 01 bullet mapping" "$SLICE01_PROMPT" \
+   && jq -e '.bullets | length >= 6 and length <= 10' "$WT/.slice-01-plan.json" >"$LOGDIR/gate-b.log" 2>&1 \
+   && git -C "$WT" add .slice-01-plan.json \
+   && git -C "$WT" commit -q -m "slice-01: map job bullets from bank"; then
+  record "B bullet mapping" "PASS" "jq 6..10 gate" "$(router_models_from_log "$LOGDIR/slice-01.log")" $(( $(epoch_now) - T0 ))
+  ok "stage B: bullet mapping gate passed"
+else
+  record "B bullet mapping" "FAIL" "gate failed" "$(router_models_from_log "$LOGDIR/slice-01.log")" $(( $(epoch_now) - T0 ))
+  bad "stage B failed"; fail_log "$LOGDIR/slice-01.log"
+  record "C latex patch" "SKIP" "needs B" "-" 0
+  record "D vision audit" "SKIP" "needs C" "-" 0
+  if [ "$WITH_CLAUDE" = 1 ]; then record "E claude prose gate" "SKIP" "needs C" "-" 0; fi
+  exit 1
+fi
+
+# ---------- stage C: slice 02 latex patch + one-page gate ----------
+T0=$(epoch_now)
+if run_router_slice "$LOGDIR/slice-02.log" "E2E slice 02 latex patch" "$SLICE02_PROMPT" \
+   && [ "$(pdfinfo "$WT/build/resume.pdf" | awk '/^Pages:/ {print $2}')" -eq 1 ] \
+   && [ -f "$WT/build/preview-page-1.png" ] \
+   && git -C "$WT" add e2e-kevin-mok-resume.tex \
+   && git -C "$WT" commit -q -m "slice-02: apply plan bullets, one-page pdflatex gate passes"; then
+  record "C latex patch" "PASS" "Pages==1 + preview PNG" "$(router_models_from_log "$LOGDIR/slice-02.log")" $(( $(epoch_now) - T0 ))
+  cp -f "$WT/build/resume.pdf" "$WT/build/preview-page-1.png" "$LOGDIR/artifacts/" 2>/dev/null || true
+  ok "stage C: one-page LaTeX gate passed"
+else
+  record "C latex patch" "FAIL" "gate failed" "$(router_models_from_log "$LOGDIR/slice-02.log")" $(( $(epoch_now) - T0 ))
+  bad "stage C failed"; fail_log "$LOGDIR/slice-02.log"
+  record "D vision audit" "SKIP" "needs C" "-" 0
+  if [ "$WITH_CLAUDE" = 1 ]; then record "E claude prose gate" "SKIP" "needs C" "-" 0; fi
+  exit 1
+fi
+
+# ---------- stage D: slice 03 vision audit ----------
+T0=$(epoch_now)
+D_MODEL="none"
+D_OK=0
+IFS=',' read -r -a vision_chain <<<"$VISION_MODELS"
+for m in "${vision_chain[@]}"; do
+  if run_model_slice "$m" "E2E slice 03 vision audit" "$SLICE03_PROMPT" "$LOGDIR/slice-03.log" \
+     && grep -Eq '^Score: ([0-9]|10)/10' "$WT/.slice-03-review.md"; then
+    D_MODEL="$m"; D_OK=1; break
+  fi
+  note "vision model $m refused or failed; chaining to the next model"
+done
+if [ "$D_OK" = 1 ] \
+   && git -C "$WT" add .slice-03-review.md \
+   && git -C "$WT" commit -q -m "slice-03: vision layout audit score"; then
+  record "D vision audit" "PASS" "Score: N/10 grep gate" "$D_MODEL" $(( $(epoch_now) - T0 ))
+  cp -f "$WT/.slice-03-review.md" "$LOGDIR/artifacts/" 2>/dev/null || true
+  ok "stage D: vision audit gate passed ($D_MODEL)"
+else
+  record "D vision audit" "FAIL" "all chain models refused" "$VISION_MODELS" $(( $(epoch_now) - T0 ))
+  bad "stage D failed"; fail_log "$LOGDIR/slice-03.log"
+fi
+
+# ---------- stage E (optional): stateless claude prose gate ----------
+if [ "$WITH_CLAUDE" = 1 ]; then
+  T0=$(epoch_now)
+  CLAUDE_BULLETS=$(python3 - "$WT/e2e-kevin-mok-resume.tex" <<'PY' || true
+import re, sys
+tex = open(sys.argv[1]).read()
+pts = re.findall(r'\\point\{([^}]*)\}', tex)[:3]
+print(' | '.join(pts))
+PY
+)
+  if [ -n "$CLAUDE_BULLETS" ] \
+     && claude --model sonnet --effort low -p "You are a harsh technical recruiter. Review these 3 resume bullets for natural recruiter tone and realistic metrics. Reply PASS plus one line, or FAIL plus numbered reasons. Bullets: $CLAUDE_BULLETS" >"$LOGDIR/slice-04-claude.log" 2>&1 \
+     && grep -qE '^(PASS|FAIL)' "$LOGDIR/slice-04-claude.log"; then
+    record "E claude prose gate" "PASS" "verdict returned" "claude-sonnet-low" $(( $(epoch_now) - T0 ))
+    ok "stage E: claude prose gate ran"
+  else
+    record "E claude prose gate" "FAIL" "claude call failed (5-hr limit?)" "claude-sonnet-low" $(( $(epoch_now) - T0 ))
+    bad "stage E failed"; fail_log "$LOGDIR/slice-04-claude.log"
+  fi
+else
+  record "E claude prose gate" "SKIP" "default off (raincheck; --with-claude)" "-" 0
+fi
+
+# ---------- stage F + scorecard ----------
+cp -f "$WT/.slice-01-plan.json" "$WT/e2e-kevin-mok-resume.tex" "$LOGDIR/artifacts/" 2>/dev/null || true
+
+EXIT_CODE=0
+printf '\n'
+if [ "$PLAIN" = 1 ]; then
+  printf '%s\n' "E2E SCORECARD  repo: $REPO  branch: $BRANCH  started: $A_KIND"
+  printf '%-22s | %-6s | %-44s | %-8s | %s\n' "STAGE" "GATE" "DETAIL" "SECS" "MODEL"
+else
+  printf '🏁 %s\n' "E2E SCORECARD  repo: $REPO  branch: $BRANCH  started: $A_KIND"
+  printf '%-22s | %-6s | %-44s | %-8s | %s\n' "STAGE" "GATE" "DETAIL" "SECS" "MODEL"
+fi
+for i in "${!row_names[@]}"; do
+  v="${row_verdicts[$i]}"
+  if [ "$PLAIN" = 1 ]; then mark="[$v]"; else
+    case "$v" in
+      PASS) mark='✅' ;;
+      SKIP) mark='⏭' ;;
+      *)    mark='❌'; EXIT_CODE=1 ;;
+    esac
+  fi
+  printf '%s %-20s | %-6s | %-44s | %-8s | %s\n' "$mark" "${row_names[$i]}" "$v" "${row_details[$i]}" "${row_secs[$i]}" "${row_models[$i]}"
+done
+printf 'total wall clock: %ss\n' "$(( $(epoch_now) - E2E_T0 ))"
+printf 'logs + artifacts: %s\n' "$LOGDIR"
+if [ "$D_OK" = 0 ]; then EXIT_CODE=1; fi
+exit "$EXIT_CODE"
