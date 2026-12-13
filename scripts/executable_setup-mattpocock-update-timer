@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Install or manage daily Matt Pocock plugin updates without sudo."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+SERVICE = 'mattpocock-update.service'
+TIMER = 'mattpocock-update.timer'
+MARKER = '# Managed by setup-mattpocock-update-timer\n'
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Install daily Matt Pocock plugin updates (no sudo).')
+    action = parser.add_mutually_exclusive_group(required=True)
+    for name, help_text in (
+        ('check', 'Check prerequisites and generated units without installing'),
+        ('enable', 'Install units and enable daily updates'),
+        ('disable', 'Disable future runs; retain installed files'),
+        ('update', 'Refresh marketplace and install its current plugin now'),
+    ):
+        action.add_argument('--'+name, action='store_true', help=help_text)
+    parser.add_argument('--plain', action='store_true', help='ASCII output')
+    parser.add_argument('--details', action='store_true', help='Show upstream diagnostics')
+    args = parser.parse_args()
+
+    def say(message, icon='⏱️'):
+        print(('' if args.plain else icon+' ')+message, flush=True)
+
+    def run(command, label):
+        say(label)
+        start = time.monotonic()
+        with tempfile.TemporaryFile(mode='w+') as log:
+            with subprocess.Popen(command, stdout=log, stderr=log) as process:
+                while True:
+                    try:
+                        status = process.wait(timeout=10)
+                        break
+                    except subprocess.TimeoutExpired:
+                        elapsed = int(time.monotonic()-start)
+                        say(f'{label}: still running ({elapsed}s elapsed)')
+                        if elapsed >= 600:
+                            process.kill()
+                            process.wait()
+                            raise ValueError(f'{label} timed out; retry from a host terminal.')
+            if args.details:
+                log.seek(0)
+                print(log.read(), end='', file=sys.stderr)
+            if status:
+                raise ValueError(f'{label} failed (exit {status}); retry with --details.')
+
+    try:
+        if args.disable:
+            run(['systemctl', '--user', 'disable', '--now', TIMER], 'Disabling daily updates')
+            say('Timer disabled; installed files remain and any current update may finish.', '✅')
+            return 0
+        if not shutil.which('codex'):
+            raise ValueError('Codex is missing from PATH; run from a terminal where codex works.')
+        if args.update:
+            run(['codex', 'plugin', 'marketplace', 'upgrade', 'mattpocock'], 'Refreshing mattpocock marketplace')
+            run(['codex', 'plugin', 'add', 'mattpocock-skills@mattpocock'], 'Installing current Matt Pocock skills')
+            say('Plugin update completed. New sessions will use the installed skills.', '✅')
+            return 0
+        script = str(Path(__file__).resolve())
+        path = os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')
+        python = sys.executable
+        if any(c in script+path+python for c in ('\n', '\r', '"', '\\', '%')):
+            raise ValueError('Script, Python and PATH must not contain systemd quoting characters.')
+        service = MARKER+f'''[Unit]
+Description=Daily Matt Pocock skills update
+
+[Service]
+Type=oneshot
+ExecStart="{python}" "{script}" --update
+Environment="PATH={path}"
+UMask=0077
+TimeoutStartSec=25min
+StandardOutput=journal
+StandardError=journal
+'''
+        timer = MARKER+f'''[Unit]
+Description=Update Matt Pocock skills daily
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=15min
+Persistent=true
+Unit={SERVICE}
+
+[Install]
+WantedBy=timers.target
+'''
+        units = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'systemd/user'
+        files = {units/SERVICE: service, units/TIMER: timer}
+        for target in files:
+            if target.is_symlink() or (target.exists() and not target.read_text().startswith(MARKER)):
+                raise ValueError(f'Existing unmanaged file; review before installing: {target}')
+        with tempfile.TemporaryDirectory(prefix='mattpocock-units-') as directory:
+            sources = []
+            for target, content in files.items():
+                source = Path(directory)/target.name
+                source.write_text(content)
+                sources.append(str(source))
+            run(['systemd-analyze', '--user', 'verify', *sources], 'Validating generated user units')
+        if args.check:
+            say('Prerequisites and units ready; no files or timers changed.', '✅')
+            return 0
+        say('Installing user units')
+        units.mkdir(parents=True, exist_ok=True)
+        for target, content in files.items():
+            target.write_text(content)
+            target.chmod(0o644)
+        run(['systemctl', '--user', 'daemon-reload'], 'Reloading user units')
+        run(['systemctl', '--user', 'enable', '--now', TIMER], 'Enabling daily updates')
+        say('Daily updates enabled: 09:00 local plus up to 15 minutes delay; missed runs catch up after login.', '✅')
+        say('Keep handoff preferences in global AGENTS.md; plugin cache edits can be replaced.', '⚠️')
+        return 0
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        say(str(error), '❌')
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
