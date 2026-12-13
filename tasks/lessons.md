@@ -288,6 +288,8 @@
 
 - 2026-11-05: Validate a session commit against HEAD plus the proposed staged hunks: passing tests in a dirty working tree can hide an uncommitted prerequisite. Review the dependency closure before staging.
 
+- 2026-11-05: tmux target grammar depends on the command. Capture a stable session ID and qualify pane/window contexts with a colon; exercise real isolated-server targeting because an argv-only fake can accept invalid selectors. See [CTO startup](../docs/postmortem/2026-11-05-firstmate-cto-startup.md).
+
 - 2026-11-06: Verify a new shortcut using the exact name the user requested. Deriving `nbtw` from `btw` and testing only `nbtw` concealed an unavailable requested name. New file requests use existing editor-command mappings; retain legacy prefixed file rows.
 
 - 2026-11-11: A tmux session and Fleet do not establish a reachable CTO chat. Offer an explicit saved-conversation recovery command and select windows by name; after recovery the CTO may be window 2 rather than 0. See [chat recovery](../docs/postmortem/2026-11-11-firstmate-cto-chat-recovery.md).

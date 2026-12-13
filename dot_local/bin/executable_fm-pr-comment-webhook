@@ -12,9 +12,11 @@ checked receiver on 127.0.0.1. Each new piece of PR feedback becomes one
 The GitHub delivery id is the note's request id, so a redelivery never
 queues a second note.
 
-Loop guard: feedback whose body contains FIX_MARKER (the fix worker's own
-replies) or that comes from a bot account is ignored. --replay feeds one saved
-payload through the same filter, for testing without GitHub.
+Roles: a body carrying AUTHOR_MARKER is a new revision (route to the
+reviewer); REVIEWER_MARKER is review feedback (route to the author, or end the
+loop on "VERDICT: ACCEPT"); anything else is human feedback for the author.
+Loop guard: FIX_MARKER replies and bot accounts are ignored. --replay feeds one
+saved payload through the same filter, for testing without GitHub.
 """
 import argparse
 import hashlib
@@ -28,6 +30,8 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FIX_MARKER = "<!-- fm-fix-worker -->"
+AUTHOR_MARKER = "<!-- fm-author"
+REVIEWER_MARKER = "<!-- fm-reviewer"
 EVENTS = "issue_comment,pull_request_review,pull_request_review_comment"
 
 
@@ -62,11 +66,17 @@ def note(args, event, delivery, p):
         print(f"skip {event} {delivery}", flush=True)
         return
     n, url, author, body = fb
+    if AUTHOR_MARKER in body:
+        role = "AUTHOR REVISION -> send to the reviewer for a harsh recruiter review"
+    elif REVIEWER_MARKER in body:
+        role = ("REVIEW ACCEPTED -> loop done; report to captain"
+                if "VERDICT: ACCEPT" in body else
+                "REVIEW CHANGES -> send to the author to fix and redo")
+    else:
+        role = "HUMAN FEEDBACK -> dispatch or steer a worker to apply every actionable fix"
     text = (
-        f"PR feedback on {args.repo}#{n} by {author}: {url}\n"
-        f"Standing request: dispatch a Claude Opus 5.5 medium-effort worker to apply "
-        f"every actionable fix on that PR's existing branch, then reply on the PR "
-        f"with {FIX_MARKER} and what changed.\n\nFeedback excerpt:\n{body[:1500]}"
+        f"PR {role}\n{args.repo}#{n} by {author}: {url}\n\n"
+        f"Excerpt:\n{body[:1500]}"
     )
     env = dict(os.environ, FM_HOME=args.fm_home)
     inbox = os.path.join(args.fm_home, "bin", "fm-inbox.sh")
