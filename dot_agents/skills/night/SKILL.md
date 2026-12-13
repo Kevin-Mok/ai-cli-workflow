@@ -18,8 +18,12 @@ In Claude, the task is whatever text follows `$night` in my message.
 1. If I gave no task, pick one thing in this repo you can finish tonight and
    verify yourself (recent commits, TODO/FIXME comments, open issues via `gh`
    when it is set up). Skip anything that needs my call.
-2. Before changing anything, write one line in `NIGHT_NOTE.md` at the repo root
-   saying what you are doing. Never stage or commit `NIGHT_NOTE.md`.
+2. Before changing anything, write the task in `NIGHT_NOTE.md` at the repo root.
+   Scan the planned work for human-only dependencies: login/MFA, missing access
+   or credentials, approvals, external setup, physical actions, and manual
+   acceptance checks. Record known or likely interventions immediately under
+   "Manual actions for morning" (see below), and identify work that can proceed
+   independently. Never stage or commit `NIGHT_NOTE.md`.
 3. Create a new branch named `night/<yyyy-mm-dd>-<slug>`, where the slug is a
    few words describing tonight's task (for example `night/2026-10-29-pmo-backtest`),
    and change things only there. Commit in small steps and push the branch after every
@@ -28,10 +32,11 @@ In Claude, the task is whatever text follows `$night` in my message.
    or call paid APIs.
 5. Never stop to wait for me. When unsure, take the safest option and record
    it under "Decisions I made for you" in `NIGHT_NOTE.md`, then keep going. A
-   blocker never ends the run (see "When Blocked").
+   blocker only pauses dependent work; use "When Blocked" when nothing safe remains.
 6. When done, run the relevant tests. If you cannot, write down why.
 7. Finish `NIGHT_NOTE.md` with: branch name, what you did, how you tested it,
-   what is still untested, "Decisions I made for you", and the questions for
+   what is still untested, "Decisions I made for you", the complete manual-action
+   checklist, and the questions for
    me in the morning, each with 2-3 options (A/B/C) and your recommendation.
    Put the questions in their own section at the end so I can answer them
    quickly.
@@ -105,7 +110,8 @@ everything it needs, so it does not depend on earlier messages:
   anything"
 - the files to read first: the task file, the plan, and `review-notes.md`
 - the commit rule and the push rule
-- the proof bar, the "Decisions I made for you" section, and the same-check
+- the proof bar, the "Decisions I made for you" section, the persistent
+  "Manual actions for morning" checklist and independent-work rule, and the same-check
   cap (3 failures, then BLOCKED, no further retries of that check)
 - the order of work, and the stop-at-first-failing-gate rule (a failing gate
   stops that stage, not the run: see "When Blocked")
@@ -121,25 +127,30 @@ work; do not bypass approval or sandbox controls. Repeat the hard rules in
 the goal: keep private data out of Git, no main/force push, no destructive
 changes, no unrelated deployment or spending.
 
-If the goal completes early, set a new one with the same text and the new
-work. Do not start a second session on the same repo: extra sessions edit the
+If the goal completes early and independent authorized work remains, set a new
+one with the same text and the new work. Do not start a second session on the same repo: extra sessions edit the
 same files and conflict.
 
 ## When Blocked
 
-Never stop the whole run on a blocker. Stop only for the hard safety rules:
-secrets, `main`, force-push, destructive commands, spending money, live
-trading, or pushing private files to a public remote.
+A blocker pauses the dependent action, not independent work. Preserve all hard
+safety rules; a workaround must stay within existing authorization. Human-only
+steps go straight into "Manual actions for morning" without waiting or retrying
+for user input. Reassess dependencies after each blocker and stage: continue
+safe implementation, local checks, documentation, or preparation within scope.
+When all remaining work needs human action, save the handoff and report blocked;
+do not invent busywork, loop, or claim completion.
 
 Work down this ladder, logging each step:
 
-1. Retry once with backoff.
+1. For a transient failure, retry once with backoff within the same-check cap.
 2. Try an alternative source, tool, or approach: a keyless public API,
    another endpoint, a different library, or a cached/static fixture labelled
    as such.
 3. Narrow the scope to the part that works.
-4. Stub the rest behind a clearly marked `TODO`, ship the working subset, mark
-   the gap, and move on to the next stage.
+4. Save a working subset; use an isolated, clearly labelled stub only when safe.
+   Keep dependent stages blocked and real integration/acceptance checks unverified;
+   a fixture or stub does not satisfy them. Continue independent work.
 5. Record it under "Workarounds" in `NIGHT_NOTE.md`.
 
 Examples:
@@ -157,7 +168,8 @@ Rules:
   approach before moving down the ladder.
 - Same check: if the same check fails 3 times, stop retrying it. Mark
   BLOCKED in `NIGHT_NOTE.md` with which check and the last failure evidence.
-  Leave a morning question with 2-3 options and a recommendation. Do not
+  Add any required human step to the manual-action checklist; use an A/B/C
+  question only for a genuine decision. Do not
   spin overnight on that failure. A renamed command or the same assertion
   is still that check. After the cap, the ladder may switch approach;
   it does not grant a fourth run of that check, and it does not end
@@ -174,6 +186,35 @@ Rules:
   of the morning summary.
 - `NIGHT_NOTE.md` and similar private helper files never go to a public
   remote.
+
+## Manual Actions For Morning
+
+Keep one durable checklist in `NIGHT_NOTE.md`, updated when an intervention is
+identified, changes, or is resolved, and before each checkpoint or handoff.
+Preserve unresolved entries across goals and restarts; merge duplicates and
+retain resolved entries with evidence. Link blockers and workarounds to stable
+IDs (`M1`, `M2`, ...). Use this shape for every item:
+
+- [ ] **M1 — action title** — status: suspected / required / resolved;
+  priority and blocked task/stage; depends on: other IDs or none.
+  - **Why / evidence:** human-only reason; observed failure or clearly labelled
+    uncertainty; sanitized evidence reference and attempts already made.
+  - **Do by hand:** exact action, where (repo/path, service/page, environment),
+    prerequisites and permission needed. Package command sequences in a reusable
+    script when appropriate, with invocation and whether sudo is needed. Never
+    store secrets, tokens, or one-time codes in the note or scripts.
+  - **Done when / resume:** observable success check, then the exact check or
+    stage the agent can resume. Record what proceeded independently and any
+    temporary workaround or cleanup needed.
+
+Check off an item only with evidence it is resolved. An alternative that leaves
+manual validation or cleanup outstanding keeps that action open. Before ending,
+reconcile every blocker, workaround, skipped check, and pending approval against
+the checklist; include every outstanding human action, even if there are more
+than five. Order open items by dependency and impact, distinguish suspected from
+confirmed needs, and explicitly write "None" when there are no manual actions.
+Keep decision questions in their separate final section. In the handoff, link
+`NIGHT_NOTE.md` and report the count of open manual actions plus the first step.
 
 ## Restarting A Stalled Run
 
@@ -214,7 +255,9 @@ machine and a reviewer can read it.
 - Before every push, scan the staged files for secrets, `.env` files, and
   machine-local logs.
 - If a push is rejected, do not retry with force. Note it in `NIGHT_NOTE.md`,
-  keep committing locally, and try the next push normally.
+  keep committing locally, and record any human prerequisite in the checklist.
+  Retry only when that prerequisite changes or a transient failure clears,
+  within the same-check cap; a new commit alone does not clear an auth blocker.
 
 ## Optional: Outside Reviewer
 
