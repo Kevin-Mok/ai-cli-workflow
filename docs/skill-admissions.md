@@ -66,3 +66,5 @@ public-source-only relocation. Triggered reference loads remain additional.
 [lc](skill-admissions-lc.md).
 
 [Pull-rebase when upstream is newer rule PASS, 2026-12-12](skill-admissions-pull-rebase-push.md).
+
+[Changed-files table rule PASS, 2026-12-13](skill-admissions-changed-files-table.md).
