@@ -36,6 +36,30 @@ The run is read-only and never prints the key. It costs four output tokens.
 
 Exit status: 0 the plan answers, 1 a fault was found, 2 a usage error.
 
+## Check quota (5h, daily pace, weekly)
+
+```bash
+zai-quota
+```
+
+Wraps `quota-axi --provider zai --full --json` into an aligned Toronto-time view
+with bars, time-pace markers, off-peak/peak window status, and 30% failover
+headroom. Z.ai enforces two limits (`5h limit` and `Weekly`); the `Daily` row is
+explicitly derived as `weekly remaining / remaining days` (capped at the
+remaining balance during the final 24 hours).
+
+- `zai-quota --compact` (`-1`) prints one summary line.
+- `zai-quota --used` shows `% used` instead of `% left` on the 5h and weekly bars.
+- `zai-quota --details` appends source, credential attempts, exact pace metrics,
+  and early/stale accuracy notes.
+- `zai-quota --watch` (optional seconds, default 60, min 10) refreshes live.
+- `zai-quota --plain` (or `CLI_PLAIN=1`) prints pure ASCII; `NO_COLOR=1` keeps
+  emoji without ANSI colors; `zai-quota --json` prints machine-readable JSON.
+- `zai-quota --input -` reads piped `quota-axi --full --json`; `--provider <name>`
+  renders other `quota-axi` providers with the same layout.
+
+Exit status: 0 quota displayed, 1 provider or input error, 2 usage error.
+
 ## First-time setup
 
 1. Buy the plan in the Z.ai console (GLM Coding Lite or higher).

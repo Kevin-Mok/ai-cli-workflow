@@ -1,0 +1,986 @@
+#!/usr/bin/env python3
+"""⚡ Z.ai quota viewer with 5h limit, derived daily budget, and weekly limit.
+
+Wraps `quota-axi --provider zai --full --json` into a scannable terminal view
+in Toronto time (America/Toronto) with color-coded bars, time-pace markers,
+reset countdowns, Z.ai off-peak/peak context, and 30% failover headroom.
+
+Z.ai Coding Plan enforces two windows: a 5-hour rolling cap and a 7-day weekly
+cap. The Daily row is explicitly derived from the weekly allowance remaining
+over the remaining days (capped at the remaining balance during the final 24h).
+
+Use --plain (or CLI_PLAIN=1) for pure ASCII, --no-color (or NO_COLOR=1) to keep
+emoji without ANSI colors, --used for used-percentage bars, --compact for one
+line, --details for raw diagnostics, --json for machine output, and --watch for
+live refresh.
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+TORONTO = ZoneInfo('America/Toronto')
+DEFAULT_PROVIDER = 'zai'
+DEFAULT_FAILOVER_AT = 30.0
+DEFAULT_TIMEOUT = 20
+DEFAULT_WATCH_SECONDS = 60
+MIN_WATCH_SECONDS = 10
+FIVE_HOURS_SECONDS = 18_000
+WEEK_SECONDS = 7 * 24 * 60 * 60
+FALLBACK_MODEL = 'opencode-go/deepseek-v4.1-flash'
+
+# ANSI 16-color escapes inherit the active terminal/pywal palette cleanly.
+RESET = '\033[0m'
+BOLD = '\033[1m'
+DIM = '\033[2m'
+RED = '\033[31m'
+GREEN = '\033[32m'
+YELLOW = '\033[33m'
+CYAN = '\033[36m'
+
+
+class QuotaError(Exception):
+    def __init__(self, message, remedy=None):
+        super().__init__(message)
+        self.message = message
+        self.remedy = remedy
+
+
+def is_plain(argv):
+    return '--plain' in argv or os.environ.get('CLI_PLAIN') == '1'
+
+
+def use_color(plain, no_color_flag, stream=None):
+    stream = stream or sys.stdout
+    if plain or no_color_flag or os.environ.get('NO_COLOR'):
+        return False
+    return bool(getattr(stream, 'isatty', lambda: False)())
+
+
+def paint(text, code, enabled):
+    return f'{code}{text}{RESET}' if enabled and code else text
+
+
+def parse_timestamp(value):
+    """Parse an ISO-8601 or YYYY-MM-DD HH:MM string into a UTC-aware datetime."""
+    if isinstance(value, datetime):
+        return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=TORONTO).astimezone(timezone.utc)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip()
+    if raw.endswith('Z'):
+        raw = raw[:-1] + '+00:00'
+    try:
+        dt = datetime.fromisoformat(raw)
+    except ValueError as error:
+        raise QuotaError(f'Invalid timestamp: {value!r}.', 'Use ISO-8601, e.g. 2026-12-13T22:34:39Z.') from error
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=TORONTO)
+    return dt.astimezone(timezone.utc)
+
+
+def _num(value):
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _clamp(value, lo=0.0, hi=100.0):
+    return max(lo, min(hi, value))
+
+
+def zai_pricing_window(now_utc):
+    """Match fm-model-router: Mon-Fri 01:00-04:59 Toronto = 1x peak, else 0.5x off-peak."""
+    local = now_utc.astimezone(TORONTO)
+    is_peak = local.weekday() < 5 and 1 <= local.hour <= 4
+    if is_peak:
+        return {
+            'window': 'peak',
+            'multiplier': 1.0,
+            'label': 'peak 1x',
+            'timezone': 'America/Toronto',
+        }
+    return {
+        'window': 'off_peak',
+        'multiplier': 0.5,
+        'label': 'off-peak 0.5x',
+        'timezone': 'America/Toronto',
+    }
+
+
+def _normalize_window(raw, now_utc, default_cycle=None):
+    if not isinstance(raw, dict):
+        return None
+    pace = raw.get('pace') if isinstance(raw.get('pace'), dict) else {}
+    rem = _num(raw.get('percentRemaining'))
+    used = _num(raw.get('percentUsed'))
+    if rem is None and used is not None:
+        rem = round(_clamp(100.0 - used), 4)
+    if used is None and rem is not None:
+        used = round(_clamp(100.0 - rem), 4)
+
+    resets_at_raw = raw.get('resetsAt')
+    resets_dt = parse_timestamp(resets_at_raw) if isinstance(resets_at_raw, str) else None
+    seconds_left = max(0.0, (resets_dt - now_utc).total_seconds()) if resets_dt else None
+
+    cycle = _num(raw.get('windowSeconds')) or _num(pace.get('cycleSeconds')) or default_cycle
+    time_rem_pct = _num(pace.get('timeRemainingPercent'))
+    elapsed_pct = _num(pace.get('elapsedPercent'))
+    if time_rem_pct is None and seconds_left is not None and cycle and cycle > 0:
+        time_rem_pct = round(_clamp((seconds_left / cycle) * 100.0), 4)
+    if elapsed_pct is None and time_rem_pct is not None:
+        elapsed_pct = round(_clamp(100.0 - time_rem_pct), 4)
+
+    proj_raw = pace.get('projectedExhaustedAt')
+    proj_dt = parse_timestamp(proj_raw) if isinstance(proj_raw, str) else None
+    proj_seconds = max(0.0, (proj_dt - now_utc).total_seconds()) if proj_dt else None
+
+    out = {
+        'id': raw.get('id') or 'window',
+        'label': raw.get('label') or raw.get('id') or 'window',
+        'kind': raw.get('kind') or 'unknown',
+        'percentRemaining': rem,
+        'percentUsed': used,
+        'resetsAt': resets_at_raw,
+        'secondsUntilReset': round(seconds_left, 1) if seconds_left is not None else None,
+        'cycleSeconds': int(cycle) if cycle else None,
+        'timeRemainingPercent': time_rem_pct,
+        'elapsedPercent': elapsed_pct,
+        'paceStatus': pace.get('status'),
+        'burnMultiple': _num(pace.get('burnMultiple')),
+        'reservePercentPoints': _num(pace.get('reservePercentPoints')),
+        'projectedExhaustedAt': proj_raw,
+        'projectedRunwaySeconds': round(proj_seconds, 1) if proj_seconds is not None else None,
+        'confidence': pace.get('projectionConfidence'),
+    }
+    if _num(raw.get('spentUsd')) is not None and _num(raw.get('limitUsd')) is not None:
+        out['spentUsd'] = _num(raw.get('spentUsd'))
+        out['limitUsd'] = _num(raw.get('limitUsd'))
+    return out
+
+
+def _derive_daily(weekly):
+    """Derive a daily allowance from the weekly window, capping inside the final 24h."""
+    if not weekly or weekly.get('percentRemaining') is None:
+        return None
+    cycle_seconds = weekly.get('cycleSeconds') or WEEK_SECONDS
+    cycle_days = cycle_seconds / 86400.0
+    if cycle_days <= 0:
+        return None
+    even_daily = 100.0 / cycle_days
+    seconds_left = weekly.get('secondsUntilReset')
+    time_rem_pct = weekly.get('timeRemainingPercent')
+    if seconds_left is not None:
+        remaining_days = seconds_left / 86400.0
+    elif time_rem_pct is not None:
+        remaining_days = (time_rem_pct / 100.0) * cycle_days
+    else:
+        remaining_days = None
+
+    rem_pct = weekly['percentRemaining']
+    reserve_pts = weekly.get('reservePercentPoints')
+    reserve_days = (reserve_pts / 100.0) * cycle_days if reserve_pts is not None else None
+
+    if remaining_days is None:
+        return {
+            'derived': True,
+            'basis': 'weekly',
+            'evenTargetPercentPerDay': round(even_daily, 4),
+            'budgetPercentPerDay': None,
+            'deltaPercentPerDay': None,
+            'ratioOfTarget': None,
+            'remainingDays': None,
+            'finalDay': False,
+            'reserveDays': round(reserve_days, 4) if reserve_days is not None else None,
+        }
+
+    final_day = remaining_days <= 1.0
+    budget = rem_pct if final_day else (rem_pct / remaining_days)
+    delta = budget - even_daily
+    ratio = budget / even_daily if even_daily > 0 else 0.0
+    return {
+        'derived': True,
+        'basis': 'weekly',
+        'evenTargetPercentPerDay': round(even_daily, 4),
+        'budgetPercentPerDay': round(budget, 4),
+        'deltaPercentPerDay': round(delta, 4),
+        'ratioOfTarget': round(ratio, 4),
+        'remainingDays': round(remaining_days, 4),
+        'finalDay': final_day,
+        'reserveDays': round(reserve_days, 4) if reserve_days is not None else None,
+    }
+
+
+def build_report(payload, *, provider=DEFAULT_PROVIDER, now=None, failover_at=DEFAULT_FAILOVER_AT):
+    """Normalize quota-axi JSON into a structured report for rendering or --json."""
+    if not isinstance(payload, dict) or not isinstance(payload.get('providers'), list):
+        raise QuotaError('Unexpected quota-axi JSON shape: missing providers list.')
+
+    now_utc = parse_timestamp(now) if now is not None else (
+        parse_timestamp(payload.get('generatedAt')) or datetime.now(timezone.utc)
+    )
+    providers = payload['providers']
+    entry = next((p for p in providers if isinstance(p, dict) and p.get('provider') == provider), None)
+    if entry is None and len(providers) == 1 and isinstance(providers[0], dict):
+        entry = providers[0]
+    if entry is None:
+        raise QuotaError(f'Provider "{provider}" was not present in quota-axi output.')
+
+    state = entry.get('state') if isinstance(entry.get('state'), dict) else {}
+    raw_windows = entry.get('windows') if isinstance(entry.get('windows'), list) else []
+
+    five_raw = None
+    week_raw = None
+    extra_raw = []
+    for win in raw_windows:
+        if not isinstance(win, dict):
+            continue
+        wid = win.get('id')
+        kind = win.get('kind')
+        wsec = _num(win.get('windowSeconds'))
+        if five_raw is None and (wid == 'five_hour' or kind == 'session' or wsec == FIVE_HOURS_SECONDS):
+            five_raw = win
+        elif week_raw is None and (wid in ('weekly', 'seven_day') or kind == 'weekly' or wsec == WEEK_SECONDS):
+            week_raw = win
+        else:
+            extra_raw.append(win)
+
+    five_hour = _normalize_window(five_raw, now_utc, default_cycle=FIVE_HOURS_SECONDS) if five_raw else None
+    weekly = _normalize_window(week_raw, now_utc, default_cycle=WEEK_SECONDS) if week_raw else None
+    daily = _derive_daily(weekly)
+    extra = [_normalize_window(w, now_utc) for w in extra_raw]
+    extra = [w for w in extra if w is not None]
+
+    semantics = entry.get('quotaSemantics') if isinstance(entry.get('quotaSemantics'), dict) else {}
+    eff_list = semantics.get('effectiveAvailability') if isinstance(semantics.get('effectiveAvailability'), list) else []
+    eff_src = eff_list[0] if eff_list and isinstance(eff_list[0], dict) else {}
+    runway = eff_src.get('runway') if isinstance(eff_src.get('runway'), dict) else {}
+    selection = eff_src.get('selection') if isinstance(eff_src.get('selection'), dict) else {}
+
+    eff_rem = _num(eff_src.get('effectivePercentRemaining'))
+    if eff_rem is None:
+        candidates = [w['percentRemaining'] for w in (five_hour, weekly) if w and w['percentRemaining'] is not None]
+        eff_rem = min(candidates) if candidates else None
+    eff_used = round(_clamp(100.0 - eff_rem), 4) if eff_rem is not None else None
+
+    limiting = eff_src.get('limitingWindowIds') if isinstance(eff_src.get('limitingWindowIds'), list) else []
+    if not limiting and eff_rem is not None:
+        if five_hour and five_hour['percentRemaining'] == eff_rem:
+            limiting.append(five_hour['id'])
+        if weekly and weekly['percentRemaining'] == eff_rem:
+            limiting.append(weekly['id'])
+
+    if eff_rem is None:
+        failover_status = 'unavailable'
+        triggered = False
+        headroom = None
+    elif eff_rem <= failover_at:
+        failover_status = 'failover'
+        triggered = True
+        headroom = round(eff_rem - failover_at, 1)
+    elif eff_rem <= failover_at + 15.0:
+        failover_status = 'tight'
+        triggered = False
+        headroom = round(eff_rem - failover_at, 1)
+    else:
+        failover_status = 'ok'
+        triggered = False
+        headroom = round(eff_rem - failover_at, 1)
+
+    provider_id = entry.get('provider') or provider
+    pricing = zai_pricing_window(now_utc) if provider_id == 'zai' else None
+
+    return {
+        'provider': provider_id,
+        'label': entry.get('label') or provider_id.upper(),
+        'plan': entry.get('plan'),
+        'source': entry.get('source') or 'unknown',
+        'status': state.get('status') or 'unknown',
+        'stale': bool(state.get('stale')),
+        'error': state.get('error'),
+        'generatedAt': payload.get('generatedAt'),
+        'refreshedAt': state.get('refreshedAt'),
+        'asOf': now_utc.isoformat().replace('+00:00', 'Z'),
+        'pricingWindow': pricing,
+        'windows': {
+            'fiveHour': five_hour,
+            'daily': daily,
+            'weekly': weekly,
+            'extra': extra,
+        },
+        'effective': {
+            'percentRemaining': eff_rem,
+            'percentUsed': eff_used,
+            'limitingWindowIds': limiting,
+            'boundedBy': eff_src.get('boundedBy') or [],
+            'runwayStatus': runway.get('status'),
+            'usableRunwaySeconds': _num(runway.get('usableRunwaySeconds')),
+            'projectedExhaustedAt': runway.get('projectedExhaustedAt'),
+            'confidence': runway.get('projectionConfidence'),
+            'spendPriority': _num(selection.get('spendPriority')),
+            'semanticsDescription': semantics.get('description'),
+        },
+        'failover': {
+            'thresholdPercentRemaining': failover_at,
+            'triggered': triggered,
+            'headroomPoints': headroom,
+            'status': failover_status,
+            'fallbackModel': FALLBACK_MODEL if provider_id == 'zai' else None,
+        },
+        'attempts': entry.get('attempts') if isinstance(entry.get('attempts'), list) else [],
+    }
+
+
+def format_duration(seconds):
+    if seconds is None:
+        return 'unknown'
+    total = int(round(max(0.0, seconds)))
+    if total == 0:
+        return 'now'
+    if total < 60:
+        return '<1m'
+    minutes = total // 60
+    if minutes < 60:
+        return f'{minutes}m'
+    hours = minutes // 60
+    rem_min = minutes % 60
+    if hours < 24:
+        return f'{hours}h {rem_min}m' if rem_min else f'{hours}h'
+    days = hours // 24
+    rem_hr = hours % 24
+    return f'{days}d {rem_hr}h' if rem_hr else f'{days}d'
+
+
+def format_local_time(iso_str, now_utc, *, include_tz=False):
+    dt = parse_timestamp(iso_str)
+    if dt is None:
+        return ''
+    local = dt.astimezone(TORONTO)
+    now_local = now_utc.astimezone(TORONTO)
+    hour12 = local.hour % 12 or 12
+    ampm = 'AM' if local.hour < 12 else 'PM'
+    clock = f'{hour12}:{local.minute:02d} {ampm}'
+    tz_part = f' {local.tzname()}' if include_tz else ''
+    if local.date() == now_local.date():
+        return f'{clock}{tz_part}'
+    return f'{local.strftime("%b")} {local.day} {clock}{tz_part}'
+
+
+def format_pct(value):
+    if value is None:
+        return '--%'
+    if abs(value - round(value)) < 0.05:
+        return f'{int(round(value))}%'
+    return f'{value:.1f}%'
+
+
+def format_reserve_days(days):
+    if days is None:
+        return None
+    if abs(days) < (1.0 / 24.0):
+        return 'on pace'
+    mag = abs(days)
+    span = f'{int(round(mag * 24))}h' if mag < 1.0 else f'{mag:.1f}d'
+    return f'+{span} buffer' if days > 0 else f'{span} over pace'
+
+
+def _window_color(percent_remaining, failover_at):
+    if percent_remaining is None:
+        return DIM
+    if percent_remaining <= failover_at:
+        return RED
+    if percent_remaining <= failover_at + 15.0:
+        return YELLOW
+    return GREEN
+
+
+def _daily_color(daily, weekly_rem, failover_at):
+    if not daily or daily.get('budgetPercentPerDay') is None:
+        return DIM
+    ratio = daily.get('ratioOfTarget') or 0.0
+    if (weekly_rem is not None and weekly_rem <= failover_at) or ratio <= 0.5:
+        return RED
+    if ratio < 0.85:
+        return YELLOW
+    return GREEN
+
+
+def render_bar(fill_pct, marker_pct, width, *, plain=False, color=False, fill_color=GREEN):
+    """Draw a fixed-width meter with an optional vertical time-pace marker."""
+    clamped_fill = _clamp(fill_pct if fill_pct is not None else 0.0)
+    filled = int(round((clamped_fill / 100.0) * width))
+    filled = max(0, min(width, filled))
+
+    marker_idx = None
+    if marker_pct is not None:
+        marker_idx = int(round((_clamp(marker_pct) / 100.0) * (width - 1)))
+        marker_idx = max(0, min(width - 1, marker_idx))
+
+    if plain:
+        chars = ['#' if i < filled else '-' for i in range(width)]
+        if marker_idx is not None:
+            chars[marker_idx] = '|'
+        return '[' + ''.join(chars) + ']'
+
+    parts = []
+    for i in range(width):
+        if marker_idx is not None and i == marker_idx:
+            parts.append(paint('┃', BOLD, color))
+        elif i < filled:
+            parts.append(paint('█', fill_color, color))
+        else:
+            parts.append(paint('░', DIM, color))
+    return ''.join(parts)
+
+
+def _short_window_name(wid):
+    return {'five_hour': '5h', 'weekly': 'weekly', 'seven_day': 'weekly'}.get(wid, wid)
+
+
+def _format_window_subline(win, now_utc, *, used_mode, plain, narrow, sep):
+    parts = []
+    if used_mode:
+        if win.get('percentRemaining') is not None:
+            parts.append(f'{format_pct(win["percentRemaining"])} left')
+    else:
+        if win.get('percentUsed') is not None:
+            parts.append(f'{format_pct(win["percentUsed"])} used')
+
+    burn = win.get('burnMultiple')
+    pace_status = win.get('paceStatus')
+    conf = win.get('confidence')
+    has_eta = (not narrow) and pace_status == 'ahead' and bool(win.get('projectedExhaustedAt'))
+    if burn is not None and pace_status != 'unknown':
+        tag = ' (early)' if (conf == 'early' and not has_eta) else ''
+        parts.append(f'{burn:.1f}x pace{tag}')
+    elif pace_status == 'behind':
+        parts.append('under pace')
+    elif pace_status == 'on_pace':
+        parts.append('on pace')
+
+    if narrow and win.get('resetsAt'):
+        parts.append(f'resets {format_local_time(win["resetsAt"], now_utc)}')
+    elif has_eta:
+        tag = ' (early)' if conf == 'early' else ''
+        if win['id'] == 'five_hour' and win.get('projectedRunwaySeconds') is not None:
+            parts.append(f'est. {format_duration(win["projectedRunwaySeconds"])} left{tag}')
+        else:
+            parts.append(f'est. {format_local_time(win["projectedExhaustedAt"], now_utc)}{tag}')
+    elif win.get('reservePercentPoints') is not None and pace_status in ('behind', 'on_pace'):
+        res = win['reservePercentPoints']
+        parts.append(f'{res:+.1f} pts reserve')
+
+    return sep.join(parts)
+
+
+def render_compact(report, *, used_mode=False, plain=False, color=False):
+    sep = ' | ' if plain else ' · '
+    now_utc = parse_timestamp(report['asOf'])
+    plan = f' [{report["plan"]}]' if report.get('plan') else ''
+    head = f'{report["label"]}{plan}' if plain else f'⚡ {report["label"]}{plan}'
+    parts = [paint(head, BOLD, color)]
+
+    five = report['windows'].get('fiveHour')
+    if five:
+        val = five['percentUsed'] if used_mode else five['percentRemaining']
+        suffix = ' used' if used_mode else ''
+        countdown = f' ({format_duration(five["secondsUntilReset"])})' if five.get('secondsUntilReset') is not None else ''
+        icon = '' if plain else '🕒 '
+        parts.append(paint(f'{icon}5h {format_pct(val)}{suffix}{countdown}',
+                           _window_color(five.get('percentRemaining'), report['failover']['thresholdPercentRemaining']),
+                           color))
+
+    daily = report['windows'].get('daily')
+    if daily and daily.get('budgetPercentPerDay') is not None:
+        icon = '' if plain else '📅 '
+        unit = '% left' if daily.get('finalDay') else '%/d'
+        weekly_rem = (report['windows'].get('weekly') or {}).get('percentRemaining')
+        parts.append(paint(f'{icon}Day {daily["budgetPercentPerDay"]:.1f}{unit}',
+                           _daily_color(daily, weekly_rem, report['failover']['thresholdPercentRemaining']),
+                           color))
+
+    weekly = report['windows'].get('weekly')
+    if weekly:
+        val = weekly['percentUsed'] if used_mode else weekly['percentRemaining']
+        suffix = ' used' if used_mode else ''
+        countdown = f' ({format_duration(weekly["secondsUntilReset"])})' if weekly.get('secondsUntilReset') is not None else ''
+        icon = '' if plain else '📆 '
+        parts.append(paint(f'{icon}Wk {format_pct(val)}{suffix}{countdown}',
+                           _window_color(weekly.get('percentRemaining'), report['failover']['thresholdPercentRemaining']),
+                           color))
+
+    pricing = report.get('pricingWindow')
+    if pricing:
+        parts.append(pricing['label'])
+
+    f_status = report['failover']['status']
+    if report.get('stale'):
+        badge = 'STALE' if plain else '⚠️ STALE'
+        parts.append(paint(badge, YELLOW, color))
+    elif f_status == 'failover':
+        badge = 'FAILOVER' if plain else '🔴 FAILOVER'
+        parts.append(paint(badge, RED, color))
+    elif f_status == 'tight':
+        badge = 'TIGHT' if plain else '⚠️ TIGHT'
+        parts.append(paint(badge, YELLOW, color))
+    else:
+        badge = 'OK' if plain else '✅ OK'
+        parts.append(paint(badge, GREEN, color))
+
+    return sep.join(parts)
+
+
+def render_report(report, *, used_mode=False, details=False, plain=False, color=False, width=80):
+    """Render the full aligned 5h / Daily / Weekly quota view."""
+    sep = ' | ' if plain else ' · '
+    now_utc = parse_timestamp(report['asOf'])
+    narrow = width < 64
+    bar_width = 12 if width < 68 else (18 if width < 80 else 24)
+    failover_at = report['failover']['thresholdPercentRemaining']
+
+    # Header
+    plan_tag = f' [{report["plan"]}]' if report.get('plan') else ''
+    title = f'{report["label"]} Quota{plan_tag}' if plain else f'⚡ {report["label"]} Quota{plan_tag}'
+    if report.get('stale'):
+        state_text = 'stale' if plain else '🟡 stale'
+        state_col = YELLOW
+    elif report.get('status') == 'fresh':
+        state_text = 'fresh' if plain else '🟢 fresh'
+        state_col = GREEN
+    else:
+        state_text = report.get('status') or 'unknown'
+        state_col = YELLOW
+
+    local_now = now_utc.astimezone(TORONTO)
+    h12 = local_now.hour % 12 or 12
+    ampm = 'AM' if local_now.hour < 12 else 'PM'
+    stamp = (f'{h12}:{local_now.minute:02d} {ampm} {local_now.tzname()}' if width < 72
+             else f'{local_now.strftime("%b")} {local_now.day} {h12}:{local_now.minute:02d} {ampm} {local_now.tzname()}')
+
+    header_parts = [paint(title, BOLD, color), paint(state_text, state_col, color)]
+    if report.get('pricingWindow'):
+        p_win = report['pricingWindow']
+        p_col = YELLOW if p_win['window'] == 'peak' else CYAN
+        header_parts.append(paint(p_win['label'], p_col, color))
+    header_parts.append(paint(stamp, DIM, color))
+
+    lines = [sep.join(header_parts), '']
+    extra_windows = report['windows'].get('extra', [])
+    label_width = max([8] + [len((w.get('label') or w.get('id') or 'other')[:14]) for w in extra_windows])
+    sub_indent = '  ' if narrow else (' ' * (label_width + (2 if plain else 5)))
+
+    def add_window_row(icon, label, win):
+        val = win['percentUsed'] if used_mode else win['percentRemaining']
+        val_word = 'used' if used_mode else 'left'
+        val_str = f'{format_pct(val)} {val_word}'
+        marker = win.get('elapsedPercent') if used_mode else win.get('timeRemainingPercent')
+        bar_col = _window_color(win.get('percentRemaining'), failover_at)
+        bar = render_bar(val, marker, bar_width, plain=plain, color=color, fill_color=bar_col)
+        label_col = f'{label:<{label_width}}' if plain else f'{icon} {label:<{label_width}}'
+
+        reset_bits = ''
+        if win.get('secondsUntilReset') is not None:
+            cd = format_duration(win['secondsUntilReset'])
+            if narrow:
+                reset_bits = cd
+            elif win.get('resetsAt'):
+                reset_bits = f'resets {cd} ({format_local_time(win["resetsAt"], now_utc)})'
+            else:
+                reset_bits = f'resets {cd}'
+        elif win.get('spentUsd') is not None and win.get('limitUsd') is not None:
+            reset_bits = f'${win["spentUsd"]:.2f} / ${win["limitUsd"]:.2f}'
+
+        row = f'{paint(label_col, BOLD, color)}  {paint(f"{val_str:<9}", bar_col, color)}  {bar}'
+        if reset_bits:
+            row += f'  {reset_bits}'
+        lines.append(row)
+
+        sub = _format_window_subline(win, now_utc, used_mode=used_mode, plain=plain, narrow=narrow, sep=sep)
+        if sub:
+            lines.append(f'{sub_indent}{paint(sub, DIM, color)}')
+        lines.append('')
+
+    five = report['windows'].get('fiveHour')
+    if five:
+        add_window_row('🕒', '5h limit', five)
+
+    daily = report['windows'].get('daily')
+    weekly = report['windows'].get('weekly')
+    if daily and daily.get('budgetPercentPerDay') is not None:
+        weekly_rem = weekly.get('percentRemaining') if weekly else None
+        bar_col = _daily_color(daily, weekly_rem, failover_at)
+        ratio = daily.get('ratioOfTarget') or 0.0
+        bar = render_bar(min(ratio, 1.0) * 100.0, None, bar_width, plain=plain, color=color, fill_color=bar_col)
+        label_col = f'{"Daily":<{label_width}}' if plain else f'📅 {"Daily":<{label_width}}'
+
+        if daily.get('finalDay'):
+            val_str = f'{format_pct(daily["budgetPercentPerDay"])} left'
+            right = (f'final {format_duration((daily["remainingDays"] or 0) * 86400)}'
+                     if narrow else f'final {format_duration((daily["remainingDays"] or 0) * 86400)} of week')
+            sub_parts = ['weekly balance (final day)']
+        else:
+            val_str = f'{daily["budgetPercentPerDay"]:.1f}%/d'
+            rem_d = daily['remainingDays']
+            right = (f'{rem_d:.1f}d left' if narrow
+                     else f'target {daily["evenTargetPercentPerDay"]:.1f}%/d{sep}{rem_d:.1f}d left')
+            delta = daily['deltaPercentPerDay']
+            delta_str = f'{delta:+.1f}%/d vs even'
+            buf = format_reserve_days(daily.get('reserveDays'))
+            sub_parts = ([f'target {daily["evenTargetPercentPerDay"]:.1f}%/d', f'{delta:+.1f}%/d']
+                         if narrow else ['weekly pace', f'{delta_str} ({buf})' if buf else delta_str])
+            if narrow and buf:
+                sub_parts[-1] += f' ({buf})'
+
+        lines.append(f'{paint(label_col, BOLD, color)}  {paint(f"{val_str:<9}", bar_col, color)}  {bar}  {right}')
+        lines.append(f'{sub_indent}{paint(sep.join(sub_parts), DIM, color)}')
+        lines.append('')
+
+    if weekly:
+        add_window_row('📆', 'Weekly', weekly)
+
+    for extra in extra_windows:
+        short_label = (extra.get('label') or extra.get('id') or 'other')[:14]
+        add_window_row('🧰', short_label, extra)
+
+    # Footer: effective status & failover bar
+    eff = report['effective']
+    failover = report['failover']
+    eff_rem = eff.get('percentRemaining')
+    lim_names = '+'.join(_short_window_name(w) for w in eff.get('limitingWindowIds', [])) or 'window'
+    thresh_int = int(round(failover_at))
+    if report.get('stale'):
+        err = f' ({report["error"]})' if report.get('error') else ''
+        icon = '' if plain else '⚠️ '
+        lines.append(paint(f'{icon}Stale cache{err}{sep}{format_pct(eff_rem)} effective left ({lim_names})', YELLOW, color))
+    elif failover['status'] == 'failover':
+        icon = '' if plain else '🔴 '
+        fb = f'{sep}switch to {failover["fallbackModel"]}' if failover.get('fallbackModel') else ''
+        lines.append(paint(f'{icon}Failover{sep}{format_pct(eff_rem)} effective left ({lim_names}){fb}', RED, color))
+    elif failover['status'] == 'tight':
+        icon = '' if plain else '⚠️ '
+        hr = failover['headroomPoints']
+        lines.append(paint(
+            f'{icon}Tight{sep}{format_pct(eff_rem)} effective left ({lim_names}){sep}+{hr:g} pts to {thresh_int}% failover',
+            YELLOW, color,
+        ))
+    elif eff_rem is not None:
+        icon = '' if plain else '✅ '
+        hr = failover['headroomPoints']
+        if narrow:
+            footer = f'{icon}OK{sep}{format_pct(eff_rem)} left ({lim_names}){sep}+{hr:g} pts to {thresh_int}%'
+        else:
+            footer = f'{icon}OK{sep}{format_pct(eff_rem)} effective left ({lim_names}){sep}+{hr:g} pts above {thresh_int}% failover'
+        lines.append(paint(footer, GREEN, color))
+
+    if details:
+        lines.append('')
+        lines.append(paint('Details' if plain else 'ℹ️ Details', BOLD, color))
+        refreshed = report.get('refreshedAt') or 'unknown'
+        lines.append(f'   source: {report["source"]} (refreshed {refreshed})')
+        if report.get('error'):
+            lines.append(f'   error: {report["error"]}')
+        if report.get('attempts'):
+            att = ', '.join(
+                f'{a.get("source")}={a.get("status")}' + (f' ({a["error"]})' if a.get('error') else '')
+                for a in report['attempts'] if isinstance(a, dict)
+            )
+            lines.append(f'   attempts: {att}')
+        for name, win in (('5h', five), ('weekly', weekly)):
+            if not win:
+                continue
+            bits = []
+            if win.get('elapsedPercent') is not None:
+                bits.append(f'elapsed {win["elapsedPercent"]:.1f}%')
+            if win.get('timeRemainingPercent') is not None:
+                bits.append(f'time left {win["timeRemainingPercent"]:.1f}%')
+            if win.get('reservePercentPoints') is not None:
+                bits.append(f'reserve {win["reservePercentPoints"]:+.1f} pts')
+            if win.get('burnMultiple') is not None:
+                bits.append(f'burn {win["burnMultiple"]:.2f}x')
+            if bits:
+                lines.append(f'   {name}: {sep.join(bits)}')
+        sel_bits = []
+        if eff.get('spendPriority') is not None:
+            sel_bits.append(f'spendPriority {eff["spendPriority"]:.2f}')
+        if eff.get('boundedBy'):
+            sel_bits.append('boundedBy ' + ' + '.join(eff['boundedBy']))
+        if sel_bits:
+            lines.append(f'   selection: {sep.join(sel_bits)}')
+
+        # Concise accuracy warnings
+        has_early = any(
+            w and w.get('confidence') == 'early' for w in (five, weekly)
+        ) or eff.get('confidence') == 'early'
+        if has_early:
+            warn_icon = '' if plain else '⚠️ '
+            lines.append(paint(
+                f'   {warn_icon}Accuracy: projections marked "early" extrapolate from the start of a window; '
+                f'treat burst ETAs cautiously.',
+                YELLOW, color,
+            ))
+        if report.get('stale'):
+            warn_icon = '' if plain else '⚠️ '
+            lines.append(paint(
+                f'   {warn_icon}Accuracy: showing cached readings because live refresh failed ({report.get("error")}).',
+                YELLOW, color,
+            ))
+
+    return '\n'.join(lines)
+
+
+def _semver_key(path_str):
+    match = re.search(r'/v(\d+)\.(\d+)\.(\d+)/', path_str)
+    return tuple(int(x) for x in match.groups()) if match else (0, 0, 0)
+
+
+def find_quota_axi(explicit=None):
+    """Locate quota-axi via explicit path, env var, PATH, or fnm node-versions."""
+    candidate = explicit or os.environ.get('QUOTA_AXI_BIN')
+    if candidate:
+        path = Path(candidate).expanduser()
+        if path.is_file() and os.access(path, os.X_OK):
+            return str(path), None
+        raise QuotaError(
+            f'quota-axi executable not found at {candidate}.',
+            'Check --quota-axi-bin or install quota-axi.',
+        )
+    on_path = shutil.which('quota-axi')
+    if on_path:
+        return on_path, None
+
+    pattern = str(Path.home() / '.local/share/fnm/node-versions/*/installation/bin/quota-axi')
+    matches = sorted((p for p in glob.glob(pattern) if os.access(p, os.X_OK)), key=_semver_key, reverse=True)
+    if matches:
+        return matches[0], str(Path(matches[0]).parent)
+
+    raise QuotaError(
+        'quota-axi not found on PATH or under ~/.local/share/fnm.',
+        'Install quota-axi or pass --quota-axi-bin <path>.',
+    )
+
+
+def fetch_quota_json(*, provider, quota_axi_bin, max_age, timeout, plain, show_progress):
+    binary, extra_bin_dir = find_quota_axi(quota_axi_bin)
+    cmd = [binary, '--provider', provider, '--full', '--json']
+    if max_age:
+        cmd.extend(['--max-age', max_age])
+
+    env = dict(os.environ)
+    if extra_bin_dir:
+        env['PATH'] = f'{extra_bin_dir}:{env.get("PATH", "")}'
+
+    stop_event = threading.Event()
+    progress_shown = False
+
+    def progress_worker():
+        nonlocal progress_shown
+        label = f'Checking {provider} quota...' if plain else f'⏳ Checking {provider} quota…'
+        start = time.monotonic()
+        if not stop_event.wait(0.15):
+            progress_shown = True
+            sys.stderr.write(f'\r\033[K{label}')
+            sys.stderr.flush()
+        while not stop_event.wait(3.0):
+            elapsed = int(time.monotonic() - start)
+            sys.stderr.write(f'\r\033[K{label} ({elapsed}s)')
+            sys.stderr.flush()
+
+    worker = None
+    if show_progress and sys.stderr.isatty():
+        worker = threading.Thread(target=progress_worker, daemon=True)
+        worker.start()
+
+    try:
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise QuotaError(
+            f'quota-axi timed out after {timeout}s.',
+            'Retry with a larger --timeout or check network connectivity.',
+        ) from error
+    except OSError as error:
+        raise QuotaError(f'Failed to run {binary}: {error}.') from error
+    finally:
+        stop_event.set()
+        if worker is not None:
+            worker.join(timeout=0.5)
+        if progress_shown:
+            sys.stderr.write('\r\033[K')
+            sys.stderr.flush()
+
+    if proc.returncode != 0 and not proc.stdout.strip():
+        detail = (proc.stderr or '').strip() or f'exit status {proc.returncode}'
+        raise QuotaError(f'quota-axi failed: {detail}.', 'Run: quota-axi --provider ' + provider + ' --full')
+
+    try:
+        return json.loads(proc.stdout)
+    except ValueError as error:
+        raise QuotaError('quota-axi returned malformed JSON.', 'Run: quota-axi --provider ' + provider + ' --full') from error
+
+
+def load_input_json(path_str):
+    try:
+        raw = sys.stdin.read() if path_str == '-' else Path(path_str).read_text()
+    except OSError as error:
+        raise QuotaError(f'Cannot read input {path_str}: {error}.') from error
+    try:
+        return json.loads(raw)
+    except ValueError as error:
+        raise QuotaError(f'Malformed JSON in {path_str}.') from error
+
+
+def check_available(report):
+    """Fail with an actionable remedy when the provider returned no usable windows."""
+    wins = report['windows']
+    has_any = bool(wins.get('fiveHour') or wins.get('weekly') or wins.get('extra'))
+    if has_any:
+        return
+    status = report.get('status') or 'unavailable'
+    err = report.get('error') or 'no quota windows returned'
+    if report['provider'] == 'zai' and status == 'auth_required':
+        remedy = 'Run: zai-plan-doctor --sync (or opencode auth login, then zai-plan-doctor --sync).'
+    else:
+        remedy = f'Run: quota-axi --provider {report["provider"]} --full'
+    raise QuotaError(f'{report["label"]} quota unavailable ({status}: {err}).', remedy)
+
+
+def _watch_seconds(value):
+    if value is None:
+        return DEFAULT_WATCH_SECONDS
+    try:
+        parsed = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError('watch interval must be an integer number of seconds') from error
+    if parsed < MIN_WATCH_SECONDS:
+        raise argparse.ArgumentTypeError(f'watch interval must be at least {MIN_WATCH_SECONDS}s')
+    return parsed
+
+
+def build_parser(plain):
+    desc = (
+        'Readable Z.ai quota view with 5h limit, derived daily budget, and weekly limit.'
+        if plain else
+        '⚡ Readable Z.ai quota view with 5h limit, derived daily budget, and weekly limit.'
+    )
+    parser = argparse.ArgumentParser(
+        prog='zai-quota',
+        description=desc,
+        epilog='Exit status: 0 quota displayed, 1 provider or input error, 2 usage error.',
+    )
+    parser.add_argument('--provider', default=DEFAULT_PROVIDER,
+                        help=f'Provider name passed to quota-axi (default: {DEFAULT_PROVIDER}).')
+    parser.add_argument('--used', action='store_true',
+                        help='Show percent used instead of percent left on 5h and weekly bars.')
+    parser.add_argument('-1', '--compact', action='store_true',
+                        help='Print one single-line summary.')
+    parser.add_argument('--details', action='store_true',
+                        help='Include source, credential attempts, pace metrics, and accuracy notes.')
+    parser.add_argument('--json', action='store_true',
+                        help='Print one pure-ASCII JSON object instead of formatted text.')
+    parser.add_argument('--plain', action='store_true',
+                        help='Pure ASCII output without emoji, Unicode bars, or ANSI color (or CLI_PLAIN=1).')
+    parser.add_argument('--no-color', action='store_true',
+                        help='Disable ANSI colors while keeping emoji (also respects NO_COLOR).')
+    parser.add_argument('-w', '--watch', nargs='?', const=DEFAULT_WATCH_SECONDS, type=_watch_seconds,
+                        metavar='SECONDS',
+                        help=f'Refresh continuously every N seconds (default {DEFAULT_WATCH_SECONDS}, min {MIN_WATCH_SECONDS}).')
+    parser.add_argument('--max-age', metavar='DURATION',
+                        help='Pass --max-age DURATION (e.g. 60s) to quota-axi.')
+    parser.add_argument('--failover-at', type=float, default=DEFAULT_FAILOVER_AT, metavar='PERCENT',
+                        help=f'Failover threshold in %% remaining (default {int(DEFAULT_FAILOVER_AT)} = 70%% used).')
+    parser.add_argument('--input', metavar='PATH',
+                        help='Read quota-axi JSON from PATH (or - for stdin) instead of running quota-axi.')
+    parser.add_argument('--at', metavar='TIMESTAMP',
+                        help='Override current clock (ISO-8601) for deterministic rendering/tests.')
+    parser.add_argument('--quota-axi-bin', metavar='PATH',
+                        help='Explicit path to quota-axi executable (or QUOTA_AXI_BIN).')
+    parser.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT,
+                        help=f'Seconds to wait for quota-axi (default {DEFAULT_TIMEOUT}).')
+    return parser
+
+
+def _terminal_width():
+    env_cols = os.environ.get('COLUMNS')
+    if env_cols and env_cols.isdigit():
+        return max(40, int(env_cols))
+    return shutil.get_terminal_size(fallback=(80, 24)).columns
+
+
+def _render_once(args, plain, color):
+    payload = (
+        load_input_json(args.input)
+        if args.input is not None
+        else fetch_quota_json(
+            provider=args.provider,
+            quota_axi_bin=args.quota_axi_bin,
+            max_age=args.max_age,
+            timeout=args.timeout,
+            plain=plain,
+            show_progress=not args.json and args.watch is None,
+        )
+    )
+    now = parse_timestamp(args.at) if args.at else None
+    report = build_report(payload, provider=args.provider, now=now, failover_at=args.failover_at)
+    check_available(report)
+    if args.json:
+        print(json.dumps(report, sort_keys=True))
+    elif args.compact:
+        print(render_compact(report, used_mode=args.used, plain=plain, color=color))
+    else:
+        print(render_report(
+            report,
+            used_mode=args.used,
+            details=args.details,
+            plain=plain,
+            color=color,
+            width=_terminal_width(),
+        ))
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    plain = is_plain(argv)
+    parser = build_parser(plain)
+    args = parser.parse_args(argv)
+    plain = plain or args.plain
+    color = use_color(plain, args.no_color)
+
+    if args.watch is not None and args.input is not None:
+        parser.error('--watch cannot be combined with --input')
+
+    if args.watch is None:
+        _render_once(args, plain, color)
+        return 0
+
+    try:
+        while True:
+            if sys.stdout.isatty() and not args.json:
+                sys.stdout.write('\033[2J\033[H')
+                sys.stdout.flush()
+            _render_once(args, plain, color)
+            if not args.json:
+                note = f'Refreshing every {args.watch}s (Ctrl-C to quit)'
+                prefix = '' if plain else '🔄 '
+                print('\n' + paint(f'{prefix}{note}', DIM, color))
+            time.sleep(args.watch)
+    except KeyboardInterrupt:
+        return 0
+
+
+if __name__ == '__main__':
+    plain_mode = is_plain(sys.argv[1:])
+    try:
+        sys.exit(main())
+    except QuotaError as failure:
+        err_prefix = '' if plain_mode else '❌ '
+        info_prefix = '' if plain_mode else 'ℹ️ '
+        print(f'{err_prefix}{failure.message}', file=sys.stderr)
+        if failure.remedy:
+            print(f'{info_prefix}Fix: {failure.remedy}', file=sys.stderr)
+        sys.exit(1)
