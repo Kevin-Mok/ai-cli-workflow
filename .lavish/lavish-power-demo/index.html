@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>See it. Discuss it. Improve it. · Lavish demo</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--border:#30363d;--text:#e6edf3;--muted:#a8b3bf;--blue:#79b8ff;--blue-bg:#15283e;--green:#7ee2a8;--amber:#f0c776;--red:#ff9b98;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+*{box-sizing:border-box}body{margin:0;font-size:20px;line-height:1.4}main{max-width:1800px;margin:auto;padding:22px 32px 16px}h1,h2,h3,p,figure{margin:0}h1{font-size:54px;line-height:1.12;letter-spacing:-1.8px;font-weight:700}h2{font-size:28px;line-height:1.2;letter-spacing:-.5px}h3{font-size:23px;line-height:1.25}p{color:var(--muted)}button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--border);background:#21262d;border-radius:6px;padding:9px 16px;min-height:44px}button:hover{background:#2a323c;border-color:#687584}button:focus-visible,.workflow-figure:focus-visible,.figure-area:focus-visible{outline:3px solid var(--blue);outline-offset:4px}button[aria-pressed=true]{background:var(--blue-bg);color:var(--blue);border-color:#537ca7}.top{display:flex;align-items:center;justify-content:space-between;gap:28px;margin-bottom:16px}.intro{min-width:0}.intro p{margin-top:9px;font-size:23px}.brand{color:var(--blue);font-size:18px;font-weight:650;letter-spacing:2px;margin-bottom:12px;display:flex;gap:12px;align-items:center}.mark{width:23px;height:23px;border:1px solid var(--blue);display:inline-block;transform:rotate(-12deg);border-radius:4px}.chat-callout{flex-shrink:0;color:var(--blue);text-align:right;font-size:26px;font-weight:600}.chat-callout p{font-size:18px;font-weight:400;margin-top:5px}.flow{border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:12px 0 10px;margin-bottom:16px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:18px}.section-head>*{min-width:0}.flow .section-head p{font-size:20px;color:var(--blue)}.workflow-figure{margin-top:8px}.workflow-figure svg{width:100%;height:auto;max-height:300px;display:block}.flow-benefits{display:flex;justify-content:space-between;gap:20px;font-size:20px;color:var(--muted);margin-top:0}.flow-benefits span{min-width:0}.flow-benefits b{color:var(--blue);font-weight:500}.two-col{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px}.two-col>*{min-width:0}.comparison{border:1px solid var(--border);border-radius:9px;background:var(--panel);padding:16px 20px 14px}.comparison h2{font-size:26px}.switch{display:flex;gap:6px;flex-wrap:wrap}.switch button{font-size:17px;padding:7px 12px;min-height:40px}.figure-area{border-top:1px solid var(--border);padding-top:5px;margin-top:10px}.figure-area svg{width:100%;height:auto;max-height:160px;display:block}.figure-area figcaption{font-size:17px;margin:0 0 9px;color:var(--muted)}.risk{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;border-top:1px solid var(--border);padding-top:12px;min-height:64px}.risk p{font-size:19px;margin-top:4px}.risk-symbol{color:var(--amber);font-size:24px}.comparison[data-state=after] .risk-symbol{color:var(--green)}.before-only{display:block}.after-only{display:none}.comparison[data-state=after] .before-only{display:none}.comparison[data-state=after] .after-only{display:block}.review{padding-top:3px;display:flex;flex-direction:column;justify-content:space-between}.review h2{font-size:36px;line-height:1.15;max-width:490px}.review .lead{font-size:23px;margin-top:13px;max-width:470px}.review .lead strong{color:var(--text);font-weight:550}.review-actions{margin-top:20px}.primary{background:#1f6feb;border-color:#4388ed;color:#fff;font-size:21px;padding:11px 20px}.primary:hover{background:#388bfd}.queue-status{font-size:18px;min-height:26px;margin-top:10px}.verification{font-size:19px;border-top:1px solid var(--border);padding-top:14px;margin-top:16px}.verification strong{color:var(--green);font-weight:550}.footer{margin-top:16px;border-top:1px solid var(--border);padding-top:14px;display:flex;align-items:center;justify-content:space-between;gap:20px}.footer p{font-size:17px}.chat-pointer{font-size:26px;color:var(--blue);font-weight:600}.small-note{font-size:16px;color:var(--muted)}svg text{font-family:inherit;fill:var(--text)}svg .node{fill:var(--panel);stroke:var(--border);stroke-width:1.5}svg .edge{fill:none;stroke:#6d7d8e;stroke-width:2}svg .cache{fill:var(--blue-bg);stroke:#537ca7}svg .label{font-size:22px;font-weight:600}svg .edge-label{font-size:16px;fill:var(--muted)}svg .big-label{font-size:35px;font-weight:650;letter-spacing:-.7px}svg .step-number{font-size:19px;fill:var(--blue)}svg .loop-label{font-size:24px;fill:var(--blue)}svg .sub{font-size:17px;fill:var(--muted)}
+@media(max-width:1100px){main{padding:24px}.top{align-items:flex-start}.chat-callout{font-size:22px}.two-col{grid-template-columns:minmax(0,1fr)}.review h2{max-width:none}.review{gap:10px}.review .lead{max-width:none}.workflow-figure,.figure-area{overflow-x:auto}.workflow-figure svg{min-width:1000px;max-height:none}.figure-area svg{min-width:650px;max-height:none}.flow-benefits{font-size:18px;flex-wrap:wrap}.footer{flex-wrap:wrap}.review-actions{margin-top:10px}}
+@media(max-width:700px){h1{font-size:40px}.top{display:block}.chat-callout{text-align:left;margin-top:20px}.flow .section-head{display:block}.flow .section-head p{margin-top:8px}.comparison .section-head{align-items:flex-start;flex-direction:column}.comparison{padding:16px}.review h2{font-size:30px}.review .lead{font-size:21px}.chat-pointer{font-size:23px}.flow-benefits{display:grid;gap:7px}.footer p{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div class="intro"><div class="brand"><span class="mark" aria-hidden="true"></span>LAVISH EDITOR</div><h1>See it. Discuss it. Improve it.</h1><p>Visual explanations. Precise feedback. A live agent.</p></div><div class="chat-callout">Real agent chat →<p>Ask questions. Request visual edits.</p></div></header>
+<section class="flow" aria-labelledby="workflow-heading">
+<div class="section-head"><h2 id="workflow-heading">From a rough idea to a verified change.</h2><p>Point at any step.</p></div>
+<div class="workflow-figure" tabindex="0" role="region" aria-label="Review workflow diagram; scroll horizontally on narrow screens">
+<svg viewBox="0 0 1440 300" role="img" aria-labelledby="workflow-title workflow-desc">
+<title id="workflow-title">Propose, explain visually, give precise feedback, revise, verify</title><desc id="workflow-desc">A proposal becomes a visual explanation. A reviewer anchors feedback to the exact element. The agent revises it, then verifies the result. New questions loop back to the explanation.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#6d7d8e"/></marker><marker id="blue-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#79b8ff"/></marker></defs>
+<g id="proposal"><title>Proposal: add an API response cache</title><rect class="node" x="20" y="40" width="240" height="166" rx="9"/><text class="step-number" x="42" y="74">01 / PROPOSAL</text><text class="big-label" x="42" y="121">Propose</text><text class="big-label" x="42" y="162">a change</text></g>
+<g id="explanation"><title>Visual explanation: make the changed request path visible</title><rect class="node cache" x="310" y="40" width="240" height="166" rx="9"/><text class="step-number" x="332" y="74">02 / EXPLANATION</text><text class="big-label" x="332" y="121">Explain</text><text class="big-label" x="332" y="162">visually</text></g>
+<g id="precise-feedback"><title>Precise feedback: point to the exact element or selected text</title><rect class="node" x="600" y="40" width="240" height="166" rx="9"/><text class="step-number" x="622" y="74">03 / FEEDBACK</text><text class="big-label" x="622" y="121">Point to</text><text class="big-label" style="font-size:32px" x="622" y="162">the exact bit</text></g>
+<g id="agent-revision"><title>Agent revision: apply the reviewer's requested visual edit</title><rect class="node" x="890" y="40" width="240" height="166" rx="9"/><text class="step-number" x="912" y="74">04 / REVISION</text><text class="big-label" x="912" y="121">The agent</text><text class="big-label" x="912" y="162">revises</text></g>
+<g id="verification"><title>Verification: check the result and review again when necessary</title><rect class="node" style="stroke:#437a59" x="1180" y="40" width="240" height="166" rx="9"/><text class="step-number" style="fill:var(--green)" x="1202" y="74">05 / VERIFICATION</text><text class="big-label" x="1202" y="121">Verify</text><text class="big-label" x="1202" y="162">the result</text></g>
+<g id="proposal-to-visual"><title>Turn the idea into a visible explanation</title><path class="edge" d="M260 123H301" marker-end="url(#arrow)"/></g><g id="visual-to-feedback"><title>Inspect the explanation and anchor feedback</title><path class="edge" d="M550 123H591" marker-end="url(#arrow)"/></g><g id="feedback-to-revision"><title>Send precise feedback to the agent</title><path class="edge" d="M840 123H881" marker-end="url(#arrow)"/></g><g id="revision-to-verification"><title>Check the revised result</title><path class="edge" d="M1130 123H1171" marker-end="url(#arrow)"/></g>
+<g id="review-loop"><title>Discuss, revise and verify again</title><path class="edge" style="stroke:var(--blue)" d="M1300 206V266H430V215" marker-end="url(#blue-arrow)"/><rect x="650" y="248" width="430" height="36" fill="#0d1117"/><text class="loop-label" x="673" y="274">Discuss. Revise. Verify. Repeat.</text></g>
+</svg></div>
+<div class="flow-benefits"><span><b>See</b> relationships</span><span><b>Spot</b> risky paths</span><span><b>Anchor</b> exact edits</span><span><b>Verify</b> the change</span></div>
+</section>
+<div class="two-col">
+<section class="comparison" id="comparison" data-state="before" aria-labelledby="comparison-heading"><div class="section-head"><h2 id="comparison-heading">Catch the risky path.</h2><div class="switch" role="group" aria-label="Illustrative change state"><button type="button" data-state="before" aria-pressed="true">Before review</button><button type="button" data-state="after" aria-pressed="false">After revision</button></div></div>
+<figure class="figure-area" tabindex="0" aria-label="Cache request-path comparison; scroll horizontally on narrow screens">
+<svg viewBox="0 0 760 168" role="img" aria-labelledby="system-title system-desc"><title id="system-title">Initial proposal: cache hit skips the access check</title><desc id="system-desc">The initial proposal returns a cache hit directly. Only a cache miss reaches the permission check.</desc>
+<g class="before-only">
+<g id="before-request"><title>Incoming request</title><rect class="node" x="1" y="37" width="124" height="58" rx="5"/><text x="63" y="72" text-anchor="middle" class="label">Request</text></g>
+<g id="before-cache"><title>Cache lookup before permission check</title><rect class="node cache" x="185" y="37" width="148" height="58" rx="5"/><text x="259" y="72" text-anchor="middle" class="label">Cache</text></g>
+<g id="before-response"><title>Cached response returned without permission check</title><rect class="node" x="563" y="37" width="195" height="58" rx="5"/><text x="660" y="72" text-anchor="middle" class="label">Response</text></g>
+<g id="unsafe-hit"><title>Review target: cache hit bypasses the permission check</title><path class="edge" style="stroke:var(--red)" d="M333 66H553" marker-end="url(#arrow)"/><text class="edge-label danger" style="fill:var(--red)" x="445" y="48" text-anchor="middle">HIT · skips permission</text></g>
+<g id="before-input"><title>Request looks up cache</title><path class="edge" d="M125 66H176" marker-end="url(#arrow)"/></g>
+<g id="miss-only"><title>Only cache misses check permission</title><path class="edge" d="M259 95V132H417" marker-end="url(#arrow)"/><text class="edge-label" x="286" y="121">MISS</text><rect class="node" x="427" y="108" width="185" height="48" rx="5"/><text x="519" y="139" text-anchor="middle" style="font-size:17px">Check permission</text><path class="edge" d="M612 132H660V104" marker-end="url(#arrow)"/></g>
+</g>
+<g class="after-only">
+<g id="after-request"><title>Incoming request</title><rect class="node" x="1" y="37" width="124" height="58" rx="5"/><text x="63" y="72" text-anchor="middle" class="label">Request</text></g>
+<g id="after-permission"><title>Permission is checked before any cache access</title><rect class="node" style="stroke:var(--green)" x="178" y="37" width="200" height="58" rx="5"/><text x="278" y="72" text-anchor="middle" style="font-size:18px;font-weight:600">Check permission</text></g>
+<g id="after-cache"><title>Authorized request can look up the cache</title><rect class="node cache" x="428" y="37" width="133" height="58" rx="5"/><text x="494" y="72" text-anchor="middle" class="label">Cache</text></g>
+<g id="after-response"><title>Authorized response</title><rect class="node" x="611" y="37" width="147" height="58" rx="5"/><text x="684" y="72" text-anchor="middle" class="label">Response</text></g>
+<g id="authorized-path"><title>Only allowed requests can reach cached data</title><path class="edge" d="M125 66H169" marker-end="url(#arrow)"/><path class="edge" d="M378 66H419" marker-end="url(#arrow)"/><path class="edge" d="M561 66H602" marker-end="url(#arrow)"/><text class="edge-label safe" style="fill:var(--green)" x="403" y="25" text-anchor="middle">ALLOW</text></g>
+<g id="denied-path"><title>Denied requests stop before the cache</title><path class="edge" d="M278 95V124" marker-end="url(#arrow)"/><text class="edge-label" x="295" y="118">DENY</text><text x="278" y="151" text-anchor="middle" style="fill:var(--green);font-size:17px">Stop · no cached data</text></g>
+</g>
+</svg>
+<figcaption id="comparison-caption">Cache hit → response. Permission is skipped.</figcaption></figure>
+<div class="risk" id="risk-target" aria-live="polite" aria-atomic="true"><span class="risk-symbol" aria-hidden="true">!</span><div><h3 id="risk-title">Permission check is bypassed</h3><p id="risk-copy">A cache hit could bypass revoked access.</p></div></div></section>
+<section class="review" aria-labelledby="try-heading"><div><h2 id="try-heading">Discuss the diagram.<br>Ask for a visual edit.</h2><p class="lead"><strong>Click an element or select text</strong> to anchor feedback. The chat bar sends it to this agent.</p></div><div class="review-actions"><button class="primary" id="queue-request" type="button">Queue an anchored question ↗</button><p class="queue-status" id="queue-status" role="status" aria-live="polite">Review the question, then Send to Agent.</p></div><p class="verification"><strong>Make it testable:</strong> warm cache → revoke access → expect denial.</p></section>
+</div>
+<footer class="footer"><p>Illustrative software review · controls change the demo locally.</p><div class="chat-pointer">Discuss & request visual edits here →</div></footer>
+</main>
+<script>
+const comparison = document.querySelector('#comparison');
+const states = {
+  before: {title:'Initial proposal: cache hit skips the access check',desc:'The initial proposal returns a cache hit directly. Only a cache miss reaches the permission check.',caption:'Cache hit → response. Permission is skipped.',risk:'Permission check is bypassed',copy:'A cache hit could bypass revoked access.'},
+  after: {title:'Revised proposal: check permission before cache lookup',desc:'Every request is checked first. Allowed requests reach the cache; denied requests stop before cached data can be returned.',caption:'Permission → cache → response. Denied requests stop.',risk:'Permission check comes first',copy:'Denied requests stop before the cache. Test revoked access.'}
+};
+document.querySelectorAll('button[data-state]').forEach(button => button.addEventListener('click', () => {
+  comparison.dataset.state = button.dataset.state;
+  document.querySelectorAll('button[data-state]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  const s = states[button.dataset.state];
+  document.querySelector('#system-title').textContent = s.title;
+  document.querySelector('#system-desc').textContent = s.desc;
+  document.querySelector('#comparison-caption').textContent = s.caption;
+  document.querySelector('#risk-title').textContent = s.risk;
+  document.querySelector('#risk-copy').textContent = s.copy;
+}));
+document.querySelector('#queue-request').addEventListener('click', () => {
+  const status = document.querySelector('#queue-status');
+  if (typeof window.lavish?.queuePrompt !== 'function') {
+    status.textContent = 'Open this file in Lavish to queue feedback. In a portable copy, send your question in Codex.';
+    return;
+  }
+  const state = comparison.dataset.state;
+  window.lavish.queuePrompt('Explain the permission-check risk in the '+(state === 'before' ? 'initial proposal' : 'revised proposal')+' and the revoked-access test shown on this demo. Answer in the Conversation panel; do not modify a real API.', {
+    tag:'review-question',text:'Explain this permission-check risk and its verification',selector:'#risk-target',element:document.querySelector('#risk-target'),queueKey:'cache-permission-question',data:{scenario:'illustrative cache review',state}
+  });
+  status.textContent = 'Queued in the chat bar. Choose Send to Agent.';
+});
+</script>
+</body></html>
