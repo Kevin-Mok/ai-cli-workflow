@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly idle-only Lavish update
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+RandomizedDelaySec=30min
+Persistent=true
+Unit=lavish-update.service
+
+[Install]
+WantedBy=timers.target

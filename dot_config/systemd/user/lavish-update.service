@@ -1,0 +1,14 @@
+[Unit]
+Description=Update Lavish only while its CLI and reviews are idle
+
+[Service]
+Type=oneshot
+ExecStart=%h/linux-config/scripts/executable_update-lavish
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+UMask=0077
+TimeoutStartSec=12min
+TimeoutStopSec=15s
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=lavish-update

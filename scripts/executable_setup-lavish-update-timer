@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Install only the weekly Lavish units and the active CLI's Node PATH."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+TIMER = 'lavish-update.timer'
+SERVICE = 'lavish-update.service'
+
+
+def systemctl(arguments):
+    subprocess.run(['systemctl', '--user', *arguments], check=True, capture_output=True, text=True, timeout=20)
+
+
+def verify_sources(details=False):
+    units = ROOT / 'dot_config/systemd/user'
+    try:
+        subprocess.run(['systemd-analyze', '--user', 'verify', str(units/SERVICE), str(units/TIMER)],
+                       check=True, capture_output=True, text=True, timeout=20)
+    except subprocess.SubprocessError as error:
+        if details:
+            print(getattr(error, 'stderr', '') or str(error), file=sys.stderr)
+        raise ValueError('User unit validation failed. Retry --check --details from a host terminal.') from None
+
+
+def main(argv=None):
+    plain = '--plain' in (sys.argv[1:] if argv is None else argv)
+    parser = argparse.ArgumentParser(description=('' if plain else '⏱️ ')+'Set up weekly idle-only Lavish updates without sudo.')
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument('--check', action='store_true', help='Validate source units and CLI availability without changes')
+    action.add_argument('--enable', action='store_true', help='Install only these units and enable the timer')
+    action.add_argument('--disable', action='store_true', help='Disable future timer runs; leave installed files')
+    parser.add_argument('--plain', action='store_true', help='ASCII output')
+    parser.add_argument('--details', action='store_true', help='Show unit validation diagnostics')
+    args = parser.parse_args(argv)
+
+    def say(text, icon='⏱️'):
+        print(('' if args.plain else icon+' ')+text, flush=True)
+
+    try:
+        if args.disable:
+            systemctl(['disable', '--now', TIMER])
+            say('Weekly Lavish timer disabled; any current update may finish.')
+            return 0
+        binary = shutil.which('lavish-axi')
+        if not binary or not Path(binary).is_absolute():
+            raise ValueError('Run from a terminal where lavish-axi is installed and on PATH.')
+        path = os.pathsep.join([str(Path(binary).parent), str(Path.home()/'.local/bin'), '/usr/local/bin', '/usr/bin', '/bin'])
+        if any(char in path for char in ('\n', '\r', '"', '\\', '%')):
+            raise ValueError('The CLI path cannot be safely represented in a systemd Environment entry.')
+        units = Path.home()/'.config/systemd/user'
+        sources = ROOT/'dot_config/systemd/user'
+        files = {units/name: (sources/name).read_text() for name in (SERVICE, TIMER)}
+        files[units/(SERVICE+'.d')/'10-node-path.conf'] = f'# Managed by setup-lavish-update-timer\n[Service]\nEnvironment="PATH={path}"\n'
+        verify_sources(args.details)
+        if args.check:
+            say(f'Sources ready; CLI found at {binary}. No files or timers changed.', '✅')
+            return 0
+        if ROOT != Path.home()/'linux-config':
+            raise ValueError('Enable from the standard $HOME/linux-config checkout required by the service.')
+        for target, content in files.items():
+            if target.is_symlink() or (target.exists() and target.read_text() != content):
+                raise ValueError(f'Existing file differs; review it before enabling: {target}')
+        say('Installing the two Lavish units and their Node PATH drop-in...')
+        for target, content in files.items():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content)
+            target.chmod(0o644)
+        systemctl(['daemon-reload'])
+        systemctl(['enable', '--now', TIMER])
+        say('Weekly Lavish updates enabled: Sundays 05:00 local, with up to 30 minutes jitter.', '✅')
+        return 0
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        if isinstance(error, (OSError, ValueError)):
+            message = str(error)
+        else:
+            message = 'User systemd command failed. Check systemctl --user status lavish-update.timer.'
+        say(message, '❌')
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

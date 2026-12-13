@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Update Lavish only while its CLI/server is idle; designed for a user timer."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def lavish_running(proc=Path('/proc')):
+    for entry in proc.iterdir():
+        if not entry.name.isdigit() or entry.name == str(os.getpid()):
+            continue
+        try:
+            if entry.stat().st_uid != os.getuid():
+                continue
+            argv = (entry / 'cmdline').read_bytes().split(b'\0')
+        except FileNotFoundError:
+            continue
+        for raw in argv:
+            argument = os.fsdecode(raw)
+            if Path(argument).name == 'lavish-axi' or '/lavish-axi/dist/cli.mjs' in argument:
+                return True
+    return False
+
+
+def main(argv=None):
+    plain = '--plain' in (sys.argv[1:] if argv is None else argv)
+    parser = argparse.ArgumentParser(description=('' if plain else '🔄 ')+'Weekly idle-only Lavish updater; --check never installs.')
+    parser.add_argument('--check', action='store_true', help='Check availability and idle state without updating')
+    parser.add_argument('--plain', action='store_true', help='ASCII output')
+    parser.add_argument('--details', action='store_true', help='Show upstream update diagnostics')
+    args = parser.parse_args(argv)
+
+    def say(text, icon='🔄'):
+        print(('' if args.plain else icon+' ')+text, flush=True)
+
+    try:
+        binary = shutil.which('lavish-axi')
+        if not binary:
+            raise ValueError('Lavish is not on PATH. Enable the timer from a terminal where lavish-axi works.')
+        if lavish_running():
+            say('Deferred: a Lavish process is running. No update attempted.', '⏸️')
+            return 0
+        if args.check:
+            say('Idle: Lavish is available; no update performed.', '✅')
+            return 0
+        environment = dict(os.environ)
+        environment['PATH'] = str(Path(binary).parent)+os.pathsep+environment.get('PATH', '')
+        say('Updating Lavish from its configured package manager...')
+        started = time.monotonic()
+        with tempfile.TemporaryFile(mode='w+') as output:
+            process = subprocess.Popen([binary, 'update'], env=environment, stdout=output,
+                                       stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                while True:
+                    try:
+                        code = process.wait(timeout=5)
+                        break
+                    except subprocess.TimeoutExpired:
+                        elapsed = time.monotonic()-started
+                        if elapsed >= 600:
+                            raise ValueError('Update exceeded 10 minutes; inspect the journal and rerun with --details.')
+                        say(f'Package update running ({elapsed:.0f}s elapsed)...')
+            finally:
+                if process.poll() is None:
+                    try:
+                        os.killpg(process.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait(timeout=5)
+            if args.details:
+                output.seek(0)
+                print(output.read(), end='')
+        if code:
+            raise ValueError(f'Lavish updater exited {code}. Rerun with --details for upstream diagnostics.')
+        say('Lavish update check completed successfully. No reviews were restarted.', '✅')
+        return 0
+    except (OSError, ValueError) as error:
+        say(str(error), '❌')
+        return 1
+    except KeyboardInterrupt:
+        say('Update cancelled.', '⚠️')
+        return 130
+
+
+if __name__ == '__main__':
+    sys.exit(main())
