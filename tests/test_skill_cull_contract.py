@@ -18,7 +18,7 @@ class SkillCullContractTest(unittest.TestCase):
                             "oldest-to-newest", "README", "warnings", "files",
                             "Conventional Commit", "chronology", "return"):
             self.assertIn(requirement, planning)
-        self.assertIn("explicit execution request", planning)
+        self.assertIn("An explicit planning-only request overrides this default", skill)
         self.assertNotIn("use `commit-plan` instead", skill)
 
     def test_context_handoff_retains_long_task_acceptance_and_review(self):
