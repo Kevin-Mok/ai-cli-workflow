@@ -40,11 +40,11 @@ class WallpaperSelectionTest(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertEqual(result.stdout.strip(),str(path))
 
-    def test_each_wallpaper_binding_uses_all_images_and_passes_spaces_as_one_argument(self):
+    def test_other_wallpaper_bindings_use_all_images_and_pass_spaces_as_one_argument(self):
         config=(ROOT/'dot_config/i3/config.tmpl').read_text()
         bindings=[line.split(' exec ',1)[1] for line in config.splitlines()
-                  if line.startswith('bindsym ') and 'apply-pywal-theme' in line and 'shuffler' in line]
-        self.assertEqual(len(bindings),6)
+                  if line.startswith('bindsym ') and 'apply-pywal-theme' in line and 'shuffler' in line and '+q exec ' not in line]
+        self.assertEqual(len(bindings),4)
         with tempfile.TemporaryDirectory() as tmp:
             home=Path(tmp);scripts=home/'scripts';scripts.mkdir()
             selected=home/'Pictures/Backgrounds/non editing/space name.png'
@@ -56,3 +56,36 @@ class WallpaperSelectionTest(unittest.TestCase):
                 with self.subTest(command=command):
                     result=subprocess.run(['bash','-c',command.replace('/home/example',tmp)],env=env,capture_output=True,text=True)
                     self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_q_includes_all_four_categories_and_excludes_other_folders(self):
+        config = (ROOT/'dot_config/i3/config.tmpl').read_text()
+        bindings = [line.split(' exec ', 1)[1] for line in config.splitlines()
+                    if line.startswith('bindsym ') and '+q exec ' in line and 'shuffler' in line]
+        self.assertEqual(len(bindings), 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp); scripts = home/'scripts'; scripts.mkdir()
+            pool = home/'Pictures/Backgrounds'
+            for category in ('dim', 'bright'):
+                for mode in ('editing', 'non-editing'):
+                    path = pool/category/mode/'space name.png'
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.touch()
+            (pool/'outside.png').touch()
+            (scripts/'shuffler').symlink_to(SHUFFLER)
+            (scripts/'apply-pywal-theme').write_text('#!/bin/bash\n[ "$#" = 1 ] || exit 9\nprintf "%s\\n" "$1"\n')
+            (scripts/'shuf').write_text('#!/bin/bash\nif [ "$1" = -e ]; then printf "%s\\n" "$CATEGORY"; else exec /usr/bin/shuf "$@"; fi\n')
+            for name in ('apply-pywal-theme', 'shuf'):
+                (scripts/name).chmod(0o755)
+            for command in bindings:
+                for category in ('dim', 'bright'):
+                    env = {**os.environ, 'HOME': tmp, 'scripts_path': str(scripts),
+                           'make_st_script': 'true', 'CATEGORY': category,
+                           'PATH': str(scripts)+os.pathsep+os.environ['PATH']}
+                    selected = []
+                    for _ in range(2):
+                        result = subprocess.run(['bash', '-c', command.replace('/home/example', tmp)],
+                                                env=env, capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        selected.append(result.stdout.strip())
+                    self.assertEqual(set(selected), {str(pool/category/mode/'space name.png')
+                                                    for mode in ('editing', 'non-editing')})

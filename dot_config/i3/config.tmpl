@@ -20,8 +20,10 @@ exec /home/example/scripts/apply-pywal-theme $(/home/example/scripts/shuffler "$
 # exec xrdb ~/.Xresources && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs wal -i > /dev/null
 # exec --no-startup-id i3-msg 'workspace $ws1; exec $term'
 # exec --no-startup-id i3-msg 'workspace $ws2; exec $term -e fish -c "tmux-attach fortnite"'
-exec --no-startup-id i3-msg 'workspace $ws3; exec $browser'
-exec --no-startup-id i3-msg 'workspace $ws6; exec vesktop'
+# Let window assignments place the apps without switching login focus.
+exec --no-startup-id i3-msg workspace $ws1
+exec --no-startup-id $browser
+exec --no-startup-id vesktop
 #exec --no-startup-id i3-msg 'workspace $ws6; exec signal-desktop'
 exec --no-startup-id /home/example/scripts/speechnotes-dictation --prewarm
 exec --no-startup-id /home/example/scripts/ubuntu-start
@@ -350,11 +352,11 @@ set $make_st_script "/home/example/st/make-st.sh"
 # test
 
 {{ if eq .chezmoi.hostname "x1-carbon" }}
-bindsym Control+Shift+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
+bindsym Control+Shift+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dim bright -n 1)")" && $make_st_script
 bindsym Control+Shift+w exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
 bindsym Control+$mod+z exec feh --bg-fill ~/Pictures/Backgrounds/dim/black.jpg
 {{ else }}
-bindsym Control+$mod+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
+bindsym Control+$mod+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dim bright -n 1)")" && $make_st_script
 bindsym Control+$mod+w exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
 {{ end }}
 bindsym $mod+r exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
@@ -398,6 +400,7 @@ bindsym $mod+Shift+F2 workspace $ws2; exec $term -e mosh kmok@$work_laptop_ip --
 
 #set $ws3 "3  "
 set $ws3 "3:<span size='1' letter_spacing='18432'> </span>3<span size='1' letter_spacing='10240'> </span>🌐<span size='1' letter_spacing='49152'> </span>"
+assign [class="(?i)^(google-chrome(-unstable|-beta)?|chromium(-browser)?|firefox(-esr)?|brave-browser)$" instance="^(?!speechnotes[.]co__dictate$)"] $ws3
  #set $ws3 "3          "
 # workspace $ws3 output $main
 # bindsym $mod+F3 workspace $ws3; exec $browser
@@ -424,7 +427,7 @@ workspace $ws4 output $secondary
 bindsym $mod+F4 workspace $ws4; exec $term -e fish -c 'tmux-attach misc'
 # bindsym Mod4+$mod+F4 workspace $ws4; exec urxvt -e ranger $screenshot_folder
 bindsym Mod4+$mod+F4 workspace $ws4; exec kitty ranger $screenshot_folder
-bindsym Mod4+$launcher+4 workspace $ws4; exec kitty ranger $screenshot_folder
+bindsym Mod4+$launcher+F4 workspace $ws4; exec kitty ranger $screenshot_folder
 bindsym Mod4+e workspace $ws4; exec libreoffice ~/Documents/expenses/investments.ods
 bindsym Mod4+g workspace $ws4; layout tabbed; exec gimp
 
@@ -463,6 +466,7 @@ for_window [class="ada-mario"] move absolute position 640 0
 set $ws6 "6:<span size='1' letter_spacing='18432'> </span>6<span size='1' letter_spacing='10240'> </span>💬<span size='1' letter_spacing='49152'> </span>"
 workspace $ws6 output $secondary
 assign [class="Slack"] $ws6
+assign [class="(?i)^(discord(canary|ptb)?|vesktop)$"] $ws6
 bindsym Mod4+d workspace $ws6; exec vesktop
 bindsym Mod4+$mod+d workspace $ws6; exec element-desktop
 #bindsym Mod4+i workspace $ws6; exec signal-desktop
