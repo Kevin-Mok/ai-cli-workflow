@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "87c265aba8cc667850fa96297bd5c5742e6e21d7a6f63c4db726d4409aa82e05",
-  "catalog_sha256": "3ce07f035c3499c56a46b22f6f39c132d4a5192c824f3bb80cb2659fa1b15d85",
-  "case_count": 53,
-  "exact_matches": 48,
-  "exact_match_accuracy": 0.9056603773584906,
-  "micro_precision": 0.9512195121951219,
-  "micro_recall": 0.9285714285714286,
-  "micro_f1": 0.9397590361445782,
+  "cases_sha256": "d52fa9169aeaba73bad629b43eb29eed8b5baf8eb7992a06b2b7fb36e86df967",
+  "catalog_sha256": "9a6b1ec242561ac20b22f91f169d6bc027983a540adeab710dc224e9ff5c935e",
+  "case_count": 54,
+  "exact_matches": 49,
+  "exact_match_accuracy": 0.9074074074074074,
+  "micro_precision": 0.9523809523809523,
+  "micro_recall": 0.9302325581395349,
+  "micro_f1": 0.9411764705882352,
   "per_case": [
     {
       "id": "brand-kit",
@@ -213,6 +213,10 @@
     },
     {
       "id": "overnight-none-translate",
+      "exact_match": true
+    },
+    {
+      "id": "github-vercel-production",
       "exact_match": true
     },
     {

@@ -18,7 +18,7 @@ grant permission to launch or change the model, tier, usage cap, or stop time.
   old routing corpora, append one positive and one unrelated case, and record
   measured costs in the current-main admissions ledger.
 - [x] Verify skill format, repository admission, and routing. 7/7 admission
-  tests pass; 48/53 lexical exact matches; all 51 prior case outcomes unchanged.
+  tests pass; 49/54 lexical exact matches; all 52 prior case outcomes unchanged.
 - [x] Check installed inventory parity; six host-catalog entries were already
   missing or stale and are outside this scope. No new drift before install.
 

@@ -164,3 +164,17 @@ Behavioral repair, not a measured cost optimization. Frozen trigger replay and i
 ## Explicit Neovim file shortcuts (2026-11-06)
 
 User-requested behavior: new file inputs and all generated key_files consumers select nvim explicitly, preserving shortcut names. Skill description132→132B (0 recurring-token delta); body7085→7102B (+17B/+4.25 estimated on-demand tokens). Weighted210.125→210.55 at unmeasured10% loading. Two defining REDs precede implementation; final checks and deployment evidence live in plans/fish-alias-requested-names.md. No measured savings claim.
+
+## Night manual-action handoff (2026-11-10)
+
+Existing night/morning workflows now preserve and surface every human action.
+Descriptions unchanged (148B/257B); recurring delta 0. Night body
+9,595→12,643B and morning970→1,600B: +3,678B/+919.5 estimated on-demand
+tokens (UTF-8 bytes/4), not measured runtime usage. Uses existing structural
+contract technique; no new gate or skill. Pre-existing aggregate budget/catalog
+findings remain separate. See [plan](../../plans/night-manual-interventions.md)
+for frozen scenario, verification, activation and limits.
+
+## GitHub-backed Vercel skill (2026-12-01)
+
+The GitHub → Vercel skill adds 118 recurring description bytes (29.5 estimated tokens) and 1800 on-demand body bytes (450 estimated tokens). It adds one frozen prompt to a derivative corpus. All 51 original results stayed identical at 46/51. The new prompt passed, yielding 47/52. The existing overall byte budget and earlier snapshots remain unchanged.

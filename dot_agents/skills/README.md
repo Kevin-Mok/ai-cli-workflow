@@ -32,6 +32,8 @@ Delivery remains best-effort within verified scope. Planning-only requests stay
 read-only; unsafe content and unrelated work remain excluded. Matching plans,
 tests and documentation accompany the change they describe.
 
+- [`github-vercel`](github-vercel/SKILL.md): Publish a GitHub repository, connect
+  it to Vercel and verify automatic production deployments.
 - [`commit-plan-push`](commit-plan-push/SKILL.md): Plan dirty work oldest-to-newest.
   Invoking `$commit-plan-push` plans, creates safe coherent commits, then pushes
   once after the full series. Explicit planning-only requests perform no Git writes.
@@ -49,12 +51,13 @@ tests and documentation accompany the change they describe.
 
 ## Explicit Task Workflows
 
-- [`coordinated-plan`](coordinated-plan/SKILL.md): Write a joint Firstmate execution
-  handoff and a separate short owner brief.
+- [`coordinated-plan`](coordinated-plan/SKILL.md): Prepare a joint Dot/Firstmate
+  plan with checked implementation cards before assigning a Sol executor.
 - [`night`](night/SKILL.md): Run an explicitly requested unattended overnight job
-  on a local branch, commit and push checkpoints, and leave a handoff note.
+  on a local branch, continue independent work around blockers, and preserve
+  manual actions in the private handoff note alongside commit/push checkpoints.
 - [`morning`](morning/SKILL.md): Read the night handoff and branch, summarize the
-  evidence, and gather choices before taking the next action.
+  evidence and every open manual action, and gather choices before acting.
 - [`next-tasks`](next-tasks/SKILL.md): Propose a bounded set of verifiable tasks
   from current repository evidence, then execute only the selected task.
 - [`fish-alias`](fish-alias/SKILL.md): Add or replace a fish command, directory or

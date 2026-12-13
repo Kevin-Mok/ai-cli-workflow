@@ -334,6 +334,13 @@
       "expected": []
     },
     {
+      "id": "github-vercel-production",
+      "prompt": "Publish a local web app to a public GitHub repository and link it to a Vercel project. Deploy production automatically when I push.",
+      "expected": [
+        "github-vercel"
+      ]
+    },
+    {
       "id": "dot-firstmate-coordinated-plan",
       "prompt": "Use Dot and Firstmate to create a coordinated plan. Have Astra Max do planning and write the Sol implementation handoff. Do not execute.",
       "expected": [

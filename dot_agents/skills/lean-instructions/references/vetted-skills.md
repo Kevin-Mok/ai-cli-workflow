@@ -608,6 +608,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:coordinated-plan": {"candidate": "repo:coordinated-plan", "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.", "description_sha256": "11a21454a03770aa7d8efe322cc13501db40d6c1b073a4f64731d04dcc8186bf", "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
+    "repo:github-vercel": {"candidate": "repo:github-vercel", "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.", "description_sha256": "dd14e0093474a0f8b33bf80c3d5c82d9353db6f31f7689080b056395ea312ae4", "job": "Provision and verify automatic Vercel production deployments from GitHub.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
     "repo:xqc-swarm": {"candidate": "repo:xqc-swarm", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_sha256": "500116207b39053c456ff872ce6a6e92d24157d62b60c858a5ed2ec7943738d6", "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
     "repo:hallmark": {
       "candidate": "repo:hallmark",
@@ -1497,6 +1499,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "job": "Measure, admit, trim and remove instructions and skills.",
       "verdict": "UNSCORED"
     },
+    "repo:coordinated-plan": {"verdict": "PASS", "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.", "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor."},
+    "installed:agents:coordinated-plan": {"verdict": "UNSCORED", "job": "Source mirror."},
+    "repo:github-vercel": {"verdict": "PASS", "job": "Provision and verify automatic Vercel production deployments from GitHub.", "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.", "description_basis": "detected public skill frontmatter"},
     "repo:xqc-swarm": {"verdict": "PASS", "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
     "repo:hallmark": {
       "verdict": "PASS",
@@ -1504,6 +1509,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description_basis": "detected public skill frontmatter",
       "job": "Explicit deterministic Hallmark theme/scaffold/lint workflow."
     },
+    "installed:agents:github-vercel": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.", "description_basis": "detected public skill frontmatter"},
+    "installed:claude:github-vercel": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.", "description_basis": "detected public skill frontmatter"},
     "installed:agents:xqc-swarm": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
     "installed:claude:xqc-swarm": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
     "installed:agents:hallmark": {
