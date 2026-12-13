@@ -35,7 +35,7 @@ key_files="$HOME/aliases/key_files"
 key_aliases="$HOME/aliases/key_aliases"
 
 # Preserve quoted hashes and complete path expressions. Parsing does not execute mappings.
-python3 - "$key_dirs" "$key_files" "$key_aliases" "$aliases" "$fish_abbr" "$ranger_mappings" <<'PYTHON'
+python3 -I - "$key_dirs" "$key_files" "$key_aliases" "$aliases" "$fish_abbr" "$ranger_mappings" <<'PYTHON'
 from pathlib import Path
 import re
 import shlex

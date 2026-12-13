@@ -23,8 +23,9 @@ class ReservedShortcutTests(unittest.TestCase):
         for name in ('key_dirs', 'key_files', 'key_aliases'):
             (home / 'aliases' / name).write_text(
                 'or /mnt/usb-8tb/concerts/olivia-rodrigo\n' if name == 'key_dirs' else '')
+        (self.root / 'pathlib.py').write_text('raise OSError(5, "Input/output error")\n')
         subprocess.run(['bash', str(REPO / 'scripts/executable_sync-shortcuts')],
-            env={**os.environ, 'HOME': str(home)}, check=True, capture_output=True)
+            cwd=self.root, env={**os.environ, 'HOME': str(home)}, check=True, capture_output=True)
         subprocess.run(['fish', '-n', str(home / '.config/fish/key_abbr.fish')], check=True)
 
     def test_reserved_or_expands_only_on_fresh_command_line(self):

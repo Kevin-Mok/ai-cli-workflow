@@ -57,11 +57,17 @@ fi
         program.chmod(0o755)
     env = dict(os.environ, HOME=str(home), PATH=f'{bin_dir}:{os.environ["PATH"]}',
                TEST_LOG=str(log), TEST_SOURCE=str(source), XDG_STATE_HOME=str(home / ".local/state"))
-    def run(entrypoint, **extra):
+    def run(entrypoint, cwd=None, **extra):
         log.write_text('')
         return subprocess.run([fish, '--no-config', '-c',
             f"set -p fish_function_path '{repo}/dot_config/fish/functions'; {entrypoint}"],
-            env=dict(env, **extra), capture_output=True, text=True)
+            env=dict(env, **extra), cwd=cwd, capture_output=True, text=True)
+    unreadable_cwd = root / 'unreadable-cwd'
+    unreadable_cwd.mkdir()
+    (unreadable_cwd / 'pathlib.py').write_text('raise OSError(5, "Input/output error")\n')
+    isolated = run('refresh-config', cwd=unreadable_cwd)
+    assert isolated.returncode == 0, isolated.stderr
+    assert 'REFRESH COMPLETE' in isolated.stdout, isolated.stdout
     for invalid_source in ('', '.', str(root / 'missing-source'), str(source) + '\n' + str(source)):
         bad_source = run('refresh-config', TEST_SOURCE_OUTPUT=invalid_source)
         assert bad_source.returncode != 0, 'invalid successful source-path output must stop refresh'

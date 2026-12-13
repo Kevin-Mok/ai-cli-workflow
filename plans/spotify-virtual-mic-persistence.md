@@ -47,14 +47,3 @@ analog. Browser selection and receiver audio are separate manual checks.
 Cursor handoff: “Keep the existing Spotify cable and microphone names stable. Verify both on isolated Pulse starts, then use the Discord Web restart and reconnect smoke checks to confirm Spotify playback and silence when paused.”
 
 Suggested commit subject: `fix(audio): restore Spotify virtual mic at startup`
-
-## Delivery milestone
-
-The `fix(audio): restore Spotify virtual mic at startup` commit is scoped to
-this plan, the PipeWire drop-in, the restart test, the setup and smoke docs,
-and the desktop-access incident and its ledger entry. The session scope helper
-could not attribute the tool writes, so the candidate was reconstructed from
-observed edits and reviewed against the upstream tip in a separate checkout.
-The original checkout contains divergent commits and mixed local edits. Publish
-only the scoped commit to `origin/main`; leave the original checkout in place.
-The remaining functional check is a Discord Web Mic Test after a real restart.

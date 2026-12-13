@@ -1,0 +1,11 @@
+# Refresh stopped from an unreadable working directory
+
+On November 22, `refresh-config` stopped from the stale USB screenshot directory and advised choosing another `XDG_STATE_HOME`. Its private log instead contained Python `OSError: [Errno 5]` while importing `pathlib` from that working directory. Python isolation (`-I`) let the same absolute-path check exit 0 there. The stale mount remains a separate storage incident.
+
+The memory lookup for `refresh backup must be outside source Python stale cwd input output error` found no applicable remedy. Preserve the true backup-containment guard, distinguish an interpreter failure from containment, then verify from the affected working directory and in the existing refresh fixtures.
+
+The first live verification passed the backup check and applied chezmoi, then failed during `sync-shortcuts`. Its Python process had the same current-directory import failure. A second lookup for `sync-shortcuts unreadable cwd pathlib import error` found no applicable remedy. The shortcut generator also needs isolated imports.
+
+Both Python entry points now use isolated mode. A dedicated status distinguishes real backup containment from a failed check, and shortcut regeneration failures point to the private log. Existing regression suites passed, and a full refresh from the original stale directory printed `REFRESH COMPLETE` after regenerating and loading shortcuts. Installed files match the edited Fish and Bash sources.
+
+Ranger's startup warnings were independent configuration problems. The compile check initially rejected invalid escape sequences; doubling the backslashes preserves the strings passed to `find`. Three unknown settings and the invalid editor mapping were removed. Fish already exports `VISUAL` and `EDITOR` as `nvim`. The terminal probe initially encountered sandbox write restrictions, and a disposable config copy showed the three old options persisted in the live `rc.conf` because chezmoi excludes that file on this host. The exact obsolete block was removed from the live file. Ranger then opened and exited successfully from `/tmp` in a pseudoterminal with disposable state and a copy of the live configuration. The USB mount is still stale, held by two fish shells, and recovery requires interactive sudo.

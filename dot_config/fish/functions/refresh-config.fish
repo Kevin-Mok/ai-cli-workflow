@@ -15,9 +15,16 @@ function refresh-config
         set state_home "$XDG_STATE_HOME"
     end
     set -l backup_root "$state_home/refresh-config/backups"
-    if not command python3 -c 'from pathlib import Path; import sys; sys.exit(Path(sys.argv[1]).resolve().is_relative_to(Path(sys.argv[2]).resolve()))' "$backup_root" "$source_dir" 2>>$refresh_log
-        cli-message ❌ 'Refresh backup must be outside the chezmoi source directory; choose another XDG_STATE_HOME' >&2
-        return 1
+    # Imports must work even when the shell is on a disconnected filesystem.
+    command python3 -I -c 'from pathlib import Path; import sys; sys.exit(10 if Path(sys.argv[1]).resolve().is_relative_to(Path(sys.argv[2]).resolve()) else 0)' "$backup_root" "$source_dir" 2>>$refresh_log
+    switch $status
+        case 0
+        case 10
+            cli-message ❌ 'Refresh backup must be outside the chezmoi source directory; choose another XDG_STATE_HOME' >&2
+            return 1
+        case '*'
+            cli-message ❌ "Could not verify the refresh backup location. Private log: $refresh_log" >&2
+            return 1
     end
     set -l ordinary_mime "$source_dir/dot_config/mimeapps.list"
     set -l private_mime "$source_dir/dot_config/private_mimeapps.list"
@@ -41,7 +48,7 @@ function refresh-config
         end
     end
     set -l progress_label (cli-message 🔄 'Refresh still running;')
-    command python3 -c 'import os, sys, time
+    command python3 -I -c 'import os, sys, time
 parent = os.getppid()
 start = time.monotonic()
 while True:
@@ -125,7 +132,11 @@ while True:
     end
     cli-message 🔄 '[start] sync shortcuts' >&2
     sync-shortcuts >>$refresh_log 2>&1
-    or return $status
+    or begin
+        set -l sync_status $status
+        cli-message ❌ "Shortcut sync failed. Private log: $refresh_log" >&2
+        return $sync_status
+    end
     cli-message 🔄 '[start] source shortcuts' >&2
     source ~/.config/fish/key_abbr.fish >>$refresh_log 2>&1
     or return $status
