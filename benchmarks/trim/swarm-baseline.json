@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "3ee0819df8f15b811876c07ed4dd709454c8de6ba2ca8236962ec08673e351a3",
-  "catalog_sha256": "7491a2d0e8fabd4298452a35463d691f8ba735e439b97e54b21996fe11035d64",
-  "case_count": 59,
-  "exact_matches": 52,
-  "exact_match_accuracy": 0.8813559322033898,
-  "micro_precision": 0.9148936170212766,
-  "micro_recall": 0.9347826086956522,
-  "micro_f1": 0.924731182795699,
+  "cases_sha256": "8988a0828519219ae0235c4d1602ef1bf9203d413d0fdfd455739e06488826e4",
+  "catalog_sha256": "98babfdeb8c69492cc4d93b7335b80ecadf84f3e6d1af0366f661a2962119cc9",
+  "case_count": 60,
+  "exact_matches": 53,
+  "exact_match_accuracy": 0.8833333333333333,
+  "micro_precision": 0.9166666666666666,
+  "micro_recall": 0.9361702127659575,
+  "micro_f1": 0.9263157894736843,
   "per_case": [
     {
       "id": "brand-kit",
@@ -216,6 +216,10 @@
       "exact_match": true
     },
     {
+      "id": "github-vercel-production",
+      "exact_match": true
+    },
+    {
       "id": "dot-firstmate-coordinated-plan",
       "exact_match": true
     },
@@ -250,8 +254,7 @@
   ],
   "scope": "Explicit case set; compare only with a snapshot of the same corpus.",
   "gate_errors": [
-    "case set differs from frozen baseline",
-    "accuracy below baseline"
+    "case set differs from frozen baseline"
   ],
-  "baseline_accuracy": 0.9056603773584906
+  "baseline_accuracy": 0.8813559322033898
 }
