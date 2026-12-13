@@ -25,3 +25,7 @@ txt/
 {{ range (get . "migrationPreservedTargets" | default (list)) }}
 {{ . }}
 {{ end }}
+
+# Canonical instructions are linked into each harness, not deployed to ~.
+AGENTS.md
+references

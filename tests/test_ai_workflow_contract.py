@@ -68,10 +68,11 @@ class AIWorkflowContractTest(unittest.TestCase):
         repo_agents = read_repo_file("AGENTS.repo.md")
         canonical = read_repo_file("dot_codex/AGENTS.md")
 
-        self.assertLessEqual(len(root_agents), 1_200)
+        self.assertEqual(root_agents, canonical)
+        self.assertEqual((REPO_ROOT / "dot_codex/AGENTS.md").resolve(), REPO_ROOT / "AGENTS.md")
         self.assertLessEqual(len(base_agents), 900)
         self.assertLessEqual(len(repo_agents), 1_200)
-        for routing_layer in (root_agents, base_agents, repo_agents):
+        for routing_layer in (base_agents, repo_agents):
             self.assertIn("dot_codex/AGENTS.md", routing_layer)
             for duplicated_heading in (
                 "## 0) Prime Directive",
