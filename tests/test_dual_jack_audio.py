@@ -8,8 +8,13 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/executable_set-dual-jack-audio'
 
 
+HW = 'alsa_output.pci-0000_30_00.6.pro-output-0'
+CARD = 'alsa_card.pci-0000_30_00.6'
+ALC = 'card 3: Generic [HD-Audio], device 0: ALC897 Analog'
+
+
 class DualJackAudioTest(unittest.TestCase):
-    def run_script(self, listing, fail=False, *args, default_sink="alc897_dual_output"):
+    def run_script(self, listing, fail=False, *args, default_sink="alc897_dual_output", sinks=HW, revive=True):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'aplay').write_text('#!/bin/sh\nprintf "%s\\n" "$CARD_LIST"\n')
@@ -20,12 +25,17 @@ class DualJackAudioTest(unittest.TestCase):
             (root / 'pactl').write_text(
                 '#!/bin/sh\nprintf "pactl %s\\n" "$*" >> "$CALL_LOG"\n'
                 'if [ "$1" = get-default-sink ]; then printf "%s\\n" "$DEFAULT_SINK"; fi\n'
+                'if [ "$*" = "list short sinks" ]; then printf "%s\\n" "$SINKS"; cat "$REVIVED" 2>/dev/null; fi\n'
+                'if [ "$3" = pro-audio ] && [ "$REVIVE" = 1 ]; then printf "%s\\n" "$HW" > "$REVIVED"; fi\n'
             )
-            for name in ('aplay', 'amixer', 'pactl'):
+            (root / 'sleep').write_text('#!/bin/sh\n')
+            for name in ('aplay', 'amixer', 'pactl', 'sleep'):
                 (root / name).chmod(0o755)
             env = dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}',
                        CARD_LIST=listing, CALL_LOG=str(root / 'calls'),
-                       MIXER_FAIL=str(int(fail)), DEFAULT_SINK=default_sink)
+                       MIXER_FAIL=str(int(fail)), DEFAULT_SINK=default_sink,
+                       SINKS=sinks, HW=HW, REVIVE=str(int(revive)),
+                       REVIVED=str(root / 'revived'))
             result = subprocess.run(['bash', str(SCRIPT), *args], env=env,
                                     text=True, capture_output=True)
             calls = (root / 'calls').read_text() if (root / 'calls').exists() else ''
@@ -34,7 +44,7 @@ class DualJackAudioTest(unittest.TestCase):
     def test_unmutes_both_jacks_without_changing_volume(self):
         result, calls = self.run_script('card 7: Generic [HD-Audio], device 0: ALC897 Analog [ALC897 Analog]')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls.splitlines(), [f'-q -c 7 sset {name} unmute' for name in ('Master', 'Front', 'Surround')])
+        self.assertEqual(calls.splitlines(), ['pactl list short sinks'] * 2 + [f'-q -c 7 sset {name} unmute' for name in ('Master', 'Front', 'Surround')])
         self.assertIn('🔊', result.stdout)
 
     def test_headphone_gain_lowers_desktop_volume_before_setting_master(self):
@@ -56,6 +66,20 @@ class DualJackAudioTest(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls.splitlines(), ['pactl get-default-sink'])
+
+    def test_missing_hardware_sink_is_recreated(self):
+        result, calls = self.run_script(ALC, sinks='alc897_dual_output')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls.splitlines()[:3], [
+            'pactl list short sinks',
+            f'pactl set-card-profile {CARD} off',
+            f'pactl set-card-profile {CARD} pro-audio',
+        ])
+
+    def test_unrecoverable_hardware_sink_is_reported(self):
+        result, _ = self.run_script(ALC, sinks='', revive=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('output is missing', result.stderr)
 
     def test_other_hardware_is_untouched(self):
         result, calls = self.run_script('card 0: HDMI [HDMI], device 0: HDMI')

@@ -41,6 +41,24 @@ if (( restore_gain )); then
     exit 1
   fi
 fi
+# PipeWire drops the analog output when the device is busy at login; the jacks
+# then stay silent until the card profile is cycled.
+card_name=alsa_card.pci-0000_30_00.6
+hw_sink=alsa_output.pci-0000_30_00.6.pro-output-0
+has_hw_sink() { [[ $(pactl list short sinks 2>/dev/null) == *"$hw_sink"* ]]; }
+if command -v pactl >/dev/null; then
+  for _ in 1 2 3 4 5; do
+    has_hw_sink && break
+    pactl set-card-profile "$card_name" off 2>/dev/null || true
+    pactl set-card-profile "$card_name" pro-audio 2>/dev/null || true
+    sleep 2
+  done
+  if ! has_hw_sink; then
+    printf '%sALC897 output is missing; check: fuser -v /dev/snd/*\n' "$prefix" >&2
+    exit 1
+  fi
+fi
+
 for control in Master Front Surround; do
   if ! amixer -q -c "$card" sset "$control" unmute 2>/dev/null; then
     printf '%sCould not unmute %s on ALC897 card %s; check the dual-jack mapping.\n' "$prefix" "$control" "$card" >&2
