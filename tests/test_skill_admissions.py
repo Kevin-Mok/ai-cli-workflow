@@ -191,8 +191,10 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertEqual(len(frozen), 51)
         self.assertEqual(cases[:51], frozen)
         self.assertEqual([case['id'] for case in cases[51:]],
-                         ['dot-firstmate-coordinated-plan', 'plan-only-no-coordinator'])
-        self.assertEqual(baseline['exact_matches'], 48)
+                         ['dot-firstmate-coordinated-plan', 'plan-only-no-coordinator',
+                          'swarm-lint', 'swarm-slash-audit', 'swarm-slash-xqc',
+                          'swarm-none-paper', 'swarm-none-pasted', 'swarm-subagents'])
+        self.assertEqual(baseline['exact_matches'], 52)
         self.assertTrue(any(not case['expected'] for case in cases))
         self.assertTrue(any(len(case['expected']) > 1 for case in cases))
         catalog = TRIGGER['load_catalog'](ROOT)

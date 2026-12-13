@@ -608,6 +608,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:xqc-swarm": {"candidate": "repo:xqc-swarm", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_sha256": "500116207b39053c456ff872ce6a6e92d24157d62b60c858a5ed2ec7943738d6", "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
     "repo:hallmark": {
       "candidate": "repo:hallmark",
       "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
@@ -1496,12 +1497,15 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "job": "Measure, admit, trim and remove instructions and skills.",
       "verdict": "UNSCORED"
     },
+    "repo:xqc-swarm": {"verdict": "PASS", "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
     "repo:hallmark": {
       "verdict": "PASS",
       "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
       "description_basis": "detected public skill frontmatter",
       "job": "Explicit deterministic Hallmark theme/scaffold/lint workflow."
     },
+    "installed:agents:xqc-swarm": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
+    "installed:claude:xqc-swarm": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
     "installed:agents:hallmark": {
       "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
       "description_basis": "detected public skill frontmatter",

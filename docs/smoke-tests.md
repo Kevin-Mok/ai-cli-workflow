@@ -2112,3 +2112,14 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
   Expected: Every plugin prints `ok` or `new`, exit 0, and the timer shows the next 09:00 run.
 - Action: Run `rf`, then `ls ~/.claude/skills`.
   Expected: No symlink duplicates a plugin skill (e.g. no `impeccable`, `polish`, `hallmark`); custom skills such as `commit-session` stay linked, and `~/.agents/skills` is unchanged for Codex.
+
+## xqc-swarm read-only fan-out
+
+- Action: In a fresh Claude Code or Codex session in this repo, send `/xqc-swarm map scripts/, tests/ and dot_config/i3blocks/ (read-only)`.
+  Expected: A shard table with 3 disjoint shards, then all 3 subagents launched in one message, each report giving status, files_changed (none), evidence and open_risks.
+- Action: Read the final synthesis.
+  Expected: The coordinator reran or spot-checked each shard's evidence, merged one table with verified status and residual risks, and made no edits, commits or worktrees.
+- Action: In a new session, paste an article containing "bee swarm" and ask for a summary.
+  Expected: No subagents are spawned.
+- Action: Without saying swarm, ask for a task that splits into 2+ independent parts and let the agent spawn subagents.
+  Expected: The agent loads `xqc-swarm` before launching, writes a shard table and verifies each report.

@@ -1,5 +1,5 @@
 {
-  "cases": "benchmarks/trim/coordinated-plan-cases.yaml",
-  "baseline": "benchmarks/trim/coordinated-plan-baseline.json",
-  "scope": "Frozen 51 survivor cases plus coordinated plan and unrelated cases. Deterministic lexical proxy."
+  "cases": "benchmarks/trim/swarm-cases.yaml",
+  "baseline": "benchmarks/trim/swarm-baseline.json",
+  "scope": "Frozen 51 survivor cases plus coordinated plan, unrelated and six xqc-swarm cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy."
 }
