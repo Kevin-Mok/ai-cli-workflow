@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+target=/mnt/usb-8tb
+mode=check
+plain=0
+details=0
+
+usage() {
+    printf '%s\n' 'Usage: recover-usb-8tb [--check | --apply] [--plain] [--details]' \
+        '  --check     Diagnose the mount without sudo (default).' \
+        '  --apply     Use sudo to mount the reattached ext4 drive read-only without journal replay.' \
+        '  --plain     Use ASCII output.' \
+        '  --details   Show privileged command diagnostics.'
+}
+
+say() {
+    local icon=$1
+    shift
+    if (( ! plain )); then
+        printf '%s ' "$icon"
+    fi
+    printf '%s\n' "$*"
+}
+
+fail() {
+    say '❌' "$*" >&2
+    exit 1
+}
+
+while (( $# )); do
+    case $1 in
+        --check) mode=check ;;
+        --apply) mode=apply ;;
+        --plain) plain=1 ;;
+        --details) details=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) fail "Unknown argument: $1. See --help." ;;
+    esac
+    shift
+done
+
+cd /
+entry=$(findmnt --fstab --mountpoint "$target" --raw --noheadings -o SOURCE,FSTYPE) ||
+    fail "Couldn't read the fstab entry for $target."
+if [[ ! $entry =~ ^UUID=([[:xdigit:]-]{36})[[:blank:]]ext4$ ]]; then
+    fail "Expected one ext4 UUID entry in fstab for $target."
+fi
+uuid=${BASH_REMATCH[1]}
+
+blocks=$(lsblk --paths --raw --noheadings -o NAME,MAJ:MIN,FSTYPE,UUID) ||
+    fail 'Could not list block devices.'
+partition=$(awk -v uuid="$uuid" '$3 == "ext4" && tolower($4) == tolower(uuid) { print $1, $2 }' <<< "$blocks")
+if [[ -z $partition || $partition == *$'\n'* ]]; then
+    fail 'Expected exactly one connected ext4 partition matching the fstab UUID.'
+fi
+read -r device device_id <<< "$partition"
+
+mounts=$(findmnt --kernel --raw --noheadings -o TARGET,SOURCE,FSTYPE,MAJ:MIN) ||
+    fail 'Could not read the kernel mount table.'
+current=$(awk -v target="$target" '$1 == target && $3 != "autofs" { print $2, $3, $4 }' <<< "$mounts")
+if [[ $current == *$'\n'* ]]; then
+    fail "Multiple filesystems are mounted at $target. Review them manually."
+fi
+if [[ -n $current ]]; then
+    read -r old_device old_type old_id <<< "$current"
+    if [[ $old_id == "$device_id" ]]; then
+        say '💿' "The expected partition is already mounted at $target ($device)."
+        exit 0
+    fi
+    if [[ $old_type != ext4 || $old_device != /dev/* || ! $old_id =~ ^[0-9]+:[0-9]+$ ]]; then
+        fail "Unexpected mount at $target. Review it manually."
+    fi
+    if awk -v id="$old_id" '$2 == id { found=1 } END { exit !found }' <<< "$blocks"; then
+        fail "The mounted device $old_device is still present. Review it before recovery."
+    fi
+    say '⚠️' "Stale mount: $old_device"
+else
+    say 'ℹ️' "No disk is mounted at $target."
+fi
+if awk -v id="$device_id" '$4 == id { found=1 } END { exit !found }' <<< "$mounts"; then
+    fail "The reattached partition $device is already mounted elsewhere."
+fi
+say '💿' "Reattached partition: $device"
+
+if [[ $mode == check ]]; then
+    say '🔎' 'Use --apply for read-only recovery after closing shells and apps on the drive.'
+    exit 0
+fi
+
+privileged() {
+    if (( details )); then
+        sudo "$@"
+    else
+        sudo "$@" >/dev/null 2>&1
+    fi
+}
+
+unit=$(systemd-escape --path "$target")
+say '🔐' 'Stopping the stale mount and automount. Sudo may prompt for your password.'
+if ! privileged systemctl stop "$unit.mount" "$unit.automount"; then
+    fail "Could not stop the mount. Close shells and apps using $target, then retry."
+fi
+
+mounts=$(findmnt --kernel --raw --noheadings -o TARGET,MAJ:MIN) ||
+    fail 'Could not recheck the kernel mount table.'
+if awk -v target="$target" -v id="$device_id" '$1 == target || $2 == id { found=1 } END { exit !found }' <<< "$mounts"; then
+    fail 'The mount table changed during recovery. Run --check again.'
+fi
+
+say '🔎' 'Mounting ext4 read-only with journal replay disabled.'
+if ! privileged mount -t ext4 -o ro,noload "/dev/disk/by-uuid/$uuid" "$target"; then
+    fail 'Read-only mount failed. Review the kernel log before retrying.'
+fi
+say '✅' "Mounted read-only at $target. Copy important files to another drive."
