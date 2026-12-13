@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-import argparse, json, os, sys, urllib.request, urllib.error
+import argparse, base64, json, os, sys, urllib.request, urllib.error
 
 KEYS_PATH = os.path.expanduser("~/.config/firstmate/keys.env")
+MAX_FILE_BYTES = 200_000
 
 def load_keys():
     if not os.path.exists(KEYS_PATH):
@@ -13,7 +14,18 @@ def load_keys():
                 k, v = line.split("=", 1)
                 os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-def call_neon(system_prompt, user_prompt):
+def image_part(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime = "image/png"
+    elif data.startswith(b"\xff\xd8\xff"):
+        mime = "image/jpeg"
+    else:
+        sys.exit(f"Not a PNG or JPEG: {path}")
+    return {"inlineData": {"mimeType": mime, "data": base64.b64encode(data).decode()}}
+
+def call_neon(system_prompt, user_prompt, images=()):
     key = os.environ.get("GEMINI_API_KEY")
     if not key or key.startswith("paste-"):
         sys.exit("GEMINI_API_KEY not configured in ~/.config/firstmate/keys.env")
@@ -21,8 +33,8 @@ def call_neon(system_prompt, user_prompt):
     payload = {
         "store": False,
         "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {"thinkingConfig": {"thinkingLevel": "HIGH"}}
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}, *images]}],
+        "generationConfig": {"maxOutputTokens": 8192, "thinkingConfig": {"thinkingLevel": "HIGH"}}
     }
     req = urllib.request.Request(
         url,
@@ -32,7 +44,10 @@ def call_neon(system_prompt, user_prompt):
     )
     with urllib.request.urlopen(req, timeout=180) as resp:
         data = json.loads(resp.read().decode("utf-8"))
-    parts = data["candidates"][0]["content"]["parts"]
+    candidate = data["candidates"][0]
+    if candidate.get("finishReason") == "MAX_TOKENS":
+        sys.exit("Neon hit the 8192 output token cap; reply is incomplete, narrow the request")
+    parts = candidate["content"]["parts"]
     return "\n".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
 
 def call_fable(system_prompt, user_prompt):
@@ -67,13 +82,21 @@ def main():
     parser.add_argument("--mode", choices=["neon", "fable"], default="neon")
     parser.add_argument("--prompt", required=True, help="Planning or review instruction")
     parser.add_argument("--file", action="append", default=[], help="Read-only evidence file(s)")
+    parser.add_argument("--image", action="append", default=[], help="PNG/JPEG evidence (neon only)")
     args = parser.parse_args()
+    if args.image and args.mode != "neon":
+        parser.error("--image requires --mode neon")
+    for path in args.file:
+        if os.path.getsize(path) > MAX_FILE_BYTES:
+            sys.exit(f"--file over {MAX_FILE_BYTES} bytes: {path}")
+    images = [image_part(path) for path in args.image]
 
     load_keys()
     system_prompt = (
         "You are a read-only architectural planner and strict evidence reviewer for Firstmate. "
         "Output concrete, file-by-file implementation specs or bounded next-step cards. "
-        "Never assume unverified metrics, never propose OpenAI models/APIs, and do not modify files."
+        "Never assume unverified metrics. In resume reviews never ask to remove an owner-confirmed number; "
+        "flag unclear context as [NEEDS SCOPE] and ask for a baseline or sample qualifier that keeps it. Never propose OpenAI models/APIs, and do not modify files."
     )
     chunks = [args.prompt]
     for path in args.file:
@@ -82,7 +105,7 @@ def main():
     full_prompt = "\n".join(chunks)
 
     try:
-        out = call_neon(system_prompt, full_prompt) if args.mode == "neon" else call_fable(system_prompt, full_prompt)
+        out = call_neon(system_prompt, full_prompt, images) if args.mode == "neon" else call_fable(system_prompt, full_prompt)
         print(out)
     except urllib.error.HTTPError as e:
         sys.exit(f"API error {e.code}: {e.read().decode('utf-8', errors='replace')}")
