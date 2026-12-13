@@ -5,6 +5,14 @@ and tracked-source ownership; fallback retrieval does not authorize installed ed
 
 ## Learning: on creation and material updates
 
+Before recommending a restart, separate the symptom from the failed owner or
+boundary. Inspect the actual runtime, reproduce the smallest failure, and keep
+a live-owner or normal-path control. Fix the owning predicate or transition,
+then run the reproducer and impacted workflow again. A fix that passes tests
+can still need activation: say exactly what to reload, how to confirm recovery,
+and when to leave the launch blocked. Use this procedure rather than a second
+postmortem skill.
+
 1. Update the original living report immediately; retain the symptom, impact,
    evidence, current status and next steps. At resolution add cause, remedy,
    verification and remaining limits.

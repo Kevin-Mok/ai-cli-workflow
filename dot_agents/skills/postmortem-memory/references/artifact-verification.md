@@ -123,7 +123,7 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Limitations: This exception is not permission to skip general whitespace checks or excuse authored whitespace; pin integrity must be established.
 - Sources:
   - [2026-10-04-metaprompt-session-scope.md](/home/example/linux-config/.worktrees/vps-aws-bootstrap-prompt/docs/postmortem/2026-10-04-metaprompt-session-scope.md) (SHA-256 `ac02deccdb08`; 2 alias(es), all retained in [sources.json](../sources.json)).
-  - [2026-10-29-immutable-pine-git-check.md](/home/example/coding/jay-tradingview/docs/postmortem/2026-10-29-immutable-pine-git-check.md) (SHA-256 `5798a54c9f06`; registered in [sources.json](../sources.json)).
+  - [2026-10-29-immutable-pine-git-check.md](/home/kevin/coding/jay-tradingview/docs/postmortem/2026-10-29-immutable-pine-git-check.md) (SHA-256 `5798a54c9f06`; registered in [sources.json](../sources.json)).
 
 ## local-known-unrelated-vault-baseline
 
@@ -555,7 +555,7 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Remedy: Quantify matched versus all work and outside-window time for one stream; warn against adding parallel streams. Explain fractional seconds without replacing the consumption denominator or changing exact exports. Repeat the full total in bold cyan beside model rows and bold the combined matched summary.
 - Verification evidence: Five intentional RED assertions; 183 focused tests, mypy and Ruff passed. Actual source and installed normal, 32-column ASCII and details reports exited 0, with installed/source renderer byte equality. Frozen unmatched work: 6.937s. Full run incomplete after 207 passes and an executor warning; bounded FX diagnostic reproduced teardown stall; fresh final overview 26 passed. Follow-up emphasis passed 55 tests, mypy/Ruff and installed ANSI/plain/details checks.
 - Limitations: Live durations grow, displayed sums can differ through truncation, full suite incomplete from async teardown stall; account-wide rates do not establish individual-model quota cost.
-- Source: [2026-10-22-consumption-hours-reconciliation.md](/home/example/coding/track-codex-sessions/docs/postmortem/2026-10-22-consumption-hours-reconciliation.md) (SHA-256 `c0279cb6c07d`; registered in sources.json).
+- Source: [2026-10-22-consumption-hours-reconciliation.md](/home/kevin/coding/track-codex-sessions/docs/postmortem/2026-10-22-consumption-hours-reconciliation.md) (SHA-256 `c0279cb6c07d`; registered in sources.json).
 
 ## local-concat-preview-display-timing
 
@@ -588,7 +588,7 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Remedy: Set -text and -whitespace only for established immutable input paths; after changing attributes, explicitly git add --renormalize those paths. Verify exact staged/source bytes and rerun the staged whitespace check.
 - Verification evidence: The initial staged check exited 2 on three immutable Pine inputs. Ordinary restaging failed the byte assertion; EOL inspection exposed stale normalized index entries. Explicit renormalization then passed exact staged/source equality for all three files and staged whitespace check exit 0 without editing source bytes.
 - Limitations: Keep whitespace checks on authored code. Renormalization changes index entries, so scope it to intended immutable paths and verify the baseline. Evidence covers Git representation, not application behavior or upstream provenance.
-- Source: [2026-10-29-immutable-pine-git-check.md](/home/example/coding/jay-tradingview/docs/postmortem/2026-10-29-immutable-pine-git-check.md) (SHA-256 `5798a54c9f06b6f2a3342987fd53cd0897ddf1966eb9fedfa0e7b9185c13b077`; registered in [sources.json](../sources.json)).
+- Source: [2026-10-29-immutable-pine-git-check.md](/home/kevin/coding/jay-tradingview/docs/postmortem/2026-10-29-immutable-pine-git-check.md) (SHA-256 `5798a54c9f06b6f2a3342987fd53cd0897ddf1966eb9fedfa0e7b9185c13b077`; registered in [sources.json](../sources.json)).
 
 ## local-market-quote-unit-formatting
 
@@ -599,7 +599,7 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Remedy: Pass instrument identity or its explicit quote unit through shared monetary views. Use symbol-aware formatting that labels USDT amounts explicitly and retains USD formatting for USD instruments; never imply conversion or a dollar peg.
 - Verification evidence: Five crypto formatter assertions failed while two USD assertions passed before the correction; all7 then passed. The full372-test suite, typecheck and build passed. Active BTCUSDT and SPY research views at390px showed correct USDT/USD prices, costs and equity without horizontal overflow; the244-attempt/training144/final0 audit stayed unchanged.
 - Limitations: Verified for the four declared research symbols only. This is a display-unit repair; it does not change financial math, establish currency conversion or guarantee a stablecoin peg.
-- Source: [2026-10-30-research-quote-units.md](/home/example/coding/jay-tradingview/docs/postmortem/2026-10-30-research-quote-units.md) (SHA-256 `517003f748db48794ae2f47b5e78a65a1bf7c8deb0ee9657855a1bf0f85852b6`).
+- Source: [2026-10-30-research-quote-units.md](/home/kevin/coding/jay-tradingview/docs/postmortem/2026-10-30-research-quote-units.md) (SHA-256 `517003f748db48794ae2f47b5e78a65a1bf7c8deb0ee9657855a1bf0f85852b6`).
 
 ## local-pmo-utc-calendar-labels
 
@@ -610,7 +610,7 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Remedy: Use UTC consistently for price/PMO tick, crosshair and selected-bar caption formatting and label UTC explicitly; do not shift input epochs to repair a display mismatch.
 - Verification evidence: Actual formatter regression first received Oct 28 instead of Oct 29, then passed after UTC formatting. Full 44-file/441-test suite and typecheck/build passed; independent reviewer reran defining tests and typecheck/compilation.
 - Limitations: Browser pixels, reference chart timezone, sparse Pine connectors and numerical TradingView parity remain unverified. Separate equity chart formatting is outside scope.
-- Source: [PMO display parity](/home/example/coding/jay-tradingview/docs/postmortem/2026-10-30-pmo-display-parity.md) (SHA-256 `8d8cf4b411fbe4c1040c148ef6cbbd30126c2240fabb59edb61d54b9fbf7a0cd`; registered in [sources.json](../sources.json)).
+- Source: [PMO display parity](/home/kevin/coding/jay-tradingview/docs/postmortem/2026-10-30-pmo-display-parity.md) (SHA-256 `8d8cf4b411fbe4c1040c148ef6cbbd30126c2240fabb59edb61d54b9fbf7a0cd`; registered in [sources.json](../sources.json)).
 
 ## local-pine-color-alpha-precedence
 
@@ -621,7 +621,7 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Remedy: Let explicit marker color alpha override the canvas default alpha; preserve 85% primary-dot and 50% buy/sell opacity.
 - Verification evidence: Real calculatePmo-to-PmoOverlay regression observed alpha 0.85 instead of 1 on #3fff0066 before the change, then passed. Full 441 tests and typecheck/build passed; independent evidence review confirmed official Pine v4 color semantics.
 - Limitations: This fixes opacity only, not marker size, saved colors, missing events or Pine sparse-line geometry; no numerical/export or browser-pixel parity is established.
-- Source: [PMO display parity](/home/example/coding/jay-tradingview/docs/postmortem/2026-10-30-pmo-display-parity.md) (SHA-256 `8d8cf4b411fbe4c1040c148ef6cbbd30126c2240fabb59edb61d54b9fbf7a0cd`; registered in [sources.json](../sources.json)).
+- Source: [PMO display parity](/home/kevin/coding/jay-tradingview/docs/postmortem/2026-10-30-pmo-display-parity.md) (SHA-256 `8d8cf4b411fbe4c1040c148ef6cbbd30126c2240fabb59edb61d54b9fbf7a0cd`; registered in [sources.json](../sources.json)).
 
 ## local-i3-keybinding-execution-path
 
@@ -644,3 +644,37 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification: Shader ran successfully; compositor brightness ratios were1.0 inside and0.593 outside. Raw107 after refresh/reload saved an undimmed PNG with the original name/directory and matching clipboard. Escape retained clipboard contents.
 - Limits: Preview freezes during selection; OpenGL is required. Hardware-key and receiving-app acceptance remain untested. Other driver/compositor versions need runtime verification.
 - Source: [maim shading investigation](/home/kevin/linux-config/docs/postmortem/2026-11-03-maim-display-probe.md), SHA-256 `971b179f0548885a55c314b2d7e203471b9522359542edf86d245a342359f7cb`.
+
+## ext-pdf-toolbar-color-measurement
+
+- Status: verified_fix
+- Confidence: confirmed
+- Verification scope: runtime
+- Symptoms: PDF screenshot color assertion reads the outline at pixel zero instead of paper; Toolbar buttons do not overlap but its resume title wraps to one character per line at tablet width
+- Applicability: Canvas PDF previews with outlined pages and flex-wrapped toolbars gaining additional controls.
+- Diagnostics: Inspect the actual screenshot before changing a pixel transform; compare sampled RGB with the outline color.; Measure heading height and inspect screenshots just above mobile breakpoints, in addition to button bounds.
+- Remedy: Sample a known blank paper interior rather than the fractional screenshot edge. Give the toolbar title/navigation group a nonzero flex basis so it wraps before shrinking its heading to near zero width. Assert both title height and control separation at intermediate widths; verify transformed paper and ink pixels against the requested sRGB palette.
+- Verification: The heading test failed at 436.5px height at a 650px viewport before a 300px flex basis fixed it. Final dev and production browser suites passed 8/8, including exact background RGB (13,17,23) and text RGB (240,246,252), original-color restoration and all 25 PDFs. Typecheck, lint, build, calibration, layout verification and PDF validation passed.
+- Limitations: Chrome desktop and emulated tablet/phone viewports only; physical devices and other browser engines were not tested. Environment prerequisites and source-snapshot drift are documented in the report without separate new findings.
+- Sources: [Resume gallery dark-mode verification](/home/kevin/coding/portfolio-site/docs/postmortem/2026-11-05-resume-gallery-dark-tool-discovery.md) (SHA-256 `afe15ee6116e`).
+
+## local-mp4-tail-packet-verification
+
+- Status: verified_fix
+- Confidence: confirmed
+- Verification scope: code
+- Symptoms: A truncated faststart MP4 reports the expected source duration even though its final video packets are missing.
+- Applicability: Archive promotion or retry of locally saved MP4 files that may have been interrupted.
+- Diagnostics: Compare declared duration to readable video packet timestamps near the expected end. Reproduce with a copy of a faststart MP4 truncated after its header.
+- Remedy: Require readable tail packets in addition to the ffprobe duration and video stream checks. Treat decode errors as conversion failures.
+- Verification: The synthetic truncated MP4 passed the previous duration check and failed the new tail check. An intact offline fixture passed both verification and Chrome playback.
+- Limitations: Packet checks cover the file tail. Whole-file decoding and completion of real Twitch archives remain unverified.
+- Source: [Paused MP4 verification](/home/kevin/coding/twitch-vod-downloader/docs/postmortem/2026-11-27-partial-mp4-reports-full-duration.md) (SHA-256 `d176cb322ff82a1ae43256bec01a64cf29b0de0f75aaf1db0b630c97b8cfcb36`).
+
+## catalog-upscale-source-grid
+
+A 1080-pixel WebP passes dimension and MIME checks but still looks pixelated at card size and 100% zoom. Compare against the simple-resize result, then measure whether most adjacent premultiplied RGBA change occurs on aligned block boundaries in both axes. Compare identical eye and diagonal crops at display size and 100%.
+
+For aligned inputs, remove replicated pixels before contour reconstruction. Preserve source shading and alpha. Verify recognizable features in the delivered art and compare deployed bytes with the reviewed release. Sharper inferred contours do not establish the correctness of unknown fine features. The three visually reviewed samples do not substitute for human review of every character.
+
+[Catalog image quality incident](/home/kevin/coding/rotfinder-reverse-engineer/docs/postmortem/2026-12-01-soft-catalog-art.md) · SHA-256 `1c3798fcfa90414bcf93a8e7b460dad84b2604fdd41b9019dca78e1d498fb044`

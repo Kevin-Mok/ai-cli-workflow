@@ -12,6 +12,16 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification: Independent hardware VIA readback confirmed both base layers match and the neighboring Ctrl and third key stayed as before. The user confirmed the issue was fixed. A cold reconnect and separate physical checks in both switch positions remain open.
 - Source: [Q11 Alt and Super incident](../../../../docs/postmortem/2026-11-25-keychron-alt-super.md).
 
+## local-q11-base-layer-function-row
+
+- Status: **verified_workaround**. Confidence: **confirmed**. Verification scope: **workaround**.
+- Symptoms: Plain F4 stops exiting Vim on a Q11, while Fn+F4 works.
+- Applicability: Q11 ANSI with media/system actions on the Mac base layer and F1–F12 on the Win base layer.
+- Diagnostics: Compare the editor’s effective F4 mapping with the stored VIA function-row bindings. Try plain F4 in Win mode.
+- Remedy: Leave the physical Mac/Win switch in Win to make F1–F12 the default.
+- Verification: VIA confirmed all twelve assignments and matching Windows, Alt and F24 bindings on both base layers. The user confirmed plain F4 in Win mode. Cold reconnect and physical operation of the other function keys remain unverified.
+- Source: [Q11 Vim function-row incident](../../../../docs/postmortem/2026-11-25-q11-vim-function-row.md).
+
 ## local-screensaver-launcher-mode-drift
 
 - Status: **verified_workaround**; root-cause confidence: **confirmed**; verification scope: **workaround**.
@@ -158,6 +168,30 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Limitations: The native player move, reconnect behavior, and network encoder bitrate were not verified.
 - Source: [Spotify virtual mic incident](../../../../docs/postmortem/2026-11-30-spotify-virtual-mic-no-input.md).
 
+## local-pipewire-muted-capture-stream
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: A linked virtual audio path captures only silence with unmuted sink and source nodes.
+- Applicability: PipeWire capture probes through PulseAudio compatibility with confirmed graph links and a known signal.
+- Diagnostic checks: Identify the recorder source-output by PID and inspect its mute flag. Capture into a file or continuously drain the recorder while playback runs.
+- Remedy: Use a dedicated recording client and unmute only its source-output. Restore the initial stream mute during cleanup.
+- Verification evidence: A file-backed probe and Discord Mic Test both received the cable tone. Idle and unrelated analog playback stayed silent.
+- Limitations: Verifies local capture. The origin of the saved mute state and delivery to remote listeners were not established.
+- Sources:
+  - [2026-11-25-desktop-audio-access.md](/home/kevin/coding/virtual-mic/docs/postmortem/2026-11-25-desktop-audio-access.md) (SHA-256 57ddc7e2c322; one alias in [sources.json](../sources.json)).
+
+## local-pipewire-remap-silent-monitor-fallback
+
+- Status: **verified_workaround**; root-cause confidence: **supported**; verification scope: **workaround**.
+- Symptoms: A named PipeWire remap source goes silent after reconnect while its underlying sink monitor still carries signal.
+- Applicability: A Pulse-compatible app capture stream consuming a virtual sink monitor through a remap source.
+- Diagnostic checks: Compare signal at the sink monitor and named capture source with unmuted probe streams. Identify the app recording stream by comparing before and after the app opens its capture.
+- Remedy: Move only the identified app capture stream directly to the sink monitor. Repeat if the app recreates its capture on the silent source.
+- Verification evidence: The monitor carried signal in all 60 one-second samples with Chrome attached, and an iPad listener confirmed the currently playing song.
+- Limitations: The remap failure was not repaired. A reconnect can require identifying and moving a new capture stream.
+- Sources:
+  - [2026-11-25-spotify-mic-silent-with-chrome-playback.md](/home/kevin/coding/virtual-mic/docs/postmortem/2026-11-25-spotify-mic-silent-with-chrome-playback.md) (SHA-256 bdb2d0602c7c; one alias in [sources.json](../sources.json)).
+
 ## local-mime-drift-reconcile
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
@@ -169,6 +203,16 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Limitations: Earlier exact-target deployment only proved task-local deployment while full refresh remained incomplete. Future unrelated MIME choices still require reviewed ownership.
 - Sources:
   - [2026-08-19-refresh-config-noninteractive-mime-prompt.md](/home/example/linux-config/.worktrees/vps-aws-bootstrap-prompt/docs/postmortem/2026-08-19-refresh-config-noninteractive-mime-prompt.md) (SHA-256 `1ed007e686d3`; 2 alias(es), all retained in [sources.json](../sources.json)).
+
+## local-mime-private-attribute-drift
+
+- Status: **verified_workaround**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: `refresh-config` imports `.config/mimeapps.list` and changes `private_mimeapps.list` to `mimeapps.list` in source.
+- Diagnostics: Compare imported content, original source backup, and live permissions. Matching bytes with live mode `0664` indicate permission drift in the observed case.
+- Remedy: Preserve the imported bytes under the private source name, apply the MIME target to restore `0600`, then run the full refresh.
+- Verification: The target retained the tracked bytes and the private name, and the second `refresh-config` reported `REFRESH COMPLETE` without reimporting it.
+- Limitations: This corrects the current host state. Future live permission drift can trigger the helper's import path again.
+- Source: [MIME source attribute incident](../../../../docs/postmortem/2026-11-22-refresh-mime-source-attribute.md).
 
 ## local-time-bound-constant-drift
 
@@ -407,3 +451,28 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification: the 4K pixel regression failed before the comparator change and passed afterward. All 70 Python screensaver tests passed on 4K Xvfb; installed detector matched source and the user service reported active quiet suppression.
 - Limitations: the original pixel sequence and uninterrupted live YouTube playback were not observed. Movement between sampled frames is invisible.
 - Source: [Fullscreen YouTube interrupted by screensaver](../../../../docs/postmortem/2026-11-17-screensaver-fullscreen-motion.md).
+
+## firstmate-opencode-v2-plugin-port
+
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: OpenCode v2.5.1 shows all five firstmate `fm-primary-*.js` plugins as failed, local; the server log records `SchemaError(Missing key at ["default"])` per load.
+- Applicability: Firstmate OpenCode adapter plugins under any OpenCode v2 host; V1 named-export plugin shapes never run under V2.
+- Diagnostics: grep `~/.local/share/opencode/log/opencode.log` for `failed to load plugin` with the Missing-key-default cause; prove candidate ports in a scratch `.opencode/plugins` location via `GET /api/plugin` before touching the real checkout.
+- Remedy: port each plugin to the V2 default-export shape (`{ id, setup(ctx) }`) with hooks on the context (`tool.execute.before`, `event.subscribe`, `session.prompt`); install with the one-command script that backs up the V1 files first.
+- Verification: all five ports loaded `active` in a scratch location on the live v2.5.1 server - five loading log lines, zero failures, `/api/plugin` status active.
+- Limitations: uncommitted local edit to the firstmate repo until landed upstream; V1 originals backed up under `data/fixes/opencode-v2-plugins/backup-*/`; a future bash tool rename makes the seatbelts fail open.
+- Source: [OpenCode v2 plugin port](../../../../docs/postmortem/2026-12-12-opencode-v2-plugin-port.md).
+
+
+## local-zai-coding-plan-key-type
+
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: every OpenCode request on `zai-coding-plan/*` fails with `Insufficient balance or no resource package` (code 1113, HTTP 429) while the subscription reads `status: VALID` and the quota endpoint reports a full allowance; `quota-axi --provider zai` may also report `provider_auth_rejected` right after a successful login.
+- Applicability: Z.ai GLM Coding Plan keys used by OpenCode 2 or any client; keys created from the API Keys **Standard** tab after the 2026-10-16 key-type split.
+- Diagnostics: probe `/api/monitor/usage/quota/limit`, `/api/biz/subscription/list` and `/api/coding/paas/v4/chat/completions` with the same key using plain `curl`; a 200 on the first two with 1113 on chat is a Standard key, 401 with code 1000 is a revoked key; run `zai-plan-doctor`, which classifies the answer and compares the `opencode.db` credential with the legacy `auth.json`.
+- Remedy: create the key under API Keys → **Personal Coding Plan**, store it with `opencode auth login`, restart open sessions, and run `zai-plan-doctor --sync` so the legacy `auth.json` read by `quota-axi` 0.1.63 holds the active key. A Personal Coding Plan key that still answers 1113 is an account-entitlement fault for Z.ai support.
+- Verification: the Personal Coding Plan key answered HTTP 200 for `glm-5.4` and `glm-5.3` where Standard keys answered 1113 on seven models; `opencode run -m zai-coding-plan/glm-5.4` completed tool calls; `quota-axi --provider zai --full` reported `zai,lite,api,fresh` after the sync.
+- Limitations: Z.ai exposes no API for a key's tab of origin, so key type is inferred from the chat answer; each later `opencode auth login` writes only to `opencode.db`, so `auth.json` goes stale again until the next `--sync` or a `quota-axi` release that reads the database.
+- Source: [Z.ai Coding Plan 1113](../../../../docs/postmortem/2026-12-13-zai-coding-plan-1113.md).

@@ -433,3 +433,24 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification evidence: The independent pre-patch gap reproducer entered at start+3600 despite revocation at start+1800. Nine defining RED failures preceded the correction. Final104/104 focused and204/204 full tests, typecheck/build and core/strategy/paper CLI matrices passed. Independent review replayed the original case (now blocked), checked legacy behavior and detached policy provenance, and approved14 verified claims with one external parity/performance gap. Two failure-path fixtures moved900 to1800 bars while retaining original failure/attempt/no-retry assertions and minimum-trade rules.
 - Limitations: Code and deterministic fixture evidence only. The policy is immutable input for bounded historical replay, not a continuous permission-observation API or retained session journal. The explicitly non-executable signal-shift stress may omit the guard to expose stale-permission risk. No actual market final slice or paper session was used; numerical parity, feed arrival and trading edge remain unverified.
 - Source: [2026-10-29-hierarchy-execution-boundary.md](/home/kevin/coding/jay-tradingview/docs/postmortem/2026-10-29-hierarchy-execution-boundary.md) (SHA-256 `6b90a04471240ea04c4d08b12d5deac0b0579f13f89d913c3e67f795877f23f6`).
+
+## local-firstmate-zombie-fleet-lock
+
+- **Activation pending.** Confirmed code fix; live supervision still needs proof.
+- A zombie Codex process can keep its name and pass signal-zero despite being unable to supervise.
+- Compare the host process state with the lock classification. A sandbox may hide the actual PID.
+- Reject a proven Z state in the shared predicate, then let normal startup claim ownership. Do not clear a lock manually or restart unrelated processes.
+- A real-zombie test failed before the fix and passed after it. A live owner stayed protected; normal acquisition preserved a queued wake. The patched host classified the actual zombie as stale.
+- A stale classification is not a fresh watcher heartbeat or authorization to launch.
+- [Current Firstmate incident](/home/kevin/coding/firstmate/docs/postmortem/2026-12-10-firstmate-watcher-stale-primary.md) (SHA-256 `15de8a069a`). The older opt-in retirement remedy is historical.
+
+## local-privacy-contextual-fixture-detection
+
+- Status: verified_fix; confidence: confirmed; scope: runtime.
+- Symptoms: Published code and synthetic fixtures trigger email, IP, and credential shape checks.
+- Applicability: Shared staged/outgoing Git scanner, local value reporting, and sanitization.
+- Diagnostics: Replay the exact immutable tree without temporary approvals. Test private-shaped values near each permitted context.
+- Remedy: Share narrow context checks across scanning, review, and sanitizing. Identify fixed public and synthetic values without tying them to a file.
+- Verification: Four focused and 14 audit tests passed. The live hook accepts moved public fixtures and denies a private path rule. One residual attribution fixture still fails closed.
+- Limits: Unknown credentials, human-style addresses, and unrelated IPs remain subject to detection.
+- Source: [2026-12-04-privacy-scanner-context-false-positives.md](/home/kevin/linux-config/docs/postmortem/2026-12-04-privacy-scanner-context-false-positives.md) (SHA-256 `8deb5d26cf9b`).

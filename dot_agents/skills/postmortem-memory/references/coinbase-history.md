@@ -28,4 +28,4 @@ Diagnose prematurely shortened Coinbase history by tracing page sizes and backwa
 
 **sources:** 47156bee0ad25a2f357d415f21aeda4b8f238de40aa209095a2ec24c31480048
 
-Evidence: /home/example/coding/chartclutch/docs/postmortem/2026-11-01-coinbase-short-history.md
+Evidence: /home/kevin/coding/chartclutch/docs/postmortem/2026-11-01-coinbase-short-history.md
