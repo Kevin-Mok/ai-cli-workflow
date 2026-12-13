@@ -1361,6 +1361,8 @@ this.
   SATA disk. Run `bash scripts/hdd-init-wizard.sh --dry-run` first; then run
   `bash scripts/hdd-init-wizard.sh` as your normal user to select a disk.
   The wizard uses `sudo` for disk and fstab changes and never installs packages.
+- [`x-dl`](scripts/executable_x-dl) downloads the video of one X/Twitter post to
+  `/mnt/usb-8tb/Videos` (or a given folder): `x-dl POST_URL [OUTPUT_DIR]`.
 - [`yt-dl`](scripts/executable_yt-dl) downloads one YouTube video — or every
   listed playlist video with `--playlist` — with audio at
   yt-dlp's best available quality, without a resolution cap or MP4 preference.

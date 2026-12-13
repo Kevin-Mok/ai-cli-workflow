@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Download the video(s) of one X/Twitter post at yt-dlp's best quality.
+set -euo pipefail
+
+dir=/mnt/usb-8tb/Videos
+ok='✅ ' bad='❌ '
+[[ ${CLI_PLAIN:-} == 1 ]] && ok='' bad=''
+args=()
+for arg in "$@"; do
+  if [[ $arg == --plain ]]; then ok='' bad=''; else args+=("$arg"); fi
+done
+set -- "${args[@]}"
+
+die() { echo "$bad$*" >&2; exit 1; }
+
+(( $# == 1 || $# == 2 )) || die "usage: x-dl [--plain] POST_URL [OUTPUT_DIR]"
+url=$1
+[[ $url =~ ^https?://((www|mobile)\.)?(x|twitter)\.com/[A-Za-z0-9_]+/status/[0-9]+ ]] \
+  || die "not an X/Twitter post URL: $url"
+# An unmounted drive would silently fill the root disk.
+if (( $# == 2 )); then dir=$2; else mountpoint -q /mnt/usb-8tb || die "/mnt/usb-8tb is not mounted"; fi
+
+yt-dlp --merge-output-format mp4 -P "$dir" -o '%(uploader_id)s-%(id)s.%(ext)s' \
+  --print after_move:"${ok}Saved: %(filepath)s" --no-simulate --progress -- "$url"
