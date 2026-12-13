@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Fit the 4K song to the live bar while reserving space for volume and Redshift."""
+"""Fit the 4K status blocks while prioritizing Redshift and volume."""
 import html
 import json
 import math
@@ -71,9 +71,14 @@ def layout_blocks(blocks, screen_width, workspace_width, measure, border_scale=1
     if budget < minimum_song_width and calendar:
         calendar["full_text"] = calendar.get("short_text", "")
         budget = song_budget()
-    if budget < minimum_song_width and calendar:
-        calendar["full_text"] = ""
+    if budget < minimum_song_width and song["full_text"]:
+        song["full_text"] = ""
         budget = song_budget()
+    if budget < 0 and volume.get("short_text"):
+        volume["full_text"] = volume["short_text"]
+        budget = song_budget()
+    if budget < 0 and calendar:
+        calendar["full_text"] = ""
     song["full_text"] = smaller(fit_song(song["full_text"], max(0, budget), measure_song))
     # Native short-form selection must not undo the measured layout.
     for block in blocks:
@@ -179,7 +184,7 @@ def pad_blocks(blocks, right=25):
         block = dict(block, border="#00000000", border_top=0, border_bottom=0,
                      border_left=0, border_right=right)
         for key in ("full_text", "short_text"):
-            if block.get(key):
+            if block.get(key) and not ICON_PATTERN.fullmatch(block[key]):
                 block[key] = ICON_PATTERN.sub(lambda match: match[0] + ICON_GAP, block[key],
                                               count=2 if block.get("name") == "spotify" else 1)
         padded.append(block)
@@ -194,7 +199,8 @@ def main():
         dpi = float(match[1]) if match else 96
     except (OSError, subprocess.SubprocessError):
         dpi = 96
-    padding = max(0, round(25 * 96 / dpi))
+    padding_pixels = 15 if config.name == "i3blocks-secondary.conf" else 25
+    padding = max(0, round(padding_pixels * 96 / dpi))
     child = subprocess.Popen(
         ["i3blocks", "-c", str(config)],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
@@ -226,7 +232,7 @@ def main():
                 rendered = transform_line(line, adapt)
             except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, StopIteration) as error:
                 if not warned:
-                    print(f"⚠️ 4K bar layout unavailable ({type(error).__name__}); keeping volume and Redshift priority.", file=sys.stderr)
+                    print(f"⚠️ 4K bar layout unavailable ({type(error).__name__}); using native i3bar sizing.", file=sys.stderr)
                 warned = True
                 adapt = None
                 rendered = line

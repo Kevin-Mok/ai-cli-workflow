@@ -64,6 +64,27 @@ class SongLayout(unittest.TestCase):
         self.assertEqual(padded[0]["border_left"], 0)
         self.assertNotIn("border_right", source[0])
 
+    def test_secondary_bar_uses_less_padding_to_fit_full_labels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, body in {
+                "xrdb": "printf 'Xft.dpi: 135\\n'\n",
+                "i3blocks": """printf '%s\\n' ',[{"name":"volume","full_text":"42%","short_text":"42"}]'\n""",
+            }.items():
+                command = root / name
+                command.write_text("#!/bin/sh\n" + body)
+                command.chmod(0o755)
+            for config, padding in (("i3blocks-secondary.conf", 11), ("i3blocks.conf", 18)):
+                with self.subTest(config=config):
+                    output = subprocess.check_output(
+                        ["/usr/bin/python3", str(SCRIPT), str(root / config)],
+                        env={**os.environ, "PATH": directory + ":/usr/bin:/bin"}, text=True,
+                        stdin=subprocess.DEVNULL,
+                    )
+                    block, = json.loads(output.lstrip(","))
+                    self.assertEqual(block["border_right"], padding)
+                    self.assertEqual((block["full_text"], block["short_text"]), ("42%", "42"))
+
     def test_icon_padding_reaches_compact_text_and_playback_buttons(self):
         gap = '<span size="1" letter_spacing="20480"> </span>'
         blocks = [{"name": "calendar", "full_text": "📅Thu", "short_text": "🕒18:34"},
@@ -113,6 +134,13 @@ class SongLayout(unittest.TestCase):
         self.assertEqual(blocks[2]["full_text"], "")
         self.assertEqual(blocks[3]["full_text"], "")
 
+    def test_compact_volume_preserves_time_on_crowded_bar(self):
+        blocks = [block for block in self.blocks("") if block["name"] != "redshift"]
+        blocks[0]["short_text"] = "🔉33"
+        result = self.module["layout_blocks"](blocks, 2000, 1880, measure)
+        self.assertEqual(result[0]["full_text"], "🔉33")
+        self.assertEqual(result[2]["full_text"], "13:35")
+
     def test_calendar_fallbacks_reserve_redshift_and_all_separators(self):
         for workspace, calendar in ((1580, "Thu 10/22 13:35"), (1670, "13:35"), (1780, "")):
             with self.subTest(workspace=workspace):
@@ -152,13 +180,25 @@ class SongLayout(unittest.TestCase):
         self.assertLessEqual(measure(fitted), 250)
         self.assertNotIn("&am…", fitted)
 
-    def test_calendar_compacts_before_music_emoji_is_lost(self):
+    def test_crowding_hides_music_before_compacting_volume_or_hiding_time(self):
         prefix = '🎵<span size="x-small" rise="8192">▶️</span>'
-        for workspace, calendar in ((1560, "Thu 10/22 13:35"), (1670, "13:35"), (1720, "")):
+        for workspace, calendar, show_song, volume in (
+            (1560, "Thu 10/22 13:35", True, "VOL 33%"),
+            (1670, "13:35", True, "VOL 33%"),
+            (1720, "13:35", False, "VOL 33%"),
+            (1735, "13:35", False, "🔉33"),
+            (1830, "", False, "🔉33"),
+        ):
             with self.subTest(workspace=workspace):
-                blocks = self.module["layout_blocks"](self.blocks(prefix + "Artist - " + "Song " * 20),
-                                                       2000, workspace, measure)
-                self.assertTrue(blocks[2]["full_text"].startswith('<span size="70%">' + prefix), blocks[2])
+                source = self.blocks(prefix + "Artist - " + "Song " * 20)
+                source[0]["short_text"] = "🔉33"
+                blocks = self.module["layout_blocks"](source, 2000, workspace, measure)
+                if show_song:
+                    self.assertTrue(blocks[2]["full_text"].startswith('<span size="70%">' + prefix), blocks[2])
+                else:
+                    self.assertEqual(blocks[2]["full_text"], "")
+                self.assertEqual(blocks[0]["full_text"], volume)
+                self.assertEqual(blocks[1]["full_text"], "🌡️ 4500 K")
                 self.assertEqual(blocks[3]["full_text"], calendar)
 
     def test_headers_click_identity_and_empty_song_are_preserved(self):

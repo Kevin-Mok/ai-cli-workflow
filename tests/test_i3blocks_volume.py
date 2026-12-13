@@ -9,7 +9,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "dot_config/i3blocks/scripts/exec
 
 
 class VolumeClicks(unittest.TestCase):
-    def test_color_emoji_for_each_output_device(self):
+    def test_device_emoji_in_full_and_compact_formats(self):
         for name, icon in [("Master", "🔉"), ("Fiio", "🎧"), ("hdmi", "🖥️"), ("pci", "🔉")]:
             with self.subTest(name=name):
                 result = subprocess.run(
@@ -25,7 +25,7 @@ source "$1"
                 )
                 full, short, _color = result.stdout.splitlines()
                 self.assertEqual(full, f"{icon}44%")
-                self.assertEqual(short, full)
+                self.assertEqual(short, f"{icon}44")
 
     def test_click_actions(self):
         for button, action in [(1, "unmute"), (3, "mute"), (2, "15%"), (4, "3%+"), (5, "3%-")]:

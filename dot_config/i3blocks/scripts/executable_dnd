@@ -10,15 +10,17 @@ esac
 if [[ "$(dunstctl is-paused 2>/dev/null)" == true ]]; then
   waiting=$(dunstctl count waiting 2>/dev/null || echo 0)
   if (( waiting > 0 )); then echo "<span color='#ff6b6b'>🔕DND ($waiting)</span>"; else echo "<span color='#ff6b6b'>🔕DND</span>"; fi
+  echo '🔕'
 else
-  label="🔔Notis"
-  if [[ -e "$mute" ]]; then label="🔇Silent"; fi
+  icon=🔔 label=Notis
+  if [[ -e "$mute" ]]; then icon=🔇 label=Silent; fi
   if [[ -r "$HOME/.cache/wal/colors.sh" ]]; then
     source "$HOME/.cache/wal/colors.sh"
   fi
   if [[ -n "${color7:-}" ]]; then
-    echo "<span color=\"$color7\">$label</span>"
+    echo "<span color=\"$color7\">$icon$label</span>"
   else
-    echo "$label"
+    echo "$icon$label"
   fi
+  echo "$icon"
 fi

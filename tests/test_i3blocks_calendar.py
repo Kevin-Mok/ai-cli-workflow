@@ -10,7 +10,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "dot_config/i3blocks/scripts/exec
 
 
 class CalendarBlock(unittest.TestCase):
-    def test_full_and_compact_text_keep_color_emoji(self):
+    def test_full_date_and_compact_time(self):
         with tempfile.TemporaryDirectory() as home:
             colors = Path(home) / ".cache/wal/colors.sh"
             colors.parent.mkdir(parents=True)
@@ -22,7 +22,7 @@ class CalendarBlock(unittest.TestCase):
             self.assertEqual(result.stderr, "")
             full, short, color = result.stdout.splitlines()
             self.assertRegex(full, r"^📅[A-Za-z]{3} [0-9]{1,2}/[0-9]{1,2} [0-9]{2}:[0-9]{2}$")
-            self.assertRegex(short, r"^🕒[0-9]{2}:[0-9]{2}$")
+            self.assertRegex(short, r"^[0-9]{2}:[0-9]{2}$")
             self.assertEqual(color, "#112233")
 
 

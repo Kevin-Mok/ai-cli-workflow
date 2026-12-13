@@ -43,5 +43,5 @@ case "$BLOCK_BUTTON" in
 esac
 . "$HOME/.cache/wal/colors.sh"
 echo "$LABEL$(date "$DATEFMT")"
-echo "🕒$(date "$SHORTFMT")"
+date "$SHORTFMT"
 echo "$color7"

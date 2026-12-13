@@ -79,7 +79,8 @@
             "closeAllFolders": false,
             "forceOpen": false,
             "sidebarAnim": true,
-            "closeOthers": false
+            "closeOthers": false,
+            "closeServerFolder": false
         },
         "BetterGifAltText": {
             "enabled": false
@@ -260,7 +261,7 @@
             "invertScroll": true,
             "nearestNeighbour": false,
             "square": false,
-            "zoom": 2,
+            "zoom": 3.0954450633268733,
             "size": 100,
             "zoomSpeed": 0.5
         },
@@ -549,14 +550,18 @@
         "Translate": {
             "enabled": true,
             "autoTranslate": false,
-            "showChatBarButton": true
+            "showChatBarButton": true,
+            "service": "google",
+            "receivedInput": "auto",
+            "receivedOutput": "en"
         },
         "TypingIndicator": {
             "enabled": true,
             "includeMutedChannels": false,
             "includeCurrentChannel": true,
             "indicatorMode": 3,
-            "includeBlockedUsers": false
+            "includeBlockedUsers": false,
+            "includeIgnoredUsers": false
         },
         "TypingTweaks": {
             "enabled": true,
@@ -615,13 +620,17 @@
             "enabled": false
         },
         "WebKeybinds": {
-            "enabled": true
+            "enabled": true,
+            "showNavigationButtons": true,
+            "overrideCommonKeybinds": true
         },
         "WebScreenShareFixes": {
-            "enabled": true
+            "enabled": true,
+            "betterCodecs": false
         },
         "WhoReacted": {
-            "enabled": true
+            "enabled": true,
+            "clickableAvatars": true
         },
         "XSOverlay": {
             "enabled": false
@@ -634,7 +643,8 @@
         },
         "NoTrack": {
             "enabled": true,
-            "disableAnalytics": true
+            "disableAnalytics": true,
+            "allowBadgeTracking": true
         },
         "Settings": {
             "enabled": true,
@@ -682,6 +692,27 @@
         },
         "ExpressionManager": {
             "enabled": true
+        },
+        "AddAttachments": {
+            "enabled": false
+        },
+        "BetterSearch": {
+            "enabled": false
+        },
+        "BetterYouTubeEmbeds": {
+            "enabled": false
+        },
+        "DirectFileDownload": {
+            "enabled": false
+        },
+        "EditUsers": {
+            "enabled": false
+        },
+        "JumpToTop": {
+            "enabled": false
+        },
+        "MutedServersActivityBadge": {
+            "enabled": false
         }
     },
     "notifications": {
@@ -699,6 +730,8 @@
     "cloud": {
         "authenticated": false,
         "url": "https://api.vencord.dev/",
-        "settingsSync": false
-    }
+        "settingsSync": false,
+        "settingsSyncVersion": 1796428642638
+    },
+    "disableBackgroundOptimization": true
 }

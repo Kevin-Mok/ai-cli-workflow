@@ -72,12 +72,3 @@ Cursor review prompt:
 > flag any path that bypasses the wrapper.
 
 Suggested commit subject is `feat(vesktop): update before launch`.
-
-## Delivery milestone
-
-`feat(vesktop): update before launch` is staged for delivery from a clean
-worktree based on `origin/main`. Local `main` has unrelated commits and
-uncommitted edits. Session scope comes from the captured pre-write Git status
-and the observed changes in this session. The README, smoke checks, and
-postmortem ledger include only their Vesktop hunks. The commit and push will
-use the repository's normal privacy checks and hooks.
