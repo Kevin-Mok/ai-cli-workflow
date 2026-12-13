@@ -80,7 +80,13 @@ class DesktopTest(unittest.TestCase):
                         [ ! -S "$I3SOCK" ] || break
                         sleep .05
                     done
-                    for chord in Super_L+F24+4 Super_L+Alt_L+F4; do
+                    xdotool key Super_L+F24+4
+                    sleep .3
+                    if [ -e "$Q11_TEST_DIR/launches" ]; then
+                        echo "Number-row 4 still launches Ranger instead of F4"
+                        exit 1
+                    fi
+                    for chord in Super_L+F24+F4 Super_L+Alt_L+F4; do
                         xdotool key "$chord"
                         sleep .3
                     done
