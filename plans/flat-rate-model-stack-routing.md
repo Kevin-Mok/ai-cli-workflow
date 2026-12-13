@@ -79,6 +79,20 @@ Outcome:
       (`dot_local/bin/executable_fm-resume-e2e`) and verify it with one real
       end-to-end run.
 
+### Follow-up 2026-12-13: Z.ai Coding Plan 1113 repair
+
+- [x] Reproduce per key with plain `curl` against the quota and chat
+      endpoints; record the living postmortem
+      (`docs/postmortem/2026-12-13-zai-coding-plan-1113.md`).
+- [x] Write `tests/test_zai_plan_doctor.py` first and observe RED (14 errors,
+      script absent).
+- [x] Add `dot_local/bin/executable_zai-plan-doctor`: read the active
+      credential, classify `200` / `1113` / `1000`, and repair the legacy
+      `auth.json` only under `--sync`.
+- [x] Document setup, failure meanings and the one-command repair in
+      `docs/zai-coding-plan.md`; add the lesson and the smoke check.
+- [x] Verify GREEN offline, then live against the provider and OpenCode.
+
 ## Risks, edge cases, rollback points, protected dirty state
 
 - `rf` applies many tracked files; unrelated dirty sources are preserved and
@@ -125,14 +139,17 @@ All checks run 2026-12-13 unless noted.
   A/B/C/D PASS, E SKIP (claude raincheck), F cleanup PASS; logs and
   artifacts at `/tmp/opencode/fm-resume-e2e/20261213-164939` (slice plans,
   review, PDF and preview PNG preserved there).
-- Z.ai outage evidence: every `zai-coding-plan/*` attempt refused with
+- Z.ai outage evidence (superseded 2026-12-13 22:16 UTC, see the follow-up
+  below): every `zai-coding-plan/*` attempt was refused with
   `Insufficient balance or no resource package` (code 1113). Direct curl with
   the stored opencode credential against BOTH
   `https://api.z.ai/api/coding/paas/v4/chat/completions` and
-  `https://api.z.ai/api/paas/v4/chat/completions` returns the same 1113, so
-  the provider wiring and stored key authenticate correctly and the refusal
-  is on Z.ai's side (account has no active package for that key). The
-  documented deepseek fallback chain carried every slice.
+  `https://api.z.ai/api/paas/v4/chat/completions` returned the same 1113.
+  The attribution made at the time ("the refusal is on Z.ai's side, the
+  account has no active package for that key") was wrong: the account had a
+  valid Lite plan, and the stored key had been created under the **Standard**
+  tab instead of **Personal Coding Plan**. The documented deepseek fallback
+  chain carried every slice.
 
 ## Review notes
 
@@ -167,3 +184,28 @@ All checks run 2026-12-13 unless noted.
 - Claude lane: zero Claude API calls made in this E2E (prose gate skipped per
   Kevin's raincheck; quota-axi showed the Claude 5-hr bar exhausted until
   ~5:20 PM EST anyway).
+
+## Follow-up evidence 2026-12-13: Z.ai Coding Plan 1113 repair
+
+- Cause: two faults. (1) Both stored keys came from the **Standard** tab; a
+  Standard key never draws Coding Plan quota and answers 1113 on every model
+  and endpoint while the plan reads `VALID` with full quota. (2) OpenCode 2
+  keeps credentials in `opencode.db`, but `quota-axi` 0.1.63 reads Z.ai only
+  from the legacy `auth.json`, which held a revoked key, so it reported
+  `provider_auth_rejected` after OpenCode was healthy.
+- RED: `python3 -B -m unittest tests.test_zai_plan_doctor` before the script
+  existed: `Ran 14 tests ... FAILED (errors=14)`, all
+  `FileNotFoundError` for `executable_zai-plan-doctor`.
+- GREEN: same command after implementation, `Ran 15 tests ... OK` (offline,
+  fake transport and temporary stores).
+- Live doctor against the active credential: `Plan "lite" is readable` and
+  `glm-5.4 answers on the coding-plan endpoint (HTTP 200)`, exit 0; `--json`
+  reports `"verdict": "working"` and no key material; `--plain --sync`
+  reports the legacy file already in sync.
+- `opencode run -m zai-coding-plan/glm-5.4` completed a session with tool
+  calls and no 1113.
+- `quota-axi --provider zai --full` after the sync: `zai,lite,api,fresh`,
+  `opencode:auth.json success`.
+- Risk kept: a diagnostic run never writes; `--sync` is the only mutating
+  action and backs up the legacy file first. Z.ai has no API for a key's tab
+  of origin, so key type is inferred from the chat answer.

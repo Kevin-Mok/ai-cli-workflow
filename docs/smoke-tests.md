@@ -2123,3 +2123,10 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
   Expected: No subagents are spawned.
 - Action: Without saying swarm, ask for a task that splits into 2+ independent parts and let the agent spawn subagents.
   Expected: The agent loads `xqc-swarm` before launching, writes a shard table and verifies each report.
+
+## Z.ai GLM Coding Plan in OpenCode
+
+- Action: Run `zai-plan-doctor` in a terminal.
+  Expected: The report names the credential from `opencode.db`, says the plan is readable and ends with `glm-5.4 answers on the coding-plan endpoint (HTTP 200)`. Exit status is 0 and no key is printed.
+- Action: Run `opencode auth login`, choose Z.AI Coding Plan with a key from the Standard tab, then run `zai-plan-doctor` again.
+  Expected: The report ends with `Insufficient balance or no resource package` (code 1113) and the Personal Coding Plan remedy, with exit status 1. Replace the key with one from the Personal Coding Plan tab, log in again, restart OpenCode and run `zai-plan-doctor --sync`. `quota-axi --provider zai --full` then reports `zai,lite,api,fresh`.

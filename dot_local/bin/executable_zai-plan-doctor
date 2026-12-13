@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""🔑 Z.ai Coding Plan doctor.
+
+Diagnose an OpenCode Z.ai GLM Coding Plan credential without printing the key.
+It answers three questions in order: which key OpenCode is using, whether the
+plan is readable, and whether the coding-plan chat endpoint accepts a request.
+
+A 200 on chat means the plan works. A 429 with code 1113 means the key was not
+created under the "Personal Coding Plan" tab (or the account entitlement is
+missing), and a 401 with code 1000 means the key was revoked.
+
+OpenCode 2 keeps credentials in ~/.local/share/opencode/opencode.db, while
+quota-axi <= 0.1.63 reads Z.ai only from the legacy auth.json. --sync copies
+the active key into that file (backup first, mode 0600) so both tools agree.
+
+Use --plain (or CLI_PLAIN=1) for ASCII output and --json for machine output.
+"""
+import argparse
+import json
+import os
+import sqlite3
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+INTEGRATION = 'zai-coding-plan'
+DEFAULT_MODEL = 'glm-5.4'
+DEFAULT_BASE_URL = 'https://api.z.ai/api'
+DEFAULT_TIMEOUT = 20
+UNIT_LABELS = {3: 'hour', 6: 'week'}  # provider units: 3 = hour, 6 = week
+
+OK = '🔑'
+WAIT = '⏳'
+PASS = '✅'
+WARN = '⚠️'
+FAIL = '❌'
+INFO = 'ℹ️'
+
+
+class DoctorError(Exception):
+    def __init__(self, kind, message, remedy):
+        super().__init__(message)
+        self.kind = kind
+        self.message = message
+        self.remedy = remedy
+
+
+def is_plain(argv):
+    return '--plain' in argv or os.environ.get('CLI_PLAIN') == '1'
+
+
+class Out:
+    """Decorated human output, ASCII under --plain, silent under --json."""
+
+    def __init__(self, plain=False, json_mode=False):
+        self.plain = plain
+        self.silent = json_mode
+
+    def line(self, icon, text, error=False):
+        if self.silent:
+            return
+        print(f'{icon} {text}' if not self.plain else text, file=sys.stderr if error else sys.stdout)
+
+
+def key_hint(key, plain=False):
+    """A non-secret hint: first 6 and last 4 characters around an ellipsis."""
+    return f'{key[:6]}{"..." if plain else "…"}{key[-4:]}' if len(key) > 12 else '...' if plain else '…'
+
+
+def _key_from_value(value):
+    try:
+        data = json.loads(value) if isinstance(value, str) else value
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    for field in ('key', 'access', 'apiKey'):
+        candidate = data.get(field)
+        if isinstance(candidate, str) and candidate:
+            return candidate
+    return None
+
+
+def legacy_key(auth_file):
+    path = Path(auth_file)
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text())
+    except ValueError:
+        return None
+    return _key_from_value(data.get(INTEGRATION)) if isinstance(data, dict) else None
+
+
+def load_credential(db_path, auth_file):
+    """Return the key OpenCode uses now: the active database row, else auth.json."""
+    db = Path(db_path)
+    if db.is_file():
+        try:
+            connection = sqlite3.connect(f'file:{db}?mode=ro', uri=True)
+        except sqlite3.Error as error:
+            raise DoctorError('database', f'Cannot read {db}: {error}.', 'Check the file permissions.') from error
+        try:
+            rows = connection.execute(
+                'SELECT label, value FROM credential'
+                ' WHERE integration_id = ? AND active = 1 ORDER BY time_updated DESC',
+                (INTEGRATION,)).fetchall()
+        except sqlite3.Error:
+            rows = []
+        finally:
+            connection.close()
+        for label, value in rows:
+            key = _key_from_value(value)
+            if key:
+                return {'key': key, 'label': label, 'source': 'opencode.db',
+                        'legacy_stale': legacy_key(auth_file) != key}
+    key = legacy_key(auth_file)
+    if key:
+        return {'key': key, 'label': INTEGRATION, 'source': 'auth.json', 'legacy_stale': False}
+    raise DoctorError(
+        'no_credential',
+        f'No {INTEGRATION} credential in {db} or {auth_file}.',
+        'Run: opencode auth login')
+
+
+def sync_auth_file(auth_file, integration, key):
+    """Copy the active key into the legacy file. Return the backup path, or None when unchanged."""
+    path = Path(auth_file)
+    original = path.read_text() if path.exists() else None
+    try:
+        data = json.loads(original) if original is not None else {}
+        valid = isinstance(data, dict)
+    except ValueError:
+        data, valid = {}, False
+    if valid and _key_from_value(data.get(integration)) == key:
+        return None
+    backup = None
+    if original is not None:
+        backup = f'{path}.bak.{time.strftime("%Y%m%d-%H%M%S")}'
+        Path(backup).write_text(original)
+        os.chmod(backup, 0o600)
+    data = data if valid else {}
+    data[integration] = {'type': 'api', 'key': key}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + '.tmp')
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, 'w') as handle:
+        json.dump(data, handle, indent=2)
+        handle.write('\n')
+    os.replace(temporary, path)
+    return backup
+
+
+def http_json(method, url, key, body=None, timeout=DEFAULT_TIMEOUT):
+    """One authorized JSON request. Return (HTTP status, parsed body or None)."""
+    request = urllib.request.Request(url, method=method)
+    request.add_header('Authorization', f'Bearer {key}')
+    if body is not None:
+        request.add_header('Content-Type', 'application/json')
+        request.data = json.dumps(body).encode()
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status, raw = response.status, response.read()
+    except urllib.error.HTTPError as error:
+        status, raw = error.code, error.read()
+    except (urllib.error.URLError, OSError) as error:
+        raise DoctorError('network', f'{method} {url} did not answer: {error}.',
+                          'Check the network, then retry with --details.') from error
+    try:
+        return status, json.loads(raw) if raw else None
+    except ValueError:
+        return status, None
+
+
+def classify_chat(status, payload):
+    payload = payload if isinstance(payload, dict) else {}
+    code = str((payload.get('error') or {}).get('code', '')) if isinstance(payload.get('error'), dict) else ''
+    if status == 200:
+        return 'working'
+    if status == 401 or code == '1000':
+        return 'invalid_key'
+    if code == '1113':
+        return 'plan_not_applied'
+    if status == 429:
+        return 'rate_limited'
+    if status >= 500:
+        return 'http_error'
+    return 'unexpected'
+
+
+def quota_summary(payload):
+    payload = payload if isinstance(payload, dict) else {}
+    data = payload.get('data')
+    if payload.get('code') == 1000 or not isinstance(data, dict):
+        return None
+    windows = []
+    for limit in data.get('limits', []):
+        if not isinstance(limit, dict):
+            continue
+        unit = UNIT_LABELS.get(limit.get('unit'), f"unit-{limit.get('unit')}")
+        windows.append({
+            'label': f"{limit.get('number')} {unit}",
+            'remaining': limit.get('remaining'),
+            'usage': limit.get('usage'),
+            'percentage': limit.get('percentage'),
+            'resets_at_ms': limit.get('nextResetTime'),
+        })
+    return {'level': data.get('level'), 'windows': windows}
+
+
+def default_model(config_path):
+    try:
+        model = json.loads(Path(config_path).read_text()).get('model')
+    except (OSError, ValueError, AttributeError):
+        return DEFAULT_MODEL
+    prefix = f'{INTEGRATION}/'
+    return model[len(prefix):] if isinstance(model, str) and model.startswith(prefix) else DEFAULT_MODEL
+
+
+def reset_label(window):
+    millis = window.get('resets_at_ms')
+    if not isinstance(millis, (int, float)):
+        return ''
+    return time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(millis / 1000))
+
+
+def main(argv=None, transport=None):
+    # Resolve the module global at call time so tests can substitute the transport.
+    transport = transport or http_json
+    argv = list(sys.argv[1:] if argv is None else argv)
+    plain = is_plain(argv)
+    parser = argparse.ArgumentParser(
+        prog='zai-plan-doctor',
+        description=('Check the OpenCode Z.ai Coding Plan credential and repair the legacy quota-axi file.'
+                     if plain else
+                     '🔑 Check the OpenCode Z.ai Coding Plan credential and repair the legacy quota-axi file.'),
+        epilog='Exit status: 0 plan answers, 1 a fault was found, 2 usage error.')
+    parser.add_argument('--model', help=f'Model to probe (default: the opencode.json model, else {DEFAULT_MODEL}).')
+    parser.add_argument('--sync', action='store_true',
+                        help='Copy the active key into the legacy auth.json that quota-axi reads.')
+    parser.add_argument('--json', action='store_true', help='Print one JSON object instead of a report.')
+    parser.add_argument('--plain', action='store_true', help='Print ASCII output without emoji.')
+    parser.add_argument('--details', action='store_true', help='Also print the raw provider answers.')
+    parser.add_argument('--db', help='OpenCode credential database (alternate checkout or tests).')
+    parser.add_argument('--auth-file', help='Legacy auth.json (alternate checkout or tests).')
+    parser.add_argument('--config', help='opencode.json used to pick the default model.')
+    parser.add_argument('--base-url', help=f'Provider base URL (default {DEFAULT_BASE_URL}).')
+    parser.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT, help='Seconds per request (default 20).')
+    args = parser.parse_args(argv)
+
+    home = Path.home()
+    db_path = args.db or home / '.local/share/opencode/opencode.db'
+    auth_file = args.auth_file or home / '.local/share/opencode/auth.json'
+    config_path = args.config or home / '.config/opencode/opencode.json'
+    base_url = (args.base_url or DEFAULT_BASE_URL).rstrip('/')
+    out = Out(plain=plain, json_mode=args.json)
+    report = {'verdict': 'unknown'}
+
+    def finish(code):
+        if args.json:
+            print(json.dumps(report, sort_keys=True))
+        return code
+
+    try:
+        credential = load_credential(db_path, auth_file)
+    except DoctorError as error:
+        report.update(verdict=error.kind, remedy=error.remedy)
+        out.line(FAIL, f'{error.message} Fix: {error.remedy}', error=True)
+        return finish(1)
+
+    key = credential['key']
+    model = args.model or default_model(config_path)
+    report.update(model=model, key_source=credential['source'], key_label=credential['label'],
+                  key_hint=key_hint(key, plain=True), base_url=base_url)
+    out.line(OK, f'Z.ai Coding Plan doctor - model {model}')
+    out.line(INFO, f'Credential: {credential["source"]} "{credential["label"]}" ({key_hint(key, plain)})')
+
+    out.line(WAIT, 'Asking the quota endpoint…')
+    quota_status, quota_payload = transport('GET', f'{base_url}/monitor/usage/quota/limit', key, timeout=args.timeout)
+    report['quota'] = quota_summary(quota_payload)
+    if args.details:
+        out.line(INFO, f'Quota HTTP {quota_status}: {json.dumps(quota_payload)}')
+    quota = report['quota']
+    if quota:
+        parts = [f'{w["label"]}-window: {w["remaining"]} of {w["usage"]} credits left' for w in quota['windows']]
+        resets = [reset_label(w) for w in quota['windows'] if reset_label(w)]
+        out.line(PASS, f'Plan "{quota["level"]}" is readable - {", ".join(parts) or "no windows listed"}'
+                + (f' (resets {", ".join(resets)})' if resets else ''))
+    else:
+        out.line(WARN, f'Quota endpoint did not return a plan (HTTP {quota_status}).', error=True)
+
+    out.line(WAIT, f'Sending a 4-token test message to {model}…')
+    body = {'model': model, 'messages': [{'role': 'user', 'content': 'ok'}], 'max_tokens': 4}
+    chat_status, chat_payload = transport('POST', f'{base_url}/coding/paas/v4/chat/completions', key,
+                                          body=body, timeout=args.timeout)
+    verdict = classify_chat(chat_status, chat_payload)
+    report.update(verdict=verdict, chat_status=chat_status)
+    if args.details:
+        out.line(INFO, f'Chat HTTP {chat_status}: {json.dumps(chat_payload)}')
+
+    if verdict == 'working':
+        report['remedy'] = None
+        out.line(PASS, f'{model} answers on the coding-plan endpoint (HTTP 200).')
+        code = 0
+    else:
+        remedies = {
+            'plan_not_applied': ('The provider refused the request as "Insufficient balance or no resource '
+                                 'package" (code 1113).',
+                                 'Create a key under API Keys > Personal Coding Plan (not Standard), then run: '
+                                 'opencode auth login. A key from that tab that still fails is an account '
+                                 'entitlement fault: send Z.ai support the request_id.'),
+            'invalid_key': ('The provider rejected the key (code 1000): it was revoked or mistyped.',
+                            'Run: opencode auth login, then: zai-plan-doctor --sync (the legacy auth.json '
+                            'for quota-axi).'),
+            'rate_limited': (f'The provider rate-limited the test (HTTP {chat_status}).',
+                             'Wait for the window to reset, then retry.'),
+            'http_error': (f'The provider failed the request (HTTP {chat_status}).',
+                           'Retry with --details; if it repeats, check Z.ai status.'),
+            'unexpected': (f'The provider answered HTTP {chat_status} in an unrecognized shape.',
+                           'Retry with --details.'),
+        }
+        message, remedy = remedies[verdict]
+        report['remedy'] = remedy
+        out.line(FAIL, message, error=True)
+        out.line(INFO, f'Fix: {remedy}', error=True)
+        code = 1
+
+    if credential['source'] == 'opencode.db':
+        # Diagnostic runs never write; --sync is the only mutating action.
+        if not args.sync:
+            if credential['legacy_stale']:
+                report['legacy_sync'] = 'stale'
+                out.line(WARN, f'Legacy {Path(auth_file).name} holds a different key, and quota-axi reads that '
+                               f'file. Fix: zai-plan-doctor --sync', error=True)
+        else:
+            try:
+                backup = sync_auth_file(auth_file, INTEGRATION, key)
+            except OSError as error:
+                report['legacy_sync'] = 'failed'
+                out.line(WARN, f'Could not update {auth_file}: {error}.', error=True)
+                code = code or 1
+            else:
+                if backup is None:
+                    report['legacy_sync'] = 'in_sync'
+                    out.line(PASS, f'Legacy {Path(auth_file).name} already holds the active key.')
+                else:
+                    report['legacy_sync'] = 'synced'
+                    out.line(PASS, f'Legacy {Path(auth_file).name} now holds the active key (backup {backup}).')
+    return finish(code)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except DoctorError as failure:
+        print(f'{FAIL if not is_plain(sys.argv[1:]) else ""} {failure.message} Fix: {failure.remedy}'.strip(),
+              file=sys.stderr)
+        sys.exit(1)
