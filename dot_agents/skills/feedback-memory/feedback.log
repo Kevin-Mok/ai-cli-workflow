@@ -20,28 +20,46 @@
 2026-11-01 - fish-alias invocations authorize a focused commit and push of the shortcut plus required related documentation without separate confirmation; always push unless local-only delivery is explicitly requested.
 
 2026-11-05 - commit-session must always attempt a safe best-effort commit and push without a force modifier or routine scope confirmation; include reviewed required prerequisites, preserve unrelated work, and ship independent safe work or a factual handoff when implementation is blocked.
+2026-11-05 - Firstmate CTO supervision should proactively resume goals after recoverable operational stops, choose and record reasonable best-effort assumptions, and move to useful authorized work rather than wait for routine decisions. Preserve explicit human pauses, deadlines, usage/permission limits, and separate process-restart authority.
 
 2026-11-06 - Default Lavish review artifacts to a clean GitHub-style dark theme: neutral charcoal backgrounds, light text, subtle gray borders, and blue links. Avoid beige/gold luxury palettes unless explicitly requested.
-2026-11-06 - When an external-model prompt (e.g. GPT or Grok) needs attachments, package the compiled prompt, required files, and upload instructions in a ZIP; provide its link and Git-ignore generated prompt ZIPs with a scoped rule.
-
-2026-11-06 - File shortcuts should open in nvim explicitly. For fish-alias file inputs, assume Neovim opening under the exact requested name; key_files-generated mappings also use nvim instead of EDITOR.
 
 2026-11-06 - Lavish review pages should support questions and edit requests in the generating Codex conversation. Keep that conversation actively polling during review; do not present a page as connected when no listener or verified wake-up path exists.
 
 2026-11-06 - Before claiming a Lavish review is connected, run scripts/executable_lavish-connection-test from the Linux config checkout (or its absolute path) with the page URL and the generating conversation's actual CODEX_THREAD_ID as --expect-thread. Require a fresh delivered nonce reply and resumed live listener; do not treat an open page or owner label as proof.
 
 2026-11-06 - The bare Lavish connectivity smoke command should create a preset static mockup and its own Codex creator, discover that creator automatically, verify the connection, and keep it listening for review without asking for URLs/session IDs. Existing real editors still require their own creator handshake; one smoke page does not certify unrelated pages.
+2026-11-06 - When an external-model prompt (e.g. GPT or Grok) needs attachments, package the compiled prompt, required files, and upload instructions in a ZIP; provide its link and Git-ignore generated prompt ZIPs with a scoped rule.
+
+2026-11-06 - File shortcuts should open in nvim explicitly. For fish-alias file inputs, assume Neovim opening under the exact requested name; key_files-generated mappings also use nvim instead of EDITOR.
 
 2026-11-06 - The bare Lavish E2E smoke test should be fully automatic: create its own preset/creator, verify connection, submit and verify the edit, clean up and exit. No URL/ID entry, Send click or indefinite review wait; keep concise stage/elapsed progress. This applies to disposable smoke pages, not normal user reviews.
+
+2026-11-10 - mattpocock-skills:handoff must always save in the project docs/handoffs/ directory rather than a temporary directory, retain suggested skills and artifact references, and link the saved handoff in the response.
+2026-11-10 - I do not use Claude. Do not request Claude login or repair Claude authentication; follow my Codex-only Firstmate policy for agent work and no-mistakes validation, preserving required validation and merge gates.
 
 2026-11-10 - README recruiter sync is manual-only: invoke it only on explicit request, never automatically for README edits, public-interface changes, commits, pushes or checkpoints.
 
 2026-11-11 - Use native Firstmate by running Codex in /home/kevin/coding/firstmate and reusing its owning primary conversation. Firstmate itself is the CTO coordinator; do not recreate the separate firstmate-cto launcher, outer chat, Fleet monitor or custom CTO prompts. Document native usage and retain human pauses and per-task authority.
+2026-11-11 - Privacy-gate review tables must show the exact matched value alongside file and line, category, and an explanation of what triggered the match; do not substitute only hashes, redactions, or vague descriptions. Distinguish heuristic matches and test fixtures from confirmed sensitive leaks.
+2026-11-11 - Privacy-gate exact-value reviews should default to compact human-readable output with short terminal-width-bounded lines, not raw JSON blobs; retain full structured output as explicit pretty-printed JSON suitable for jq.
 2026-11-16 - Before refresh-config (rf) applies configuration, copy applicable local managed-file updates into this repo first, then continue the refresh. Preserve templates and keep ignored secrets/machine-local settings private; do not overwrite local updates from repo state.
 
 2026-11-17 - fish-alias must complete focused commit and push to the verified configured upstream, including default main and required related documentation/skill changes, without routine reconfirmation. Repeated mappings with attributable pending delivery must resume it; actual approval denials remain binding.
+
+2026-11-22 - Save one-time command fixes as reusable scripts in a durable repo location so I can rerun them if the problem returns. Give the exact invocation and say whether sudo is required.
+
+2026-11-22 - Use chezmoi executable_<name> naming for runnable repo scripts, including one-time fixes, then run rf (refresh-config) to apply the configuration.
+
+2026-12-03 - Before committing or pushing, resolve loose untracked files independently where safe and update scoped .gitignore rules for recurring local or generated output. Ask before committing or pushing if any path still needs an owner decision.
+2026-12-11 - When a prompt needs attachments, put the compiled prompt, upload instructions and attachable files together in a visible, task-specific, Git-ignored temporary folder. Link the ready-to-use folder and list which files to attach and which prompt to paste. Also provide the ZIP with a single enclosing folder so extraction keeps the files together.
+2026-12-11 - For prompt handoffs, create a fresh visible Git-ignored temporary folder containing only the files to drag directly into the AI chat. Keep ZIPs, upload notes, paste-only prompts and other extras out. Include the prompt as an uploadable instruction file when appropriate. Always give a paste-ready dragon command with full absolute paths that drags every attachment together. This supersedes the earlier ZIP and upload-note default.
 2026-12-12 - Standing AI workflow: Firstmate on Claude Code (Claude Pro, claude-opus-5-5/claude-sonnet-5-5) coordinates; default planner/read-only reviewer is fm-plan-review --mode neon (Gemini 4 Neon, store=false) with --mode fable (Claude Fable 5.2, prepaid reserve) for 0-to-1 blueprints; workers are OpenCode Go (opencode-go/glm-5.3) in isolated Git worktrees via persistent TUI, never headless opencode run. Never export ANTHROPIC_API_KEY globally in fish or bash; both keys live only in ~/.config/firstmate/keys.env (600). Zero OpenAI models or APIs anywhere. This supersedes the older Codex-only preference.
+2026-12-12 - Always write issue fixes as one script I can run with a single command, paired with a postmortem report; never leave a fix only as chat steps. Extends the 2026-11-22 reusable-script preference (durable location, exact invocation, sudo note).
 2026-12-12 - Job search: every résumé revision step (plan, render, review, fix) must leave visible evidence of the improvement and the feedback on the job PR itself — redacted marked-up PNG previews, scorecard, before/after — not only local files or chat. Especially when testing a new pipeline or when proof is requested.
 2026-12-12 - Job-search PR proof: always pair each marked-up résumé preview with a clean redacted unmarked preview of the same version, so the original being critiqued is visible. Post the clean previews in the review and as a separate PR comment.
 2026-12-12 - Job-search PR proof: the standalone clean-preview comment shows only the final résumé version after all fixes are applied; clean earlier versions belong only inside the marked review. Refines the previous entry.
+2026-12-12 - Media download scripts must always save the highest available quality by default: best video+audio, no resolution cap, no lower-quality option; verify saved media against the best reported format. yt-dl and kick-vod follow this contract.
+2026-12-12 - VOD audio transcription is always lowest priority and runs only after a VOD download finishes (one job per VOD, pipelined behind later downloads). Cap every transcription job at 25% CPU and 25% RAM. Local transcription only (whisper family), never the OpenAI API.
+2026-12-12 - Parallel subagents that write code each get their own Git worktree under .worktrees/ on a fresh branch, without asking first; no git stash; the coordinator merges one branch at a time with tests and removes/prunes worktrees after merge. Supersedes the ask-first worktree rule for subagent writers only.
 2026-12-13 - Use terse caveman style for every harness reply in every repo (OpenCode, Codex, Claude, Firstmate, subagent reports): short sentences, no filler, result or blocker first. Keep exact commands, errors and material uncertainties. The mandatory Handoff Format still applies, but each section stays caveman-short.

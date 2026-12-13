@@ -17,7 +17,7 @@ the preserved rules below before acting; active user/developer instructions gove
   requests remain read-only; secrets and unrelated-work exclusions still apply.
 - **CPP** means commit-plan-push. **CPPA** applies CPP separately to every
   repository touched by the task. Identify each root and upstream; count a
-  repository once even if multiple checkouts exist.
+  repository once if multiple checkouts exist.
 - After every commit, run `git status --short` in the delivery checkout.
   Before the next commit, account for any residual: finish the intended group,
   isolate remaining work, or report why it stays. Preserve unrelated edits and
@@ -28,6 +28,13 @@ the preserved rules below before acting; active user/developer instructions gove
   branch unless the user says local-only. Update the user after verifying
   the remote ref. If a PR is involved, include its link and current status;
   a pushed branch alone is not a published or merged PR.
+- Before any commit or push, review loose untracked files. Include eligible
+  source in the appropriate commit, archive one-off local records reversibly,
+  and add or tighten scoped `.gitignore` rules for recurring generated or
+  machine-local files in the same change. Make routine disposition decisions
+  independently. If intent, ownership, or safe handling is unclear, ask about
+  those paths before committing or pushing. Never hide source or discard work
+  to make the checkout look clean.
 - For commit delivery, follow [Handoff Format](#handoff-format). Include the
   verified commit hash and actual push status (remote and branch) in **Verified**.
   Include `Full commit message:` with the recorded Conventional Commit subject
@@ -48,6 +55,14 @@ the preserved rules below before acting; active user/developer instructions gove
   complete, report the failure and its cause clearly.
 - If an explicitly requested worktree is merged, push `main` after the merge
   succeeds.
+
+### Conversation handoff files
+
+For `mattpocock-skills:handoff` in a Git project, save the redacted handoff
+under that project's `docs/handoffs/` and link it in the reply. This local
+destination overrides the plugin's temporary-directory default. Keep the
+suggested skills and links to existing evidence. If the project is read-only
+or no project exists, use a private temporary directory and state the reason.
 
 ### Handoff Format
 

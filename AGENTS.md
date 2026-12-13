@@ -15,6 +15,7 @@ For personal-context, project/session context, capture/resume/closeout, or devel
 Before docs, README, manual checks, configuration, commits or pushes, MUST read [documentation and configuration](references/documentation-and-config.md).
 Before any repo creation, commit, push, merge or task handoff, MUST read [delivery and handoff](references/delivery.md); authorization and cadence govern.
 When invoking `mattpocock-skills:handoff`, follow the [repo-first Markdown destination](references/delivery.md#conversation-handoff-files), overriding the plugin’s temporary-directory default.
+When I ask for feedback, a review or thoughts on a web AI's reply, write it to a paste-back Markdown doc and name the path; chat stays a short summary.
 
 ## Authority And Required Context
 

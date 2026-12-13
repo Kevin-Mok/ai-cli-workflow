@@ -187,14 +187,18 @@ class SkillAdmissionsTest(unittest.TestCase):
         cases_path, baseline_path = self.active_paths()
         cases = TRIGGER['load_cases'](cases_path)
         baseline = json.loads(baseline_path.read_text())
-        frozen = TRIGGER['load_cases'](ROOT / 'benchmarks/trim/deslop-survivor-cases.yaml')
-        self.assertEqual(len(frozen), 51)
-        self.assertEqual(cases[:51], frozen)
-        self.assertEqual([case['id'] for case in cases[51:]],
-                         ['dot-firstmate-coordinated-plan', 'plan-only-no-coordinator',
-                          'swarm-lint', 'swarm-slash-audit', 'swarm-slash-xqc',
-                          'swarm-none-paper', 'swarm-none-pasted', 'swarm-subagents'])
-        self.assertEqual(baseline['exact_matches'], 52)
+        frozen_survivors = TRIGGER['load_cases'](ROOT / 'benchmarks/trim/deslop-survivor-cases.yaml')
+        self.assertEqual(len(frozen_survivors), 51)
+        self.assertEqual(cases[:len(frozen_survivors)], frozen_survivors)
+        frozen_github_vercel = TRIGGER['load_cases'](ROOT / 'benchmarks/trim/github-vercel-cases.yaml')
+        self.assertEqual(cases[:len(frozen_github_vercel)], frozen_github_vercel)
+        frozen_coordinated = TRIGGER['load_cases'](ROOT / 'benchmarks/trim/coordinated-plan-cases.yaml')
+        self.assertEqual([case['id'] for case in frozen_coordinated[len(frozen_github_vercel):]],
+                         ['dot-firstmate-coordinated-plan', 'plan-only-no-coordinator'])
+        self.assertEqual(cases[:len(frozen_coordinated)], frozen_coordinated)
+        self.assertEqual([case['id'] for case in cases[len(frozen_coordinated):]],
+                         ['swarm-lint', 'swarm-slash-audit', 'swarm-slash-xqc', 'swarm-none-paper', 'swarm-none-pasted', 'swarm-subagents'])
+        self.assertEqual(baseline['exact_matches'], 53)
         self.assertTrue(any(not case['expected'] for case in cases))
         self.assertTrue(any(len(case['expected']) > 1 for case in cases))
         catalog = TRIGGER['load_catalog'](ROOT)

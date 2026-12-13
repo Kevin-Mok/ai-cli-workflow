@@ -37,5 +37,15 @@ session.jsonl
 /benchmarks/metaprompt/runs/
 /benchmarks/metaprompt-selection/runs/
 
+# Temporary prompt handoff files for web AI tools. Keep individual files
+# available to drag into upload forms that do not accept ZIP archives.
+/prompts/upload-temp/
+
+# claude-mem writes an auto-generated context block into CLAUDE.md per directory.
+CLAUDE.md
+
+# Raw session transcripts kept for local reference only.
+/docs/dot-transcripts/
+
 # Generated prompt upload archives.
 /prompts/**/*.zip
