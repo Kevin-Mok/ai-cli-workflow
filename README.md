@@ -565,8 +565,20 @@ inspection. Any preserved prior pre-push hook receives the original arguments an
 stdin after privacy checks, and its refusal is respected. This compatibility path
 does not install a new pre-push wrapper or audit annotated tag objects.
 
+The shared scanner distinguishes reserved test domains, recognized public bot identifiers,
+Git transport and source syntax, and software versions in explicit version contexts.
+Known synthetic credential fixtures are recognized by value. Unknown credentials,
+ordinary addresses, and explicit private rules remain subject to inspection.
+
 Use `--plain` for ASCII output and `--details` for hashed location references.
-No matched values, source lines or filenames appear in gate diagnostics. Resolve
+Default diagnostics omit matched values, source lines and filenames.
+For an explicit local review, use `python3 scripts/executable_privacy-gate check --show-values`.
+It prints compact human-readable matches with file, line, category, exact value and source, bounded to terminal width (at most 88 columns).
+Long fields continue on indented lines without losing their contents; `--details` adds context.
+Add `--json` for one pretty-printed JSON document containing `status`, `finding_count`, and full `matches` records (`file`, `line`, `category`, `value`, `context`, `source`), suitable for `jq`.
+Both formats read the index (or `--tree` candidate), including LFS payloads.
+The report still exits 1 for findings; it never approves or changes the candidate.
+This option is check-only and discloses sensitive content to the terminal; keep its output out of public logs and commits. Resolve
 references locally by hashing the exact path bytes with SHA-256 and comparing
 the first 12 hex characters. Findings exit 1; incomplete inspection exits 2.
 Nothing is uploaded, and no provider/model call runs. Large scans print elapsed
@@ -837,6 +849,17 @@ includes every full block without color; recent listing defaults to 20 even in
 pipes. Pattern picking sees all matches; recent picking adds usable sessions as
 background indexing progresses.
 
+## Night and morning handoff
+
+Invoke `$night <task>` before stepping away. The [night skill](dot_agents/skills/night/SKILL.md)
+identifies human-only dependencies, continues safe independent work, and keeps
+`NIGHT_NOTE.md` private and uncommitted. Its **Manual actions for morning**
+checklist records each action, location, dependency, success check, and resume
+step as soon as it is discovered. Workarounds do not prove skipped live checks.
+When all remaining work requires a person, the run saves its handoff as blocked.
+Invoke `$morning` to review all open actions before up to five decision questions;
+the action checklist has no five-item limit. These skills take task text, not CLI flags.
+
 ## Core Command Reference
 
 For instruction-size work, run `./scripts/trim-benchmark --check --plain` from
@@ -921,9 +944,16 @@ To verify an existing page without editing it, supply its URL and actual creator
 and observes delivery/reply state without opening a competing feedback poll.
 Neither mode certifies unrelated editors or automatically reconnects them.
 
+[Weekly Lavish updates](docs/lavish-weekly-updates.md) are available as an opt-in
+user timer: Sunday05:00 local with jitter, deferred while Lavish processes run.
+The setup helper captures the correct fnm/Node path and applies only its two units
+and drop-in; it does not activate until explicitly enabled.
+
 These are the core entrypoints the README depends on. The flags and
 options listed below are verified against local CLI help or script
 source in this repo.
+
+The i3 Ctrl+Alt+Q wallpaper shortcut (Ctrl+Shift+Q on x1-carbon) chooses dim or bright equally, then shuffles recursively across editing and non-editing images. Alt+R and the W/Y wallpaper shortcuts retain the full Backgrounds pool.
 
 | Command | When to use it | Flags and options that matter |
 | --- | --- | --- |
@@ -933,7 +963,7 @@ source in this repo.
 | [`codex-search`](docs/codex-session-search.md) | Search decoded local Codex conversations across directories, print snippets and resume commands, or select a session to resume. Installed from `scripts/executable_codex-search`; fish abbreviations `csg` (search) and `crg` (recent picker). | `--recent` lists newest 20 sessions without a pattern or model calls; `--recent --pick` opens available metadata before full archive indexing, then adds usable sessions in the background and ranks them by AI priority. Pending dialogue stays unknown/stale and defers recap generation; Ctrl-G remembers a request until ready. Malformed archive records do not flood the picker; `--details` exposes diagnostics. Guardian/session changes refresh automatically. `--sort priority\|recent` selects the order; picking defaults to priority, listing to recent. Priority is urgent/actionable/unknown/waiting/complete with activity ties; the preview explains its reason and freshness. `--summary-count N` sets the automatic newest-session window (default 20, 0 disables it); Ctrl-G requests a selected recap. `--summary-model MODEL` overrides the configured model; `--no-summaries` prohibits all generation. `-i` ignores case; `-F` uses literal text; `--all-text` adds tool calls/output; `--pick` uses optional fzf and browses all matches. Terminal output defaults to 20 compact results; `--details` shows full blocks; `--limit N` caps printing (0 means all). Pipes default to all full blocks without ANSI; `NO_COLOR` disables terminal color; `--plain` also uses ASCII printed decoration and ASCII borders in the recent picker. `--rebuild-index` reparses sources; `--clear-cache` deletes this Codex home's private index. `CODEX_HOME` selects sessions, `XDG_CACHE_HOME` selects cache storage; `--help`, `-h` or no arguments show usage and examples. Requires Python 3.11+ and rg for pattern search, fzf (tested 0.44.1) for recent picking, and compatible Codex with login for recaps; no sudo to run. |
 | [`python3 scripts/executable_lavish-connection-test`](scripts/executable_lavish-connection-test) | Verify a local Lavish page reaches its generating agent before presenting it as connected. | With no URL or expected ID, creates a preset static mockup and its own creator agent, then verifies the discovered session. Automatically sends and verifies the isolated test edit, closes its owned resources, and exits; no clicks required. Explicit `URL` and `--expect-thread` check an existing page; the expected ID is never guessed. `--timeout` sets each acknowledgement/edit deadline (default 60 seconds; an in-flight network read may add up to 5 seconds before failure); `--plain` uses ASCII output. Requires an active foreground listener and live localhost access. The test observes delivery/reply state without polling or consuming existing feedback. |
 | [`fn-budget --kills 35 -d 187`](dot_local/bin/executable_dust-budget) | Plan daily Infinite Kills toward 40 and optionally budget Sprite Dust in the same table. | `-k` or `--kills` takes your current kill count. `-d` or `--dust` takes Sprite Dust in thousands, so `187` means 187,000 and `187d` means 187. `dust-budget 187` still works. `--summary` omits the daily table. `fn-progress 20 -k 7` groups the season deadline, level progress, and a suggested kill pace in one Fish view. The default window runs December 5, 2026 through March 3, 2027 in Toronto. `--as-of YYYY-MM-DD` sets the first budget date, `--cutoff YYYY-MM-DD` sets an exclusive Toronto-midnight override, `--target 25k` keeps a dust reserve, and `--plain` uses ASCII. Requires Python 3.9+ and system time zone data. |
-| `refresh-config` | Apply reviewed chezmoi files and reload shortcuts. | No flags; `CLI_PLAIN=1` provides ASCII decoration. Excludes scripts, externals, and removals; reports elapsed progress, imports modified managed files before apply, and retries local drift. Identical ordinary/private MIME duplicates are backed up automatically; differing or symlink duplicates stop safely. Persistent template conflicts and other errors stop with diagnostics. Diagnostics remain in a private temporary log. |
+| `refresh-config` | Apply reviewed chezmoi files and reload shortcuts. | No flags; `CLI_PLAIN=1` provides ASCII decoration. Excludes scripts, externals, and removals; reports elapsed progress, imports modified managed files before apply, and retries local drift. Identical ordinary/private MIME duplicates are backed up automatically; differing or symlink duplicates stop safely. The backup check can run from an unreadable working directory and reports a backup inside the source separately. Diagnostics remain in a private temporary log. |
 | [`./scripts/executable_fix-vps-codex.sh`](docs/fix-vps-codex.md) | Run locally to repair Codex npm permissions on a VPS using SSH keys, without sudo. Reuses compatible Node/npm and verifies a normal update through a second SSH session. | Defaults to `example-user@192.0.2.10`; `--host`, `--port`, and `--identity` override the connection. `--dry-run` reads diagnostics without repair writes or npm execution; `--help` shows prerequisites. Requires remote Linux, Python 3.8+, bash or fish, and an already trusted host key. |
 | `sync-superpowers-release` | Report the retired Superpowers integration; existing upstream files stay untouched. | `--dry-run` and normal invocation are compatibility no-ops. `--help` explains the retirement. |
 | `sync-design-skills` | Refresh only the retained Higgsfield plugin; Impeccable is pinned locally. | `--dry-run` previews the retained external target. `--bootstrap` is a compatibility no-op. `LINUX_CONFIG_SOURCE` selects another checkout. It never authenticates accounts, generates media, spends credits, or upgrades the Higgsfield CLI. |
@@ -943,6 +973,8 @@ source in this repo.
 | `./scripts/executable_apply-pywal-theme <wallpaper>` | Regenerate the active `pywal` theme through the repo-owned wrapper so wallpaper changes also refresh kitty and the i3 color resources this repo depends on. | Pass an image path directly, or pass raw `wal` flags when you need that lower-level control. The wrapper runs pywal with `--saturate 0.8 -e`, keeps all text at least 4.5:1 contrast for the dark 90%-opaque terminal (7:1 for color7, foreground and cursor), and assigns six muted semantic ANSI colors with paired lighter variants and a modest wallpaper-background hue influence. If the dark background lacks 10:1 white-composite headroom, it is darkened only as much as needed; already-dark backgrounds stay unchanged. It reloads Xresources, refreshes running kitty windows when the socket is available, and regenerates the derived i3 palette file. Valid low-color extractions repeat their actual colors before readability repair. XCF images fall back to isolated GIMP visible-layer decoding cached by source hash; the source stays untouched and pywal uses the decoded PNG path. Missing GIMP gives an actionable error only when an XCF needs decoding. `-R -n` restores and repairs the cached theme without changing wallpaper. |
 | `./scripts/executable_verify-wallpaper-merge` | Verify terminal readability for wallpaper images across the collection and check whether non-editing images can safely merge into editing collections. | `--root PATH` selects the collection root (default `~/Pictures/Backgrounds`); `--report PATH` writes JSON, refusing existing files and paths inside the root/live cache (omit it for a unique temporary report); `--plain` uses ASCII and `--details` prints raw child diagnostics. Every supported image recursively under the root is checked, including root files, `4k`, `calvin-hobbes`, and all bright/dim editing and non-editing folders; new images are discovered on each run and `.git` is excluded. The JSON includes absolute image paths, before/after palettes, per-role contrast ratios, failed checks, child commands and captured output. It checks 18 text slots at 4.5:1 (7:1 for color7, foreground and cursor) and the 12 accent roles for OKLab chroma .055–.105, lightness at most .86, .02 minimum OKLab distance, 12 unique colors and paired lighter brights; background diagnostics show whether the white-composite bound is preserved or darkened for 10:1 headroom. It also verifies pywal extraction, restore/exports and background preservation. Non-editing-to-editing collisions, ancestor conflicts, unknown files and symlinks in merge sources, missing directories, and empty collections block, including duplicate names for identical files. `shuffle.txt` is skipped and left behind; unrelated non-image files outside merge sources stay as metadata. It never moves files or changes the live palette. Rerun immediately before moving; the check does not certify colored selection backgrounds or application-owned truecolor. Exit 0 means images-only merge is safe, 1 means checks/blockers failed, and 2 means setup failed. |
 | `./scripts/executable_install-chatgpt-linux` | Download and install the official ChatGPT desktop app package for a supported Linux desktop. | No flags. Supports Ubuntu 24.04/26.04, Debian 13, and Fedora 43/44 on x64 or ARM64. It prints the selected official package URL, then prompts for sudo only to run `apt install` or `dnf install`. |
+| `./scripts/executable_update-chatgpt-linux` | Update the installed ChatGPT desktop app from its configured package repository on Ubuntu, Debian, or Fedora. | Run from the repo root or use the managed desktop copy at `~/scripts/update-chatgpt-linux`. The package manager uses sudo and prompts before upgrading. Use `--plain` for ASCII output or `--help` for usage. Relaunch ChatGPT after upgrading. |
+| `./scripts/executable_setup-mattpocock-update-timer` | Install daily Matt Pocock plugin updates through a systemd user timer; no sudo. | `--check` validates without changes; `--enable` installs/enables; `--disable` stops future runs; `--update` runs now. `--plain` uses ASCII; `--details` shows diagnostics. Runs at 09:00 local plus up to 15 minutes jitter, catches missed runs after login, and logs to `journalctl --user -u mattpocock-update.service`. Requires Codex on PATH and its mattpocock marketplace already configured. Keep this checkout and captured Node/Codex paths available; rerun --enable after moving/upgrading them. Plugin cache edits can be replaced; keep handoff policy in global AGENTS.md. |
 | `./scripts/executable_install-tmux-tpm.sh` | Install or fast-forward the TPM plugin manager, correct the tracked tmux bootstrap path when needed, and reload an active tmux server. | `--help` prints usage. With no flags, it clones or fast-forwards TPM under `~/.tmux/plugins/tpm`; restart tmux if no server is active, then press `prefix + I` to install plugins. |
 | `./scripts/executable_directory-sizes [--depth N] [DIRECTORY]` | Show allocated usage in a nested directory report with provisional Dust indexing feedback. | Defaults to current directory and display depth 1; depth does not limit scanning. `--threads N`, `--json`, `--apparent-size` (logical, with different hardlink/directory semantics), and `--backend PATH` are supported. Install pinned Dust with `./scripts/executable_setup-directory-sizes --prefix /tmp/directory-sizes-tools`; use `--backend /tmp/directory-sizes-tools/bin/dust`. No sudo or source writes; reported errors/interruption withhold totals. See [setup, accounting and measured limits](docs/directory-sizes.md). |
 | `./scripts/executable_largest-day-file-size DIRECTORY` | Show the three local modification dates whose regular files have the largest combined sizes. | Scans recursively, skips symlinks, and prints up to three lines such as `2026-08-21 30.5 GiB`, largest first. Sizes use binary units; equal totals choose the earlier date. Requires Python 3, needs no sudo, and exits with an error for an empty or invalid directory. |
@@ -950,6 +982,7 @@ source in this repo.
 | [`sudo ~/scripts/backup-pc backup --live --source-root / --destination /mnt/usb-8tb/sys-backup`](docs/backup-pc-recovery.md#back-up-the-running-machine) | Back up this running machine to the mounted backup HDD. | Add `--dry-run` to preview without writing. Requires the same supported root/home/EFI layout and Linux backup filesystem. Root, home and service data are copied at different times; this is not a snapshot or an application-consistency guarantee. Terminal output shows root/home progress bars, elapsed time, estimated remaining time and the current file; root/EFI progress is an estimate and copying is followed by integrity verification. Timestamped phases, filenames and warnings/errors are written to the bundle’s private `backup.log`, readable by the user invoking sudo; use `tail -f /path/to/BACKUP.incomplete/backup.log` while it runs. Changed/vanished tar-file warnings are checksummed in `warnings.json`; vanished home files are skipped after one best-effort rsync pass and recorded in the warnings, while read/permission/I/O errors fail visibly incomplete. `sync-home --bundle PATH --source-root / --live` reruns only home copying into an incomplete bundle, preserving the root tar and log; it keeps the bundle incomplete. Restore the complete bundle from a live USB. |
 | [`backup-pc restore`](docs/backup-pc-recovery.md#restore-onto-a-replacement-hdd) | Run the script included in a completed backup from a live USB to restore onto an unmounted replacement whole disk. **Currently blocked:** the interactive erase prompt receives EOF; see the [confirmation incident](docs/postmortem/2026-11-02-restore-confirmation-stdin.md). | Requires sudo, `--archive /mnt/backup/BACKUP/system.tar.xz` and `--target-disk /dev/disk/by-id/TARGET-HDD`. `--dry-run` verifies and previews without destructive operations; `--root-size 80` or `80GiB` overrides root size. Requires the complete bundle including intact `home/` and its index; verifies both components, protects source/backup/running disks, requires exact `ERASE <resolved-device-path>` confirmation, then replaces every partition with EFI/root/swap/home. See the guide for supported layouts, dependencies and the disposable-VM boot check; Secure Boot has not been boot-tested. |
 | `python3 scripts/enable-usb-8tb-automount.py --check` | Preview power-on and on-access mounting of the existing 8 TB disk at `/mnt/usb-8tb`. | Run once with `sudo python3 scripts/enable-usb-8tb-automount.py --apply` to back up/update fstab, install the UUID-specific udev rule, and reload configuration. Supports `--plain`; refuses conflicting entries and never formats or unmounts the disk. Current mounts are preserved; on-access activation may wait until reboot. [Verification](docs/smoke-tests.md#external-8-tb-automatic-mounting). |
+| `./scripts/executable_recover-usb-8tb --check` | Diagnose the 8 TB drive after a disconnect leaves a stale mount. | After closing apps and terminals on the drive, use `--apply` for a temporary read-only mount without journal replay. Apply prompts for sudo and finds the partition by its fstab UUID. Use `--plain` for ASCII and `--details` for sudo diagnostics. [Verification](docs/smoke-tests.md#external-8-tb-automatic-mounting). |
 | `bash scripts/hdd-init-wizard.sh` | Diagnose a USB SATA dock and explicitly initialize one selected disk as GPT/ext4, then mount it by UUID. Run as your normal user; the wizard calls `sudo` for privileged steps. | `--help` shows usage; `--dry-run` shows read-only diagnostics and a plan without writes. The interactive path blocks system and mounted disks, requires exact device and erase phrases, backs up `/etc/fstab`, and checks `mount -a`. Requires `parted`, `smartmontools` only for optional SMART data, and standard Ubuntu disk utilities. |
 | `./scripts/executable_concat-timestamped-videos DIRECTORY OUTPUT` | Join top-level camera clips; optionally normalize to landscape and check joined clip starts. | Default order is capture time (Pixel filenames/iPhone metadata); `--sort mtime` uses oldest modification first. `--list-only` writes `OUTPUT_STEM.ffconcat.txt`. `--landscape` reencodes all selected clips to common 16:9 SDR H.264 High/yuv420p at a fixed frame rate and `1/90000` video time base, with AAC 48 kHz stereo. It honors embedded rotation, fits portrait clips with side bars, joins normalized video with continuous reencoded audio, rejects non-monotonic DTS warnings, verifies geometry, and writes one PNG per joined segment start plus `OUTPUT_STEM.review/index.html`. Add `--resume` to keep validated per-clip files and an input/settings manifest in `OUTPUT_STEM.work`; rerun the identical command to reuse completed clips or a matching final output. A lock prevents concurrent jobs; changed sources/settings/cache or unrelated existing outputs are refused. Keep the work folder until the result is accepted; originals stay untouched. Open that page to check upright orientation; the script cannot infer upside-down scenes from pixels or detect later rotation. Correct metadata mistakes with repeatable `--rotate "FILENAME=180"` (clockwise 0/90/180/270 after metadata rotation) and a new output name. `--clips FIRST SECOND` selects a pair; legacy `--reencode` still normalizes that pair using its first clip dimensions. Without these flags, compatible streams use fast stream copy. Normalization is lossy, tone-maps HLG to SDR, loses HDR/Dolby Vision metadata, and needs disk space for temporary normalized clips beside the output plus the final file. Progress continues during encoding; `--details` shows raw diagnostics and `--plain` uses ASCII status text. Supports case-insensitive `.mp4`, `.mov`, `.m4v`; excludes nested folders/symlinks, preserves sources, refuses unrelated existing output/review paths, and needs no sudo. Example (capture order): `./scripts/executable_concat-timestamped-videos /mnt/usb-8tb/concerts/olivia-rodrigo /mnt/usb-8tb/concerts/olivia-rodrigo-normalized.mp4 --landscape --resume`. |
 | `./scripts/executable_i3-screenshot` | Capture an i3 region or focused window with maim, save the PNG and copy it using xclip. Region selection uses the shaders in `dot_config/slop/` to shade the surrounding desktop. | `[region\|window] [directory]` defaults to region capture in `~/Pictures/screenshots/desktop/unsorted/`, with `~/Screenshots/` as the fallback when the default folder is unwritable. An explicit directory is always used when supplied. Escape cancels selection without replacing the clipboard. Requires maim, xclip and xdotool, with the tracked shaders deployed to `~/.config/slop/`. |
@@ -1070,6 +1103,10 @@ this.
 ### Editor, Terminal, And Media
 
 - The Vesktop launcher checks the official Debian release before opening the app. If a newer package is available, it asks for sudo in the terminal or through a Zenity password prompt on the desktop. Vesktop still opens if the check fails or you cancel authentication.
+- [`dot_config/opencode/opencode.json`](dot_config/opencode/opencode.json)
+  defaults opencode to `opencode-go/glm-5.3` and disables the OpenAI provider.
+  Run `opencode service restart` after changing it.
+
 - [Monitor-aware Kitty fonts](docs/kitty-monitor-font-sizing.md) preserve each
   terminal's main-display size (new terminals default to19pt) and
   scale it to 0.743× on DVI-D-0 and 0.595× on HDMI-0. The i3-started user service
@@ -1080,9 +1117,12 @@ this.
   `~/scripts/kitty-monitor-font-smoke --plain` (`--details` for diagnostics),
   which uses isolated Kitty/Xvfb fixtures; physical calibration still needs review.
 - Workspace buttons use 15px left padding, a 10px number/icon gap, and 30px right padding at the current 135 DPI; changing DPI requires recalibrating the Pango spacers.
+- At i3 login, Chrome and Vesktop start automatically. New browser windows go to workspace 3, Discord/Vesktop goes to 6, and workspace 1 is the default for unassigned windows at login.
+- The Vesktop launcher checks the official Debian release before opening the app. If a newer package is available, it asks for sudo in the terminal or through a Zenity password prompt on the desktop. Vesktop still opens if the check fails or you cancel authentication.
 - The 4K i3 bar uses available space beside workspace buttons for status blocks.
   Music uses 70% of the bar font, keeps title-artist order,
-  and ellipsizes first when crowded, before the calendar compacts or hides.
+  and ellipsizes first when crowded. The calendar can show time alone,
+  and volume can show its icon and number without the percent sign.
 - The DP-2 4K bar uses a 46.2667-point font at 135 DPI, about 7 pixels smaller
   than its original 50-point setting; other bar font sizes are unchanged.
 - [`dot_config/kitty/kitty.conf`](dot_config/kitty/kitty.conf)
@@ -1222,10 +1262,10 @@ this.
   and saves a private additional rotation without rewriting the original.
   [`setup-screensaver-timer`](scripts/executable_setup-screensaver-timer) installs a separate
   daily **10:00 AM local-time** user timer after updating the launcher; suspend can delay playback.
-  Fish abbreviation `sofss` pauses idle playback and turns displays off until that
-  next launch. `sofs HOURS` instead schedules one launch after that many hours (for example,
-  `sofs 2` or `sofs 0.5`), replacing the daily schedule; reboot cancels the delay.
-  Input can wake displays early. Run `sofss` to restore daily 10 AM scheduling. At launch the timer powers displays on
+  Fish abbreviation `sofs` (also `sofss`) pauses idle playback and turns displays off until that
+  next launch. `ssd HOURS` instead schedules one launch after that many hours (for example,
+  `ssd 2` or `ssd 0.5`), replacing the daily schedule; reboot cancels the delay.
+  Input can wake displays early. Run `sofs` to restore daily 10 AM scheduling. At launch the timer powers displays on
   and resumes idle monitoring before playback. Scheduled playback tolerates a missing
   browser bridge and prevents automatic display blanking while it runs.
   Automatic activation waits five minutes without input or visible movement on the
@@ -1304,7 +1344,7 @@ this.
   Install only the two helpers from the repo with
   `chezmoi apply ~/scripts/check-q11-modifiers ~/scripts/q11-pin-modifiers`.
   On the wired Q11 ANSI, the key between Windows and Alt is **Launcher**.
-  **Windows+Launcher+4** opens Ranger at
+  **Windows+Launcher+F4** opens Ranger at
   `~/Pictures/screenshots/desktop/unsorted` on i3 workspace 4.
   **Windows+Alt+F4** also opens it. X11 maps Launcher (F24) to Mod3.
   Add more Windows+Launcher shortcuts alongside the Ranger binding in the i3 config.
@@ -1341,15 +1381,19 @@ this.
   battery, signal and brightness icons. Values retain pywal `color7`; Redshift
   rereads that palette on each update and falls back to `#cbe4ff` if unavailable.
   Paused DND remains red. Compact color playback buttons remain beside
-  the music icon; music shortens first, then the date shortens when needed to keep that icon visible, and
-  compact time uses a clock icon. Icons have 20 px of space before their values,
-  using Pango spacing rather than a monospace blank; the shared status wrapper adds about 25 physical pixels
-  of transparent right padding beside 25 px separators, shifting room toward the
-  trailing side. It accounts for DPI-scaled borders when fitting the 4K song.
+  the music icon. On DP-2, music shortens first and the date can switch to time
+  alone. If it gets tighter, music disappears, volume drops its percent sign,
+  and finally the clock can disappear so Redshift and volume stay visible.
+  Icons have 20 px of space before their values. The shared status wrapper
+  adds about 15 physical pixels of trailing padding per block on the secondary
+  bar and 25 px on the other bars, beside 25 px separators. It accounts for
+  DPI-scaled borders when fitting the 4K song.
   No additional assets or fonts are required.
-  The secondary (left desktop monitor) bar includes a clickable `Notis`/`DND`
-  indicator immediately left of volume; it refreshes notification pause state every
-  two seconds. `Notis` uses the same wallpaper theme color as volume/date;
+  The left desktop bar shows Redshift, notifications, volume percentage, and
+  the date and time. When workspace buttons crowd the bar, the short labels
+  are the notification emoji, volume emoji and number, and time alone. The
+  clickable `Notis`, `Silent`, or `DND` indicator refreshes every two seconds.
+  `Notis` uses the same wallpaper theme color as volume and time;
   paused `DND` stays red. Left-click enables notifications; right-click enables DND.
   DND also suppresses automatic Codex, Discord and Grok TTS/intro audio; explicit
   previews remain available and an already playing phrase may finish.

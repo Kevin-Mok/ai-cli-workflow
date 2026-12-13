@@ -2,20 +2,13 @@
 
 This document records delivery milestones and verification for completed repository work.
 
-## Discord Studio follow-up — `docs(audio): record Discord Studio dropout test`
+## Screensaver shortcuts — chore(fish): remap screensaver shortcuts
 
-- The dropouts returned after the initial improvement. The sending account still used Standard noise suppression, automatic sensitivity, and echo cancellation under Custom.
-- The cable monitor and virtual mic each carried 30.04 seconds with no near-silent 100 ms blocks. Studio was selected on the live desktop client. The unmuted capture stayed on Spotify Virtual Mic.
-- Listener-side continuity and network delivery remain unverified. To undo the test, select Custom. If dropouts persist with Studio, compare network stats from the receiving client with a fresh local bridge sample.
-- The previous milestone is the initial observation. This follow-up updates the incident, reviewed guidance, and desktop smoke check using only the observed session changes.
-
-## Discord audio — `docs(audio): record Spotify bridge and Krisp fixes`
-
-- Complete. Restored music input by using the player routed to Spotify Cable. For the desktop dropout, verified clean local audio and turned off Krisp on the sending account. The user confirmed the music played correctly afterward.
-- Scope. The session helper missed the edits. The two incident reports and their ledger entries came from observed writes. This milestone and the desktop smoke check document the confirmed result. The commit uses an isolated checkout of the upstream tip so other local commits and dirty files stay out of delivery.
-- Verification. The paired bridge probe captured 18.09 seconds per endpoint without clipping or 100 ms gaps below −60 dBFS. The desktop capture stayed unmuted after the Krisp switch changed. Reconnect and delivered bitrate remain unmeasured.
-- Use. Keep Noise Suppression off while sending Spotify through the virtual mic. The desktop sender can re-enable it from the voice popover when wanted for voice filtering.
-- Delivery. Publish the isolated commit to `origin/main` with a normal fast-forward push after scoped verification and privacy review.
+- Preview and apply the two power-options shortcuts, refresh the live fish catalog, then check both Space expansions without launching the timer.
+- `sofs` selects the next daily 10 AM launch. `ssd HOURS` schedules a one-shot launch. The former delay and SSH mappings are preserved as comments, and `sofss` remains available for 10 AM.
+- The README, screensaver guide and smoke checks describe the new names. See the smoke checks for physical wake and early wake by input. Roll back by restoring the prior source and live mappings and refreshing.
+- Verified: shortcut-scoped refresh exited 0; installed `sofs`, `ssd` and `sofss` expanded correctly without execution. All 10 timer tests passed, and the README audit returned `pass_no_change`.
+- Automatic approval review blocked publication to `origin/main`. The focused local commit is prepared on the upstream tip to keep the unrelated sprite shortcut commit out of delivery. See the [publication review incident](postmortem/2026-11-22-screensaver-shortcut-push-review.md).
 
 ## spr shortcut — chore(fish): add sprite directory shortcut
 
@@ -361,6 +354,18 @@ This document records delivery milestones and verification for completed reposit
 - Rollback: remove cure mapping and refresh-config.
 - Cursor follow-up prompt: Verify the installed cure abbreviation without executing mpv; preserve unrelated work and use the documented checker.
 - Delivery: focused commit chore(fish): add cure concert shortcut, followed by push to origin/main; actual result reported in the conversation.
+
+## Firstmate resume shortcut — feat(fish): add Firstmate resume shortcut
+
+- Atomic plan: preview/apply fmc in work, README gate, shortcut-scoped refresh, installed Space expansion, focused commit and origin/main push.
+- Scope: `fmc` expands to `codex resume -C /home/kevin/coding/firstmate`; zero conflicts. Preserve all pre-existing dirty changes.
+- Verified: preview/apply exact diff, zero conflicts, README gate pass_no_change, targeted ledger check passed; shortcut-scoped refresh-config exited 0; installed syntax and real interactive fmc + Space expansion passed without execution.
+- Activation: merge only the new row into migration-preserved live catalog; run refresh-config with unrelated managed-file apply excluded because existing duplicate MIME sources prevent broad chezmoi enumeration.
+- Manual test: source ~/.config/fish/key_abbr.fish, type fmc then Space, inspect and cancel without Enter. Existing generic shortcut smoke checks apply unchanged.
+- Rollback: remove fmc from template and preserved live catalog, regenerate shortcuts.
+- Limits: Codex resume itself and wrapped clipboard paste are untested; supplied command is never executed.
+- Cursor prompt: Verify fmc using the installed check-fish-abbr helper without executing Codex; preserve unrelated work.
+- Delivery blocked: automatic approval review twice rejected focused commit/push to default main despite the user-supplied skill authorization. No staging, commit or push occurred. User confirmation requested; preserve unrelated work. Intended subject: feat(fish): add Firstmate resume shortcut.
 
 ## lc prompt shorthand — docs(agents): define lc prompt shorthand
 

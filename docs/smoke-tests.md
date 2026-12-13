@@ -165,6 +165,8 @@ or make a test commit in this checkout. Installation alone creates no commit.
 
 ## Refresh conflict recovery
 
+- Action: If a disconnected drive leaves your terminal in an unreadable directory, run `refresh-config` from that tab before moving it away for disk recovery.
+  Expected: The backup check can run from that directory. A backup location inside the source directory still stops the refresh with its own diagnostic.
 - Action: When refresh reports a changed target, open its private log and inspect
   `chezmoi diff` for that exact path before reconciling it. For the screensaver
   launcher, compare both contents and modes; after reviewing the change, use
@@ -854,9 +856,7 @@ checks use invented temporary data; real notes are never repository fixtures.
   Rapid wheel steps accumulate silently, bounded at 1000–6500 K; other clicks do nothing.
   Wheel changes show no Dunst popup; keyboard/direct helper changes still notify.
   Reset displays 6500 K. This is the saved manual target, not a hardware reading
-  or a tracker of raw external Redshift commands. Volume and Redshift remain
-  before song/calendar under crowded workspace pressure; song is shortened and
-  calendar shortened/hidden. Backend or malformed-state failures show `🌡️ ERR`
+  or a tracker of raw external Redshift commands. Backend or malformed-state failures show `🌡️ ERR`
   without falsely displaying an unsuccessful target. Restore the preferred preset.
 
 - Action: In an i3 desktop session, run `~/scripts/redshift-control set 2100`,
@@ -873,9 +873,11 @@ checks use invented temporary data; real notes are never repository fixtures.
   Expected: Redshift selects 1800K, 2300K, 2850K, 3350K, 3900K, 4400K, 4950K, 5450K, 6000K, and 6500K; 0 selects 6500 K and grave resets the filter. Alt+number still switches workspaces; Super+F11 selects workspace 11, and Super+1 selects workspace 11 without changing temperature. Super+2–0 retain their Redshift presets.
 - Action: In the default i3 mode, hold Right Alt (X11 keycode 108) and press number-row `1`, `2`, then `0`; repeat with Left Alt and return to the original workspace. Run `xev -event keyboard` and press Right Alt alone if the physical key is uncertain; inspect `xmodmap -pm` for its modifier.
   Expected: Both Alt keys select workspaces 1, 2, and 10. `xev` reports keycode 108 and `Alt_R`; `xmodmap -pm` lists `Alt_R (0x6c)` under `mod1`. Test physical keys after login as well; synthetic events do not validate keyboard firmware.
+- Action: Run `rf`, reload i3, then press Ctrl+Shift+F1 and Ctrl+Shift+F2. Check the attached session names with `tmux list-clients -F '#{session_name}'`.
+  Expected: Kitty attaches to `school` on workspace 1 and `school-2` on workspace 2. A missing named session is created. On the Q11 Mac layer, use Fn with the function-row key when it sends brightness instead of F1 or F2.
 - Action: Run `~/scripts/q11-pin-modifiers status` on the configured Q11 ANSI. Then run `~/scripts/check-q11-modifiers` from the X11 desktop, focus its window and tap positions 2 and 4, counting left Ctrl as position 1. Repeat in the other hardware switch position. Test Alt+2 and Windows+2 and restore the prior workspace and preset afterward.
   Expected: The stored Mac and Win layers both report Windows then Alt, and the physical check passes in both switch positions. Alt+2 selects workspace 2 and Windows+2 applies 2300 K. Escape closes the physical check with exit 2. Use `--alt-position 3` on a layout with adjacent Windows and Alt keys.
-- Action: On the Q11 ANSI, run `~/scripts/q11-pin-modifiers --launcher status --details` and `xmodmap -pm`. Hold Windows and the key between Windows and Alt, then press number-row 4. Repeat with Windows+Alt+F4. After reconnecting the keyboard, repeat the first chord.
+- Action: On the Q11 ANSI, run `~/scripts/q11-pin-modifiers --launcher status --details` and `xmodmap -pm`. Hold Windows and the key between Windows and Alt, then press F4. Repeat with Windows+Alt+F4. After reconnecting the keyboard, repeat the first chord.
   Expected: Both firmware layers report F24 (`0073`) at position 3, and X11 lists F24 under Mod3. Each chord opens Ranger at `~/Pictures/screenshots/desktop/unsorted` on workspace 4. The first chord still works after reconnect.
 - Action: Start a fresh X session on a desktop host that applies this repo's shell and `Xmodmap` config, open a terminal, type a short word, and press Backspace once.
   Expected: Exactly one character is deleted and opening a new bash shell does not rewrite the active keyboard remap.
@@ -1048,6 +1050,10 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: Boot proceeds without the disk; automount is available, the drive mounts when it arrives, and its files appear at the fixed path. An access while absent fails after approximately five seconds of device waiting; no files should be written into an unmounted backing directory.
 - Action: To undo installation, remove only `/etc/udev/rules.d/99-usb-8tb-automount.rules`, restore the printed fstab backup after checking for later edits, then reload systemd and udev. Reboot when convenient to retire the automount without disrupting users of the disk.
   Expected: The previous boot-only mount policy returns. Disk contents remain untouched.
+- Action: If the 8 TB drive reconnects and listings return `Input/output error`, close apps and move every terminal out of `/mnt/usb-8tb`. From the repo root, run `./scripts/executable_recover-usb-8tb --check`. If it finds a stale mount and a reattached partition, run `./scripts/executable_recover-usb-8tb --apply` and authenticate with sudo. Inspect `findmnt --mountpoint /mnt/usb-8tb` and list `~/Pictures/screenshots/desktop/unsorted`.
+  Expected: The check reports both device paths without prompting for sudo. Apply mounts the fstab UUID read-only with journal replay disabled. A busy mount aborts; close its users before retrying. If the directory lists successfully, copy important files to another drive before restoring write access.
+- Action: Start `ranger` from a readable local directory after refreshing the configuration.
+  Expected: No invalid `clipboard_program`, `clipboard_cmd`, or `editor` settings and no Python escape warnings from the custom commands file.
 
 ## USB SATA Disk Initialization
 
@@ -1106,6 +1112,13 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   architectures fail before download or elevation. On apt hosts, installation
   completes without the `_apt` sandbox warning about an inaccessible temporary
   package file.
+- Action: With the official ChatGPT desktop package installed on Ubuntu, Debian,
+  or Fedora, run `./scripts/executable_update-chatgpt-linux`. Approve the
+  package-manager transaction if an upgrade is available, then relaunch ChatGPT.
+  Expected: The package manager refreshes its metadata and targets `chatgpt`.
+  The transaction upgrades the app when a newer version is available, and the
+  relaunched app opens normally. Otherwise the package manager reports that the
+  app is current.
 - Action: Run `./scripts/executable_install-tmux-tpm.sh --help`, then run
   `./scripts/executable_install-tmux-tpm.sh` on a host with tmux configured.
   Expected: Help describes the TPM install/update and `prefix + I` follow-up;
@@ -1117,7 +1130,9 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 - Action: Run `/home/example/scripts/apply-desktop-display-layout`, reload i3, and inspect `xrandr --query`.
   Expected: `DVI-D-0` is 2048x1152 at `+0+0`, `DP-2` is 3840x2160 at `+2048+0`, `HDMI-0` is 1920x1080 at `+5888+0`, and all three bars start with `redshift`. The middle bar then shows `volume`, `spotify`, and `calendar`.
 - Action: Play a long song and add workspace buttons on DP-2 until the status area is crowded, then remove the extra workspace buttons.
-  Expected: Status blocks use the available space to the right of DP-2 workspace buttons without centering volume. Music uses 70% of the bar font, keeps title-artist order, and ends in an ellipsis when too long. More workspace buttons shorten music first; calendar then shortens/hides before volume or Redshift can be clipped. A short or absent song leaves no artificial expanding gap. Volume clicks and song controls still work. Workspace buttons plus fixed controls consuming the entire display exceed i3bar's physical capacity.
+  Expected: Music uses 70% of the bar font and ends in an ellipsis when too long. Further pressure switches the date to time, hides music, compacts volume (for example, `🔉54`), then hides time if necessary. Redshift and volume stay visible while they fit. Removing extra workspace buttons restores the full date and volume percentage. A short or absent song leaves no artificial gap. Volume clicks and song controls still work.
+- Action: Inspect DVI-D-0 with notifications enabled, then add workspace buttons until the left bar uses its short labels.
+  Expected: Redshift appears first, followed by `🔔Notis`, volume percentage, and the date and time. Under workspace pressure the bar uses the notification emoji (`🔔` for Notis, `🔇` for Silent, `🔕` for DND), volume emoji and number, and `HH:MM`. Removing the extra workspace buttons restores the full labels. All forms retain their click actions.
 - Action: Right-click the volume block twice, then left-click twice on each bar.
   Expected: Right-click keeps audio muted; left-click keeps audio unmuted. Neither
   changes the playback device. Middle-click still sets 15%, and scrolling still
@@ -1129,14 +1144,14 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 - Action: After `refresh-config` and reloading the i3 bars, inspect each monitor;
   change wallpaper with the normal pywal shortcut and inspect again.
   Expected: Speaker/headphones/display, music notes, thermometer, calendar
-  and notification bells render as native color emoji with a 20 px gap after each icon (including compact clock and playback buttons).
-  Dividers reserve 25 px with 25 px of transparent right padding per block: compared
-  with the previous 45 px centered gaps, left spacing shrinks 10 px and right spacing grows 15 px. Volume, Redshift, music
+  and notification bells render as native color emoji with a 20 px gap before their values (including playback buttons). Emoji-only labels have no extra gap.
+  Dividers reserve 25 px, with 15 px of transparent trailing padding per block on
+  the secondary bar and 25 px on the other bars. Volume, Redshift, music
   and date values follow pywal color7 while emoji retain their own colors; paused
   DND stays red. Laptop battery, signal, brightness and temperature icons also
-  use emoji. The full date retains its calendar icon and compact time uses a clock; on DP-2 the calendar
-  shortens before the music icon and playback marker are lost. Long tracks still
-  shorten before volume or Redshift is clipped.
+  use emoji. The full date retains its calendar icon and the compact form shows
+  only the time. On DP-2 the calendar shortens before the music icon and
+  playback marker are lost. Music gives way before volume compacts.
 - Action: ~/scripts/flavibot-browser
   Expected: After refresh-config, opens https://flavibot.xyz/music-player in a separate Chrome process using ~/.local/share/flavibot-chrome. Sign in once and start playback. Later launches reuse that directory; existing Chrome profiles are untouched. Follow the [short usage guide](flavibot-browser.md) for daily use. Reserve this window for FlaviBot and use ordinary Chrome for YouTube.
 - Action: ~/.config/i3blocks/scripts/now_playing_mpris
@@ -1155,6 +1170,8 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: Supported actions are PlayPause, Previous, and Next on the last displayed player's unique D-Bus connection only. Stale state (over 15 seconds), changed tracks, unavailable players, or unsupported actions do nothing; clicks never redirect to another player. Global media-key behavior remains unchanged.
 - Action: Run `python3 scripts/smoke_workspace_icons.py --live`, inspect workspace buttons, then try Alt+1–9/0 and Super+1/F11; use a disposable window for Ctrl+Alt+digits and Alt+Shift+1–5.
   Expected: The checker passes; workspace icons render in color with 15px left padding, 10px between number and icon, and 30px right padding at Xft.dpi=135. Numeric prefixes are hidden, minimum widths are disabled, and Pango spacers compensate for i3bar’s native 6px insets. Recalibrate outer spacers if Xft.dpi changes. Existing select/move shortcuts reach the same numbered workspaces. No stale duplicate labels appear; app launch shortcuts still reuse their existing workspace variables.
+- Action: At a fresh i3 login, wait for Chrome and Vesktop, then open a terminal with Ctrl+Enter before switching workspaces.
+  Expected: Chrome is on 3, Vesktop is on 6, and the terminal opens on 1. The bar has no unlabeled workspace button. After selecting another workspace, Ctrl+Enter opens the terminal there.
 - Action: Focus a workspace on the left monitor, press `Alt++` until it moves across the middle 4K monitor to the right monitor, then press `Alt+-` to move it back.
   Expected: Workspace movement follows the physical left-middle-right monitor order and reverses cleanly.
 - Action: Launch the primary terminal from an i3 binding that uses this repo's rendered config, then press Super+C to start a fresh Codex session.
@@ -1771,8 +1788,8 @@ play audio, so exercise them deliberately.
 - Action: Run the same mixed-library preview without `--video-only`.
   Expected: One video and two photos fill the screens at launch and after the slide settles. Include a 4K clip and check motion both while its card is stationary on the 4K monitor and while it crosses onto that monitor. The photos stay visible and the video keeps its aspect ratio.
 
-- Action: In fish, type `sofs 0.01` and Space, inspect the expansion and cancel without Enter. Then dismiss any preview, deliberately execute the shortcut and leave keyboard/mouse untouched for 36 seconds. Repeat with a new delay; restore daily scheduling with `sofss` afterward.
-  Expected: Expansion is `~/linux-config/scripts/executable_setup-screensaver-timer --delay-hours 0.01`. Displays turn off, then wake for scheduled playback after 36 seconds; repeated scheduling resets the full delay. The one-shot replaces 10 AM scheduling and does not survive reboot. Input can wake displays early; locked sessions suppress playback. `ss` still starts immediate playback, and `sofss` still restores daily 10 AM.
+- Action: In fish, type `ssd`, then Space, append `0.01`, inspect the expansion and cancel without Enter. Then dismiss any preview, deliberately execute the shortcut and leave keyboard/mouse untouched for 36 seconds. Repeat with a new delay; restore daily scheduling with `sofs` afterward.
+  Expected: Expansion is `~/linux-config/scripts/executable_setup-screensaver-timer --delay-hours 0.01`. Displays turn off, then wake for scheduled playback after 36 seconds; repeated scheduling resets the full delay. The one-shot replaces 10 AM scheduling and does not survive reboot. Input can wake displays early; locked sessions suppress playback. `ss` still starts immediate playback, and `sofs` restores daily 10 AM.
 - Action: Run the timer installer with `--delay-hours 0`, `--delay-hours -1`, `--delay-hours nan`, or no value after `--delay-hours`.
   Expected: Each invalid invocation exits 2 before systemctl, file writes or display changes; the existing schedule remains intact.
 
@@ -1785,7 +1802,7 @@ play audio, so exercise them deliberately.
   Expected: Scheduled playback clears an already blanked X11 screen and stays visible past that timeout; dismissal releases inhibition and the original timeout/DPMS settings are unchanged. A locked session still skips playback.
 - Action: Run `~/linux-config/scripts/executable_setup-screensaver-timer --test` in the X11 desktop; do not touch input for ten seconds, then dismiss playback. Repeat and press Ctrl+C during the wait.
   Expected: Displays turn off, wake ten seconds later and show manual preview without changing the daily timer. Ctrl+C during the wait wakes displays and exits without preview.
-- Action: Dismiss manual previews, type `sofss` and press Enter in fish before 10 AM; leave the desktop untouched until 10 AM. Repeat after 10 AM when the next-day wait is acceptable.
+- Action: Dismiss manual previews, type `sofs`, then Space, and verify it expands to the installer with `--black-until-10` before pressing Enter in fish before 10 AM; leave the desktop untouched until 10 AM. Repeat after 10 AM when the next-day wait is acceptable.
   Expected: The daily timer is armed before idle/daily playback stops and displays power off. At the next local 10 AM displays wake, idle monitoring resumes and scheduled playback starts when unlocked even without browser coverage. Input can wake displays early; suspend can delay the timer. The command does not power off the computer or enforce a blackout through input.
 
 - Action: Run `~/scripts/media-screensaver orient` (or add `--media DIR`) and choose a video; move the mouse and use the keyboard inside the review window.
@@ -1820,7 +1837,7 @@ play audio, so exercise them deliberately.
   Expected: Visible motion on the middle 4K output blocks automatic activation; pausing it begins a fresh five-minute quiet interval. Side-only movement and audio do not block. The optional browser gate affects only manual previews; automatic playback stops on physical input or session-lock policy.
 - Action: Start `~/scripts/media-screensaver service`, confirm `systemctl --user status media-screensaver.service` is active, leave the desktop untouched for five minutes, then move the mouse/type; repeat with Chrome detection disabled and while the session locks/suspends normally.
   Expected: The unit runs the idle daemon and is started on subsequent i3 logins. Five minutes of both physical inactivity and non-bar 4K screen quiet permits activation; activity dismisses and releases all pipelines. Missing/stale browser coverage does not block activation. Existing lock, suspend and display settings remain intact.
-- Action: In a disposable Xvfb session, set X11 blanking to one second, start the idle daemon while motion remains in its quiet wait, wait past that timeout, then stop the daemon and wait again. On the real desktop, leave it untouched until Hevin playback and past the configured blanking timeout; dismiss with input. Also verify `sofs HOURS` deliberately powers displays off after stopping idle monitoring.
+- Action: In a disposable Xvfb session, set X11 blanking to one second, start the idle daemon while motion remains in its quiet wait, wait past that timeout, then stop the daemon and wait again. On the real desktop, leave it untouched until Hevin playback and past the configured blanking timeout; dismiss with input. Also verify `ssd HOURS` deliberately powers displays off after stopping idle monitoring.
   Expected: The service prevents competing automatic blanking during quiet waiting and Hevin playback, clears an existing server blank on start and restores automatic blanking when it exits without rewriting configured timeouts. Hevin uses `/mnt/linux-files-3/hevin`; explicit screen-off/lock/suspend remain available.
 - Action: With the idle service active, run `systemctl --user kill --signal=TERM --kill-whom=main media-screensaver.service`, wait six seconds, and inspect its status and journal; then stop it with `systemctl --user stop media-screensaver.service` and start it again with `~/scripts/media-screensaver service`.
   Expected: Termination is followed by a new daemon PID after five seconds and a fresh idle clock; deliberate stop leaves the service inactive and releases any owned preview. Starting again succeeds without duplicate monitors.
@@ -2010,18 +2027,6 @@ Preserve local managed-file edits before applying repo changes.
 
 **Expected:** New ordinary sessions auto-load play-count.lua and save each initial local-file load plus detected native loop wraps. The wrapper adds one per playlist playback without double-counting from the hook. Existing sessions need reopening; network URLs and sessions with auto-loading disabled do not record automatically. See [counting limits](mpv-play-counts.md#counting-and-limits).
 
-## BTW file shortcut
-
-Inspect or expand the installed abbreviation without opening the notes file. No sudo is needed.
-
-- Action: After refresh, run `python3 scripts/executable_check-fish-abbr btw 'nvim ~/coding/btw.md'`.
-  Expected: PASS for installed syntax and exact interactive Space expansion; the command is cleared without launching the editor.
-- Action: In an existing fish shell, source `~/.config/fish/key_abbr.fish`, type `btw` and Space, inspect the expansion, then cancel with Ctrl+C.
-  Expected: `nvim ~/coding/btw.md`; the requested name stays `btw`; legacy `nbtw` also opens in nvim.
-
-- Action: After refreshing the generator, run the disposable `python3 scripts/executable_check-fish-abbr` trial and check `python3 scripts/executable_check-fish-abbr nbtw 'nvim ~/coding/btw.md'`.
-  Expected: Installed syntax and real interactive expansion pass without execution; the temporary trial is removed. File mappings use nvim even when EDITOR selects another editor.
-
 ## Lavish feedback to the generating conversation
 
 - Action: Run `scripts/executable_lavish-connection-test` without arguments and
@@ -2072,6 +2077,36 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
   original conversation before expecting replies; the installed CLI does not
   automatically resume a saved Codex conversation.
 
+## BTW file shortcut
+
+Inspect or expand the installed abbreviation without opening the notes file. No sudo is needed.
+
+- Action: After refresh, run `python3 scripts/executable_check-fish-abbr btw 'nvim ~/coding/btw.md'`.
+  Expected: PASS for installed syntax and exact interactive Space expansion; the command is cleared without launching the editor.
+- Action: In an existing fish shell, source `~/.config/fish/key_abbr.fish`, type `btw` and Space, inspect the expansion, then cancel with Ctrl+C.
+  Expected: `nvim ~/coding/btw.md`; the requested name stays `btw`; legacy `nbtw` also opens in nvim.
+
+- Action: After refreshing the generator, run the disposable `python3 scripts/executable_check-fish-abbr` trial and check `python3 scripts/executable_check-fish-abbr nbtw 'nvim ~/coding/btw.md'`.
+  Expected: Installed syntax and real interactive expansion pass without execution; the temporary trial is removed. File mappings use nvim even when EDITOR selects another editor.
+
+## Lavish single-screen review demonstration
+
+- Action: Open `.lavish/lavish-power-demo/index.html` through Lavish in Google Chrome at a 1980×1080 CSS viewport and 100% zoom. Keep Conversation visible; toggle **Before review** and **After revision**.
+  Expected: The main story,300px workflow, request-path comparison and real-chat cues fit the available1620×1024 artifact pane without page scrolling. The54px headline and larger labels remain readable in a downscaled preview; use `.lavish/lavish-power-demo/discord-twitter-preview.png` as the social-image evidence. The initial cache-hit path skips permission; the revised path checks permission before cache access. The risk title, description, SVG accessible description, and pressed state update together.
+- Action: Use Tab and Shift+Tab to reach the two comparison buttons and **Queue an anchored question**, activating with Enter. Review the queued card without sending; remove that test card afterward.
+  Expected: Focus remains visible. Local comparisons do not queue messages. The explicit queue button creates one real review question anchored to `#risk-target`; **Send to Agent** remains a separate action. Verify the live page's nonce handshake with the existing URL-mode connection check above before claiming delivery.
+- Action: Open the saved `portable.html` directly, change comparison state, and activate the queue button. At 390×844, scroll each diagram horizontally.
+  Expected: Diagrams and comparison work without a server or external assets. The queue button explains that Lavish is needed for connected feedback. Narrow pages scroll vertically and diagrams scroll inside their own containers; the page has no horizontal overflow. Reduced-motion preference leaves the presentation static. Use `plans/lavish-power-demo.md` for measured evidence and the exact saved prompt.
+
+## Weekly idle-only Lavish updates
+
+- Action: From a normal host terminal run `scripts/executable_setup-lavish-update-timer --check`, then --enable.
+  Expected: Unit validation succeeds before installation; only the Lavish units and captured Node PATH drop-in are installed. Timer shows Sunday05:00 local plus randomized delay, and missed runs persist until next login. No sudo or broad dotfile apply.
+- Action: While a review/server/poll is running, start lavish-update.service and read its journal.
+  Expected: Deferred message, no package updater launched, review left untouched. When all Lavish processes are stopped, a service start invokes only lavish-axi update; upstream failure is nonzero and progress continues while waiting.
+- Action: Run setup --disable and inspect the timer.
+  Expected: Future timer activation is disabled; unrelated units are unaffected and current package installs are allowed to finish. Plain mode prints ASCII; --details exposes upstream diagnostics only when requested.
+
 ### Vesktop wallpaper shading
 
 - Action: Reload Vesktop with Ctrl+R; open Settings → Vencord → Themes.
@@ -2086,13 +2121,53 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
 - Action: After refresh, run `python3 scripts/executable_check-fish-abbr cure 'mpv --loop-file=inf --hwdec=auto --profile=fast --vf=scale=1920:1080 /mnt/usb-8tb/concerts/olivia-rodrigo/PXL_20261028_013607638_the-cure.mp4'` from the checkout.
   Expected: Installed syntax and interactive Space expansion pass without playback. In an existing fish terminal, source `~/.config/fish/key_abbr.fish`, type `cure` then Space and cancel with Ctrl+C; the full requested command appears. Playback requires the mounted media file and is a separate user action.
 
+## Daily Matt Pocock plugin updates
+
+- Action: Run `scripts/executable_setup-mattpocock-update-timer --check`, then `--enable` from a normal terminal with Codex available.
+  Expected: Generated units validate before installation; only the two named user units are installed. Timer is enabled for 09:00 local plus up to 15 minutes jitter with Persistent=true. No sudo. The installer refuses unmanaged unit collisions.
+- Action: Inspect `systemctl --user list-timers mattpocock-update.timer`; after the first scheduled run, inspect `journalctl --user -u mattpocock-update.service`.
+  Expected: Next activation is listed. Update refreshes only mattpocock before installing mattpocock-skills@mattpocock, emits periodic elapsed progress, and stops on refresh failure. Missed activations catch up after login. Plugin cache edits may be replaced; keep global handoff policy separately.
+- Action: Run the installer with `--disable`.
+  Expected: Future activations stop; installed files and any already-running update remain. No unrelated timers change.
+
+## Night manual actions and morning handoff
+
+- Action: In a disposable task simulation, give night a hosted check requiring
+  human MFA, a UI acceptance check, and independent local implementation/docs.
+  Then simulate a push-auth failure and three failures of the same remote check.
+  Expected: The private `NIGHT_NOTE.md` records manual needs at preflight and
+  discovery with stable IDs, evidence, exact action/location, prerequisites,
+  dependency/priority, success check and resume step. Local work continues;
+  MFA is not retried, the capped check stops, and fixtures never prove live checks.
+- Action: Resume from the note with eight open manual actions and six decision
+  questions; invoke morning. Resolve one action with evidence, leave another
+  behind a workaround, and simulate a restart.
+  Expected: All eight actions appear before at most five decision questions;
+  actions are dependency ordered and suspected needs are labelled. Only the
+  verified action is checked off; the workaround's outstanding validation stays
+  open, with stable IDs preserved across restart. Push/merge remains explicit.
+- Action: Simulate a task with no human dependencies, then one where every
+  remaining scoped action needs human input.
+  Expected: The first writes "None" under manual actions. The second saves the
+  complete checklist, reports blocked plus its note path/open count/first step,
+  and stops without busywork or claiming the task is complete.
+
 - Action: Request a normal commit or push, then explicitly invoke `$readme-recruiter-sync`.
   Expected: Normal delivery does not invoke README sync; the explicit request audits README coverage and hierarchy. Second Brain checkpoints also omit this audit.
+
+### Exact privacy review values
+
+**Action:** In a disposable repository, stage a synthetic token on line two, then replace only the working copy with safe text.
+Run the canonical gate with `check --show-values --repo PATH_TO_DISPOSABLE_REPO`, then repeat with `check --details`.
+**Expected:** Both refuse with exit 1.
+Explicit value mode shows short human-readable fields containing the staged token, file and line 2; add --details for context or --json for a complete pretty-printed JSON document.
+Set COLUMNS=48 and verify that human output lines fit 48 columns, including long paths and values; default redacted output omits matched values.
+Do not use real credentials for this check.
 
 ### All-wallpaper shortcuts and usage history
 
 - Action: Press Alt+R, then Ctrl+Alt+Q/W/Y on the desktop (Ctrl+Shift+Q/W replace Q/W on x1-carbon). Repeat enough times to inspect several choices.
-  Expected: Every random-wallpaper shortcut uses the full recursive ~/Pictures/Backgrounds image pool; editing/non-editing and bright/dim folders no longer restrict these bindings. Scripts, .git entries, shuffle.txt and incomplete downloads are never selected. Paths containing spaces apply correctly. Startup selection and the explicit black shortcut retain their own behavior.
+  Expected: Q chooses dim or bright and recursively includes both editing and non-editing, excluding root-level images and other collections. R/W/Y use the full recursive ~/Pictures/Backgrounds image pool. Scripts, .git entries, shuffle.txt and incomplete downloads are never selected. Paths containing spaces apply correctly. Startup selection and the explicit black shortcut retain their own behavior.
 - Action: Run `~/scripts/wallpaper-history` after a wallpaper change, restore the same theme, then run it again. Also inspect `~/scripts/wallpaper-history --plain`.
   Expected: Successful apply-pywal-theme applications appear with readable timestamps and full paths, oldest first and newest at the bottom. Same-wallpaper consecutive restores do not duplicate entries. History persists across shell/i3 restarts in XDG_STATE_HOME (default ~/.local/state), and default output has decorative emojis while --plain uses ASCII. No older history is invented; direct feh/wal calls are not tracked. A history-write warning does not mean the wallpaper application itself failed.
 ## Firstmate API key verification
@@ -2123,6 +2198,8 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
   Expected: No subagents are spawned.
 - Action: Without saying swarm, ask for a task that splits into 2+ independent parts and let the agent spawn subagents.
   Expected: The agent loads `xqc-swarm` before launching, writes a shard table and verifies each report.
+- Action: In a scratch repo, send `swarm add a test to a.py and to b.py` (two writer shards).
+  Expected: Each writer works in its own `.worktrees/<shard>` on a `swarm/<shard>` branch, no `git stash` is used, the coordinator merges one branch at a time with tests after each, then `git worktree list` shows only the main checkout.
 
 ## Z.ai GLM Coding Plan in OpenCode
 
@@ -2130,3 +2207,5 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
   Expected: The report names the credential from `opencode.db`, says the plan is readable and ends with `glm-5.4 answers on the coding-plan endpoint (HTTP 200)`. Exit status is 0 and no key is printed.
 - Action: Run `opencode auth login`, choose Z.AI Coding Plan with a key from the Standard tab, then run `zai-plan-doctor` again.
   Expected: The report ends with `Insufficient balance or no resource package` (code 1113) and the Personal Coding Plan remedy, with exit status 1. Replace the key with one from the Personal Coding Plan tab, log in again, restart OpenCode and run `zai-plan-doctor --sync`. `quota-axi --provider zai --full` then reports `zai,lite,api,fresh`.
+- Action: Run `zai-quota`, `zai-quota --plain --details`, and `zai-quota --json`.
+  Expected: Default prints emoji-decorated `5h limit`, derived `Daily` pace, and `Weekly` bars with Toronto reset times, off-peak/peak badge, and 30% failover headroom; `--plain --details` is pure ASCII with diagnostics and early-confidence note; `--json` is valid ASCII JSON; all exit 0.
