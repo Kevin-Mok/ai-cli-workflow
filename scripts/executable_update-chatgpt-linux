@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+plain="${CLI_PLAIN:-0}"
+help=0
+
+message() {
+  if [[ "$plain" != 1 ]]; then
+    printf '%s ' "$1"
+  fi
+  printf '%s\n' "$2"
+}
+
+for option in "$@"; do
+  case "$option" in
+    --plain) plain=1 ;;
+    --help|-h) help=1 ;;
+    *)
+      message '❌' "Unknown option: $option. Run with --help for usage." >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ "$help" == 1 ]]; then
+  message 'ℹ️' 'Usage: update-chatgpt-linux [--plain] [--help]'
+  printf '%s\n' 'Upgrade the installed ChatGPT desktop app on Ubuntu, Debian, or Fedora.' \
+    'The package manager uses sudo and prompts before installing an upgrade.'
+  exit 0
+fi
+
+os_release="${CHATGPT_UPDATE_OS_RELEASE_FILE:-/etc/os-release}"
+if [[ ! -r "$os_release" ]]; then
+  message '❌' "Cannot read OS release metadata: $os_release" >&2
+  exit 1
+fi
+
+# shellcheck disable=SC1090
+. "$os_release"
+
+case "${ID:-}" in
+  ubuntu|debian)
+    message '🔄' 'Refreshing APT package lists.'
+    sudo apt-get update
+    message '⬆️' 'Checking for a ChatGPT desktop upgrade.'
+    exec sudo apt-get install --only-upgrade chatgpt
+    ;;
+  fedora)
+    message '🔄' 'Refreshing DNF metadata and checking for a ChatGPT desktop upgrade.'
+    exec sudo dnf upgrade --refresh chatgpt
+    ;;
+  *)
+    message '❌' "Unsupported distribution: ${ID:-unknown}. Use Ubuntu, Debian, or Fedora." >&2
+    exit 1
+    ;;
+esac
