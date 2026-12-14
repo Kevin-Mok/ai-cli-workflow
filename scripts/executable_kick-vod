@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+"""Download Kick VODs with audio at yt-dlp's best available quality.
+
+List a channel's recent VODs with --list, then pick by --index, --date, or
+--title-match; or pass a VOD page URL with --url. Add --srt to queue a
+lowest-priority local whisper transcription after each verified download.
+"""
+import argparse
+from datetime import datetime
+from fractions import Fraction
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+
+DEFAULT_OUTPUT = Path('/mnt/linux-files-3/kick-vods')
+LISTING_WINDOW = 50
+SRT_SLICE = 'kick-srt.slice'
+SRT_MODEL_DEFAULT = 'small.en'
+
+
+def _cli_message(text, icon):
+    """Decorate human output; CLI_PLAIN=1 or --plain keeps it undecorated."""
+    plain = os.environ.get('CLI_PLAIN') == '1' or '--plain' in sys.argv
+    return ('' if plain else icon + ' ') + text
+
+
+class DownloadError(ValueError):
+    """Downloader failure carrying yt-dlp's exit code for propagation."""
+
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
+
+
+def _show_details():
+    return '--details' in sys.argv[1:]
+
+
+def _report_captured(stderr_text, failed):
+    """Show captured yt-dlp diagnostics on failure, or on demand otherwise.
+
+    Kick extraction always emits benign impersonation and HLS-subtitle
+    warnings, so unlike yt-dl a warning alone never fails a run here.
+    """
+    if stderr_text and (failed or _show_details()):
+        print(stderr_text, end='', file=sys.stderr)
+
+
+def channel_slug(value):
+    if not re.fullmatch(r'[a-z0-9][a-z0-9_.-]{0,39}', value or ''):
+        raise argparse.ArgumentTypeError('expected a lowercase Kick channel slug, e.g. xqc')
+    return value
+
+
+def vod_url(value):
+    match = re.fullmatch(
+        r'https?://(?:www\.)?kick\.com/([a-z0-9][a-z0-9_.-]{0,39})/videos/'
+        r'([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?',
+        (value or '').strip().lower())
+    if not match:
+        raise argparse.ArgumentTypeError(
+            'expected a Kick VOD URL like https://kick.com/xqc/videos/<36-character uuid>')
+    channel, uuid_value = match.groups()
+    return f'https://kick.com/{channel}/videos/{uuid_value}'
+
+
+def date_value(value):
+    try:
+        return datetime.strptime(value, '%Y-%m-%d').date()
+    except ValueError:
+        raise argparse.ArgumentTypeError('expected a date as YYYY-MM-DD') from None
+
+
+def sample_value(value):
+    try:
+        seconds = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError('expected seconds as an integer') from None
+    if not 30 <= seconds <= 7200:
+        raise argparse.ArgumentTypeError('expected --sample between 30 and 7200 seconds')
+    return seconds
+
+
+def download_stem_title(title):
+    """Lowercase ASCII kebab-case slug, matching yt-dl's naming contract."""
+    normalized = unicodedata.normalize('NFKD', title or '').encode('ascii', 'ignore').decode()
+    slug = re.sub(r'[^a-z0-9]+', '-', normalized.lower()).strip('-')[:160].rstrip('-')
+    return slug or 'video'
+
+
+def short_id(vod_id):
+    cleaned = re.sub(r'[^0-9a-z]', '', str(vod_id or '').split('-')[0])[:12]
+    return cleaned or 'vod'
+
+
+def vod_stem(info, sample=0):
+    timestamp = info.get('timestamp')
+    date = datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d') if timestamp else 'unknown-date'
+    stem = f"{date}_{download_stem_title(info.get('title'))[:60]}_{short_id(info.get('id'))}"
+    return stem + (f'-sample{sample}s' if sample else '')
+
+
+def format_duration(seconds):
+    if not isinstance(seconds, (int, float)) or seconds <= 0:
+        return '-'
+    seconds = int(round(seconds))
+    return f'{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}'
+
+
+def format_views(count):
+    if not isinstance(count, (int, float)) or count < 0:
+        return '-'
+    if count >= 1_000_000:
+        return f'{count / 1_000_000:.1f}M'
+    if count >= 1_000:
+        return f'{count / 1_000:.1f}K'
+    return str(int(count))
+
+
+def fetch_listing(channel):
+    """List the channel's LISTING_WINDOW most recent VODs, newest first."""
+    result = subprocess.run([
+        'yt-dlp', '--ignore-config', '--flat-playlist',
+        '--playlist-end', str(LISTING_WINDOW),
+        '--socket-timeout', '30', '--retries', '3', '--skip-download',
+        '--dump-single-json', '--', f'https://kick.com/{channel}/videos',
+    ], capture_output=True, text=True, timeout=300)
+    if result.returncode:
+        _report_captured(result.stderr, failed=True)
+        raise ValueError('channel listing failed; check the slug, update yt-dlp, '
+                         'and see diagnostics above')
+    _report_captured(result.stderr, failed=False)
+    try:
+        entries = json.loads(result.stdout).get('entries') or []
+    except (json.JSONDecodeError, AttributeError):
+        raise ValueError('channel listing returned no usable entries') from None
+    usable = [entry for entry in entries if isinstance(entry, dict) and entry.get('id')]
+    if not usable:
+        raise ValueError(f'channel listing returned no usable VODs for {channel}')
+    return usable
+
+
+def fetch_metadata(url):
+    result = subprocess.run([
+        'yt-dlp', '--ignore-config', '--no-playlist', '--socket-timeout', '30',
+        '--retries', '3', '--skip-download', '--dump-single-json', '--', url,
+    ], capture_output=True, text=True, timeout=180)
+    if result.returncode:
+        _report_captured(result.stderr, failed=True)
+        raise ValueError('metadata extraction failed; update yt-dlp and check its runtime')
+    _report_captured(result.stderr, failed=False)
+    try:
+        info = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        raise ValueError('metadata extraction returned no usable JSON') from None
+    expected = url.rsplit('/', 1)[-1]
+    if info.get('id') != expected:
+        raise ValueError(f'metadata video ID mismatch: expected {expected}')
+    if not info.get('formats'):
+        raise ValueError('metadata reported no formats')
+    return info
+
+
+def video_rank(width, height, fps):
+    """Rank resolution orientation-independently, then frame rate."""
+    width, height, fps = int(width), int(height), float(fps)
+    if min(width, height) <= 0 or not math.isfinite(fps) or fps <= 0:
+        raise ValueError('missing or invalid video dimensions/frame rate')
+    return min(width, height), fps
+
+
+def verify_quality(artifact, info):
+    """Check actual media against fresh formats, never a stale sidecar."""
+    probe = subprocess.run([
+        'ffprobe', '-v', 'error', '-show_streams', '-of', 'json', str(artifact),
+    ], capture_output=True, text=True, timeout=60)
+    if probe.returncode:
+        raise ValueError(f'quality check: ffprobe failed: {probe.stderr.strip()}')
+    streams = json.loads(probe.stdout)['streams']
+    videos = [stream for stream in streams if stream.get('codec_type') == 'video'
+              and not stream.get('disposition', {}).get('attached_pic')]
+    if not videos or not any(stream.get('codec_type') == 'audio' for stream in streams):
+        raise ValueError('quality check: downloaded file lacks video or audio')
+    video = videos[0]
+    actual = video_rank(video['width'], video['height'], Fraction(video['avg_frame_rate']))
+    candidates = [fmt for fmt in info['formats']
+                  if fmt.get('vcodec') not in (None, 'none')
+                  and fmt.get('url') and not fmt.get('has_drm')]
+    if not candidates:
+        raise ValueError('quality check: no available video formats reported')
+    best = max(video_rank(fmt['width'], fmt['height'], fmt['fps']) for fmt in candidates)
+    # Nominal source FPS can differ slightly from muxed/variable-rate timing.
+    fps_tolerance = best[1] * 0.01
+    if actual[0] < best[0] or (actual[0] == best[0] and actual[1] < best[1] - fps_tolerance):
+        raise ValueError(
+            f'quality check FAILED: saved {actual[0]}p at {actual[1]:g} fps; '
+            f'highest reported is {best[0]}p at {best[1]:g} fps. File retained; '
+            'use -o with a fresh directory to download the higher quality.')
+    print(_cli_message(f'kick-vod: VERIFIED {video["width"]}x{video["height"]} at {actual[1]:g} fps '
+                       'with audio; highest reported resolution/frame rate.', '✅'), file=sys.stderr)
+
+
+def download_vod(url, output, sample_seconds=None):
+    """Fetch metadata, download one VOD at the best quality, verify, return."""
+    print(_cli_message('kick-vod: Fetching VOD information and starting download...', '⏳'),
+          file=sys.stderr, flush=True)
+    info = fetch_metadata(url)
+    stem = vod_stem(info, sample=sample_seconds or 0)
+    command = [
+        'yt-dlp', '--ignore-config', '--no-playlist', '--no-overwrites',
+        '--no-simulate', '--no-write-info-json', '--quiet', '--progress',
+        '--no-warnings', '--socket-timeout', '30', '--retries', '3',
+        '--concurrent-fragments', '5',
+        '--format', 'bv*+ba/b', '--format-sort', 'res,fps', '--format-sort-force',
+        '--merge-output-format', 'mp4',
+    ]
+    if sample_seconds:
+        end = time.strftime('%H:%M:%S', time.gmtime(sample_seconds))
+        command += ['--download-sections', f'*00:00:00-{end}']
+    with tempfile.TemporaryDirectory(prefix='kick-vod-report-') as report_dir:
+        report = Path(report_dir) / 'filepath.txt'
+        command += ['--paths', str(output), '--output', stem + '.%(ext)s',
+                    '--print-to-file', 'after_move:filepath', str(report), '--', url]
+        result = subprocess.run(command, stdout=sys.stderr, text=True)
+        paths = report.read_text().strip().splitlines() if report.exists() else []
+    if result.returncode:
+        raise DownloadError('download failed; see yt-dlp diagnostics above', result.returncode)
+    if len(paths) != 1:
+        raise ValueError('downloader did not report exactly one completed file')
+    artifact = Path(paths[0]).resolve()
+    if artifact.parent != output or not artifact.is_file() or artifact.stat().st_size == 0:
+        raise ValueError('downloader reported a missing, empty, or unexpected output file')
+    print(_cli_message('kick-vod: Checking downloaded quality...', '⏳'), file=sys.stderr, flush=True)
+    verify_quality(artifact, info)
+    return artifact, info
+
+
+def select_by_index(entries, indices):
+    chosen = []
+    for index in indices:
+        if not 1 <= index <= len(entries):
+            raise ValueError(f'--index {index} is outside the {len(entries)} listed VODs; '
+                             'run --list first')
+        chosen.append(entries[index - 1])
+    return chosen
+
+
+def select_by_date(entries, dates):
+    wanted = set()
+    for day in dates:
+        matches = [entry for entry in entries if entry.get('timestamp')
+                   and datetime.fromtimestamp(entry['timestamp']).date() == day]
+        if not matches:
+            available = sorted({datetime.fromtimestamp(entry['timestamp']).date()
+                                for entry in entries if entry.get('timestamp')})
+            shown = ', '.join(day.strftime('%Y-%m-%d') for day in available[:8]) or 'none'
+            raise ValueError(f'no VOD started on {day} within the latest {len(entries)}; '
+                             f'available dates: {shown}')
+        wanted.update(entry['id'] for entry in matches)
+    return [entry for entry in entries if entry['id'] in wanted]
+
+
+def select_by_match(entries, text):
+    needle = (text or '').lower()
+    matches = [entry for entry in entries if needle in (entry.get('title') or '').lower()]
+    if not matches:
+        raise ValueError(f'no VOD title contains "{text}" within the latest {len(entries)}; '
+                         'run --list')
+    if len(matches) > 1:
+        positions = {entry['id']: index for index, entry in enumerate(entries, 1)}
+        candidates = '; '.join(
+            f'--index {positions[entry["id"]]} {entry["id"].split("-")[0]} '
+            f'{(entry.get("title") or "")[:40]!r}' for entry in matches[:5])
+        raise ValueError(f'--title-match "{text}" matches {len(matches)} VODs; '
+                         f'use --index or --date instead: {candidates}')
+    return matches
+
+
+def print_listing(channel, entries):
+    print(_cli_message(f'kick-vod: recent VODs for {channel} (newest first):', '📋'))
+    print(f'  #  {"date":<10}  start  duration  views   title')
+    for index, entry in enumerate(entries, 1):
+        timestamp = entry.get('timestamp')
+        date = datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d') if timestamp else '-'
+        clock = datetime.fromtimestamp(timestamp).strftime('%H:%M') if timestamp else '-'
+        title = (entry.get('title') or '').strip() or '(untitled)'
+        if len(title) > 60:
+            title = title[:57] + '...'
+        print(f"{index:>3}  {date:<10}  {clock}  "
+              f"{format_duration(entry.get('duration')):>8}  "
+              f"{format_views(entry.get('view_count')):>6}  {title}")
+    print('Select with --index N, --date YYYY-MM-DD, or --title-match TEXT.', file=sys.stderr)
+
+
+def srt_quota():
+    cores = int(os.environ.get('KICK_VOD_CPU_CORES') or os.cpu_count() or 1)
+    return max(25, cores * 25)
+
+
+def launch_transcription(artifact, info, model, output):
+    """Queue one lowest-priority, cap-limited local whisper job; never fail the download."""
+    subtitle = artifact.with_name(artifact.stem + '.en.srt')
+    if subtitle.exists():
+        print(_cli_message(f'kick-vod: subtitle file already exists: {subtitle}', 'ℹ️'), file=sys.stderr)
+        return
+    unit = f'kick-srt-{short_id(info.get("id"))}'
+    if shutil.which('systemctl'):
+        active = subprocess.run(['systemctl', '--user', 'is-active', '--quiet', unit],
+                                capture_output=True)
+        if active.returncode == 0:
+            print(_cli_message(f'kick-vod: transcription already running as {unit}', 'ℹ️'),
+                  file=sys.stderr)
+            return
+        subprocess.run(['systemctl', '--user', 'set-property', '--runtime', SRT_SLICE,
+                        f'CPUQuota={srt_quota()}%', 'MemoryMax=25%'], capture_output=True)
+    else:
+        print(_cli_message('kick-vod: systemctl unavailable; transcription slice caps '
+                           'were not applied', '⚠️'), file=sys.stderr)
+    if not shutil.which('systemd-run'):
+        print(_cli_message('kick-vod: systemd-run is required to queue lowest-priority '
+                           'transcription; skipped', '⚠️'), file=sys.stderr)
+        return
+    whisper = shutil.which('whisper')
+    tmp = output / f'.kick-srt-{short_id(info.get("id"))}'
+    command = (
+        f'mkdir -p "{tmp}" && {whisper} "{artifact}" '
+        f'--model {model} --language en --task transcribe '
+        f'--output_format srt --output_dir "{tmp}" '
+        f'--fp16 False --condition_on_previous_text False --beam_size 1 --temperature 0 '
+        f'&& mv "{tmp}/{artifact.stem}.srt" "{subtitle}" && rm -rf "{tmp}"')
+    queued = subprocess.run([
+        'systemd-run', '--user', f'--slice={SRT_SLICE}', f'--unit={unit}', '--collect',
+        '-p', 'Nice=19', '-p', 'IOSchedulingClass=idle',
+        '--', '/bin/sh', '-c', command,
+    ], capture_output=True, text=True)
+    if queued.returncode:
+        print(_cli_message(f'kick-vod: transcription not queued: {queued.stderr.strip()}',
+                           '⚠️'), file=sys.stderr)
+        return
+    print(_cli_message(f'kick-vod: transcription queued as {unit} (lowest priority, '
+                       f'<=25% CPU/RAM, whisper {model})', '✅'), file=sys.stderr)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=_cli_message(__doc__, '🎬'))
+    parser.add_argument('channel', nargs='?', type=channel_slug,
+                        help='Kick channel slug, e.g. xqc (not needed with --url)')
+    selectors = parser.add_mutually_exclusive_group(required=True)
+    selectors.add_argument('--list', action='store_true',
+                           help="print the channel's most recent VODs and exit")
+    selectors.add_argument('--index', nargs='+', type=int, metavar='N',
+                           help='download these 1-based rows from --list')
+    selectors.add_argument('--date', nargs='+', type=date_value, metavar='YYYY-MM-DD',
+                           help='download every VOD that started on these local dates')
+    selectors.add_argument('--title-match', metavar='TEXT',
+                           help='download the unique VOD whose title contains TEXT')
+    selectors.add_argument('--url', type=vod_url,
+                           help='download this VOD page URL directly')
+    parser.add_argument('-o', '--output-dir', type=Path, default=DEFAULT_OUTPUT,
+                        help='destination directory (default: /mnt/linux-files-3/kick-vods)')
+    parser.add_argument('--sample', type=sample_value, metavar='SECONDS',
+                        help='download only the opening section at full quality (30-7200)')
+    parser.add_argument('--srt', action='store_true',
+                        help='queue a lowest-priority local whisper transcription job '
+                             'after each verified download')
+    parser.add_argument('--srt-model', default=SRT_MODEL_DEFAULT, metavar='NAME',
+                        help=f'whisper model name (default: {SRT_MODEL_DEFAULT})')
+    parser.add_argument('--details', action='store_true',
+                        help='show suppressed yt-dlp diagnostics')
+    parser.add_argument('--plain', action='store_true',
+                        help='ASCII output without decorative emojis')
+    args = parser.parse_args()
+    if args.url and args.channel:
+        parser.error('channel is not used with --url; pass only --url')
+    if not args.url and not args.channel:
+        parser.error('a channel slug is required unless --url is used')
+    if args.list and (args.sample or args.srt):
+        parser.error('--list selects nothing; --sample and --srt apply to downloads')
+    dependencies = ['yt-dlp', 'ffmpeg', 'ffprobe']
+    if args.srt:
+        dependencies.append('whisper')
+    for dependency in dependencies:
+        if not shutil.which(dependency):
+            print(_cli_message(f'kick-vod: missing {dependency}; install it and ensure it is '
+                               'on PATH', '❌'), file=sys.stderr)
+            return 1
+    try:
+        output = args.output_dir.expanduser().resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        if args.url:
+            plan = [(args.url, None)]
+        else:
+            entries = fetch_listing(args.channel)
+            if args.list:
+                print_listing(args.channel, entries)
+                return 0
+            if args.index:
+                selected = select_by_index(entries, args.index)
+            elif args.date:
+                selected = select_by_date(entries, args.date)
+            else:
+                selected = select_by_match(entries, args.title_match)
+            plan = [(f"https://kick.com/{args.channel}/videos/{entry['id']}", entry)
+                    for entry in selected]
+        single = len(plan) == 1
+        failures = 0
+        for count, (url, entry) in enumerate(plan, 1):
+            entry_id = (entry or {}).get('id') or url.rsplit('/', 1)[-1]
+            label = (f"[{count}/{len(plan)}] {entry_id} "
+                     f"{((entry or {}).get('title') or '')[:40]}").rstrip()
+            print(_cli_message(f'kick-vod: {label}', '🎬'), file=sys.stderr, flush=True)
+            try:
+                artifact, info = download_vod(url, output, args.sample)
+            except DownloadError as error:
+                if single:
+                    raise
+                failures += 1
+                print(_cli_message(f'kick-vod: FAILED {label}: {error}', '❌'), file=sys.stderr)
+                continue
+            except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError,
+                    subprocess.TimeoutExpired) as error:
+                if single:
+                    raise
+                failures += 1
+                print(_cli_message(f'kick-vod: FAILED {label}: {error}', '❌'), file=sys.stderr)
+                continue
+            print(artifact)
+            if args.srt:
+                launch_transcription(artifact, info, args.srt_model, output)
+        summary = f'kick-vods finished: {len(plan) - failures}/{len(plan)} verified'
+        if failures:
+            print(_cli_message(f'kick-vod: {summary}; {failures} failed (see FAILED lines '
+                               'above)', '❌'), file=sys.stderr)
+            return 1
+        print(_cli_message(f'kick-vod: {summary}', '✅'), file=sys.stderr)
+        return 0
+    except DownloadError as error:
+        print(_cli_message(f'kick-vod: {error}', '❌'), file=sys.stderr)
+        return error.code if error.code > 0 else 128 - error.code
+    except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError,
+            subprocess.TimeoutExpired) as error:
+        print(_cli_message(f'kick-vod: {error}', '❌'), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

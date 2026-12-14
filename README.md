@@ -1418,6 +1418,16 @@ this.
   reports whether 4K was verified; optional `--srt` saves best-effort English
   subtitles beside each video;
   see [usage, dependencies, and offline/live checks](docs/yt-dl.md).
+- [`kick-vod`](scripts/executable_kick-vod) downloads Kick VODs with audio at
+  yt-dlp's best available quality, without a resolution cap. `--list` shows a
+  channel's recent uploads; pick with `--index`, `--date`, or `--title-match`,
+  or pass a VOD page URL with `--url`. Downloads default to
+  `/mnt/linux-files-3/kick-vods`; override with `-o DIR`. Filenames carry the
+  VOD date, title slug, and short ID. `--sample SECONDS` fetches only the
+  opening minutes at full quality. `--srt` queues a lowest-priority local
+  whisper transcription after each verified download, capped at 25% CPU/RAM
+  through a systemd slice — Kick provides no captions of its own;
+  see [usage, dependencies, and offline/live checks](docs/kick-vod.md).
 - [`fix-audio`](scripts/executable_fix-audio) restores sound when a player
   shows normal output but is silent: it reports the default sink and every
   client stream's true server-level mute and pause state, unmutes

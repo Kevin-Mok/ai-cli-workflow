@@ -1452,6 +1452,19 @@ Kitty's native history limit is 500,000 lines; tmux keeps its separate
 - Action: python3 tests/check_yt_dl_live.py
   Expected: Retains media in a fresh /tmp/yt-dl-live-* directory and prints PASS only after matching video ID, nonempty file, audio/video streams, duration, and full decode checks succeed. Requires network access, current yt-dlp, ffmpeg, and ffprobe.
 
+## Kick VOD Downloader
+
+- Action: Run refresh-config, then kick-vod xqc --list in Fish
+  Expected: Chezmoi installs ~/scripts/kick-vod with execute permission and current source content. Prints a table of the 50 most recent VODs, newest first, with index, local start date/time, duration, views, and truncated titles; a selection hint follows on stderr.
+- Action: kick-vod xqc --date 2026-12-08 --sample 60 -o /tmp/kick-vod-smoke
+  Expected: Downloads a 60 s opening sample of the matching VOD at the highest reported quality, shows live download percentage, speed, and ETA on stderr, then a ffprobe quality VERIFIED line at the highest reported resolution/frame rate with audio. One absolute path on stdout, named with the VOD date, title slug, short ID, and -sample60s suffix. Repeating the command preserves the existing file, re-verifies it, and exits 0.
+- Action: kick-vod xqc --title-match DEFINITELYNOTINTHETITLES --plain
+  Expected: Exit 1 with a no-match message naming the window; ASCII output without emojis.
+- Action: kick-vod xqc --index 1 --sample 60 --srt --srt-model base.en -o /tmp/kick-vod-srt-smoke
+  Expected: After the verified sample, queues a systemd user unit named kick-srt-<short-id> in slice kick-srt.slice and prints the unit name; `systemctl --user show kick-srt.slice -p CPUQuotaPerSecUSec -p MemoryMax` reports the 25% caps. A whisper SRT lands beside the media as <stem>.en.srt and the temp directory is removed. Requires network, current yt-dlp, ffmpeg, ffprobe, and the local whisper CLI.
+- Action: python3 tests/check_kick_vod_live.py
+  Expected: Retains media in a fresh /tmp/kick-vod-live-* directory and prints PASS only after one stdout path, a nonempty file, audio/video streams, a 45-90 s duration, and a full ffmpeg decode succeed.
+
 ## Remote Access
 
 - Action: tests/scripts/executable_setup-aerc-mail_test.sh

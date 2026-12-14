@@ -47,13 +47,15 @@ cap. First target is xQc's Roblox vibe-coding series start (2026-12-08,
 
 ## Checklist
 
-- [ ] Record the highest-quality preference in feedback.log.
-- [ ] Write offline contract tests (fake yt-dlp/ffprobe) and observe RED.
-- [ ] Implement `scripts/executable_kick-vod`; offline suite GREEN.
-- [ ] Add `tests/check_kick_vod_live.py`; run it against the real channel.
-- [ ] Run refresh-config; verify installed `~/scripts/kick-vod` listing,
-      a 60s best-quality sample, and repeat-run preservation.
-- [ ] Document: `docs/kick-vod.md`, README bullet, smoke-tests entries.
+- [x] Record the highest-quality preference in feedback.log.
+- [x] Write offline contract tests (fake yt-dlp/ffprobe) and observe RED.
+- [x] Implement `scripts/executable_kick-vod`; offline suite GREEN.
+- [x] Add `tests/check_kick_vod_live.py`; run it against the real channel.
+- [x] Apply the script target via scoped chezmoi (full `refresh-config` is
+      withheld: ~140 unrelated dirty managed files would deploy); verify
+      installed `~/scripts/kick-vod` with --list, a 60 s best-quality sample,
+      and repeat-run preservation.
+- [x] Document: `docs/kick-vod.md`, README bullet, smoke-tests entries.
 
 ## Verification and rollback
 
@@ -67,5 +69,55 @@ and run `rf`.
 
 ## Observed results
 
-- 2026-12-12: RED observed — all 21 offline tests fail with
-  `scripts/kick-vod is not implemented` before the script exists.
+- 2026-12-12: research probes complete (VOD URL shape, formats, flat-listing
+  fields, sample section download, local whisper engine, systemd slice caps).
+  Correction: an earlier draft of this section claimed a RED run that had not
+  happened — the offline suite had not been written yet.
+- 2026-12-14: RED observed — first run errored for the wrong reason (a test
+  import typo, fixed), then all 35 tests failed with
+  `scripts/kick-vod is not implemented`, the intended missing-feature reason.
+- 2026-12-14: GREEN — `python3 -m unittest discover -s tests -p
+  'test_kick_vod.py'`: 35/35 OK. Neighbor regression `test_yt_dl.py`: 35/35 OK.
+- 2026-12-14: second RED→GREEN cycle — the live run showed benign yt-dlp
+  warnings leaking through the streaming download phase; the fake's required
+  flag list gained `--no-warnings` (18 RED failures), the script gained the
+  flag, and the suite returned to 35/35.
+- 2026-12-14: installed `~/scripts/kick-vod` via scoped `chezmoi apply`
+  (byte-identical, `cmp`); `--help` renders; `kick-vod xqc --list` shows the
+  four vibe-coding VODs, Dec 8 `🩳CLICK` at row 5 (10:30:41, 111.3K views).
+- 2026-12-14: live pipeline on the target — `kick-vod xqc --date 2026-12-08
+  --sample 60 --srt --srt-model base.en -o /tmp/opencode/kick-vod-live`:
+  58.76 MiB in 2 s at 25.48 MiB/s, VERIFIED 1920x1080 at 59.9997 fps, unit
+  kick-srt-01a25772 queued, real SRT landed beside the sample (60.049667 s
+  media, transcript content is real speech), temp dir removed. Slice caps
+  confirmed live: `CPUQuotaPerSecUSec=3s`, `MemoryMax=16827465728`
+  (25% of 12 cores / 62 GiB).
+- 2026-12-14: repeat run preserved existing media, re-verified, printed the
+  subtitle-file-exists notice, and leaked no warnings.
+- 2026-12-14: `python3 tests/check_kick_vod_live.py` PASS — 60.94 MB
+  1920x1080 60/1 sample of the newest VOD, streams and full decode clean.
+  One prior failure was real: the repo source lacked the execute bit; fixed
+  with `chmod +x` so checkout execution works like yt-dl's.
+
+## Review notes
+
+- Full `refresh-config` is withheld on purpose: the working tree carries
+  ~140 unrelated dirty managed files, and a full apply would deploy them. The
+  script target was applied and verified scoped; a later full `rf` re-applies
+  it unchanged.
+- README.md and docs/smoke-tests.md carry unrelated in-flight edits from
+  another task; only the kick-vod hunks are staged for the commit via
+  selective `git apply --cached`, preserving that work untouched.
+- Emoji-only separators vanish from Kick titles, so slugs become long
+  unbroken words; capped at 60 characters by design.
+- The transcription job resolves `whisper` to an absolute PATH at queue time
+  because systemd user units do not inherit the interactive PATH.
+- Remaining limits: the `small.en` default model (roughly 466 MB first-use
+  download into ~/.cache/whisper) was not fetched during verification;
+  `base.en` proved the identical pipeline live. The live check exercises the
+  repo script, matching `check_yt_dl_live.py`'s contract.
+- Rollback: remove scripts/executable_kick-vod, tests/test_kick_vod.py,
+  tests/check_kick_vod_live.py, docs/kick-vod.md, the README/smoke-test
+  hunks, and this plan, then run `rf`; reboot or
+  `systemctl --user reset-property --runtime kick-srt.slice CPUQuota
+  MemoryMax` clears the runtime slice caps.
