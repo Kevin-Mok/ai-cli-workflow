@@ -41,6 +41,8 @@ CONTEXT_FILE = os.path.join(STATE_DIR, "context.md")
 OPENCODE_LIVE = os.path.join(HOME, ".config", "opencode", "opencode.json")
 OPENCODE_SRC = os.path.join(LC, "dot_config", "opencode", "opencode.json")
 CLAUDE_MD = os.path.join(HOME, ".claude", "CLAUDE.md")
+CODEX_CONFIG = os.path.join(HOME, ".codex", "config.toml")
+CODEX_CONFIG_SRC = os.path.join(LC, "dot_codex", "config.toml")
 
 GO_FLASH = "opencode-go/deepseek-v4.1-flash"
 GO_PRO = "opencode-go/deepseek-v4-pro"
@@ -75,8 +77,25 @@ STATUS_COLOR = {"USE NOW (EXPIRING)": "green", "SURPLUS": "green", "ON PACE": "g
                 "THROTTLE": "red", "INFO": "cyan", "NO DATA": "yellow", "UNKNOWN": "yellow"}
 BEST_FOR = {
     "claude": "Planning", "zai": "Vision",
-    "opencode-go": "Editor / overflow", "codex": "\u2014",
+    "opencode-go": "Editor / overflow", "codex": "Backup",
 }
+THROTTLE_ORDER = {"zai": 0, "codex": 1, "opencode-go": 2}
+
+
+def codex_model():
+    override = os.environ.get("AI_PACE_CODEX_CONFIG")
+    for path in ((override,) if override else ()) + (CODEX_CONFIG, CODEX_CONFIG_SRC):
+        try:
+            with open(path) as fh:
+                for line in fh:
+                    line = line.strip()
+                    if line.startswith("model ="):
+                        value = line.split("=", 1)[1].strip().strip("\"'")
+                        if value:
+                            return value
+        except OSError:
+            continue
+    return None
 
 
 def parse_ts(value):
@@ -274,6 +293,7 @@ def build(now, local, quota):
                         "sustainable_pct_day": go_month and go_month["sustain_pct_day"],
                         "sustainable_usd_day": go_month and go_month["sustain_abs_day"],
                         "free_tier": go_free},
+        "codex": {"model": codex_model()},
         "lanes": lanes,
         "zen_free": {"text": FREE_FLASH, "vision": FREE_VISION, "cost": "$0"},
         "roles": roles,
@@ -422,7 +442,7 @@ def lane_use_now(lane, state):
     if pid == "opencode-go":
         return "ds-v4-pro" if lane["status"] == "SURPLUS" else "ds-v4.1-flash"
     if pid == "codex":
-        return "\u2014"
+        return state["codex"]["model"] or "codex"
     return "\u2014"
 
 
@@ -481,7 +501,9 @@ def render(state, plain=False, color=True, details=False):
     usable = sorted([r for r in rows if not r["throttle"]],
                     key=lambda r: (r["pace_burn"] is None, r["pace_burn"] or 0))
     throttled = sorted([r for r in rows if r["throttle"]],
-                       key=lambda r: (r["pace_burn"] if r["pace_burn"] is not None else -1))
+                       key=lambda r: (THROTTLE_ORDER.get(r["lane"]["provider"],
+                                                         len(THROTTLE_ORDER)),
+                                      r["pace_burn"] if r["pace_burn"] is not None else -1))
     all_rows = usable + ([None] + throttled if throttled else [])
     cells = []
     for r in all_rows:

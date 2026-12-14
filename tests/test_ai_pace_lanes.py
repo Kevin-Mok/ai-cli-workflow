@@ -1,6 +1,9 @@
-"""Cursor Free was retired; ai-pace must ignore it as a lane and editor."""
+"""ai-pace lane and display regressions: retired cursor lane, codex model, order."""
+import os
 import runpy
+import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,6 +20,23 @@ def quota_with_cursor():
             {"id": "monthly", "percentRemaining": 80,
              "resetsAt": "2027-01-10T00:00:00+00:00",
              "pace": {"burnMultiple": 1.0}}]},
+    ]}
+
+
+def throttled_quota(now):
+    def resets(days):
+        return datetime.fromtimestamp(now + days * 86400, timezone.utc).isoformat()
+
+    return {"providers": [
+        {"provider": "zai", "windows": [
+            {"id": "weekly", "percentRemaining": 50, "resetsAt": resets(6),
+             "pace": {"burnMultiple": 3.5}}]},
+        {"provider": "codex", "windows": [
+            {"id": "window:720h", "percentRemaining": 80, "resetsAt": resets(27),
+             "pace": {"burnMultiple": 1.5}}]},
+        {"provider": "opencode-go", "windows": [
+            {"id": "monthly", "percentRemaining": 50, "resetsAt": resets(20),
+             "pace": {"burnMultiple": 2.0}}]},
     ]}
 
 
@@ -48,6 +68,32 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertIn("Zen: ", output)
         self.assertIn(self.mod["FREE_FLASH"], output)
         self.assertIn(self.mod["FREE_VISION"], output)
+
+
+class AiPaceCodexAndOrderTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = runpy.run_path(str(SCRIPT))
+        self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
+        self.local = datetime.fromtimestamp(self.now, self.mod["TORONTO"])
+
+    def test_codex_lane_shows_its_configured_model(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as fh:
+            fh.write('model = "gpt-test-codex"\n')
+        with unittest.mock.patch.dict(os.environ,
+                                      {"AI_PACE_CODEX_CONFIG": fh.name}):
+            state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
+            output = self.mod["render"](state, plain=True)
+        self.assertIn("gpt-test-codex", output)
+        self.assertIn("Backup", output)
+
+    def test_throttled_lanes_keep_daily_driver_order(self):
+        state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
+        output = self.mod["render"](state, plain=True)
+        table = output.split("Back off", 1)[1]
+        positions = [table.index(name) for name in
+                     ("Z.ai Lite", "Codex Free", "OpenCode Go")]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("Throttle", output)
 
 
 if __name__ == "__main__":
