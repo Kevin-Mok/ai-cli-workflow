@@ -79,7 +79,7 @@ BEST_FOR = {
     "claude": "Planning", "zai": "Vision",
     "opencode-go": "Editor / overflow", "codex": "Backup",
 }
-THROTTLE_ORDER = {"zai": 0, "codex": 1, "opencode-go": 2}
+THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2}
 
 
 def codex_model():

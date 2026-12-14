@@ -91,7 +91,7 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         output = self.mod["render"](state, plain=True)
         table = output.split("Back off", 1)[1]
         positions = [table.index(name) for name in
-                     ("Z.ai Lite", "Codex Free", "OpenCode Go")]
+                     ("OpenCode Go", "Codex Free", "Z.ai Lite")]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("Throttle", output)
 
