@@ -269,7 +269,7 @@ def build(now, local, quota):
     cutoff = local.hour == 14 and local.minute >= 30 or 15 <= local.hour < 20
     warnings = []
     if cutoff:
-        warnings.append("Freeze Claude Opus until 20:30 (5h resets %s)" % (
+        warnings.append("Skip Claude Opus until 20:30 Firstmate kickoff (5h resets %s)" % (
             next((m["resets_in"] for l in lanes for m in l["windows"]
                   if l["provider"] == "claude" and m["id"] == "five_hour"), "?")))
     for lane in lanes:
@@ -328,7 +328,7 @@ def context_block(state):
         "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30% AND weekly>15%.",
         "- OpenCode Go monthly <15%% or burn >2.8%%/day -> use %s." % FREE_FLASH,
         "- Never use opencode-go/gemini-4-argon for resumes; use %s." % FREE_VISION,
-        "- Claude Opus -p only before 15:00 Toronto; freeze during 14:30-20:00 cutoff window.",
+        "- Claude Opus -p only before 15:00 Toronto; skip Opus 14:30-20:00 and save it for the 20:30 Firstmate kickoff.",
     ]
     if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 2.8:
         lines.append("- Go monthly %.0f%% left, burn %.1f%%/day vs %.2f%%/day cap." % (

@@ -79,7 +79,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         local = datetime.fromtimestamp(now, self.mod["TORONTO"])
         state = self.mod["build"](now, local, throttled_quota(now))
         output = self.mod["render"](state, plain=True)
-        self.assertIn("Freeze Claude Opus until 20:30 (5h resets in 2h 24m)", output)
+        self.assertIn("Skip Claude Opus until 20:30 Firstmate kickoff (5h resets in 2h 24m)",
+                      output)
         self.assertNotIn("in in ", output)
 
 
