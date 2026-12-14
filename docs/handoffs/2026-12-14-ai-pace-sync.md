@@ -2,7 +2,7 @@
 
 ## Task
 - Keep human `ai-pace` output merged: `Lane | Best for | Use now | Left | Resets | Pace | Status`.
-- Categories: Editor (Cursor), Planning (Claude), Vision (Z.ai), Overflow (Zen Free + OpenCode Go).
+- Categories: Editor (OpenCode), Planning (Claude), Vision (Z.ai), Overflow (Zen Free + OpenCode Go).
 - Usable rows first by pace; labeled `Back off — throttled` divider; throttled rows last (OpenCode Go bottom).
 - Resets spaced relative (`in 2d 2h`); Pace words `slow` / `on pace` / `3x fast`; Left green >=50, yellow 20-49, red <20.
 - Machine backend: `--json`, `--context`, `--for <harness>`, `--model <role>`, `--command <role>`, `--apply`, `--history`, `--revert`, `--sync-if-due`.

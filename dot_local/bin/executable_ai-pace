@@ -60,7 +60,6 @@ LANES = [
     ("opencode-go", "OpenCode Go", "$", {
         "rolling": ("5h", 12.0), "weekly": ("7d", 30.0),
         "monthly": ("30d", 60.0)}),
-    ("cursor", "Cursor Free", None, {"included_usage": ("month", None)}),
     ("codex", "Codex Free", None, {"window:720h": ("720h", None)}),
 ]
 SESSION_IDS = {"five_hour", "rolling"}
@@ -75,8 +74,8 @@ ANSI = {"green": "32", "yellow": "33", "red": "31", "cyan": "36", "dim": "2", "b
 STATUS_COLOR = {"USE NOW (EXPIRING)": "green", "SURPLUS": "green", "ON PACE": "green",
                 "THROTTLE": "red", "INFO": "cyan", "NO DATA": "yellow", "UNKNOWN": "yellow"}
 BEST_FOR = {
-    "cursor": "Editor", "claude": "Planning", "zai": "Vision",
-    "opencode-go": "Overflow", "codex": "\u2014",
+    "claude": "Planning", "zai": "Vision",
+    "opencode-go": "Editor / overflow", "codex": "\u2014",
 }
 
 
@@ -206,7 +205,6 @@ def build(now, local, quota):
         return None
 
     zai_5h, zai_wk = rem("zai", "five_hour"), rem("zai", "weekly")
-    cursor = rem("cursor", "included_usage")
     go_month = lane_metric("opencode-go", "monthly")
     go_free = go_month is not None and go_month["remaining_pct"] < 15
     peak = is_zai_peak(local)
@@ -222,10 +220,7 @@ def build(now, local, quota):
     text_model = ZAI if zai_ok else (FREE_FLASH if go_overflow_free else GO_FLASH)
     vision_model = ZAI if zai_ok else FREE_VISION
     fm_text = "zai-coding-plan/glm-5.4 --variant low" if zai_ok else text_model
-    cursor_m = lane_metric("cursor", "included_usage")
-    if cursor is not None and cursor > 20 and cursor_m and cursor_m["days_left"] <= 3.0:
-        editor = ("Cursor Free", "cursor")
-    elif go_free or (go_burn is not None and go_burn > 2.8):
+    if go_free or (go_burn is not None and go_burn > 2.8):
         editor = (FREE_FLASH, "ocf")
     else:
         editor = (GO_FLASH, "oc")
@@ -241,7 +236,7 @@ def build(now, local, quota):
 
     roles = {
         "editor": {"model": editor[0], "abbr": editor[1],
-                   "command": editor[0] if editor[1] == "cursor" else "opencode --model " + editor[0]},
+                   "command": "opencode --model " + editor[0]},
         "planning": {"model": ("opencode-go/deepseek-v4.1-flash" if "glm" in planning_cmd else
                                ("claude/sonnet" if "sonnet" in planning_cmd else "claude/opus")),
                      "command": planning_cmd},
@@ -420,8 +415,6 @@ def limiting_window(lane):
 
 def lane_use_now(lane, state):
     pid = lane["provider"]
-    if pid == "cursor":
-        return "Cursor Free"
     if pid == "claude":
         return "opus high -p" if "opus" in state["roles"]["planning"]["command"] else "sonnet low -p"
     if pid == "zai":

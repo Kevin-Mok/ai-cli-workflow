@@ -38,10 +38,10 @@ After:
 ℹ️ QUOTA LANES
   LANE            WINDOW  LEFT    RESETS IN  SUSTAINABLE               STATUS
   Claude Pro      5h      100%    4h23m      545.7%/day                🟩 ON PACE
-  Cursor Free     month   100%    2d03h      47.0%/day                 🟢 USE NOW (EXPIRING)
+  Codex Free      720h    80%     27d21h     5.0%/day                  🟩 ON PACE
 
 💰 WHAT TO USE NOW
-  🟢 Editor / quick coding      Cursor Free (use now: 100% left, resets in 2d03h)
+  🟢 Editor / quick coding      OpenCode Go (ds-v4.1-flash, 80% left)
   🧩 Feature slice (<15t/<50k)  zai-coding-plan/glm-5.4
 ```
 
