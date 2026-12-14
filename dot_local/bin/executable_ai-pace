@@ -269,11 +269,9 @@ def build(now, local, quota):
     cutoff = local.hour == 14 and local.minute >= 30 or 15 <= local.hour < 20
     warnings = []
     if cutoff:
-        warnings.append("Claude 3:00 PM cutoff: freeze Opus now so the 5h clock is 100%% "
-                        "by the 20:30 Firstmate kickoff (now %s, resets in %s)" % (
-                            local.strftime("%H:%M"),
-                            next((m["resets_in"] for l in lanes for m in l["windows"]
-                                  if l["provider"] == "claude" and m["id"] == "five_hour"), "?")))
+        warnings.append("Freeze Claude Opus until 20:30 (5h resets %s)" % (
+            next((m["resets_in"] for l in lanes for m in l["windows"]
+                  if l["provider"] == "claude" and m["id"] == "five_hour"), "?")))
     for lane in lanes:
         if lane["status"] == "THROTTLE":
             warnings.append("THROTTLE %s" % lane["name"])

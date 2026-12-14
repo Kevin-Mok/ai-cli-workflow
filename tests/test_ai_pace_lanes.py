@@ -29,6 +29,8 @@ def throttled_quota(now):
 
     return {"providers": [
         {"provider": "claude", "windows": [
+            {"id": "five_hour", "percentRemaining": 100, "resetsAt": resets(0.1),
+             "pace": {"burnMultiple": 0}},
             {"id": "seven_day", "percentRemaining": 70, "resetsAt": resets(3),
              "pace": {"burnMultiple": 0.5}}]},
         {"provider": "zai", "windows": [
@@ -71,6 +73,14 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertNotIn("Zen:", output)
         self.assertNotIn(self.mod["FREE_FLASH"], output)
         self.assertNotIn(self.mod["FREE_VISION"], output)
+
+    def test_cutoff_warning_is_a_direct_action(self):
+        now = datetime(2026, 12, 14, 19, 35, tzinfo=timezone.utc).timestamp()
+        local = datetime.fromtimestamp(now, self.mod["TORONTO"])
+        state = self.mod["build"](now, local, throttled_quota(now))
+        output = self.mod["render"](state, plain=True)
+        self.assertIn("Freeze Claude Opus until 20:30 (5h resets in 2h 24m)", output)
+        self.assertNotIn("in in ", output)
 
 
 class AiPaceCodexAndOrderTest(unittest.TestCase):
