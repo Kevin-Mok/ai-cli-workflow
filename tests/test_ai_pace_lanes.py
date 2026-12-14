@@ -28,6 +28,9 @@ def throttled_quota(now):
         return datetime.fromtimestamp(now + days * 86400, timezone.utc).isoformat()
 
     return {"providers": [
+        {"provider": "claude", "windows": [
+            {"id": "seven_day", "percentRemaining": 70, "resetsAt": resets(3),
+             "pace": {"burnMultiple": 0.5}}]},
         {"provider": "zai", "windows": [
             {"id": "weekly", "percentRemaining": 50, "resetsAt": resets(6),
              "pace": {"burnMultiple": 3.5}}]},
@@ -94,6 +97,16 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
                      ("OpenCode Go", "Codex Free", "Z.ai Lite")]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("Throttle", output)
+
+    def test_use_now_column_shows_models_without_flags(self):
+        state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
+        table = self.mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
+        self.assertIn("claude/opus", table)
+        self.assertIn(self.mod["ZAI"], table)
+        self.assertIn(self.mod["GO_FLASH"], table)
+        self.assertNotIn(" -p", table)
+        self.assertNotIn(" high ", table)
+        self.assertNotIn(" low ", table)
 
 
 if __name__ == "__main__":

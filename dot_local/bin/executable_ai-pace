@@ -436,11 +436,11 @@ def limiting_window(lane):
 def lane_use_now(lane, state):
     pid = lane["provider"]
     if pid == "claude":
-        return "opus high -p" if "opus" in state["roles"]["planning"]["command"] else "sonnet low -p"
+        return "claude/opus" if "opus" in state["roles"]["planning"]["command"] else "claude/sonnet"
     if pid == "zai":
-        return "glm-5.4 high" if lane["status"] == "SURPLUS" else "glm-5.4 low"
+        return ZAI
     if pid == "opencode-go":
-        return "ds-v4-pro" if lane["status"] == "SURPLUS" else "ds-v4.1-flash"
+        return GO_PRO if lane["status"] == "SURPLUS" else GO_FLASH
     if pid == "codex":
         return state["codex"]["model"] or "codex"
     return "\u2014"
