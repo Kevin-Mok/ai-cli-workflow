@@ -437,3 +437,10 @@ This document records delivery milestones and verification for completed reposit
 - Verified: preview/apply exact diff; merged only the row and comment into the migration-preserved live catalogs; shortcut-scoped refresh exited 0 with REFRESH COMPLETE; generated Fish syntax passed; `executable_check-fish-abbr ai 'ai-pace'` passed without execution; 23 fish-alias tests passed.
 - Manual check: after refresh, source `~/.config/fish/key_abbr.fish`, type `ai` then Space, inspect, cancel without Enter. Existing shells need a reload.
 - Rollback: restore the prior directory mapping, remove the command row from source and preserved live catalogs, regenerate shortcuts.
+
+## ai-pace handoff continuation — fix(ai-pace): repair apply backups, revert and adapters
+
+- Scope: `dot_local/bin/executable_ai-pace` backup batches + manifest, revert latest batch, apply preview values/history old values, fish adapter quoting, context percent typo, overflow free-tier routing parity; `references/delivery.md` handoff convention; `docs/handoffs/2026-12-14-ai-pace-sync.md` continuation.
+- Verified: timer fired and refreshed state; all `--for` adapters and `--details`; temp-HOME `--apply --yes`/`--history`/`--revert` (new and existing CLAUDE block) restored originals; temp-HOME auto-sync hysteresis applied and reverted fixture quota; `ai-pace --for fish | source` sets quoted values; `python3 -m py_compile` and `git diff --check` pass.
+- Activation: installed `~/.local/bin/ai-pace` byte-matches source; full `refresh-config` skipped to preserve unrelated dirty managed files (per-path copy precedent). No live `--apply` run.
+- Delivery: focused commit and `origin/main` push; resulting hash/status reported in chat.

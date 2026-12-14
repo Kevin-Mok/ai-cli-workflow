@@ -19,11 +19,15 @@
 - Added `cli-output` skill earlier in this thread (`dot_agents/skills/cli-output`, admission PASS, tests pass).
 - Lessons logged in `tasks/lessons.md`; policy preference in `feedback.log`.
 
-## Open / next action
-- Verify timer fires and state mtime updates; verify `--apply` preview/diff and `--revert` with a disposable temp copy before relying on auto knob switch.
-- Test all `--for` adapters and `--details`; decide whether `.harness/public-history-sanitization` stays as legacy.
-- Possibly update `references/delivery.md` conversation handoff section to name `context-handoff` and `docs/handoffs/` convention.
-- Commit/push handoff + code changes (stage only intended paths; repo has unrelated dirty files).
+## Continuation (2026-12-14)
+- Verified timer fired 13:25:21/13:30 and state/context refreshed; `--details` and all `--for` adapters tested.
+- Fixed `--apply`/`--revert`: backup batches now keep one manifest per apply with unique per-path backups; revert restores latest batch (tested on disposable temp HOME incl. CLAUDE.md managed block). Preview now prints proposed model/effort values; history records real old values.
+- Fixed `--for fish` quoting (`shlex.quote`, verified via `ai-pace --for fish | source`), context literal `%%`, and overflow free-tier routing for burn >2.8%/day (roles, opencode, codex adapters aligned).
+- Verified auto-sync hysteresis with temp HOME + fixture quota: pending knobs apply, backups revert, fresh state skips refresh.
+- Left `.harness/public-history-sanitization` untouched as legacy Oct task.
+- Updated `references/delivery.md` conversation handoff section with `context-handoff` and `docs/handoffs/` convention.
+- Installed copy synced to `~/.local/bin/ai-pace`; full `refresh-config` skipped to avoid importing unrelated dirty managed files (per-path copy precedent). No live config `--apply` run; temp HOME only.
+- Open: none on this handoff. Unrelated dirty repo files remain untouched.
 
 ## Verification commands
 ```

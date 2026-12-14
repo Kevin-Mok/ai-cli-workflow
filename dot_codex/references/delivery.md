@@ -58,11 +58,14 @@ the preserved rules below before acting; active user/developer instructions gove
 
 ### Conversation handoff files
 
-For `mattpocock-skills:handoff` in a Git project, save the redacted handoff
-under that project's `docs/handoffs/` and link it in the reply. This local
-destination overrides the plugin's temporary-directory default. Keep the
-suggested skills and links to existing evidence. If the project is read-only
-or no project exists, use a private temporary directory and state the reason.
+Use `context-handoff` for multi-session work and durable continuation briefs.
+Keep tracked conversation handoffs under the project's `docs/handoffs/` and
+commit/push them with the related work when delivery is authorized. For
+`mattpocock-skills:handoff` in a Git project, save the redacted handoff there
+and link it in the reply; this local destination overrides the plugin's
+temporary-directory default. Keep the suggested skills and links to existing
+evidence. If the project is read-only or no project exists, use a private
+temporary directory and state the reason.
 
 ### Handoff Format
 

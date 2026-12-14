@@ -20,6 +20,7 @@ import argparse
 import fcntl
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -217,7 +218,8 @@ def build(now, local, quota):
         if elapsed > 0.05:
             go_burn = (100.0 - go_month["remaining_pct"]) / elapsed
 
-    text_model = ZAI if zai_ok else (FREE_FLASH if go_free else GO_FLASH)
+    go_overflow_free = go_free or (go_burn is not None and go_burn > 2.8)
+    text_model = ZAI if zai_ok else (FREE_FLASH if go_overflow_free else GO_FLASH)
     vision_model = ZAI if zai_ok else FREE_VISION
     fm_text = "zai-coding-plan/glm-5.4 --variant low" if zai_ok else text_model
     cursor_m = lane_metric("cursor", "included_usage")
@@ -235,7 +237,7 @@ def build(now, local, quota):
         planning_cmd = "claude --model opus --effort high -p"
     else:
         planning_cmd = "claude --model sonnet --effort low -p (or glm-5.4 high single-shot)"
-    overflow_model = FREE_FLASH if go_free else GO_FLASH
+    overflow_model = FREE_FLASH if go_overflow_free else GO_FLASH
 
     roles = {
         "editor": {"model": editor[0], "abbr": editor[1],
@@ -310,7 +312,7 @@ def context_block(state):
         "- Overflow / subagents / overnight: %s" % r["overflow"]["model"],
         "",
         "Rules:",
-        "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30%% AND weekly>15%%.",
+        "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30% AND weekly>15%.",
         "- OpenCode Go monthly <15%% or burn >2.8%%/day -> use %s." % FREE_FLASH,
         "- Never use opencode-go/gemini-4-argon for resumes; use %s." % FREE_VISION,
         "- Claude Opus -p only before 15:00 Toronto; freeze during 14:30-20:00 cutoff window.",
@@ -344,13 +346,16 @@ def for_harness(state, harness):
     if harness == "claude":
         return ctx + "\n\nPlanning command: `%s`\n" % r["planning"]["command"]
     if harness == "codex":
+        go = state["opencode_go"]
+        use_free = go["free_tier"] or (go["daily_burn_pct"] or 0) > 2.8
         return "# ai-pace codex adapter\nmodel = \"%s\"\n\n%s\n" % (
-            FREE_FLASH if state["opencode_go"]["free_tier"] else GO_FLASH, ctx)
+            FREE_FLASH if use_free else GO_FLASH, ctx)
     if harness == "firstmate":
         return json.dumps(state["recommendations"]["firstmate"], indent=2)
     if harness == "fish":
         return "set -gx AI_PACE_EDITOR %s\nset -gx AI_PACE_PLANNING %s\nset -gx AI_PACE_VISION %s\nset -gx AI_PACE_OVERFLOW %s\n" % (
-            r["editor"]["model"], r["planning"]["command"], r["vision"]["model"], r["overflow"]["model"])
+            shlex.quote(r["editor"]["model"]), shlex.quote(r["planning"]["command"]),
+            shlex.quote(r["vision"]["model"]), shlex.quote(r["overflow"]["model"]))
     if harness == "generic":
         return ctx
     raise ValueError("unknown harness: " + harness)
@@ -591,12 +596,38 @@ def apply_context_file(state):
     return [CONTEXT_FILE]
 
 
-def backup_file(path):
+def new_backup_batch():
     os.makedirs(BACKUP_DIR, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    dst = os.path.join(BACKUP_DIR, "%s.%s" % (os.path.basename(path), stamp))
-    if os.path.isfile(path):
+    base = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp, n = base, 0
+    while os.path.exists(os.path.join(BACKUP_DIR, stamp)):
+        n += 1
+        stamp = "%s-%d" % (base, n)
+    batch = os.path.join(BACKUP_DIR, stamp)
+    os.makedirs(batch)
+    return batch
+
+
+def backup_file(path, batch=None):
+    if batch is None:
+        batch = new_backup_batch()
+    os.makedirs(batch, exist_ok=True)
+    manifest_path = os.path.join(batch, "manifest.json")
+    try:
+        with open(manifest_path) as fh:
+            manifest = json.load(fh)
+    except Exception:
+        manifest = {"files": []}
+    for entry in manifest["files"]:
+        if entry["path"] == path:
+            return os.path.join(batch, entry["backup"])
+    idx = len(manifest["files"])
+    dst = os.path.join(batch, str(idx))
+    existed = os.path.isfile(path)
+    if existed:
         shutil.copy2(path, dst)
+    manifest["files"].append({"path": path, "backup": str(idx), "existed": existed})
+    atomic_write(manifest_path, json.dumps(manifest, indent=2) + "\n")
     return dst
 
 
@@ -617,32 +648,37 @@ def desired_opencode_knobs(state):
     return {"model": model, "reasoningEffort": effort}
 
 
-def apply_opencode_knobs(state, knobs, commit=False, reason="apply"):
+def apply_opencode_knobs(state, knobs, commit=False, reason="apply", batch=None):
     applied = []
     for path in (OPENCODE_LIVE, OPENCODE_SRC):
         if not os.path.isfile(path):
             continue
         with open(path) as fh:
             cfg = json.load(fh)
-        changed = False
+        changes = []
         if "model" in knobs and cfg.get("model") != knobs["model"]:
-            backup_file(path)
-            cfg["model"] = knobs["model"]
-            changed = True
-            log_change("model", path, {"old": None, "new": knobs["model"], "reason": reason})
-            applied.append((path, "model", knobs["model"]))
+            changes.append(("model", cfg.get("model"), knobs["model"]))
         if "reasoningEffort" in knobs:
-            models = cfg.setdefault("provider", {}).setdefault("zai-coding-plan", {}).setdefault(
-                "models", {}).setdefault("glm-5.4", {}).setdefault("options", {})
-            if models.get("reasoningEffort") != knobs["reasoningEffort"]:
-                backup_file(path)
-                old = models.get("reasoningEffort")
-                models["reasoningEffort"] = knobs["reasoningEffort"]
-                changed = True
-                log_change("reasoningEffort", path, {"old": old, "new": knobs["reasoningEffort"], "reason": reason})
-                applied.append((path, "reasoningEffort", knobs["reasoningEffort"]))
-        if changed:
-            atomic_write(path, json.dumps(cfg, indent=2) + "\n")
+            options = cfg.get("provider", {}).get("zai-coding-plan", {}).get(
+                "models", {}).get("glm-5.4", {}).get("options", {})
+            old_effort = options.get("reasoningEffort")
+            if old_effort != knobs["reasoningEffort"]:
+                changes.append(("reasoningEffort", old_effort, knobs["reasoningEffort"]))
+        if not changes:
+            continue
+        if batch is None:
+            batch = new_backup_batch()
+        backup_file(path, batch)
+        for knob, old, new in changes:
+            if knob == "model":
+                cfg["model"] = new
+            else:
+                options = cfg.setdefault("provider", {}).setdefault("zai-coding-plan", {}).setdefault(
+                    "models", {}).setdefault("glm-5.4", {}).setdefault("options", {})
+                options["reasoningEffort"] = new
+            log_change(knob, path, {"old": old, "new": new, "reason": reason})
+            applied.append((path, knob, new))
+        atomic_write(path, json.dumps(cfg, indent=2) + "\n")
     return applied
 
 
@@ -665,6 +701,7 @@ def auto_sync_if_due(state, now):
             "models", {}).get("glm-5.4", {}).get("options", {}).get("reasoningEffort"),
     }
     changed = []
+    batch = new_backup_batch()
     for knob, value in desired.items():
         if current.get(knob) == value:
             auto["pending"].pop(knob, None)
@@ -678,11 +715,13 @@ def auto_sync_if_due(state, now):
             continue
         pend["count"] = pend.get("count", 0) + 1
         if pend["count"] >= 2 and now - pend["since"] >= 900:
-            applied = apply_opencode_knobs(state, {knob: value}, reason="auto-sync")
+            applied = apply_opencode_knobs(state, {knob: value}, reason="auto-sync", batch=batch)
             if applied:
                 auto["last_change"][knob] = now
                 auto["pending"].pop(knob, None)
                 changed.extend(applied)
+    if not os.path.isfile(os.path.join(batch, "manifest.json")):
+        os.rmdir(batch)
     atomic_write(AUTO_FILE, json.dumps(auto, indent=2) + "\n")
     return changed
 
@@ -707,10 +746,13 @@ def sync_if_due(now, force=False):
 
 def apply_all(state, yes=False):
     ctx = context_block(state)
+    desired = desired_opencode_knobs(state)
     print(ctx)
     print("\nProposed linux-config/live edits:")
-    print("  - %s: model / Z.ai reasoningEffort" % OPENCODE_LIVE)
-    print("  - %s: model / Z.ai reasoningEffort" % OPENCODE_SRC)
+    print("  - %s: model=%s, reasoningEffort=%s" % (
+        OPENCODE_LIVE, desired["model"], desired["reasoningEffort"]))
+    print("  - %s: model=%s, reasoningEffort=%s" % (
+        OPENCODE_SRC, desired["model"], desired["reasoningEffort"]))
     print("  - %s: caveman + routing context block" % CLAUDE_MD)
     print("  - %s: context block" % CONTEXT_FILE)
     if not yes:
@@ -721,7 +763,8 @@ def apply_all(state, yes=False):
         if ans not in ("y", "yes"):
             print("Not applied.")
             return 1
-    applied = apply_opencode_knobs(state, desired_opencode_knobs(state), reason="approve")
+    batch = new_backup_batch()
+    applied = apply_opencode_knobs(state, desired, reason="approve", batch=batch)
     atomic_write(CONTEXT_FILE, ctx + "\n")
     # Claude managed block
     if os.path.isfile(CLAUDE_MD):
@@ -731,12 +774,13 @@ def apply_all(state, yes=False):
             a, b = text.index(start), text.index(end) + len(end)
             new = text[:a] + ctx + text[b:]
         else:
-            backup_file(CLAUDE_MD)
             new = text.rstrip("\n") + "\n\n" + ctx + "\n"
         if new != text:
-            backup_file(CLAUDE_MD)
+            backup_file(CLAUDE_MD, batch)
             atomic_write(CLAUDE_MD, new)
             applied.append((CLAUDE_MD, "context", "updated"))
+    if not os.path.isfile(os.path.join(batch, "manifest.json")):
+        os.rmdir(batch)
     for item in applied:
         print("  applied: %s (%s)" % (item[0], item[1]))
     print("Done. Review diff in ~/linux-config before committing.")
@@ -761,23 +805,35 @@ def revert_last():
     if not os.path.isdir(BACKUP_DIR):
         print("No backups to revert.")
         return 1
-    files = sorted(os.path.basename(p) for p in os.listdir(BACKUP_DIR))
-    if not files:
+    batches = sorted(d for d in os.listdir(BACKUP_DIR)
+                     if os.path.isdir(os.path.join(BACKUP_DIR, d)))
+    if not batches:
         print("No backups to revert.")
         return 1
+    latest = os.path.join(BACKUP_DIR, batches[-1])
+    manifest_path = os.path.join(latest, "manifest.json")
+    try:
+        with open(manifest_path) as fh:
+            manifest = json.load(fh)
+    except Exception:
+        print("Latest backup manifest unreadable: %s" % manifest_path)
+        return 1
     restored = 0
-    for name in files:
-        src = os.path.join(BACKUP_DIR, name)
-        base = name.split(".", 1)[0]
-        if base == "opencode.json":
-            for target in (OPENCODE_LIVE, OPENCODE_SRC):
-                shutil.copy2(src, target)
-                restored += 1
-        elif base == "CLAUDE.md" and os.path.isfile(CLAUDE_MD):
-            shutil.copy2(src, CLAUDE_MD)
+    for entry in manifest.get("files", []):
+        path = entry["path"]
+        src = os.path.join(latest, entry["backup"])
+        if entry.get("existed", True):
+            if not os.path.isfile(src):
+                print("Missing backup payload: %s" % src)
+                return 1
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            shutil.copy2(src, path)
             restored += 1
-    print("Restored %d file(s) from latest backups." % restored)
-    return 0
+        elif os.path.exists(path):
+            os.remove(path)
+            restored += 1
+    print("Restored %d file(s) from latest backup %s." % (restored, batches[-1]))
+    return 0 if restored else 1
 
 
 def main():
