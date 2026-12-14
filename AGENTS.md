@@ -148,15 +148,16 @@ Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Ad
 - Keep relevant documentation and ExecPlan updates in the same commit as their
   implementation. Stage only intended files or hunks and inspect the staged diff
   before committing.
-- If the fetched configured upstream is newer than the local branch (divergence
-  or a non-fast-forward push rejection), always run `git pull --rebase`, resolve
-  conflicts preserving remote and local work, re-run verification, and push.
-  That standing authorization exempts this pull-rebase from the no-rebase rule
-  below; never force-push or discard remote commits instead.
-- Push the configured upstream only when the target is clear. Do not amend,
-  rebase, squash, reset, force-push, or rewrite history unless explicitly asked;
-  the pull-rebase rule above is that standing authorization.
-- Always push after committing, without a separate ask, unless told local-only.
+- Always rebase before every push: fetch the configured upstream, rebase the
+  local branch onto `<remote>/<branch>`, resolve conflicts preserving remote and
+  local work, re-run verification, and only then push. This standing
+  authorization covers rebasing unpublished local commits; never force-push or
+  discard remote commits instead.
+- Push immediately after every commit by running that fetch-rebase-push cycle,
+  without a separate ask, unless told local-only. Push the configured upstream
+  only when the target is clear.
+- Do not amend, squash, reset, force-push, or rewrite published history unless
+  explicitly asked.
 
 ## Verification And Completion
 
