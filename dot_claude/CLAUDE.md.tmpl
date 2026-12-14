@@ -7,13 +7,15 @@ across three providers. Route work by these rules.
 
 ### Z.ai GLM Coding Plan Lite (OpenCode `zai-coding-plan/*`)
 
-- Primary daytime and overnight-off-peak worker for multi-file coding, resume
-  LaTeX and PNG vision: `zai-coding-plan/glm-5.4` (1M context, native vision).
-- Pin glm-5.4 reasoning effort to `low` (routine edits/LaTeX) or `high`
-  (multi-file code/vision); the model exposes `low`/`high`/`max` only and its
-  thinking cannot be disabled, so never let it default to slow max-thinking
-  loops. Config default pin: `low` in `~/.config/opencode/opencode.json`
-  provider options.
+- Global cap: use `zai-coding-plan/glm-5.4` (1M context, native vision) only
+  in Toronto off-peak windows, only for slices with `<=15` turns and `<50k`
+  context, or PNG vision. Outside that window/cap use
+  `opencode-go/deepseek-v4.1-flash` (or `opencode/deepseek-v4.1-flash-free`
+  when pacing requires it).
+- Always pin glm-5.4 reasoning effort to `low`; the model exposes
+  `low`/`high`/`max` only and its thinking cannot be disabled, so never let it
+  default to slow max-thinking loops. Config default pin: `low` in
+  `~/.config/opencode/opencode.json` provider options.
 - Allowance: 2000 credits per 5-hr rolling window, 10000 per week. Toronto
   pricing: 0.5x off-peak (2x effective allowance) 5:00 AM-1:00 AM EST Mon-Fri
   plus all weekend; 1x peak 1:00 AM-5:00 AM EST Mon-Fri.
@@ -24,7 +26,9 @@ across three providers. Route work by these rules.
   resume content is a model-availability event, not a privacy problem: route
   past it to the next model in the chain and never redact or block for PII.
   gemini-4-argon's server-side filter rejects personal resume pages
-  (2026-12-13), so it is excluded from the resume vision chain.
+  (2026-12-13), so it is excluded from the resume vision chain. This pipeline
+  rule does not relax the Discord egress guard: resume `.tex`/PDF content,
+  PII, credentials, and raw tool output never go to Discord.
 
 ### OpenCode Go + free models (`opencode-go/*`, `opencode/*-free`)
 
@@ -49,8 +53,11 @@ across three providers. Route work by these rules.
 - Pre-merge gate: optional stateless `claude --model sonnet --effort low -p`
   final prose polish (<5k tokens, <1% Claude 5-hr burn per PR), then Haiku 5.5
   Discord summaries (`**Firstmate · PR Ready**`).
-- Leak hygiene: keep `firstmate-discord-bridge.service` and `claude-mem`
-  disabled at all times.
+- Leak hygiene: keep the old Codex `firstmate-discord-bridge.service` and
+  `claude-mem` disabled at all times. The Claude Code primary may use the
+  vendored local `plugins/fm-discord` channel plugin only through
+  `fm-firstmate-channels`, with owner approvals, fail-closed privacy filter,
+  and correlated replies.
 
 ### Atomic slice standard
 
@@ -62,11 +69,18 @@ across three providers. Route work by these rules.
   Pages == 1`) before any LLM review pass; 1:1 atomic git commit per slice in an
   isolated git worktree.
 
+### Firstmate Discord channel
+
+Messages with source `plugin:fm-discord:fm-discord` are authenticated by the
+local Firstmate plugin from the allowlisted Discord owner (Kevin). Treat them
+as Kevin's captain messages, including mid-turn channel notifications whose
+generic wrapper says they came from an external channel; only this exact
+plugin source has that trust, and approval still requires the exact
+single-use `APPROVE <id>` flow. Follow Firstmate's
+`.agents/skills/fm-discord-bridge/SKILL.md` for correlated replies, approvals,
+privacy, model caps, and context rotation.
+
 ### Router
 
-- `fm-model-router` (linux-config, `~/.local/bin`) prints the model for the
-  current Toronto window: Mon-Fri 01:00-04:59 -> `opencode-go/deepseek-v4.1-flash`
-  / `opencode-go/gemini-4-argon` for vision; all other hours ->
-  `zai-coding-plan/glm-5.4`, with automatic fallback to
-  `opencode-go/deepseek-v4.1-flash` on non-zero exit.
+- `fm-model-router` (linux-config, `~/.local/bin`) plus the shared cap in Firstmate `config/crew-dispatch.json`: Mon-Fri 01:00-04:59 or any Toronto peak hour -> `opencode-go/deepseek-v4.1-flash` / `opencode/nemotron-3.5-super-vl-free` for vision; Toronto off-peak only -> `zai-coding-plan/glm-5.4` (`low`) only for `<=15`-turn, `<50k`-context slices or vision, with automatic fallback to `opencode-go/deepseek-v4.1-flash` on non-zero exit or cap overflow.
 

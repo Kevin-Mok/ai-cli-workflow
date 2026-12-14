@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# fm-firstmate-channels - launch/check the single Claude Code Firstmate primary
+# with the local Firstmate Discord channel plugin.
+set -euo pipefail
+
+FIRSTMATE_HOME="${FM_HOME:-$HOME/coding/firstmate}"
+STATE="${FM_STATE_OVERRIDE:-$FIRSTMATE_HOME/state}"
+LOCK="$STATE/.lock"
+PLUGIN_DIR="$FIRSTMATE_HOME/plugins/fm-discord"
+CLAUDE_BIN="${CLAUDE_BIN:-$HOME/.local/bin/claude}"
+CHANNEL_SPEC="${FM_DISCORD_CHANNEL_SPEC:-plugin:fm-discord@inline}"
+TMUX_SESSION="${FM_TMUX_SESSION:-firstmate}"
+
+plain=0
+if [ "${1:-}" = "--plain" ] || [ "${CLI_PLAIN:-0}" = 1 ]; then
+  plain=1
+  shift
+fi
+emoji() { [ "$plain" = 1 ] || printf '%s ' "$1"; }
+say() { emoji "$1"; shift; printf '%s\n' "$*"; }
+die() { emoji '❌'; printf 'fm-firstmate-channels: %s\n' "$*" >&2; exit 1; }
+
+cmd=${1:-status}
+[ $# -gt 0 ] && shift
+
+lock_pid() {
+  [ -r "$LOCK" ] || return 1
+  local raw
+  raw=$(tr -d '[:space:]' <"$LOCK")
+  [[ "$raw" =~ ^[0-9]+$ ]] || { printf '%s\n' "$raw"; return 0; }
+  printf '%s\n' "$raw"
+}
+
+pid_is_claude() {
+  local pid=$1 cmdline
+  [ -n "$pid" ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  [ -r "/proc/$pid/cmdline" ] || return 1
+  cmdline=$(tr '\0' ' ' <"/proc/$pid/cmdline")
+  printf '%s' "$cmdline" | grep -Eq '(^|/)claude([[:space:]]|$)' || return 1
+  case "$cmdline" in
+    *opencode-pty*|*opencode*|*bun*server.ts*) return 1 ;;
+  esac
+  return 0
+}
+
+archive_stale_lock() {
+  local pid=$1 reason=$2 archive
+  [ -e "$LOCK" ] || return 0
+  archive="$STATE/.lock.stale.$(date +%s).$$"
+  mv -- "$LOCK" "$archive"
+  chmod 600 "$archive" 2>/dev/null || true
+  say '🗄️' "archived stale lock PID ${pid:-?} ($reason) -> $archive"
+}
+
+check_lock() {
+  mkdir -p "$STATE"
+  if [ ! -e "$LOCK" ]; then
+    return 1
+  fi
+  local pid
+  pid=$(lock_pid)
+  if pid_is_claude "$pid"; then
+    return 0
+  fi
+  if kill -0 "$pid" 2>/dev/null; then
+    archive_stale_lock "$pid" "PID is not claude"
+  else
+    archive_stale_lock "$pid" "PID not alive"
+  fi
+  return 1
+}
+
+check_old_service() {
+  if command -v systemctl >/dev/null 2>&1; then
+    if systemctl --user is-active --quiet firstmate-discord-bridge.service 2>/dev/null; then
+      die "old firstmate-discord-bridge.service is active; keep it disabled"
+    fi
+  fi
+}
+
+case "$cmd" in
+  status|check|--check)
+    check_old_service
+    if check_lock; then
+      pid=$(lock_pid)
+      say '🟢' "Firstmate Claude primary lock is live (PID $pid, cmdline matches claude)."
+      if pgrep -af 'plugins/fm-discord/server.ts' >/dev/null 2>&1; then
+        say '🔗' "Local Firstmate Discord channel server process is present."
+      else
+        say '⚠️' "Local Discord channel server process not detected in pgrep."
+      fi
+      exit 0
+    fi
+    say '🟡' "No live Claude primary lock; stale lock state handled safely."
+    exit 1
+    ;;
+  launch|start)
+    check_old_service
+    if check_lock; then
+      die "Firstmate Claude primary is already running (PID $(lock_pid)); refusing duplicate supervisor"
+    fi
+    [ -d "$PLUGIN_DIR" ] || die "missing plugin directory: $PLUGIN_DIR"
+    [ -x "$CLAUDE_BIN" ] || die "claude binary not executable: $CLAUDE_BIN"
+    if ! tmux has-session -t "$TMUX_SESSION" 2>/dev/null; then
+      tmux new-session -d -s "$TMUX_SESSION" -c "$FIRSTMATE_HOME"
+    fi
+    if tmux list-windows -t "$TMUX_SESSION" -F '#{window_name}' 2>/dev/null | grep -qx 'fm-primary'; then
+      die "tmux window $TMUX_SESSION:fm-primary already exists; inspect it before relaunching"
+    fi
+    launch_cmd="exec '$CLAUDE_BIN' --plugin-dir '$PLUGIN_DIR' --dangerously-load-development-channels '$CHANNEL_SPEC'"
+    if [ "${1:-}" = "--resume" ]; then
+      launch_cmd="$launch_cmd --resume"
+    fi
+    tmux new-window -d -t "$TMUX_SESSION" -n fm-primary -c "$FIRSTMATE_HOME" "$launch_cmd"
+    # Confirm the local-development channel prompt when it appears.
+    for _ in $(seq 1 40); do
+      if tmux capture-pane -p -t "$TMUX_SESSION:fm-primary" -S -30 2>/dev/null | grep -q 'I am using this for local development'; then
+        tmux send-keys -t "$TMUX_SESSION:fm-primary" Enter
+        break
+      fi
+      sleep 0.25
+    done
+    say '🚀' "Started $TMUX_SESSION:fm-primary with $PLUGIN_DIR ($CHANNEL_SPEC)."
+    say '📺' "Attach with: tmux attach -t $TMUX_SESSION; select window fm-primary."
+    ;;
+  --help|-h|help)
+    cat <<'EOF'
+Usage:
+  fm-firstmate-channels [--plain] status
+  fm-firstmate-channels [--plain] launch [--resume]
+
+status archives state/.lock when its PID is dead or /proc/PID/cmdline is not
+a claude process (recycled PIDs such as opencode-pty are treated as stale).
+launch refuses a duplicate primary and starts one Claude Code window with the
+Firstmate Discord channel plugin. The old systemd bridge must stay disabled.
+EOF
+    ;;
+  *)
+    die "unknown command: $cmd (try --help)"
+    ;;
+esac

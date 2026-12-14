@@ -119,6 +119,49 @@ Do not type shell commands into an agent message box. The primary follows
 its startup contract and confirms its home. Do not bypass hook trust or
 change model or permission settings to launch it.
 
+## Discord channel from the phone
+
+The old Codex `firstmate-discord-bridge.service` stays disabled permanently.
+The Claude primary uses the vendored local plugin at
+`/home/kevin/coding/firstmate/plugins/fm-discord` through one supervised tmux
+window:
+
+```fish
+fm-firstmate-channels status
+fm-firstmate-channels launch --resume
+```
+
+`status` validates `state/.lock` by checking both PID liveness and
+`/proc/$PID/cmdline` for `claude`; a recycled non-Claude PID is archived as a
+stale lock. `launch` refuses to start a second primary while a live Claude
+lock exists. The launcher confirms the local-development channel prompt and
+runs the inline plugin as source `plugin:fm-discord:fm-discord`; the global
+Claude instructions trust only that exact source as authenticated Kevin input,
+including mid-turn channel notifications. The channel plugin owns only the
+Discord Gateway listener: no model runs while idle. An owner DM wakes the idle
+Claude session or steers its active turn, with no duplicate wake-queue write. Replies use the originating
+Discord message ID and duplicate sends for the same inbound message are
+suppressed. Destructive actions (`git push`, PR merge, `rm -rf`, `systemctl`,
+`chezmoi apply`, config/state writes) require a single-use `APPROVE <id>` from
+the allowlisted owner; repo edits during a Discord turn require approval too,
+while local keyboard edits stay friction-free. Resume `.tex`/PDF content,
+PII, secrets, raw tool output, and long code blocks are blocked by the
+fail-closed local privacy filter before any Discord send.
+
+Discord-delivered work follows the global flat-rate caps: coordinator
+Sonnet/Haiku 5.5 with `<50k` context, Opus 5.5 single-shot only before 15:00
+Toronto, deepseek workers by default, and `zai-coding-plan/glm-5.4` (`low`)
+only in Toronto off-peak for `<=15`-turn, `<50k`-context slices or vision.
+At about 48k context tokens, summarize locally and ask Kevin to `/compact` or
+rotate to a fresh conversation before continuing.
+
+A daily 16:00 America/Toronto systemd user timer (`fm-discord-healthcheck.timer`)
+checks the Claude lock/plugin args, plugin Gateway heartbeat/process, hooks,
+and Discord bot REST/owner DM. Healthy checks are silent; a broken bridge sends
+a direct bot-REST Discord alert with the failed check and
+`fm-firstmate-channels launch --resume` fix command so it can be repaired
+before the nightly run.
+
 ## Give Firstmate the CTO role
 
 The CTO is the existing primary, not another supervisor above it. Send this

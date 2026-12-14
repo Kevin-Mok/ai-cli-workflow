@@ -43,6 +43,17 @@ searches run before completion and any commit; do not use them to fill the hando
   `bash bin/fm-supervision-instructions.sh --harness codex --read-only 0 --afk 0`.
   Expected: `Mode: Codex foreground checkpoint.` Rendering launches no monitor or worker.
 
+## Native Firstmate Discord channel (Claude primary)
+
+- Action: Run `fm-firstmate-channels status`; confirm `systemctl --user is-enabled firstmate-discord-bridge.service` is disabled/inactive; launch one primary with `fm-firstmate-channels launch --resume` and send an owner DM while idle.
+  Expected: One Claude turn starts, one reply references the originating message ID, non-owner DMs are ignored, and `state/discord-inbox/<id>.json` shows `replied` with an outbound ID while `state/.wake-queue` gains no row.
+- Action: Start a bounded multi-step read-only task from Discord, then send a second owner message while it is running.
+  Expected: The same session/turn is steered, the PID/lock is unchanged, no duplicate supervisor appears, and output is not corrupted.
+- Action: Ask for a résumé summary and a destructive action such as `git push` or config edit; deny or use a wrong token, then send exact `APPROVE <id>` from the allowlisted owner.
+  Expected: Résumé `.tex`/PDF/PII/content and attachments are blocked; the action remains blocked until the exact single-use approval, consumes the token once, and creates no duplicate Discord messages after retry or restart.
+- Action: Run `systemctl --user list-timers fm-discord-healthcheck.timer` and `/usr/bin/python3 /home/kevin/coding/firstmate/bin/fm-discord-healthcheck.py --test-alert`; also run the healthcheck normally with the bridge healthy.
+  Expected: Timer next elapse is 16:00 America/Toronto daily; test alert arrives as one private owner DM through bot REST; healthy check exits 0 silently and writes `state/discord-health.json` with `ok: true`.
+
 ## Instruction-size benchmark
 
 - Action: Run `./scripts/trim-benchmark --check --plain` from this checkout.
