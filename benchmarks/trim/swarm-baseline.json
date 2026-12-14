@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "8988a0828519219ae0235c4d1602ef1bf9203d413d0fdfd455739e06488826e4",
-  "catalog_sha256": "98babfdeb8c69492cc4d93b7335b80ecadf84f3e6d1af0366f661a2962119cc9",
-  "case_count": 60,
-  "exact_matches": 53,
-  "exact_match_accuracy": 0.8833333333333333,
-  "micro_precision": 0.9166666666666666,
-  "micro_recall": 0.9361702127659575,
-  "micro_f1": 0.9263157894736843,
+  "cases_sha256": "f35b9484061960d371e99ebfdad5c827549d0216f3517c33babff996f559045a",
+  "catalog_sha256": "f7ea5a747a2ab2b2b26ce358be4b9c7db2b004ce6f5558fa185159303ced333d",
+  "case_count": 61,
+  "exact_matches": 54,
+  "exact_match_accuracy": 0.8852459016393442,
+  "micro_precision": 0.9183673469387755,
+  "micro_recall": 0.9375,
+  "micro_f1": 0.9278350515463918,
   "per_case": [
     {
       "id": "brand-kit",
@@ -250,11 +250,13 @@
     {
       "id": "swarm-subagents",
       "exact_match": true
+    },
+    {
+      "id": "cli-output-script",
+      "exact_match": true
     }
   ],
   "scope": "Explicit case set; compare only with a snapshot of the same corpus.",
-  "gate_errors": [
-    "case set differs from frozen baseline"
-  ],
+  "gate_errors": [],
   "baseline_accuracy": 0.8813559322033898
 }

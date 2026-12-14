@@ -8,6 +8,8 @@ and handoff workflows instead of removing their safeguards.
 
 ## Instruction Quality And Memory
 
+- [`cli-output`](cli-output/SKILL.md): Apply emoji hierarchy, aligned labels,
+  `--plain`/`--details` and progress to human-facing script and CLI output.
 - [`lean-instructions`](lean-instructions/SKILL.md): Apply measured instruction
   efficiency techniques when adding to AGENTS.md or adding/editing a skill.
 - [`ai-workflow-doctor`](ai-workflow-doctor/SKILL.md): Audit active instruction

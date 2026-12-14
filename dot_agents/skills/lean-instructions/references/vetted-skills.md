@@ -61,6 +61,7 @@ were not individually ranked and do not create extra rows here.
 | existing:readme-recruiter-sync | 4 | 2 | 237 | 5461 | 195 | 5.11 | Effective; narrow broad trigger | L110/F109; public READMEs; overfires observed | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
+| existing:cli-output | 4 | 2 | 155 | 2117 | 92 | 10.91 | Unique CLI/script output UX | 2026-12-14 ai-pace UX miss | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
@@ -201,7 +202,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
 ```json
 {
   "active": {
-    "repo:coordinated-plan": {"candidate": "repo:coordinated-plan", "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.", "description_sha256": "11a21454a03770aa7d8efe322cc13501db40d6c1b073a4f64731d04dcc8186bf", "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
+    "repo:coordinated-plan": {
+      "candidate": "repo:coordinated-plan",
+      "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.",
+      "description_sha256": "11a21454a03770aa7d8efe322cc13501db40d6c1b073a4f64731d04dcc8186bf",
+      "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "external:higgsfield:higgsfield-brandkit": {
       "candidate": "external:higgsfield:higgsfield-brandkit",
       "description": "Create and extend complete visual brand systems through the Higgsfield CLI and bundled deterministic local tooling: palettes, SVG logo marks, typography, mockups, social graphics, packaging, signage, merchandise, posters, presentation decks, and editable PPTX/PDF brandbooks. Preserves official supplied assets, persists approvals locally, and regenerates only dependent outputs. Use when: \"create a brand kit\", \"make a visual identity\", \"design a logo and brandbook\", \"apply this logo to branded assets\", \"make packaging or signage\", or \"extend our existing branding\". Chain with higgsfield-generate for general image production and Marketing Studio brand-kits when importing website metadata for ads. NOT for unbranded image generation (use higgsfield-generate), product catalog photography (use higgsfield-product-photoshoot), website implementation (use higgsfield-websites), or native Figma/Canva/PSD/AI delivery.",
@@ -240,7 +250,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "external:higgsfield:higgsfield-soul-id": {
       "candidate": "external:higgsfield:higgsfield-soul-id",
-      "description": "Train a Soul Character — a personalized model on a person's face that Higgsfield uses for identity-faithful image and video generation. Use when: \"create my Soul\", \"train my face\", \"make my digital twin\", \"build me an avatar\", \"learn my appearance\", \"create a character of me\", \"set up identity for video\", \"I want my face in generated images\". Chain: train Soul (one-time, returns reference_id) → use in higgsfield-generate via `--soul-id <id>` with models like `text2image_soul_v2` or `soul_cinematic`. NOT for: one-shot face swaps (use higgsfield-generate with --image), named-character / non-photo avatars (use higgsfield-generate with prompt).",
+      "description": "Train a Soul Character \u2014 a personalized model on a person's face that Higgsfield uses for identity-faithful image and video generation. Use when: \"create my Soul\", \"train my face\", \"make my digital twin\", \"build me an avatar\", \"learn my appearance\", \"create a character of me\", \"set up identity for video\", \"I want my face in generated images\". Chain: train Soul (one-time, returns reference_id) \u2192 use in higgsfield-generate via `--soul-id <id>` with models like `text2image_soul_v2` or `soul_cinematic`. NOT for: one-shot face swaps (use higgsfield-generate with --image), named-character / non-photo avatars (use higgsfield-generate with prompt).",
       "description_sha256": "5f3dcc0e7d41e1520c82eb285da87dc91b74bd3b39a34fe4bac1ae13c5edfe09",
       "job": "Train a personalized face model for consistent identity in generated media.",
       "scopes": [
@@ -258,7 +268,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "external:higgsfield:higgsfield-websites": {
       "candidate": "external:higgsfield:higgsfield-websites",
-      "description": "Build, edit, and deploy full-stack websites, apps and games via the Higgsfield CLI (`higgsfield website …`). Each is a React 19 + TanStack Start SSR app in one Cloudflare Worker (D1/R2/KV/DO/Containers). THREE product types, picked via `--type` on create: `website` (standalone, no Higgsfield integration — references/website-flow.md), `app` (Sign in with Higgsfield + fnf SDK, Quanta — references/app-flow.md), `game` (realtime multiplayer rooms — references/game-flow.md). Routes to the right flow; each carries its own rules and deploy/publish gates. Use when: \"build me a website\", \"make a landing page\", \"create a web app\", \"build a SaaS dashboard / portfolio\", \"make me a game\", \"deploy this site\", \"publish\". Also owns GAME ART: \"make a spritesheet\", \"tileable texture\", \"animate a 3D character\", game music/SFX — see the game-* references. NOT for: single image/video/audio generation (higgsfield-generate), product photos (higgsfield-product-photoshoot), marketplace cards (higgsfield-marketplace-cards).",
+      "description": "Build, edit, and deploy full-stack websites, apps and games via the Higgsfield CLI (`higgsfield website \u2026`). Each is a React 19 + TanStack Start SSR app in one Cloudflare Worker (D1/R2/KV/DO/Containers). THREE product types, picked via `--type` on create: `website` (standalone, no Higgsfield integration \u2014 references/website-flow.md), `app` (Sign in with Higgsfield + fnf SDK, Quanta \u2014 references/app-flow.md), `game` (realtime multiplayer rooms \u2014 references/game-flow.md). Routes to the right flow; each carries its own rules and deploy/publish gates. Use when: \"build me a website\", \"make a landing page\", \"create a web app\", \"build a SaaS dashboard / portfolio\", \"make me a game\", \"deploy this site\", \"publish\". Also owns GAME ART: \"make a spritesheet\", \"tileable texture\", \"animate a 3D character\", game music/SFX \u2014 see the game-* references. NOT for: single image/video/audio generation (higgsfield-generate), product photos (higgsfield-product-photoshoot), marketplace cards (higgsfield-marketplace-cards).",
       "description_sha256": "60f80305e53f1a2fc1bb462daf51c763965c51b2530af4f003e11a538918882a",
       "job": "Build and deploy websites, web apps and games through a hosted CLI.",
       "scopes": [
@@ -608,14 +618,41 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:coordinated-plan": {"candidate": "repo:coordinated-plan", "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.", "description_sha256": "11a21454a03770aa7d8efe322cc13501db40d6c1b073a4f64731d04dcc8186bf", "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
-    "repo:github-vercel": {"candidate": "repo:github-vercel", "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.", "description_sha256": "dd14e0093474a0f8b33bf80c3d5c82d9353db6f31f7689080b056395ea312ae4", "job": "Provision and verify automatic Vercel production deployments from GitHub.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
-    "repo:xqc-swarm": {"candidate": "repo:xqc-swarm", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_sha256": "500116207b39053c456ff872ce6a6e92d24157d62b60c858a5ed2ec7943738d6", "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.", "scopes": ["installer:run_after_install-claude-skills.sh.tmpl", "repo-authored"]},
+    "repo:github-vercel": {
+      "candidate": "repo:github-vercel",
+      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
+      "description_sha256": "dd14e0093474a0f8b33bf80c3d5c82d9353db6f31f7689080b056395ea312ae4",
+      "job": "Provision and verify automatic Vercel production deployments from GitHub.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:xqc-swarm": {
+      "candidate": "repo:xqc-swarm",
+      "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.",
+      "description_sha256": "500116207b39053c456ff872ce6a6e92d24157d62b60c858a5ed2ec7943738d6",
+      "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:hallmark": {
       "candidate": "repo:hallmark",
       "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
       "description_sha256": "5a15bb41e21b4964f5698e0f0e65afc167167b49a775e711951f5f310cb34307",
       "job": "Explicit deterministic Hallmark theme/scaffold/lint workflow.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:cli-output": {
+      "candidate": "existing:cli-output",
+      "description": "Use when creating, changing or reviewing any script or CLI that prints human-facing output, to apply emoji hierarchy, aligned labels and actionable errors.",
+      "description_sha256": "4990d671d126528c5dcae1d8d9e80fa12a1aa5c76f48a9bc957cd573f602768f",
+      "job": "Guide human-facing CLI/script output UX, emoji hierarchy and --plain/--details.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -1185,8 +1222,15 @@ A commit cannot embed its own SHA; keep pending evidence honest.
   ],
   "schema_version": 1,
   "unranked": {
-    "installed:agents:coordinated-plan": {"verdict": "UNSCORED", "job": "Source mirror."},
-    "repo:coordinated-plan": {"verdict": "PASS", "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.", "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor."},
+    "installed:agents:coordinated-plan": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "repo:coordinated-plan": {
+      "verdict": "PASS",
+      "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.",
+      "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor."
+    },
     "builtin:imagegen": {
       "description": "Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts. Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector. Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas.",
       "description_basis": "detected public skill frontmatter",
@@ -1194,9 +1238,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "builtin:openai-docs": {
-      "description": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge—including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex—and for OpenAI APIs/products and ChatGPT Work. Also use for model choice/migration, prompting, SDKs, Responses, Realtime, agents, evals, and Chat/Work/Codex comparisons. Do not use for generic app/software tasks that merely mention Codex.",
+      "description": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge\u2014including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex\u2014and for OpenAI APIs/products and ChatGPT Work. Also use for model choice/migration, prompting, SDKs, Responses, Realtime, agents, evals, and Chat/Work/Codex comparisons. Do not use for generic app/software tasks that merely mention Codex.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge—including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex—and for OpenAI APIs/products and ChatGPT Work.",
+      "job": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge\u2014including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex\u2014and for OpenAI APIs/products and ChatGPT Work.",
       "verdict": "UNSCORED"
     },
     "builtin:review-agent": {
@@ -1260,7 +1304,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:higgsfield:higgsfield-soul-id": {
-      "description": "Train a Soul Character — a personalized model on a person's face that Higgsfield uses for identity-faithful image and video generation. Use when: \"create my Soul\", \"train my face\", \"make my digital twin\", \"build me an avatar\", \"learn my appearance\", \"create a character of me\", \"set up identity for video\", \"I want my face in generated images\". Chain: train Soul (one-time, returns reference_id) → use in higgsfield-generate via `--soul-id <id>` with models like `text2image_soul_v2` or `soul_cinematic`. NOT for: one-shot face swaps (use higgsfield-generate with --image), named-character / non-photo avatars (use higgsfield-generate with prompt).",
+      "description": "Train a Soul Character \u2014 a personalized model on a person's face that Higgsfield uses for identity-faithful image and video generation. Use when: \"create my Soul\", \"train my face\", \"make my digital twin\", \"build me an avatar\", \"learn my appearance\", \"create a character of me\", \"set up identity for video\", \"I want my face in generated images\". Chain: train Soul (one-time, returns reference_id) \u2192 use in higgsfield-generate via `--soul-id <id>` with models like `text2image_soul_v2` or `soul_cinematic`. NOT for: one-shot face swaps (use higgsfield-generate with --image), named-character / non-photo avatars (use higgsfield-generate with prompt).",
       "description_basis": "detected public skill frontmatter",
       "job": "Train a personalized face model for consistent identity in generated media.",
       "verdict": "UNSCORED"
@@ -1272,7 +1316,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:higgsfield:higgsfield-websites": {
-      "description": "Build, edit, and deploy full-stack websites, apps and games via the Higgsfield CLI (`higgsfield website …`). Each is a React 19 + TanStack Start SSR app in one Cloudflare Worker (D1/R2/KV/DO/Containers). THREE product types, picked via `--type` on create: `website` (standalone, no Higgsfield integration — references/website-flow.md), `app` (Sign in with Higgsfield + fnf SDK, Quanta — references/app-flow.md), `game` (realtime multiplayer rooms — references/game-flow.md). Routes to the right flow; each carries its own rules and deploy/publish gates. Use when: \"build me a website\", \"make a landing page\", \"create a web app\", \"build a SaaS dashboard / portfolio\", \"make me a game\", \"deploy this site\", \"publish\". Also owns GAME ART: \"make a spritesheet\", \"tileable texture\", \"animate a 3D character\", game music/SFX — see the game-* references. NOT for: single image/video/audio generation (higgsfield-generate), product photos (higgsfield-product-photoshoot), marketplace cards (higgsfield-marketplace-cards).",
+      "description": "Build, edit, and deploy full-stack websites, apps and games via the Higgsfield CLI (`higgsfield website \u2026`). Each is a React 19 + TanStack Start SSR app in one Cloudflare Worker (D1/R2/KV/DO/Containers). THREE product types, picked via `--type` on create: `website` (standalone, no Higgsfield integration \u2014 references/website-flow.md), `app` (Sign in with Higgsfield + fnf SDK, Quanta \u2014 references/app-flow.md), `game` (realtime multiplayer rooms \u2014 references/game-flow.md). Routes to the right flow; each carries its own rules and deploy/publish gates. Use when: \"build me a website\", \"make a landing page\", \"create a web app\", \"build a SaaS dashboard / portfolio\", \"make me a game\", \"deploy this site\", \"publish\". Also owns GAME ART: \"make a spritesheet\", \"tileable texture\", \"animate a 3D character\", game music/SFX \u2014 see the game-* references. NOT for: single image/video/audio generation (higgsfield-generate), product photos (higgsfield-product-photoshoot), marketplace cards (higgsfield-marketplace-cards).",
       "description_basis": "detected public skill frontmatter",
       "job": "Build and deploy websites, web apps and games through a hosted CLI.",
       "verdict": "UNSCORED"
@@ -1284,27 +1328,27 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:review-animations:animate": {
-      "description": "Build an animation from scratch, making the decisions in the order that determines whether it feels right — should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits. Writes the implementation. Use when asked to animate something, add motion, make a component feel alive, or build a transition. For critiquing existing motion use review-animations; for auditing a whole codebase use improve-animations.",
+      "description": "Build an animation from scratch, making the decisions in the order that determines whether it feels right \u2014 should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits. Writes the implementation. Use when asked to animate something, add motion, make a component feel alive, or build a transition. For critiquing existing motion use review-animations; for auditing a whole codebase use improve-animations.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Build an animation from scratch, making the decisions in the order that determines whether it feels right — should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits.",
+      "job": "Build an animation from scratch, making the decisions in the order that determines whether it feels right \u2014 should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:animate-expo": {
-      "description": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right — should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades. Writes the implementation with Reanimated, Gesture Handler, Expo Router and expo-haptics. Use when animating anything in an Expo app, adding gestures, sheets, screen transitions, press feedback or haptics, or fixing motion that stutters on device. For web animation use `animate`.",
+      "description": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right \u2014 should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades. Writes the implementation with Reanimated, Gesture Handler, Expo Router and expo-haptics. Use when animating anything in an Expo app, adding gestures, sheets, screen transitions, press feedback or haptics, or fixing motion that stutters on device. For web animation use `animate`.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right — should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades.",
+      "job": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right \u2014 should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:animation-performance": {
-      "description": "Keep web animations inside the frame budget — animate composite-only properties, keep motion off the main thread when the page is busy, and find the cause when an animation drops frames. Covers the layout/paint/composite pipeline, cheaper property swaps, CSS vs WAAPI vs requestAnimationFrame, Framer Motion's hardware-accelerated path, React re-rendering per frame, inherited CSS variable recalculation, blur cost, and when `will-change` actually helps. Use when an animation is janky, choppy, stutters, or drops frames; when choosing which property to animate; when deciding between CSS and JS animation on performance grounds; or when reaching for `will-change` or GPU layers. For choosing easing, duration, or whether to animate at all use animate; for reviewing motion as a whole use review-animations.",
+      "description": "Keep web animations inside the frame budget \u2014 animate composite-only properties, keep motion off the main thread when the page is busy, and find the cause when an animation drops frames. Covers the layout/paint/composite pipeline, cheaper property swaps, CSS vs WAAPI vs requestAnimationFrame, Framer Motion's hardware-accelerated path, React re-rendering per frame, inherited CSS variable recalculation, blur cost, and when `will-change` actually helps. Use when an animation is janky, choppy, stutters, or drops frames; when choosing which property to animate; when deciding between CSS and JS animation on performance grounds; or when reaching for `will-change` or GPU layers. For choosing easing, duration, or whether to animate at all use animate; for reviewing motion as a whole use review-animations.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Keep web animations inside the frame budget — animate composite-only properties, keep motion off the main thread when the page is busy, and find the cause when an animation drops frames.",
+      "job": "Keep web animations inside the frame budget \u2014 animate composite-only properties, keep motion off the main thread when the page is busy, and find the cause when an animation drops frames.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:animation-vocabulary": {
-      "description": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" → Pop in; \"the iOS rubber-band scroll\" → Rubber-banding). Use when the user asks \"what's it called when…\", or describes a motion effect without knowing its name and wants the right word to prompt an AI or designer with. For naming an effect, not designing or building one.",
+      "description": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" \u2192 Pop in; \"the iOS rubber-band scroll\" \u2192 Rubber-banding). Use when the user asks \"what's it called when\u2026\", or describes a motion effect without knowing its name and wants the right word to prompt an AI or designer with. For naming an effect, not designing or building one.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" → Pop in; \"the iOS rubber-band scroll\" → Rubber-banding).",
+      "job": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" \u2192 Pop in; \"the iOS rubber-band scroll\" \u2192 Rubber-banding).",
       "verdict": "UNSCORED"
     },
     "external:review-animations:apple-design": {
@@ -1314,15 +1358,15 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:review-animations:ask-sonner": {
-      "description": "Guide to Sonner, the React toast library — install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters. Use when working with Sonner or troubleshooting it — toasts that don't appear, appear twice, lose their styles, ignore Tailwind classes, sit behind a modal, or don't follow dark mode.",
+      "description": "Guide to Sonner, the React toast library \u2014 install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters. Use when working with Sonner or troubleshooting it \u2014 toasts that don't appear, appear twice, lose their styles, ignore Tailwind classes, sit behind a modal, or don't follow dark mode.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Guide to Sonner, the React toast library — install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters.",
+      "job": "Guide to Sonner, the React toast library \u2014 install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:break-ui": {
-      "description": "Try to break a piece of UI by feeding it worst-case data — long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers — then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each. Use when the user asks to stress-test, break, or find edge cases in a component or screen, or to \"try the worst case\". For visual design critique use emil-design-eng; for motion use review-animations.",
+      "description": "Try to break a piece of UI by feeding it worst-case data \u2014 long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers \u2014 then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each. Use when the user asks to stress-test, break, or find edge cases in a component or screen, or to \"try the worst case\". For visual design critique use emil-design-eng; for motion use review-animations.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Try to break a piece of UI by feeding it worst-case data — long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers — then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each.",
+      "job": "Try to break a piece of UI by feeding it worst-case data \u2014 long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers \u2014 then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:emil-design-eng": {
@@ -1338,21 +1382,21 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:review-animations:improve-animations": {
-      "description": "Survey a codebase's animation and motion code as a senior motion advisor, then produce a prioritized audit and self-contained implementation plans for other agents (or cheaper models) to execute. Read-only on source code — it plans improvements, it does not apply them. Use when the user asks to \"improve the animations\", \"audit the motion\", \"make this app feel better\", or wants a roadmap of animation fixes rather than a review of a single diff.",
+      "description": "Survey a codebase's animation and motion code as a senior motion advisor, then produce a prioritized audit and self-contained implementation plans for other agents (or cheaper models) to execute. Read-only on source code \u2014 it plans improvements, it does not apply them. Use when the user asks to \"improve the animations\", \"audit the motion\", \"make this app feel better\", or wants a roadmap of animation fixes rather than a review of a single diff.",
       "description_basis": "detected public skill frontmatter",
       "job": "Survey a codebase's animation and motion code as a senior motion advisor, then produce a prioritized audit and self-contained implementation plans for other agents (or cheaper models) to execute.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:mobile-native": {
-      "description": "Make a web app feel native on a phone — the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed. Covers sticky hover states, tap highlight flashes, the 100vh bug, inputs that zoom the page, laggy taps, pull-to-refresh hijacking scroll, content under the notch, long-press selecting button text, carousels that scroll the wrong way, mismatched status bars, and the rule that you test on real hardware. Use when a web app is being built for or reviewed on mobile, when something \"works in Chrome but feels wrong on my phone\", when building a PWA, a bottom sheet, a carousel, a full-screen layout, or any touch interaction. For motion itself use animate; for React Native use animate-expo.",
+      "description": "Make a web app feel native on a phone \u2014 the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed. Covers sticky hover states, tap highlight flashes, the 100vh bug, inputs that zoom the page, laggy taps, pull-to-refresh hijacking scroll, content under the notch, long-press selecting button text, carousels that scroll the wrong way, mismatched status bars, and the rule that you test on real hardware. Use when a web app is being built for or reviewed on mobile, when something \"works in Chrome but feels wrong on my phone\", when building a PWA, a bottom sheet, a carousel, a full-screen layout, or any touch interaction. For motion itself use animate; for React Native use animate-expo.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Make a web app feel native on a phone — the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed.",
+      "job": "Make a web app feel native on a phone \u2014 the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:pick-ui-library": {
-      "description": "Pick the right library for a given frontend task from a curated, opinionated list — numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more. Only runs when explicitly invoked; it does not trigger on its own.",
+      "description": "Pick the right library for a given frontend task from a curated, opinionated list \u2014 numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more. Only runs when explicitly invoked; it does not trigger on its own.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Pick the right library for a given frontend task from a curated, opinionated list — numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more.",
+      "job": "Pick the right library for a given frontend task from a curated, opinionated list \u2014 numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:prototype": {
@@ -1362,9 +1406,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:review-animations:write-swift": {
-      "description": "How to write modern Swift well — modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet. Use when writing, reviewing, or migrating Swift, or when a concurrency error, a hang, a data race, a retain cycle, or a performance problem needs fixing.",
+      "description": "How to write modern Swift well \u2014 modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet. Use when writing, reviewing, or migrating Swift, or when a concurrency error, a hang, a data race, a retain cycle, or a performance problem needs fixing.",
       "description_basis": "detected public skill frontmatter",
-      "job": "How to write modern Swift well — modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet.",
+      "job": "How to write modern Swift well \u2014 modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet.",
       "verdict": "UNSCORED"
     },
     "external:superpowers:brainstorming": {
@@ -1374,9 +1418,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "CULL"
     },
     "external:superpowers:diagnosing-superpowers": {
-      "description": "Use when a superpowers session went wrong and your human partner wants to know why — repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" — or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
+      "description": "Use when a superpowers session went wrong and your human partner wants to know why \u2014 repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" \u2014 or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Use when a superpowers session went wrong and your human partner wants to know why — repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" — or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
+      "job": "Use when a superpowers session went wrong and your human partner wants to know why \u2014 repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" \u2014 or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
       "verdict": "CULL"
     },
     "external:superpowers:dispatching-parallel-agents": {
@@ -1386,9 +1430,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "CULL"
     },
     "external:superpowers:executing-plans": {
-      "description": "Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available",
+      "description": "Use when executing an implementation plan in the current session as the implementer yourself \u2014 your human partner chose inline execution, or no subagent tool is available",
       "description_basis": "detected public skill frontmatter",
-      "job": "Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available.",
+      "job": "Use when executing an implementation plan in the current session as the implementer yourself \u2014 your human partner chose inline execution, or no subagent tool is available.",
       "verdict": "CULL"
     },
     "external:superpowers:finishing-a-development-branch": {
@@ -1499,31 +1543,84 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "job": "Measure, admit, trim and remove instructions and skills.",
       "verdict": "UNSCORED"
     },
-    "repo:coordinated-plan": {"verdict": "PASS", "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.", "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor."},
-    "installed:agents:coordinated-plan": {"verdict": "UNSCORED", "job": "Source mirror."},
-    "repo:github-vercel": {"verdict": "PASS", "job": "Provision and verify automatic Vercel production deployments from GitHub.", "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.", "description_basis": "detected public skill frontmatter"},
-    "repo:xqc-swarm": {"verdict": "PASS", "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
+    "repo:github-vercel": {
+      "verdict": "PASS",
+      "job": "Provision and verify automatic Vercel production deployments from GitHub.",
+      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "repo:xqc-swarm": {
+      "verdict": "PASS",
+      "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
+      "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.",
+      "description_basis": "detected public skill frontmatter"
+    },
     "repo:hallmark": {
       "verdict": "PASS",
       "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
       "description_basis": "detected public skill frontmatter",
       "job": "Explicit deterministic Hallmark theme/scaffold/lint workflow."
     },
-    "installed:agents:github-vercel": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.", "description_basis": "detected public skill frontmatter"},
-    "installed:claude:github-vercel": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.", "description_basis": "detected public skill frontmatter"},
-    "installed:agents:xqc-swarm": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
-    "installed:claude:xqc-swarm": {"verdict": "UNSCORED", "job": "Source mirror.", "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.", "description_basis": "detected public skill frontmatter"},
+    "installed:agents:github-vercel": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "installed:claude:github-vercel": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "installed:agents:xqc-swarm": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "installed:claude:xqc-swarm": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.",
+      "description_basis": "detected public skill frontmatter"
+    },
     "installed:agents:hallmark": {
       "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
       "description_basis": "detected public skill frontmatter",
       "job": "Design skill for websites and new pages that look designed, not generated. Use when the user asks to build or design something new, or names Hallmark. Never use it on an existing design unless the user names Hallmark, as in `/hallmark redesign <path>`.",
       "verdict": "UNSCORED"
     },
-    "installed:agents:grok-cli-handoff": {"verdict":"UNSCORED","job":"Source mirror.","description":"Use for Grok Bot or remote assistant delegation to local Codex or Claude Code, cross-host CLI transfers, or delegated STOP.","description_basis":"detected public skill frontmatter"},
-    "installed:agents:lean-instructions": {"verdict":"UNSCORED","job":"Source mirror.","description":"Use when adding to AGENTS.md or adding, editing, or removing a skill.","description_basis":"detected public skill frontmatter"},
-    "installed:agents:shadcn": {"verdict":"UNSCORED","job":"Source mirror.","description":"Manage shadcn/ui components, project context, registries, presets and updates with the pinned CLI.","description_basis":"detected public skill frontmatter"},
-    "installed:agents:skill-eval": {"verdict":"UNSCORED","job":"Source mirror.","description":"Evaluate and improve a named skill with real tasks, human-calibrated binary grading, and blind comparisons.","description_basis":"detected public skill frontmatter"},
-    "installed:agents:vercel-react-best-practices": {"verdict":"UNSCORED","job":"Source mirror.","description":"Review React and Next.js performance using pinned Vercel Engineering guidance.","description_basis":"detected public skill frontmatter"}
+    "installed:agents:grok-cli-handoff": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Use for Grok Bot or remote assistant delegation to local Codex or Claude Code, cross-host CLI transfers, or delegated STOP.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "installed:agents:lean-instructions": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Use when adding to AGENTS.md or adding, editing, or removing a skill.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "installed:agents:shadcn": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Manage shadcn/ui components, project context, registries, presets and updates with the pinned CLI.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "installed:agents:skill-eval": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Evaluate and improve a named skill with real tasks, human-calibrated binary grading, and blind comparisons.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "installed:agents:vercel-react-best-practices": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror.",
+      "description": "Review React and Next.js performance using pinned Vercel Engineering guidance.",
+      "description_basis": "detected public skill frontmatter"
+    }
   }
 }
 ```

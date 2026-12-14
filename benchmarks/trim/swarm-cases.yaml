@@ -389,6 +389,13 @@
       "expected": [
         "xqc-swarm"
       ]
+    },
+    {
+      "id": "cli-output-script",
+      "prompt": "Create a CLI script with emoji-labeled output, aligned columns and a --plain flag.",
+      "expected": [
+        "cli-output"
+      ]
     }
   ]
 }
