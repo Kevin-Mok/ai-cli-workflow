@@ -29,6 +29,7 @@
 - Installed copy synced to `~/.local/bin/ai-pace`; full `refresh-config` skipped to avoid importing unrelated dirty managed files (per-path copy precedent). No live config `--apply` run; temp HOME only.
 - Open: none on this handoff. Unrelated dirty repo files remain untouched.
 - Schema v3: `warnings` entries are `{text, sub}` objects; rendering drops the fake Zen lane/footer, shows model ids only, pins throttle order, and aligns emoji prefixes.
+- Display checks: `python3 -m unittest tests.test_ai_pace_lanes -v` passes 7 tests; `ai-pace`/`--plain`/`--context` show no cursor or Zen rows and one aligned Critical action. Shipped `11ef1fa..12e4831`.
 
 ## Verification commands
 ```
