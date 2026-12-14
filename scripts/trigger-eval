@@ -18,9 +18,13 @@ from pathlib import Path
 import re
 import runpy
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 ALGORITHM = 'tfidf-cosine-v1-min0.20-relative0.90'
+ANSI = {'reset': '\033[0m', 'bold': '\033[1m', 'dim': '\033[2m',
+        'cyan': '\033[36m', 'green': '\033[32m', 'yellow': '\033[33m',
+        'red': '\033[31m', 'blue': '\033[34m', 'magenta': '\033[35m'}
 STOPWORDS = frozenset('a an and are as at be been being by can could did do does for from had has have how i if in into is it its may me my of on or our please should so than that the their them then there these they this those to use was we were what when where which who will with would you your'.split())
 description_and_body = runpy.run_path(str(ROOT / 'scripts/trim-benchmark'))['description_and_body']
 
@@ -149,17 +153,105 @@ def default_selection(root):
     return selection
 
 
+def paint(text, *styles, enabled=True):
+    if not enabled or not styles:
+        return text
+    return ''.join(ANSI[style] for style in styles) + text + ANSI['reset']
+
+
+def terminal_flags(args):
+    decorated = sys.stdout.isatty() and not args.plain and os.environ.get('CLI_PLAIN') != '1'
+    decorated = decorated and not any(key.startswith('CODEX_') or key == 'CLAUDECODE' for key in os.environ)
+    color = sys.stdout.isatty() and not args.plain and os.environ.get('NO_COLOR') is None
+    color = color and os.environ.get('TERM') != 'dumb'
+    return decorated, color
+
+
+def print_route(prompt, matches, args, decorated, color):
+    if args.json:
+        print(json.dumps({'schema_version': 1,
+                          'method': 'deterministic lexical proxy; not model triggering',
+                          'prompt': prompt, 'matched': matches}, indent=2))
+        return
+    if not decorated:
+        print('Skill route (deterministic lexical proxy; not model triggering)')
+        print(f'Prompt: {prompt}')
+        print('Matched: ' + (', '.join(matches) if matches else '(none)'))
+        return
+    stamp = time.strftime('%a %Y-%m-%d %H:%M %Z')
+    title = paint('🎯 Skill route', 'bold', 'cyan', enabled=color)
+    meta = paint(f'{stamp}  deterministic lexical proxy; not model triggering', 'dim', enabled=color)
+    print(f'{title}  {meta}')
+    print()
+    print(paint('📋 REQUEST', 'bold', 'blue', enabled=color))
+    print(f'  💬 Prompt   {paint(prompt, "cyan", enabled=color)}')
+    if matches:
+        value = paint(', '.join(matches), 'bold', 'green', enabled=color)
+        print(f'  🧩 Matched  {value}')
+    else:
+        value = paint('(none)', 'bold', 'yellow', enabled=color)
+        print(f'  ⚠️  Matched  {value}')
+        print('  ↳ ' + paint('Rephrase with the script, CLI or terminal-output task to match a skill.', 'yellow', enabled=color))
+
+
+def print_report(report, args, decorated, color):
+    if not decorated:
+        print('Trigger eval (deterministic lexical proxy; not model triggering)')
+        print(f'Scope: {report["scope"]}')
+        print(f'Exact-set accuracy: {report["exact_matches"]}/{report["case_count"]} ({report["exact_match_accuracy"]:.2%})')
+        print(f'Micro precision/recall/F1: {report["micro_precision"]:.2%} / {report["micro_recall"]:.2%} / {report["micro_f1"]:.2%}')
+        baseline_text = f'{report["baseline_accuracy"]:.2%}' if report['baseline_accuracy'] is not None else 'not recorded'
+        print(f'Comparison snapshot accuracy: {baseline_text}')
+        if args.check:
+            print('Accuracy gate: ' + ('FAIL' if report['gate_errors'] else 'PASS'))
+            for error in report['gate_errors']:
+                print(error)
+        return
+    stamp = time.strftime('%a %Y-%m-%d %H:%M %Z')
+    title = paint('🎯 Trigger eval', 'bold', 'cyan', enabled=color)
+    meta = paint(f'{stamp}  deterministic lexical proxy; not model triggering', 'dim', enabled=color)
+    print(f'{title}  {meta}')
+    print()
+    print(paint('📋 RUN', 'bold', 'blue', enabled=color))
+    print(f'  📌 Scope      {report["scope"]}')
+    print()
+    print(paint('📊 SCORES', 'bold', 'blue', enabled=color))
+    accuracy = f'{report["exact_matches"]}/{report["case_count"]} ({report["exact_match_accuracy"]:.2%})'
+    accuracy_color = 'green' if report['exact_match_accuracy'] >= 0.85 else 'yellow'
+    print(f'  ✅ Exact-set  {paint(accuracy, "bold", accuracy_color, enabled=color)}')
+    micro = f'{report["micro_precision"]:.2%} / {report["micro_recall"]:.2%} / {report["micro_f1"]:.2%}'
+    print(f'  🔎 Micro P/R/F1  {micro}')
+    baseline_text = f'{report["baseline_accuracy"]:.2%}' if report['baseline_accuracy'] is not None else 'not recorded'
+    print(f'  📌 Snapshot   {baseline_text}')
+    if args.check:
+        passed = not report['gate_errors']
+        status = paint('PASS', 'bold', 'green', enabled=color) if passed else paint('FAIL', 'bold', 'red', enabled=color)
+        print()
+        print(paint('🚦 GATE', 'bold', 'blue', enabled=color))
+        print(f'  {"✅" if passed else "❌"} Accuracy  {status}')
+        for error in report['gate_errors']:
+            print(f'  ↳ {paint(error, "red", enabled=color)}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo', type=Path, default=ROOT)
     parser.add_argument('--cases', type=Path, help='JSON-compatible YAML case set (default: active phase pointer or original corpus)')
     parser.add_argument('--baseline', type=Path, help='Accuracy comparison snapshot; use a pre-pass --json report to reject pass-to-pass declines (default: active phase pointer or original baseline); never overwritten')
     parser.add_argument('--check', action='store_true', help='Reject lower exact-set accuracy or a changed corpus/algorithm')
+    parser.add_argument('--prompt', help='Route one prompt through the lexical proxy and show matched skills')
     parser.add_argument('--json', action='store_true', help='Machine-readable aggregates and case IDs; no prompt text')
     parser.add_argument('--plain', action='store_true', help='ASCII output')
     args = parser.parse_args()
     try:
         root = args.repo.resolve()
+        decorated, color = terminal_flags(args)
+        if args.prompt is not None:
+            if not args.prompt.strip():
+                raise ValueError('prompt must be nonempty text')
+            matches = router(load_catalog(root))(args.prompt)
+            print_route(args.prompt, matches, args, decorated, color)
+            return 0
         selection = default_selection(root)
         cases = load_cases(args.cases or selection['cases'])
         report = evaluate(load_catalog(root), cases)
@@ -176,18 +268,7 @@ def main():
     if args.json:
         print(json.dumps(report, indent=2))
     else:
-        decorated = sys.stdout.isatty() and not args.plain and os.environ.get('CLI_PLAIN') != '1'
-        decorated = decorated and not any(key.startswith('CODEX_') or key == 'CLAUDECODE' for key in os.environ)
-        print(('🎯 ' if decorated else '') + 'Trigger eval (deterministic lexical proxy; not model triggering)')
-        print(f'Scope: {report["scope"]}')
-        print(f'Exact-set accuracy: {report["exact_matches"]}/{report["case_count"]} ({report["exact_match_accuracy"]:.2%})')
-        print(f'Micro precision/recall/F1: {report["micro_precision"]:.2%} / {report["micro_recall"]:.2%} / {report["micro_f1"]:.2%}')
-        baseline_text = f'{report["baseline_accuracy"]:.2%}' if report['baseline_accuracy'] is not None else 'not recorded'
-        print(f'Comparison snapshot accuracy: {baseline_text}')
-        if args.check:
-            print('Accuracy gate: ' + ('FAIL' if report['gate_errors'] else 'PASS'))
-            for error in report['gate_errors']:
-                print(error)
+        print_report(report, args, decorated, color)
     return int(args.check and bool(report['gate_errors']))
 
 

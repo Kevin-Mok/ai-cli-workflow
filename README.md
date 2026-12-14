@@ -908,9 +908,11 @@ It preserves the original46 intake cases (42/46) and unchanged17 keeper cases.
 Historical corpus scores cannot be compared directly.
 This names-and-descriptions lexical proxy does not establish real model routing.
 `--cases PATH` selects JSON-compatible YAML, `--baseline PATH` selects the
-frozen accuracy snapshot, `--repo PATH` selects sources and `--json` emits
-aggregate/per-case-ID results. The check rejects a lower score or changed
-corpus/algorithm; description changes are allowed. Before each description pass,
+frozen accuracy snapshot, `--repo PATH` selects sources, `--prompt TEXT` routes
+one request with color/emoji UX in a terminal, and `--json` emits
+aggregate/per-case-ID results (or the matched skills for `--prompt`). The check
+rejects a lower score or changed corpus/algorithm; description changes are
+allowed. Before each description pass,
 save its current JSON report outside the repo; use `--baseline PATH` pointing
 to that before-edit report for the after-edit `--check`. Comparing only with the
 original 80% floor would miss a decline following an improvement. Revert any

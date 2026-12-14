@@ -91,6 +91,45 @@ class TriggerEvalTest(unittest.TestCase):
         self.assertEqual(route('the and of'), [])
         self.assertEqual(route('ALPHA'), ['first'])
 
+    def test_terminal_output_request_routes_to_cli_output_skill(self):
+        route = self.module['router'](self.module['load_catalog'](ROOT))
+        for prompt in (
+            'Make my script print nicer terminal output.',
+            'Format the terminal output of this script.',
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(route(prompt), ['cli-output'])
+
+    def test_prompt_route_has_colorized_ux_and_plain_escape(self):
+        prompt = 'Make my script print nicer terminal output.'
+        result = self.cli('--json', '--prompt', prompt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)['matched'], ['cli-output'])
+        result = self.cli('--plain', '--prompt', prompt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.isascii())
+        self.assertIn('Matched: cli-output', result.stdout)
+        clean = {key: value for key, value in os.environ.items()
+                 if key not in ('NO_COLOR', 'CLI_PLAIN', 'TERM')
+                 and not key.startswith('CODEX_') and key != 'CLAUDECODE'}
+        cases = (({'TERM': 'xterm-256color'}, True, True),
+                 ({'TERM': 'xterm-256color', 'NO_COLOR': '1'}, False, True),
+                 ({'TERM': 'xterm-256color', 'CLI_PLAIN': '1'}, False, False))
+        for extra, colored, icon in cases:
+            with self.subTest(extra=extra):
+                master, slave = pty.openpty()
+                try:
+                    result = subprocess.run([sys.executable, str(SCRIPT), '--prompt', prompt],
+                                            stdout=slave, stderr=subprocess.PIPE, env={**clean, **extra})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    output = os.read(master, 16384).decode()
+                finally:
+                    os.close(master)
+                    os.close(slave)
+                self.assertIn('cli-output', output)
+                self.assertEqual('\x1b[' in output, colored)
+                self.assertEqual('🎯' in output, icon)
+
     def test_archived_cases_keep_original_frozen_metadata(self):
         cases = self.module['load_cases'](ROOT / 'benchmarks/trim/trigger-cases.yaml')
         frozen = json.loads((ROOT / 'benchmarks/trim/trigger-baseline.json').read_text())

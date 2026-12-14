@@ -444,3 +444,12 @@ This document records delivery milestones and verification for completed reposit
 - Verified: timer fired and refreshed state; all `--for` adapters and `--details`; temp-HOME `--apply --yes`/`--history`/`--revert` (new and existing CLAUDE block) restored originals; temp-HOME auto-sync hysteresis applied and reverted fixture quota; `ai-pace --for fish | source` sets quoted values; `python3 -m py_compile` and `git diff --check` pass.
 - Activation: installed `~/.local/bin/ai-pace` byte-matches source; full `refresh-config` skipped to preserve unrelated dirty managed files (per-path copy precedent). No live `--apply` run.
 - Delivery: focused commit and `origin/main` push; resulting hash/status reported in chat.
+
+## CLI-output trigger test — test(trigger-eval): verify terminal-output routing and polish TTY UX
+
+- Complete: added routing regression cases for simple terminal-output prompts; `trigger-eval --prompt` now routes one request with color/emoji TTY sections, `NO_COLOR` color suppression, `--plain` ASCII and `--json` matched skills.
+- Scope: direct-write fallback; helper could not identify an OpenCode session. Only `scripts/trigger-eval`, `tests/test_trigger_eval.py`, `README.md`, `docs/smoke-tests.md`, append-only feedback log and this milestone are eligible.
+- Verification: focused trigger-eval tests passed with 8 subtests; `git diff --check` clean; `--plain` and `--json` route checks returned `cli-output`; staged privacy gate required immediately before commit.
+- Delivery: focused commit on `main`, then push to `origin/main`; resulting hash and actual push status reported in chat.
+- Remaining: unrelated pre-existing dirty and untracked work stays excluded; full `test_trigger_eval.py` retains two pre-existing active-pointer baseline failures.
+- Rollback: restore prior `trigger-eval` output, remove the new tests/docs feedback lines and revert this milestone.

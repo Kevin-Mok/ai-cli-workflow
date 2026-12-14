@@ -75,6 +75,8 @@ searches run before completion and any commit; do not use them to fill the hando
   appropriate; persistent labels, required explanations, errors and data-quality
   flags remain. Fixes are batched and confirmed once. No separate `ai-ux-deslop`
   invocation, universal one-line limit or unlimited review loop is required.
+- Action: Run `./scripts/trigger-eval --prompt 'Make my script print nicer terminal output.'` in a terminal, then with `--plain` and `NO_COLOR=1`.
+  Expected: The default TTY route shows colorized emoji sections with `cli-output`; `--plain` is ASCII with no emoji or color; `NO_COLOR=1` drops ANSI color while keeping emojis; `--json` returns `matched` as `["cli-output"]`.
 - Action: Run `./scripts/trigger-eval --json --check` and inspect `per_case`.
   Expected: Case IDs and match booleans, with no prompt text copied into results.
   The original 50-case fixture includes 36 single-label, 6 multi-label and 8
