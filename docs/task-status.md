@@ -429,3 +429,11 @@ This document records delivery milestones and verification for completed reposit
 - Manual check: restart the OpenCode TUI in kitty and confirm the wallpaper shows behind text at the existing 0.9 opacity; `/themes` lists `opencode-transparent` as selected.
 - Rollback: remove the `theme` block from `cli.json` or select the built-in `opencode` theme with `/themes`, then delete the theme file and re-apply.
 - Delivery: focused commit and configured `origin/main` push; resulting hash and actual push status reported in chat.
+
+## ai shortcut — chore(fish): add ai-pace shortcut
+
+- Atomic plan: preview/apply `ai "ai-pace"` in basic, merge the conflict handling into the migration-preserved live catalogs, run shortcut-scoped refresh, verify installed Space expansion, update docs/status, then focused commit and origin/main push.
+- Scope: `aliases/key_aliases.tmpl` adds `ai "ai-pace"`; `aliases/key_dirs.tmpl` comments the conflicting `ai ~/coding/ai-blog` directory mapping. Preserve all pre-existing dirty work.
+- Verified: preview/apply exact diff; merged only the row and comment into the migration-preserved live catalogs; shortcut-scoped refresh exited 0 with REFRESH COMPLETE; generated Fish syntax passed; `executable_check-fish-abbr ai 'ai-pace'` passed without execution; 23 fish-alias tests passed.
+- Manual check: after refresh, source `~/.config/fish/key_abbr.fish`, type `ai` then Space, inspect, cancel without Enter. Existing shells need a reload.
+- Rollback: restore the prior directory mapping, remove the command row from source and preserved live catalogs, regenerate shortcuts.
