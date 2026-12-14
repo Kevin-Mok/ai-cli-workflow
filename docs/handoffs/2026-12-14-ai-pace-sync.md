@@ -28,6 +28,7 @@
 - Updated `references/delivery.md` conversation handoff section with `context-handoff` and `docs/handoffs/` convention.
 - Installed copy synced to `~/.local/bin/ai-pace`; full `refresh-config` skipped to avoid importing unrelated dirty managed files (per-path copy precedent). No live config `--apply` run; temp HOME only.
 - Open: none on this handoff. Unrelated dirty repo files remain untouched.
+- Schema v3: `warnings` entries are `{text, sub}` objects; rendering drops the fake Zen lane/footer, shows model ids only, pins throttle order, and aligns emoji prefixes.
 
 ## Verification commands
 ```

@@ -269,15 +269,16 @@ def build(now, local, quota):
     cutoff = local.hour == 14 and local.minute >= 30 or 15 <= local.hour < 20
     warnings = []
     if cutoff:
-        warnings.append("Skip Claude Opus until 20:30 Firstmate kickoff (5h resets %s)" % (
-            next((m["resets_in"] for l in lanes for m in l["windows"]
-                  if l["provider"] == "claude" and m["id"] == "five_hour"), "?")))
+        resets = next((m["resets_in"] for l in lanes for m in l["windows"]
+                       if l["provider"] == "claude" and m["id"] == "five_hour"), "?")
+        warnings.append({"text": "Save Opus for 20:30 Firstmate",
+                         "sub": "use %s (5h resets %s)" % (text_model, resets)})
     for lane in lanes:
         if lane["status"] == "THROTTLE":
-            warnings.append("THROTTLE %s" % lane["name"])
+            warnings.append({"text": "THROTTLE %s" % lane["name"]})
 
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "generated_at": datetime.fromtimestamp(now, timezone.utc).isoformat(),
         "generated_ts": now,
         "toronto": local.strftime("%a %Y-%m-%d %H:%M %Z"),
@@ -334,8 +335,11 @@ def context_block(state):
         lines.append("- Go monthly %.0f%% left, burn %.1f%%/day vs %.2f%%/day cap." % (
             go["monthly_remaining_pct"], go["daily_burn_pct"], go["sustainable_pct_day"]))
     for w in state["warnings"]:
-        if not w.startswith("THROTTLE "):
-            lines.append("- Warning: " + w)
+        if not w["text"].startswith("THROTTLE "):
+            line = "- Warning: " + w["text"]
+            if w.get("sub"):
+                line += " \u2014 " + w["sub"]
+            lines.append(line)
     lines.append("<!-- ai-pace:end -->")
     return "\n".join(lines)
 
@@ -388,7 +392,16 @@ def char_width(ch):
 
 
 def dwidth(text):
-    return sum(char_width(c) for c in text)
+    total, i = 0, 0
+    while i < len(text):
+        if (i + 1 < len(text) and text[i + 1] == "\ufe0f"
+                and ord(text[i]) < 0x1F000):
+            total += 2
+            i += 2
+            continue
+        total += char_width(text[i])
+        i += 1
+    return total
 
 
 def pad(text, width, right=False):
@@ -463,19 +476,22 @@ def render(state, plain=False, color=True, details=False):
     go = state["opencode_go"]
     alerts = []
     if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 2.8:
-        alerts.append(("red", "%s OpenCode Go burning %.1f%%/day vs %.2f%%/day cap ($%.2f/day)" % (
-            icon("\U0001f525", "!"), go["daily_burn_pct"], go["sustainable_pct_day"],
-            go["sustainable_usd_day"])))
+        alerts.append(("red", "\U0001f525",
+                       "OpenCode Go burning %.1f%%/day vs %.2f%%/day cap ($%.2f/day)" % (
+                           go["daily_burn_pct"], go["sustainable_pct_day"],
+                           go["sustainable_usd_day"]), None))
     for w in state["warnings"]:
-        if w.startswith("THROTTLE "):
+        if w["text"].startswith("THROTTLE "):
             continue
-        alerts.append(("yellow", "%s %s" % (icon("\u26a0\ufe0f", "!"),
-                                            w.replace("THROTTLE ", "Throttle: "))))
+        alerts.append(("yellow", "\u26a0\ufe0f", w["text"].replace("THROTTLE ", "Throttle: "),
+                       w.get("sub")))
     if alerts:
         out.append("")
         out.append(paint("%s Critical" % icon("\u26a0\ufe0f", "!"), "bold"))
-        for style, a in alerts:
-            out.append("  " + paint(a, style))
+        for style, glyph, text, sub in alerts:
+            out.append("  " + paint(pad(icon(glyph, "!"), 2) + " " + text, style))
+            if sub:
+                out.append("     " + paint("\u2192 " + sub, "dim"))
 
     out.append("")
     out.append(paint("%s Quota & routing" % icon("\U0001f4ca", "#"), "bold"))

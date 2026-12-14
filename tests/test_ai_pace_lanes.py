@@ -79,9 +79,12 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         local = datetime.fromtimestamp(now, self.mod["TORONTO"])
         state = self.mod["build"](now, local, throttled_quota(now))
         output = self.mod["render"](state, plain=True)
-        self.assertIn("Skip Claude Opus until 20:30 Firstmate kickoff (5h resets in 2h 24m)",
-                      output)
+        alt = state["recommendations"]["feature_slice"]["model"]
+        self.assertIn("Save Opus for 20:30 Firstmate", output)
+        self.assertIn("→ use %s (5h resets in 2h 24m)" % alt, output)
         self.assertNotIn("in in ", output)
+        self.assertEqual(self.mod["dwidth"]("⚠️"), 2)
+        self.assertEqual(self.mod["dwidth"]("🔥"), 2)
 
 
 class AiPaceCodexAndOrderTest(unittest.TestCase):
