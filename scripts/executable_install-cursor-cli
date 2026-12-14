@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Install or update the unified Cursor CLI (now shipped as Grok Build's `grok`
+# command; the legacy `agent`/`cursor-agent` names keep working). It downloads
+# the official installer, runs it, and verifies the resulting binary. No sudo.
+
+cli_emoji() {
+  [ "${CLI_PLAIN:-0}" = 1 ] || printf '%s ' "$1"
+}
+
+set -euo pipefail
+
+install_url="${CURSOR_CLI_INSTALL_URL:-https://x.ai/cli/unified/install.sh}"
+target_version=""
+do_login=0
+device_auth=0
+dry_run=0
+
+usage() {
+  printf '%s' "$(cli_emoji '📖')"
+  cat <<'USAGE'
+Usage:
+  ./scripts/executable_install-cursor-cli [--login [--device-auth]] [--version X.Y.Z] [--dry-run] [--plain]
+
+What this script does:
+  - Downloads the official unified Cursor CLI installer from x.ai
+  - Installs/updates the `grok` command (legacy `cursor-agent`/`agent` names stay usable)
+  - Verifies `grok --version` reports a 2.x unified build
+  - With --login, starts `grok login` (add --device-auth for SSH/headless)
+
+Free plan:
+  Uses the same limited weekly pool as the Cursor desktop app; only first-party
+  models. Check usage at https://grok.com/dashboard. No sudo required.
+USAGE
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --help|-h)
+      usage
+      exit 0
+      ;;
+    --login)
+      do_login=1
+      shift
+      ;;
+    --device-auth)
+      device_auth=1
+      shift
+      ;;
+    --version)
+      if [ "$#" -lt 2 ]; then
+        printf '%s--version needs a value like 2.0.13\n' "$(cli_emoji '❌')" >&2
+        exit 2
+      fi
+      target_version="$2"
+      shift 2
+      ;;
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    --plain)
+      CLI_PLAIN=1
+      shift
+      ;;
+    *)
+      printf '%sUnknown option: %s\n' "$(cli_emoji '❌')" "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+if ! command -v curl >/dev/null 2>&1; then
+  printf '%scurl is required but missing.\n' "$(cli_emoji '❌')" >&2
+  exit 1
+fi
+
+if [ "$dry_run" = 1 ]; then
+  printf '%sDry run only.\n' "$(cli_emoji 'ℹ️')"
+  printf '  installer: %s\n' "$install_url"
+  if [ -n "$target_version" ]; then
+    printf '  version: %s\n' "$target_version"
+  fi
+  printf '  login after install: %s\n' "$([ "$do_login" = 1 ] && echo yes || echo no)"
+  exit 0
+fi
+
+temporary_directory="$(mktemp -d "${TMPDIR:-/tmp}/cursor-cli-install.XXXXXX")"
+trap 'rm -rf "$temporary_directory"' EXIT
+installer_path="${temporary_directory}/install.sh"
+
+printf '%sDownloading official Cursor CLI installer: %s\n' "$(cli_emoji 'ℹ️')" "$install_url"
+curl --fail --silent --show-error --location --retry 3 --output "$installer_path" "$install_url"
+if [ ! -s "$installer_path" ]; then
+  printf '%sDownloaded installer is empty.\n' "$(cli_emoji '❌')" >&2
+  exit 1
+fi
+
+installer_args=()
+if [ -n "$target_version" ]; then
+  installer_args+=("$target_version")
+fi
+
+printf '%sRunning installer (downloads ~300 MB; this can take a while)...\n' "$(cli_emoji '⏳')"
+bash "$installer_path" "${installer_args[@]}"
+
+local_bin="${HOME}/.local/bin"
+export PATH="${local_bin}:${PATH}"
+
+if ! command -v grok >/dev/null 2>&1; then
+  printf '%s'"'"'grok'"'"' was installed but is not on PATH. Add %s to PATH.\n' "$(cli_emoji '⚠️')" "$local_bin" >&2
+  exit 1
+fi
+
+version_output="$(grok --version 2>&1 || true)"
+printf '%sInstalled: %s\n' "$(cli_emoji '✅')" "$version_output"
+if [[ ! "$version_output" =~ (^|[^0-9])2\.[0-9]+\.[0-9]+([^0-9]|$) ]]; then
+  printf '%sExpected a 2.x unified build; rerun after checking the install log.\n' "$(cli_emoji '⚠️')" >&2
+  exit 1
+fi
+
+if [ "$do_login" = 1 ]; then
+  printf '%sStarting login...\n' "$(cli_emoji '🔐')"
+  if [ "$device_auth" = 1 ]; then
+    grok login --device-auth
+  else
+    grok login
+  fi
+fi
+
+printf "%sCursor CLI ready. Run 'grok' inside a project, or 'grok login' if not signed in.\n" "$(cli_emoji '✅')"

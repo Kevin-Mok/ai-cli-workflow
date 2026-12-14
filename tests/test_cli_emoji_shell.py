@@ -14,7 +14,7 @@ HELP_SCRIPTS = (
     'setup-aerc-mail.sh', 'install-tmux-tpm.sh', 'setup-phone-ssh.sh',
     'doctor-phone-ssh.sh', 'unmount-pixel-9', 'setup-termux-mosh.sh',
     'update-vesktop.sh', 'sync-superpowers-release', 'mount-pixel-9',
-    'setup-st.sh',
+    'setup-st.sh', 'install-cursor-cli',
 )
 
 class ShellEmojiTests(unittest.TestCase):

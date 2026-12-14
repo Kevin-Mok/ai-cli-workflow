@@ -1125,6 +1125,12 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   the install creates or fast-forwards `~/.tmux/plugins/tpm`, ensures its
   `tpm` entrypoint is executable, and reloads the active tmux server when one
   is reachable.
+- Action: Run `./scripts/executable_install-cursor-cli --help`, then
+  `./scripts/executable_install-cursor-cli` on a Linux/macOS host.
+  Expected: Help describes install/update, optional login, version pinning and
+  dry-run. The script downloads the official x.ai installer, links `grok` under
+  `~/.local/bin`, and verifies `grok --version` prints a 2.x version. Add
+  `--login` (or `grok login`) to authenticate; no sudo is required.
 - Action: Run `refresh-config`, then `gpgconf --kill gpg-agent`; open a new terminal and run `pass edit <non-sensitive-test-entry>`.
   Expected: When GPG needs the store password, `pinentry-curses` prompts in that initiating terminal and `pass` continues to the configured editor after successful authentication.
 - Action: Run `/home/example/scripts/apply-desktop-display-layout`, reload i3, and inspect `xrandr --query`.
