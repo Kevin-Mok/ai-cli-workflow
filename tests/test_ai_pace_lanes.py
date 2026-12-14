@@ -41,6 +41,14 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertEqual(state["recommendations"]["editor_quick_coding"]["model"],
                          editor["model"])
 
+    def test_render_shows_real_lanes_only(self):
+        state = self.mod["build"](self.now, self.local, quota_with_cursor())
+        output = self.mod["render"](state, plain=True)
+        self.assertNotIn("Zen Free", output)
+        self.assertIn("Zen: ", output)
+        self.assertIn(self.mod["FREE_FLASH"], output)
+        self.assertIn(self.mod["FREE_VISION"], output)
+
 
 if __name__ == "__main__":
     unittest.main()

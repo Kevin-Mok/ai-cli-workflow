@@ -478,15 +478,11 @@ def render(state, plain=False, color=True, details=False):
             "pace": pace_text(burn), "pace_burn": burn, "status": lane["status"],
             "throttle": lane["status"] == "THROTTLE",
         })
-    rows.append({"lane": {"provider": "zen", "name": "Zen Free", "status": "SURPLUS"},
-                 "best": "Overflow", "use": "ds-v4.1-flash-free", "left": "100%",
-                 "resets": "\u2014", "pace": "\u2014", "pace_burn": None,
-                 "status": "SURPLUS", "throttle": False})
     usable = sorted([r for r in rows if not r["throttle"]],
                     key=lambda r: (r["pace_burn"] is None, r["pace_burn"] or 0))
     throttled = sorted([r for r in rows if r["throttle"]],
                        key=lambda r: (r["pace_burn"] if r["pace_burn"] is not None else -1))
-    all_rows = usable + [None] + throttled
+    all_rows = usable + ([None] + throttled if throttled else [])
     cells = []
     for r in all_rows:
         if r is None:
@@ -514,8 +510,7 @@ def render(state, plain=False, color=True, details=False):
                 asc(r["resets"]), asc(r["pace"]), glyph + STATUS_TEXT.get(st, st)]
         out_line_cells = [pad(vals[i], widths[i], align[i]) for i in range(len(heads))]
         if not plain and color:
-            left_style = ("green" if r["lane"]["provider"] == "zen" else
-                          "green" if int(r["left"].rstrip("%")) >= 50 else
+            left_style = ("green" if int(r["left"].rstrip("%")) >= 50 else
                           "yellow" if int(r["left"].rstrip("%")) >= 20 else "red")
             pad_len = widths[3] - dwidth(vals[3])
             out_line_cells[3] = paint(vals[3], left_style) + " " * pad_len
