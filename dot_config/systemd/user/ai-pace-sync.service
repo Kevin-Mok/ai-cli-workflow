@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh ai-pace quota routing state and auto-apply safe model knobs
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ai-pace --sync-if-due
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment=LINUX_CONFIG_SOURCE=%h/linux-config
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ai-pace-sync

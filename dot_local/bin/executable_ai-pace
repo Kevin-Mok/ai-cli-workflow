@@ -1,0 +1,879 @@
+#!/usr/bin/env python3
+"""ai-pace: quota pacing backend, harness adapters, and terminal dashboard.
+
+Human output (no flags) is a merged quota + routing table. Machine interfaces:
+  ai-pace --quiet            refresh state only (for hooks/router)
+  ai-pace --sync-if-due      refresh + auto-apply safe knobs if stale >4 min
+  ai-pace --json             full machine state
+  ai-pace --context          plain-text policy block for harness prompts
+  ai-pace --for <harness>    opencode|claude|codex|firstmate|fish|generic
+  ai-pace --model <role>     editor|planning|vision|overflow -> model id
+  ai-pace --command <role>   launch command/flag string for role
+  ai-pace --details          include all windows and absolute reset times
+  ai-pace --plain            ASCII output, no glyphs/color (also NO_COLOR)
+  ai-pace --apply [--yes]    write allowlisted harness config blocks/knobs
+  ai-pace --history          list applied changes
+  ai-pace --revert           restore most recent backup
+  ai-pace --at '<date>'      test clock override; never writes live state
+"""
+import argparse
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+TORONTO = ZoneInfo("America/Toronto")
+HOME = os.path.expanduser("~")
+LC = os.path.join(HOME, "linux-config")
+STATE_DIR = os.path.join(HOME, ".cache", "ai-pace")
+STATE_FILE = os.path.join(STATE_DIR, "routing-state.json")
+AUTO_FILE = os.path.join(STATE_DIR, "auto.json")
+HISTORY_FILE = os.path.join(STATE_DIR, "history.jsonl")
+BACKUP_DIR = os.path.join(STATE_DIR, "backups")
+LOCK_FILE = os.path.join(STATE_DIR, "sync.lock")
+CONTEXT_FILE = os.path.join(STATE_DIR, "context.md")
+OPENCODE_LIVE = os.path.join(HOME, ".config", "opencode", "opencode.json")
+OPENCODE_SRC = os.path.join(LC, "dot_config", "opencode", "opencode.json")
+CLAUDE_MD = os.path.join(HOME, ".claude", "CLAUDE.md")
+
+GO_FLASH = "opencode-go/deepseek-v4.1-flash"
+GO_PRO = "opencode-go/deepseek-v4-pro"
+FREE_FLASH = "opencode/deepseek-v4.1-flash-free"
+FREE_VISION = "opencode/nemotron-3.5-super-vl-free"
+ZAI = "zai-coding-plan/glm-5.4"
+CAVEMAN_RULE = ("Output style: caveman. Terse short sentences, no filler, no "
+                "pleasantries; keep technical terms exact and commands unchanged. "
+                "Applies in every mode including Plan mode.")
+
+LANES = [
+    ("claude", "Claude Pro", None, {
+        "five_hour": ("5h", None), "seven_day": ("7d", None),
+        "extra_usage": ("extra $", 20.0)}),
+    ("zai", "Z.ai Lite", "cr", {
+        "five_hour": ("5h", 2000.0), "weekly": ("7d", 10000.0)}),
+    ("opencode-go", "OpenCode Go", "$", {
+        "rolling": ("5h", 12.0), "weekly": ("7d", 30.0),
+        "monthly": ("30d", 60.0)}),
+    ("cursor", "Cursor Free", None, {"included_usage": ("month", None)}),
+    ("codex", "Codex Free", None, {"window:720h": ("720h", None)}),
+]
+SESSION_IDS = {"five_hour", "rolling"}
+SEVERITY = {"USE NOW (EXPIRING)": 0, "SURPLUS": 1, "ON PACE": 2, "THROTTLE": 3}
+STATUS_TEXT = {"USE NOW (EXPIRING)": "Use now", "SURPLUS": "Surplus",
+               "ON PACE": "On pace", "THROTTLE": "Throttle", "INFO": "Info",
+               "NO DATA": "No data", "UNKNOWN": "Unknown"}
+STATUS_GLYPH = {"USE NOW (EXPIRING)": "\U0001f7e2", "SURPLUS": "\U0001f4b0",
+                "ON PACE": "\U0001f7e9", "THROTTLE": "\U0001f525",
+                "INFO": "\u2139\ufe0f", "NO DATA": "\u2754", "UNKNOWN": "\u2754"}
+ANSI = {"green": "32", "yellow": "33", "red": "31", "cyan": "36", "dim": "2", "bold": "1"}
+STATUS_COLOR = {"USE NOW (EXPIRING)": "green", "SURPLUS": "green", "ON PACE": "green",
+                "THROTTLE": "red", "INFO": "cyan", "NO DATA": "yellow", "UNKNOWN": "yellow"}
+BEST_FOR = {
+    "cursor": "Editor", "claude": "Planning", "zai": "Vision",
+    "opencode-go": "Overflow", "codex": "\u2014",
+}
+
+
+def parse_ts(value):
+    if not value:
+        return None
+    value = value.replace("Z", "+00:00")
+    try:
+        ts = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return ts.timestamp()
+
+
+def human_duration(seconds):
+    if seconds is None:
+        return "\u2014"
+    seconds = max(int(seconds), 0)
+    d, r = divmod(seconds, 86400)
+    h, r = divmod(r, 3600)
+    m = r // 60
+    if d:
+        return "%dd %dh" % (d, h)
+    if h:
+        return "%dh %dm" % (h, m)
+    return "%dm" % m
+
+
+def window_metric(win, label, pool, unit, now):
+    rem = win.get("percentRemaining")
+    if rem is None:
+        return None
+    ts = parse_ts(win.get("resetsAt"))
+    days_left = max((ts - now) / 86400.0, 0.05) if ts else None
+    sustain = (rem / days_left) if days_left is not None else None
+    sustain_abs = pool * sustain / 100.0 if (pool is not None and sustain is not None) else None
+    return {
+        "id": win.get("id"), "label": label, "remaining_pct": float(rem),
+        "resets_in": ("in " + human_duration(ts - now)) if ts else "\u2014",
+        "resets_in_seconds": int(max(ts - now, 0)) if ts else None,
+        "resets_at": datetime.fromtimestamp(ts, TORONTO).isoformat() if ts else None,
+        "days_left": days_left, "sustain_pct_day": sustain,
+        "sustain_abs_day": sustain_abs, "unit": unit,
+        "burn_multiple": (win.get("pace") or {}).get("burnMultiple"),
+        "status": None,
+    }
+
+
+def classify(m, exhausted):
+    rem, burn = m["remaining_pct"], m["burn_multiple"]
+    if exhausted:
+        return "THROTTLE"
+    if m["id"] not in SESSION_IDS and 1.0 < (m["days_left"] or 0) <= 3.0 and rem >= 30:
+        return "USE NOW (EXPIRING)"
+    if burn is None or rem >= 95:
+        return "ON PACE"
+    if burn > 1.25:
+        return "THROTTLE"
+    if burn < 0.85:
+        return "SURPLUS"
+    return "ON PACE"
+
+
+def is_zai_peak(local):
+    return local.weekday() < 5 and 1 <= local.hour <= 4
+
+
+def fmt_sustain(m):
+    if m["id"] in SESSION_IDS:
+        return "-"
+    if m["sustain_abs_day"] is not None:
+        return ("$%.2f/day" % m["sustain_abs_day"] if m["unit"] == "$"
+                else "{:,.0f} cr/day".format(m["sustain_abs_day"]))
+    if m["sustain_pct_day"] is None:
+        return "-"
+    return "%.1f%%/day" % m["sustain_pct_day"]
+
+
+def build(now, local, quota):
+    lanes, by_provider = [], {}
+    for pid, name, unit, spec in LANES:
+        prov = next((p for p in quota.get("providers", []) if p.get("provider") == pid), None)
+        by_provider[pid] = prov
+        lane = {"provider": pid, "name": name, "available": prov is not None, "windows": []}
+        if prov:
+            sem = (prov.get("quotaSemantics") or {}).get("effectiveAvailability") or []
+            exhausted_ids = {
+                (a.get("runway") or {}).get("limitingWindowId") for a in sem
+                if (a.get("runway") or {}).get("status") == "projected_exhaustion"}
+            for win in prov.get("windows", []):
+                if win.get("id") not in spec:
+                    continue
+                label, pool = spec[win.get("id")]
+                m = window_metric(win, label, pool, unit, now)
+                if not m:
+                    continue
+                if win.get("spentUsd") is not None:
+                    m["spent"] = "$%.2f/$%.0f spent" % (win["spentUsd"], win.get("limitUsd") or 0)
+                if m["resets_in"] == "\u2014" and win.get("id") == "extra_usage":
+                    m["status"] = "INFO"
+                else:
+                    m["status"] = classify(m, win.get("id") in exhausted_ids)
+                lane["windows"].append(m)
+            longs = [m for m in lane["windows"] if m["id"] not in SESSION_IDS and m["status"] != "INFO"]
+            lane["status"] = max(longs or lane["windows"] or [{"status": "ON PACE"}],
+                                 key=lambda m: SEVERITY.get(m["status"], 2))["status"]
+            lane["exhausted_before_reset"] = bool(exhausted_ids & {m["id"] for m in lane["windows"]})
+        else:
+            lane["status"] = "UNKNOWN"
+        lanes.append(lane)
+
+    def rem(pid, wid):
+        prov = by_provider.get(pid) or {}
+        for w in prov.get("windows", []):
+            if w.get("id") == wid and w.get("percentRemaining") is not None:
+                return float(w["percentRemaining"])
+        return None
+
+    def lane_metric(pid, wid):
+        for lane in lanes:
+            if lane["provider"] == pid:
+                for m in lane["windows"]:
+                    if m["id"] == wid:
+                        return m
+        return None
+
+    zai_5h, zai_wk = rem("zai", "five_hour"), rem("zai", "weekly")
+    cursor = rem("cursor", "included_usage")
+    go_month = lane_metric("opencode-go", "monthly")
+    go_free = go_month is not None and go_month["remaining_pct"] < 15
+    peak = is_zai_peak(local)
+    zai_ok = (not peak) and zai_5h is not None and zai_5h > 30 and (zai_wk is None or zai_wk > 15)
+
+    go_burn = None
+    if go_month and go_month["days_left"] is not None:
+        elapsed = 30.0 - go_month["days_left"]
+        if elapsed > 0.05:
+            go_burn = (100.0 - go_month["remaining_pct"]) / elapsed
+
+    text_model = ZAI if zai_ok else (FREE_FLASH if go_free else GO_FLASH)
+    vision_model = ZAI if zai_ok else FREE_VISION
+    fm_text = "zai-coding-plan/glm-5.4 --variant low" if zai_ok else text_model
+    cursor_m = lane_metric("cursor", "included_usage")
+    if cursor is not None and cursor > 20 and cursor_m and cursor_m["days_left"] <= 3.0:
+        editor = ("Cursor Free", "cursor")
+    elif go_free or (go_burn is not None and go_burn > 2.8):
+        editor = (FREE_FLASH, "ocf")
+    else:
+        editor = (GO_FLASH, "oc")
+
+    claude_wk = rem("claude", "seven_day")
+    if claude_wk is not None and claude_wk < 15:
+        planning_cmd = "opencode run --model zai-coding-plan/glm-5.4 --variant high"
+    elif local.hour < 15:
+        planning_cmd = "claude --model opus --effort high -p"
+    else:
+        planning_cmd = "claude --model sonnet --effort low -p (or glm-5.4 high single-shot)"
+    overflow_model = FREE_FLASH if go_free else GO_FLASH
+
+    roles = {
+        "editor": {"model": editor[0], "abbr": editor[1],
+                   "command": editor[0] if editor[1] == "cursor" else "opencode --model " + editor[0]},
+        "planning": {"model": ("opencode-go/deepseek-v4.1-flash" if "glm" in planning_cmd else
+                               ("claude/sonnet" if "sonnet" in planning_cmd else "claude/opus")),
+                     "command": planning_cmd},
+        "vision": {"model": vision_model,
+                   "command": "opencode run --model %s%s" % (
+                       vision_model, " --variant low" if vision_model == ZAI else "")},
+        "overflow": {"model": overflow_model,
+                     "command": "opencode --model " + overflow_model},
+    }
+
+    cutoff = local.hour == 14 and local.minute >= 30 or 15 <= local.hour < 20
+    warnings = []
+    if cutoff:
+        warnings.append("Claude 3:00 PM cutoff: freeze Opus now so the 5h clock is 100%% "
+                        "by the 20:30 Firstmate kickoff (now %s, resets in %s)" % (
+                            local.strftime("%H:%M"),
+                            next((m["resets_in"] for l in lanes for m in l["windows"]
+                                  if l["provider"] == "claude" and m["id"] == "five_hour"), "?")))
+    for lane in lanes:
+        if lane["status"] == "THROTTLE":
+            warnings.append("THROTTLE %s" % lane["name"])
+
+    return {
+        "schema_version": 2,
+        "generated_at": datetime.fromtimestamp(now, timezone.utc).isoformat(),
+        "generated_ts": now,
+        "toronto": local.strftime("%a %Y-%m-%d %H:%M %Z"),
+        "zai_window": "peak (1x)" if peak else "off-peak (0.5x)",
+        "zai_offpeak": not peak,
+        "zai_eligible": zai_ok,
+        "thresholds": {"zai_5h_rem_pct": 30, "zai_weekly_rem_pct": 15,
+                       "go_free_tier_below_monthly_pct": 15, "go_daily_burn_pct": 2.8},
+        "opencode_go": {"monthly_remaining_pct": go_month and go_month["remaining_pct"],
+                        "daily_burn_pct": go_burn,
+                        "sustainable_pct_day": go_month and go_month["sustain_pct_day"],
+                        "sustainable_usd_day": go_month and go_month["sustain_abs_day"],
+                        "free_tier": go_free},
+        "lanes": lanes,
+        "zen_free": {"text": FREE_FLASH, "vision": FREE_VISION, "cost": "$0"},
+        "roles": roles,
+        "recommendations": {
+            "editor_quick_coding": {"abbr": editor[1], "model": editor[0]},
+            "feature_slice": {"model": text_model,
+                              "note": "<=15 turns, <50k ctx; Z.ai only off-peak with 5h>30% and weekly>15%"},
+            "vision": {"model": vision_model,
+                       "note": "never opencode-go/gemini-4-argon for resumes"},
+            "architecture": {"model": planning_cmd},
+            "firstmate": {"text_model": text_model, "vision_model": vision_model,
+                          "text_command": fm_text},
+        },
+        "warnings": warnings,
+    }
+
+
+def context_block(state):
+    r = state["roles"]
+    go = state["opencode_go"]
+    lines = [
+        "<!-- ai-pace:start -->",
+        "# ai-pace routing context",
+        "Generated: %s · Z.ai %s" % (state["toronto"], state["zai_window"]),
+        CAVEMAN_RULE,
+        "",
+        "Active roles:",
+        "- Editor / quick coding: %s (%s)" % (r["editor"]["model"], r["editor"]["abbr"]),
+        "- Planning / architecture: %s" % r["planning"]["command"],
+        "- Vision / feature slice: %s" % r["vision"]["command"],
+        "- Overflow / subagents / overnight: %s" % r["overflow"]["model"],
+        "",
+        "Rules:",
+        "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30%% AND weekly>15%%.",
+        "- OpenCode Go monthly <15%% or burn >2.8%%/day -> use %s." % FREE_FLASH,
+        "- Never use opencode-go/gemini-4-argon for resumes; use %s." % FREE_VISION,
+        "- Claude Opus -p only before 15:00 Toronto; freeze during 14:30-20:00 cutoff window.",
+    ]
+    if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 2.8:
+        lines.append("- Go monthly %.0f%% left, burn %.1f%%/day vs %.2f%%/day cap." % (
+            go["monthly_remaining_pct"], go["daily_burn_pct"], go["sustainable_pct_day"]))
+    for w in state["warnings"]:
+        if not w.startswith("THROTTLE "):
+            lines.append("- Warning: " + w)
+    lines.append("<!-- ai-pace:end -->")
+    return "\n".join(lines)
+
+
+def for_harness(state, harness):
+    ctx = context_block(state)
+    r = state["roles"]
+    if harness == "opencode":
+        effort = "low"
+        for lane in state["lanes"]:
+            if lane["provider"] == "zai" and lane["status"] == "SURPLUS":
+                effort = "high"
+        return json.dumps({
+            "model": FREE_FLASH if state["opencode_go"]["free_tier"] or (
+                (state["opencode_go"]["daily_burn_pct"] or 0) > 2.8) else GO_FLASH,
+            "small_model": FREE_FLASH,
+            "provider": {"zai-coding-plan": {"models": {"glm-5.4": {"options": {
+                "reasoningEffort": effort}}}}},
+            "context": ctx,
+        }, indent=2)
+    if harness == "claude":
+        return ctx + "\n\nPlanning command: `%s`\n" % r["planning"]["command"]
+    if harness == "codex":
+        return "# ai-pace codex adapter\nmodel = \"%s\"\n\n%s\n" % (
+            FREE_FLASH if state["opencode_go"]["free_tier"] else GO_FLASH, ctx)
+    if harness == "firstmate":
+        return json.dumps(state["recommendations"]["firstmate"], indent=2)
+    if harness == "fish":
+        return "set -gx AI_PACE_EDITOR %s\nset -gx AI_PACE_PLANNING %s\nset -gx AI_PACE_VISION %s\nset -gx AI_PACE_OVERFLOW %s\n" % (
+            r["editor"]["model"], r["planning"]["command"], r["vision"]["model"], r["overflow"]["model"])
+    if harness == "generic":
+        return ctx
+    raise ValueError("unknown harness: " + harness)
+
+
+# ---------- rendering ----------
+
+def char_width(ch):
+    import unicodedata
+    if unicodedata.combining(ch) or ch in "\ufe0f\u200d":
+        return 0
+    if unicodedata.east_asian_width(ch) in "WF":
+        return 2
+    if ord(ch) >= 0x1F000:
+        return 2
+    return 1
+
+
+def dwidth(text):
+    return sum(char_width(c) for c in text)
+
+
+def pad(text, width, right=False):
+    gap = max(width - dwidth(text), 0)
+    return (" " * gap + text) if right else (text + " " * gap)
+
+
+def lane_pace(lane):
+    burns = [m["burn_multiple"] for m in lane["windows"]
+             if m["id"] not in SESSION_IDS and m["burn_multiple"] is not None]
+    if not burns:
+        burns = [m["burn_multiple"] for m in lane["windows"] if m["burn_multiple"] is not None]
+    return max(burns) if burns else None
+
+
+def pace_text(burn):
+    if burn is None:
+        return "\u2014"
+    if burn < 0.85:
+        return "slow"
+    if burn <= 1.25:
+        return "on pace"
+    return ("%.1fx fast" % burn) if burn < 10 else ("%.0fx fast" % burn)
+
+
+def pace_color(burn):
+    if burn is None:
+        return None
+    if burn < 0.85:
+        return "green"
+    if burn <= 1.25:
+        return "yellow"
+    return "red"
+
+
+def limiting_window(lane):
+    visible = [m for m in lane["windows"] if m.get("status") != "INFO"]
+    longs = [m for m in visible if m["id"] not in SESSION_IDS]
+    pool = longs or visible or lane["windows"]
+    return max(pool, key=lambda m: SEVERITY.get(m["status"], 2)) if pool else None
+
+
+def lane_use_now(lane, state):
+    pid = lane["provider"]
+    if pid == "cursor":
+        return "Cursor Free"
+    if pid == "claude":
+        return "opus high -p" if "opus" in state["roles"]["planning"]["command"] else "sonnet low -p"
+    if pid == "zai":
+        return "glm-5.4 high" if lane["status"] == "SURPLUS" else "glm-5.4 low"
+    if pid == "opencode-go":
+        return "ds-v4-pro" if lane["status"] == "SURPLUS" else "ds-v4.1-flash"
+    if pid == "codex":
+        return "\u2014"
+    return "\u2014"
+
+
+def render(state, plain=False, color=True, details=False):
+    def paint(text, style):
+        if plain or not color or not style:
+            return text
+        return "\x1b[%sm%s\x1b[0m" % (ANSI[style], text)
+
+    def icon(glyph, fallback):
+        return fallback if plain else glyph
+
+    box = "-" if plain else "\u2500"
+    out = []
+    zai = "peak 1.0x" if state["zai_window"].startswith("peak") else "off-peak 0.5x"
+    moon = icon("\u2600\ufe0f" if state["zai_window"].startswith("peak") else "\U0001f319", "*")
+    out.append(paint("%s ai-pace  \u00b7  %s  \u00b7  %s  \u00b7  Z.ai %s" % (
+        icon("\U0001f9ed", "*"), state["toronto"], moon, zai), "bold"))
+
+    go = state["opencode_go"]
+    alerts = []
+    if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 2.8:
+        alerts.append(("red", "%s OpenCode Go burning %.1f%%/day vs %.2f%%/day cap ($%.2f/day)" % (
+            icon("\U0001f525", "!"), go["daily_burn_pct"], go["sustainable_pct_day"],
+            go["sustainable_usd_day"])))
+    for w in state["warnings"]:
+        if w.startswith("THROTTLE "):
+            continue
+        alerts.append(("yellow", "%s %s" % (icon("\u26a0\ufe0f", "!"),
+                                            w.replace("THROTTLE ", "Throttle: "))))
+    if alerts:
+        out.append("")
+        out.append(paint("%s Critical" % icon("\u26a0\ufe0f", "!"), "bold"))
+        for style, a in alerts:
+            out.append("  " + paint(a, style))
+
+    out.append("")
+    out.append(paint("%s Quota & routing" % icon("\U0001f4ca", "#"), "bold"))
+    heads = ["Lane", "Best for", "Use now", "Left", "Resets", "Pace", "Status"]
+    align = [False, False, False, True, True, False, False]
+    rows = []
+    for lane in state["lanes"]:
+        if not lane["available"]:
+            continue
+        lim = limiting_window(lane)
+        if not lim:
+            continue
+        burn = lane_pace(lane)
+        rows.append({
+            "lane": lane, "best": BEST_FOR.get(lane["provider"], "\u2014"),
+            "use": lane_use_now(lane, state), "left": "%.0f%%" % lim["remaining_pct"],
+            "resets": lim["resets_in"] if lim["resets_in"] != "\u2014" else "\u2014",
+            "pace": pace_text(burn), "pace_burn": burn, "status": lane["status"],
+            "throttle": lane["status"] == "THROTTLE",
+        })
+    rows.append({"lane": {"provider": "zen", "name": "Zen Free", "status": "SURPLUS"},
+                 "best": "Overflow", "use": "ds-v4.1-flash-free", "left": "100%",
+                 "resets": "\u2014", "pace": "\u2014", "pace_burn": None,
+                 "status": "SURPLUS", "throttle": False})
+    usable = sorted([r for r in rows if not r["throttle"]],
+                    key=lambda r: (r["pace_burn"] is None, r["pace_burn"] or 0))
+    throttled = sorted([r for r in rows if r["throttle"]],
+                       key=lambda r: (r["pace_burn"] if r["pace_burn"] is not None else -1))
+    all_rows = usable + [None] + throttled
+    cells = []
+    for r in all_rows:
+        if r is None:
+            continue
+        cells.append([r["lane"]["name"], r["best"], r["use"], r["left"],
+                      r["resets"], r["pace"], STATUS_TEXT.get(r["status"], r["status"])])
+    widths = [max(dwidth(row[i]) for row in [heads] + cells) for i in range(len(heads))]
+    out.append(paint("  " + "  ".join(pad(h, widths[i], align[i]) for i, h in enumerate(heads)).rstrip(), "dim"))
+    out.append(paint("  " + "  ".join(box * widths[i] for i in range(len(heads))), "dim"))
+    divider_width = sum(widths) + 2 * (len(widths) - 1)
+    for r in all_rows:
+        if r is None:
+            label = " %s Back off %s throttled " % (
+                icon("\U0001f525", "!"), box)
+            remaining = max(divider_width - dwidth(label), 0)
+            left_dash = remaining // 2
+            right_dash = remaining - left_dash
+            out.append("  " + paint(box * left_dash + label + box * right_dash, "red"))
+            continue
+        st = r["status"]
+        glyph = "" if plain else STATUS_GLYPH.get(st, "") + " "
+        def asc(val):
+            return val.replace("\u2014", "-") if plain else val
+        vals = [asc(r["lane"]["name"]), asc(r["best"]), asc(r["use"]), r["left"],
+                asc(r["resets"]), asc(r["pace"]), glyph + STATUS_TEXT.get(st, st)]
+        out_line_cells = [pad(vals[i], widths[i], align[i]) for i in range(len(heads))]
+        if not plain and color:
+            left_style = ("green" if r["lane"]["provider"] == "zen" else
+                          "green" if int(r["left"].rstrip("%")) >= 50 else
+                          "yellow" if int(r["left"].rstrip("%")) >= 20 else "red")
+            pad_len = widths[3] - dwidth(vals[3])
+            out_line_cells[3] = paint(vals[3], left_style) + " " * pad_len
+            pc = pace_color(r["pace_burn"])
+            if pc:
+                pad_len = widths[5] - dwidth(vals[5])
+                out_line_cells[5] = paint(vals[5], pc) + " " * pad_len
+            sc = STATUS_COLOR.get(st)
+            if sc:
+                pad_len = widths[6] - dwidth(vals[6])
+                out_line_cells[6] = paint(vals[6], sc) + " " * pad_len
+        out.append(("  " + "  ".join(out_line_cells)).rstrip())
+
+    sep = " * " if plain else " \u00b7 "
+    out.append("  " + paint("Zen: %s%s%s" % (
+        state["zen_free"]["text"], sep, state["zen_free"]["vision"]), "dim"))
+
+    if details:
+        out.append("")
+        out.append(paint("Details", "bold"))
+        for lane in state["lanes"]:
+            if not lane["available"]:
+                continue
+            out.append("  %s (%s)" % (lane["name"], lane["status"]))
+            for m in lane["windows"]:
+                extra = " [%s]" % m["spent"] if m.get("spent") else ""
+                out.append("    %-7s %3.0f%%  %-9s %-28s %-22s %s%s" % (
+                    m["label"], m["remaining_pct"], m["resets_in"],
+                    fmt_sustain(m), pace_text(m["burn_multiple"]),
+                    m["resets_at"] or "\u2014", extra))
+    return "\n".join(out)
+
+
+# ---------- apply / auto sync ----------
+
+def atomic_write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+
+def write_state(state):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    atomic_write(STATE_FILE, json.dumps(state, indent=2))
+
+
+def load_state():
+    try:
+        with open(STATE_FILE) as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def refresh_quota(now=None):
+    proc = subprocess.run(["quota-axi", "--json"], capture_output=True, text=True, timeout=60)
+    quota = json.loads(proc.stdout)
+    if not isinstance(quota, dict):
+        raise ValueError("quota-axi output not an object")
+    if now is None:
+        now = datetime.now(timezone.utc).timestamp()
+    local = datetime.fromtimestamp(now, TORONTO)
+    return build(now, local, quota)
+
+
+def apply_context_file(state):
+    ctx = context_block(state)
+    atomic_write(CONTEXT_FILE, ctx + "\n")
+    return [CONTEXT_FILE]
+
+
+def backup_file(path):
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    dst = os.path.join(BACKUP_DIR, "%s.%s" % (os.path.basename(path), stamp))
+    if os.path.isfile(path):
+        shutil.copy2(path, dst)
+    return dst
+
+
+def log_change(knob, path, detail):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(HISTORY_FILE, "a") as fh:
+        fh.write(json.dumps({"ts": datetime.now(timezone.utc).isoformat(), "knob": knob,
+                             "path": path, "detail": detail}) + "\n")
+
+
+def desired_opencode_knobs(state):
+    go = state["opencode_go"]
+    model = FREE_FLASH if (go["free_tier"] or (go["daily_burn_pct"] or 0) > 2.8) else GO_FLASH
+    effort = "low"
+    for lane in state["lanes"]:
+        if lane["provider"] == "zai" and lane["status"] == "SURPLUS":
+            effort = "high"
+    return {"model": model, "reasoningEffort": effort}
+
+
+def apply_opencode_knobs(state, knobs, commit=False, reason="apply"):
+    applied = []
+    for path in (OPENCODE_LIVE, OPENCODE_SRC):
+        if not os.path.isfile(path):
+            continue
+        with open(path) as fh:
+            cfg = json.load(fh)
+        changed = False
+        if "model" in knobs and cfg.get("model") != knobs["model"]:
+            backup_file(path)
+            cfg["model"] = knobs["model"]
+            changed = True
+            log_change("model", path, {"old": None, "new": knobs["model"], "reason": reason})
+            applied.append((path, "model", knobs["model"]))
+        if "reasoningEffort" in knobs:
+            models = cfg.setdefault("provider", {}).setdefault("zai-coding-plan", {}).setdefault(
+                "models", {}).setdefault("glm-5.4", {}).setdefault("options", {})
+            if models.get("reasoningEffort") != knobs["reasoningEffort"]:
+                backup_file(path)
+                old = models.get("reasoningEffort")
+                models["reasoningEffort"] = knobs["reasoningEffort"]
+                changed = True
+                log_change("reasoningEffort", path, {"old": old, "new": knobs["reasoningEffort"], "reason": reason})
+                applied.append((path, "reasoningEffort", knobs["reasoningEffort"]))
+        if changed:
+            atomic_write(path, json.dumps(cfg, indent=2) + "\n")
+    return applied
+
+
+def auto_sync_if_due(state, now):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    try:
+        with open(AUTO_FILE) as fh:
+            auto = json.load(fh)
+    except Exception:
+        auto = {"pending": {}, "last_change": {}}
+    desired = desired_opencode_knobs(state)
+    try:
+        with open(OPENCODE_LIVE) as fh:
+            cfg = json.load(fh)
+    except Exception:
+        cfg = {}
+    current = {
+        "model": cfg.get("model"),
+        "reasoningEffort": cfg.get("provider", {}).get("zai-coding-plan", {}).get(
+            "models", {}).get("glm-5.4", {}).get("options", {}).get("reasoningEffort"),
+    }
+    changed = []
+    for knob, value in desired.items():
+        if current.get(knob) == value:
+            auto["pending"].pop(knob, None)
+            continue
+        last = auto["last_change"].get(knob, 0)
+        if now - last < 6 * 3600:
+            continue
+        pend = auto["pending"].get(knob)
+        if not pend or pend.get("value") != value:
+            auto["pending"][knob] = {"value": value, "since": now, "count": 1}
+            continue
+        pend["count"] = pend.get("count", 0) + 1
+        if pend["count"] >= 2 and now - pend["since"] >= 900:
+            applied = apply_opencode_knobs(state, {knob: value}, reason="auto-sync")
+            if applied:
+                auto["last_change"][knob] = now
+                auto["pending"].pop(knob, None)
+                changed.extend(applied)
+    atomic_write(AUTO_FILE, json.dumps(auto, indent=2) + "\n")
+    return changed
+
+
+def sync_if_due(now, force=False):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(LOCK_FILE, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        if not force and os.path.isfile(STATE_FILE):
+            age = now - os.path.getmtime(STATE_FILE)
+            if age < 240:
+                return 0
+        state = refresh_quota(now)
+        write_state(state)
+        apply_context_file(state)
+        auto_sync_if_due(state, now)
+    return 0
+
+
+def apply_all(state, yes=False):
+    ctx = context_block(state)
+    print(ctx)
+    print("\nProposed linux-config/live edits:")
+    print("  - %s: model / Z.ai reasoningEffort" % OPENCODE_LIVE)
+    print("  - %s: model / Z.ai reasoningEffort" % OPENCODE_SRC)
+    print("  - %s: caveman + routing context block" % CLAUDE_MD)
+    print("  - %s: context block" % CONTEXT_FILE)
+    if not yes:
+        try:
+            ans = input("\nApply these changes? [y/N] ").strip().lower()
+        except EOFError:
+            ans = ""
+        if ans not in ("y", "yes"):
+            print("Not applied.")
+            return 1
+    applied = apply_opencode_knobs(state, desired_opencode_knobs(state), reason="approve")
+    atomic_write(CONTEXT_FILE, ctx + "\n")
+    # Claude managed block
+    if os.path.isfile(CLAUDE_MD):
+        text = open(CLAUDE_MD).read()
+        start, end = "<!-- ai-pace:start -->", "<!-- ai-pace:end -->"
+        if start in text and end in text:
+            a, b = text.index(start), text.index(end) + len(end)
+            new = text[:a] + ctx + text[b:]
+        else:
+            backup_file(CLAUDE_MD)
+            new = text.rstrip("\n") + "\n\n" + ctx + "\n"
+        if new != text:
+            backup_file(CLAUDE_MD)
+            atomic_write(CLAUDE_MD, new)
+            applied.append((CLAUDE_MD, "context", "updated"))
+    for item in applied:
+        print("  applied: %s (%s)" % (item[0], item[1]))
+    print("Done. Review diff in ~/linux-config before committing.")
+    return 0
+
+
+def show_history():
+    if not os.path.isfile(HISTORY_FILE):
+        print("No ai-pace changes recorded.")
+        return 0
+    for line in open(HISTORY_FILE):
+        try:
+            rec = json.loads(line)
+        except Exception:
+            continue
+        print("%s  %-16s %s  %s" % (rec.get("ts"), rec.get("knob"), rec.get("path"),
+                                    json.dumps(rec.get("detail"))))
+    return 0
+
+
+def revert_last():
+    if not os.path.isdir(BACKUP_DIR):
+        print("No backups to revert.")
+        return 1
+    files = sorted(os.path.basename(p) for p in os.listdir(BACKUP_DIR))
+    if not files:
+        print("No backups to revert.")
+        return 1
+    restored = 0
+    for name in files:
+        src = os.path.join(BACKUP_DIR, name)
+        base = name.split(".", 1)[0]
+        if base == "opencode.json":
+            for target in (OPENCODE_LIVE, OPENCODE_SRC):
+                shutil.copy2(src, target)
+                restored += 1
+        elif base == "CLAUDE.md" and os.path.isfile(CLAUDE_MD):
+            shutil.copy2(src, CLAUDE_MD)
+            restored += 1
+    print("Restored %d file(s) from latest backups." % restored)
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--sync-if-due", action="store_true")
+    ap.add_argument("--context", action="store_true")
+    ap.add_argument("--for", dest="harness")
+    ap.add_argument("--model", dest="model_role")
+    ap.add_argument("--command", dest="command_role")
+    ap.add_argument("--details", action="store_true")
+    ap.add_argument("--plain", action="store_true")
+    ap.add_argument("--at")
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--yes", action="store_true")
+    ap.add_argument("--history", action="store_true")
+    ap.add_argument("--revert", action="store_true")
+    args = ap.parse_args()
+
+    now = datetime.now(timezone.utc).timestamp()
+    if args.at:
+        local = datetime.fromisoformat(args.at).replace(tzinfo=TORONTO)
+        now = local.timestamp()
+
+    if args.history:
+        return show_history()
+    if args.revert:
+        return revert_last()
+    if args.sync_if_due and not args.at:
+        try:
+            return sync_if_due(now)
+        except Exception as exc:  # noqa: BLE001
+            print("ai-pace: sync failed: %s" % exc, file=sys.stderr)
+            return 1
+
+    if args.at:
+        try:
+            proc = subprocess.run(["quota-axi", "--json"], capture_output=True, text=True, timeout=60)
+            quota = json.loads(proc.stdout)
+            state = build(now, local, quota)
+        except Exception as exc:  # noqa: BLE001
+            print("ai-pace: quota-axi --json failed: %s" % exc, file=sys.stderr)
+            return 1
+    elif args.quiet or args.json and os.environ.get("AI_PACE_USE_CACHE") == "1":
+        try:
+            state = refresh_quota(now)
+            write_state(state)
+        except Exception as exc:  # noqa: BLE001
+            print("ai-pace: quota-axi --json failed: %s" % exc, file=sys.stderr)
+            return 1
+    else:
+        try:
+            state = refresh_quota(now)
+            write_state(state)
+            apply_context_file(state)
+        except Exception as exc:  # noqa: BLE001
+            print("ai-pace: quota-axi --json failed: %s" % exc, file=sys.stderr)
+            return 1
+
+    if args.quiet:
+        return 0
+    if args.json:
+        print(json.dumps(state, indent=2))
+        return 0
+    if args.context:
+        print(context_block(state))
+        return 0
+    if args.harness:
+        try:
+            print(for_harness(state, args.harness))
+        except ValueError as exc:
+            print("ai-pace: %s" % exc, file=sys.stderr)
+            return 2
+        return 0
+    if args.model_role:
+        role = state["roles"].get(args.model_role)
+        if not role:
+            print("ai-pace: unknown role %s" % args.model_role, file=sys.stderr)
+            return 2
+        print(role["model"])
+        return 0
+    if args.command_role:
+        role = state["roles"].get(args.command_role)
+        if not role:
+            print("ai-pace: unknown role %s" % args.command_role, file=sys.stderr)
+            return 2
+        print(role["command"])
+        return 0
+    if args.apply:
+        return apply_all(state, yes=args.yes)
+
+    color = not args.plain and os.environ.get("NO_COLOR") is None and sys.stdout.isatty()
+    print(render(state, plain=args.plain, color=color, details=args.details))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

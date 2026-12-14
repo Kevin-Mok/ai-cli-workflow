@@ -209,6 +209,12 @@ abbr f. "cd .."
 abbr f.. "cd ../.."
 abbr hsm "history merge"
 abbr nxv "$EDITOR ~/.config/fish/fish_variables"
+# AI model lanes: opencode.json pins the default; these override per launch.
+abbr -a oc  'opencode'                                                # Daily driver: opencode-go/deepseek-v4.1-flash
+abbr -a ocf 'opencode --model opencode/deepseek-v4.1-flash-free'      # $0 overflow / quick non-PII edits
+abbr -a ocp 'opencode --model opencode-go/deepseek-v4-pro'            # Stuck-bug escalation only (watch $60/mo Go pace)
+abbr -a ocz 'opencode --model zai-coding-plan/glm-5.4 --variant low'  # Bounded feature slice (<15 turns / <50k ctx) & PNG vision ONLY
+abbr -a pace 'ai-pace'                                                # Live pacing & model recommendation advisor
 abbr xf "fish_config"
 
 # ]]] fish-specific #

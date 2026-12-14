@@ -13,24 +13,31 @@
 #   fm-model-router --json          machine-readable one-line JSON
 #   fm-model-router --plain         ASCII output (or CLI_PLAIN=1)
 #   fm-model-router --at '<date>'   override the clock for testing,
-#                                   e.g. --at '2026-12-14 02:30 EST'
+#                                   e.g. --at '2026-12-14 02:30 EST' (display
+#                                   only; routing comes from ai-pace)
 #   fm-model-router --run [kind] -- <opencode-run-args...>
 #                                   run `opencode run --model <routed>` with
 #                                   the args after `--` (add --auto yourself
 #                                   for unattended slices); on non-zero exit
-#                                   it retries once with deepseek-v4.1-flash.
+#                                   it retries once with deepseek-v4.1-flash
+#                                   (nemotron-free for vision).
 #
-# Routing (Mon-Fri 01:00-04:59 = Z.ai 1x peak):
-#   peak:     text -> opencode-go/deepseek-v4.1-flash
-#             vision -> opencode-go/gemini-4-argon
-#   off-peak: zai-coding-plan/glm-5.4 (reasoning effort pinned to medium by
-#             default in ~/.config/opencode/opencode.json)
+# Routing is delegated to `ai-pace` (live quota pacing; see its --help).
+# Before selecting, this script runs `ai-pace --quiet` unless
+# ~/.cache/ai-pace/routing-state.json is fresher than 5 minutes.
+#   Z.ai (zai-coding-plan/glm-5.4, low effort) ONLY when Toronto is off-peak
+#     (0.5x) AND Z.ai 5h remaining > 30% AND weekly remaining > 15%.
+#   peak/failover text:   opencode-go/deepseek-v4.1-flash, or
+#     opencode/deepseek-v4.1-flash-free when Go monthly remaining < 15%.
+#   peak/failover vision: opencode/nemotron-3.5-super-vl-free.
+#     opencode-go/gemini-4-argon is excluded (resume content-filter refusals).
 set -euo pipefail
 
-PEAK_TEXT='opencode-go/deepseek-v4.1-flash'
-PEAK_VISION='opencode-go/gemini-4-argon'
-OFFPEAK='zai-coding-plan/glm-5.4'
-FALLBACK='opencode-go/deepseek-v4.1-flash'
+PACE_CMD='ai-pace'
+STATE_FILE="${AI_PACE_STATE:-$HOME/.cache/ai-pace/routing-state.json}"
+STATE_MAX_AGE=300
+FALLBACK_TEXT='opencode-go/deepseek-v4.1-flash'
+FALLBACK_VISION='opencode/nemotron-3.5-super-vl-free'
 
 export TZ='America/Toronto'
 
@@ -70,23 +77,49 @@ if [ "$now_dow" -le 5 ] && [ "$now_hour" -ge 1 ] && [ "$now_hour" -le 4 ]; then
   is_peak=1
 fi
 
-if [ "$is_peak" = 1 ]; then
-  window='peak (1x Z.ai)'
-  if [ "$kind" = vision ]; then
-    model=$PEAK_VISION
-  else
-    model=$PEAK_TEXT
-  fi
-else
-  window='off-peak (0.5x Z.ai, 2x effective allowance)'
-  model=$OFFPEAK
+# Refresh the pacing state unless it is fresher than STATE_MAX_AGE seconds.
+state_fresh=0
+if [ -f "$STATE_FILE" ]; then
+  age=$(( $(date +%s) - $(stat -c %Y "$STATE_FILE") ))
+  [ "$age" -le "$STATE_MAX_AGE" ] && state_fresh=1
 fi
+if [ "$state_fresh" -eq 0 ]; then
+  "$PACE_CMD" --quiet || true
+fi
+
+pick() {  # pick <text|vision>: read the synced decision, else fall back.
+  local val=''
+  if [ -f "$STATE_FILE" ]; then
+    val=$(python3 -c '
+import json, sys
+try:
+    rec = json.load(open(sys.argv[1]))["recommendations"]["firstmate"]
+    sys.stdout.write(rec[sys.argv[2] + "_model"])
+except Exception:
+    pass' "$STATE_FILE" "$1" 2>/dev/null || true)
+  fi
+  case "$1" in
+    vision) [ -n "$val" ] && [ "$val" != 'opencode-go/gemini-4-argon' ] && printf '%s' "$val" || printf '%s' "$FALLBACK_VISION" ;;
+    *)      [ -n "$val" ] && printf '%s' "$val" || printf '%s' "$FALLBACK_TEXT" ;;
+  esac
+}
+
+model=$(pick "$kind")
+zai_on=0
+case "$model" in zai-coding-plan/*) zai_on=1 ;; esac
+if [ "$zai_on" -eq 1 ]; then
+  window='off-peak (0.5x Z.ai, quota healthy)'
+else
+  window='peak/failover (Z.ai off or quota gated)'
+fi
+FALLBACK="$FALLBACK_TEXT"
 
 if [ "$mode" = run ]; then
   printf '🚀 fm-model-router: %s (%s)\n' "$model" "$window" >&2
   if opencode run --model "$model" "${args[@]+"${args[@]}"}"; then
     exit 0
   fi
+  if [ "$kind" = vision ]; then FALLBACK=$FALLBACK_VISION; fi
   printf '⚠️  primary model exited non-zero; retrying with %s\n' "$FALLBACK" >&2
   exec opencode run --model "$FALLBACK" "${args[@]+"${args[@]}"}"
 fi
