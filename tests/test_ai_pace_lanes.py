@@ -68,9 +68,9 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         state = self.mod["build"](self.now, self.local, quota_with_cursor())
         output = self.mod["render"](state, plain=True)
         self.assertNotIn("Zen Free", output)
-        self.assertIn("Zen: ", output)
-        self.assertIn(self.mod["FREE_FLASH"], output)
-        self.assertIn(self.mod["FREE_VISION"], output)
+        self.assertNotIn("Zen:", output)
+        self.assertNotIn(self.mod["FREE_FLASH"], output)
+        self.assertNotIn(self.mod["FREE_VISION"], output)
 
 
 class AiPaceCodexAndOrderTest(unittest.TestCase):

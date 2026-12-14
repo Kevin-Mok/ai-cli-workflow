@@ -546,10 +546,6 @@ def render(state, plain=False, color=True, details=False):
                 out_line_cells[6] = paint(vals[6], sc) + " " * pad_len
         out.append(("  " + "  ".join(out_line_cells)).rstrip())
 
-    sep = " * " if plain else " \u00b7 "
-    out.append("  " + paint("Zen: %s%s%s" % (
-        state["zen_free"]["text"], sep, state["zen_free"]["vision"]), "dim"))
-
     if details:
         out.append("")
         out.append(paint("Details", "bold"))
