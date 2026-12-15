@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Transcribe video/audio locally with Whisper and write <name>.srt next to each input.
+# Usage: video-srt [-m MODEL] [-l LANGUAGE] [-o OUT_DIR] [-d DEVICE] FILE [FILE...]
+#   MODEL defaults to medium.en (cached, English only); use medium/turbo for other languages.
+#   LANGUAGE defaults to English. OUT_DIR defaults to each input's directory.
+#   DEVICE defaults to cuda; use cpu when the GPU is busy (CUDA OOM).
+set -euo pipefail
+
+model="medium.en"
+language="English"
+out_dir=""
+device="cuda"
+
+while getopts "m:l:o:d:h" opt; do
+  case "$opt" in
+    m) model="$OPTARG" ;;
+    l) language="$OPTARG" ;;
+    o) out_dir="$OPTARG" ;;
+    d) device="$OPTARG" ;;
+    h) sed -n '2,7p' "$0"; exit 0 ;;
+    *) exit 2 ;;
+  esac
+done
+shift $((OPTIND - 1))
+
+if [ "$#" -eq 0 ]; then
+  echo "usage: video-srt [-m MODEL] [-l LANGUAGE] [-o OUT_DIR] [-d DEVICE] FILE [FILE...]" >&2
+  exit 2
+fi
+
+command -v whisper >/dev/null || { echo "error: whisper not on PATH" >&2; exit 1; }
+command -v ffmpeg >/dev/null || { echo "error: ffmpeg not on PATH" >&2; exit 1; }
+
+for input in "$@"; do
+  if [ ! -f "$input" ]; then
+    echo "error: no such file: $input" >&2
+    exit 1
+  fi
+  dest="${out_dir:-$(dirname "$input")}"
+  mkdir -p "$dest"
+  base="$(basename "${input%.*}")"
+  echo "transcribing: $input -> $dest/$base.srt" >&2
+  whisper "$input" \
+    --model "$model" \
+    --language "$language" \
+    --device "$device" \
+    --output_format srt \
+    --output_dir "$dest" \
+    --verbose False \
+    --fp16 "$([ "$device" = cpu ] && echo False || echo True)"
+  test -s "$dest/$base.srt" || { echo "error: empty or missing SRT: $dest/$base.srt" >&2; exit 1; }
+  echo "done: $dest/$base.srt" >&2
+done
