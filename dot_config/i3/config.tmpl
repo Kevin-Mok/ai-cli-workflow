@@ -587,6 +587,10 @@ bindsym $mod+Shift+5 move container to workspace $ws15; workspace $ws15
 
 bindsym Control+$mod+r exec i3-msg restart
 bindsym $mod+Shift+c reload
+# live-test kitty background opacity in 0.05 steps (reset returns to kitty.conf default)
+bindsym $mod+o exec --no-startup-id /home/kevin/scripts/kitty-opacity up
+bindsym $mod+Shift+o exec --no-startup-id /home/kevin/scripts/kitty-opacity down
+bindsym $mod+p exec --no-startup-id /home/kevin/scripts/kitty-opacity reset
 # bindsym $mod+Control+r reload
 bindsym $mod+Control+u exec xrdb ~/.Xresources && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs /home/example/scripts/apply-pywal-theme > /dev/null
 

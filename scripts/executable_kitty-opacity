@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Live-test kitty background opacity in 0.05 steps across every running Kitty.
+# Usage: kitty-opacity up|down|reset|<0.30-1.00>
+set -euo pipefail
+
+step="0.05"
+min="0.30"
+max="1.00"
+default="$(sed -n 's/^background_opacity[[:space:]]*//p' "${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf" | tail -1)"
+default="${default:-0.9}"
+
+state_dir="${XDG_RUNTIME_DIR:-/tmp}"
+state_file="$state_dir/kitty-opacity-live.value"
+
+notify() {
+    printf '%s\n' "$1" >&2
+    command -v notify-send >/dev/null 2>&1 || return 0
+    notify-send -a kitty -t 2000 -h string:x-dunst-stack-tag:kitty-opacity "$1" "$2" || true
+}
+
+clamp() {
+    awk -v v="$1" -v lo="$min" -v hi="$max" 'BEGIN { if (v < lo) v = lo; if (v > hi) v = hi; printf "%.2f", v }'
+}
+
+sockets=()
+for path in /tmp/kitty /tmp/kitty-*; do
+    [[ -S "$path" && -O "$path" ]] && sockets+=("$path")
+done
+if ((${#sockets[@]} == 0)); then
+    notify " Kitty opacity: no running Kitty found" "Open Kitty and retry"
+    exit 1
+fi
+
+current="$default"
+[[ -r "$state_file" ]] && current="$(<"$state_file")"
+
+case "${1:-}" in
+    up) target="$(awk -v v="$current" -v s="$step" 'BEGIN { printf "%.2f", v + s }')" ;;
+    down) target="$(awk -v v="$current" -v s="$step" 'BEGIN { printf "%.2f", v - s }')" ;;
+    reset) target="$default" ;;
+    ''|*[!0-9.]*) notify " Kitty opacity: unknown argument '${1:-}'" "Use up, down, reset or a value like 0.72" >&2; exit 2 ;;
+    *) target="$(clamp "$1")" ;;
+esac
+target="$(clamp "$target")"
+
+applied=0
+errors="$state_dir/kitty-opacity-last-error.log"
+: >"$errors"
+for sock in "${sockets[@]}"; do
+    if kitty @ --to "unix:$sock" set-background-opacity "$target" >/dev/null 2>"$errors.$$.tmp"; then
+        applied=$((applied + 1))
+    else
+        sed "s|^|[$sock] |" "$errors.$$.tmp" >>"$errors"
+    fi
+    rm -f "$errors.$$.tmp"
+done
+if ((applied == 0)); then
+    notify " Kitty opacity: no Kitty accepted ${target}" "See ${errors}: $(tail -1 "$errors" 2>/dev/null || echo "remote control not allowed?")"
+    exit 1
+fi
+
+printf '%s\n' "$target" >"$state_file"
+icon="🖼️"
+awk -v a="$target" -v d="$default" 'BEGIN { exit !(a < d - 0.001) }' && icon="🌫️"
+notify " ${icon} Kitty opacity ${target} (${applied}/${#sockets[@]} Kitty)" \
+    "Config default ${default}  •  Alt+O/+  Alt+Shift+O/−  Alt+P/reset"

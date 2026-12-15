@@ -1217,6 +1217,8 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: The copied text comes from the scrolled-back output, and the copy/paste shortcuts match the normal terminal habit without forcing tmux copy mode for basic selection.
 - Action: Restart the OpenCode TUI in kitty after applying this repo's config, then compare its background with an ordinary kitty shell on the same wallpaper.
   Expected: The OpenCode text area, panels, and dialogs show the wallpaper behind text at the same 0.9 opacity as the shell; borders and hover/selection highlights stay visible. `/themes` lists `opencode-transparent` as the selected theme.
+- Action: With Kitty open, press `Alt+O`, `Alt+Shift+O` twice, then `Alt+P`.
+  Expected: Each press changes background opacity of every Kitty window by 0.05 (first press 0.9→0.95, then 0.9, 0.85) with a notification; `Alt+P` returns to the `background_opacity` in kitty.conf. `journalctl --user -b --since -1min | grep kitty-opacity` prints nothing.
 - Action: Restart the OpenCode TUI after applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/statusline/`, open a session, send one prompt, then return home.
   Expected: The session footer appends a colored line with model (variant), directory, branch, `in`/`out` token totals, `ctx` used tokens, `left` percent, and `of` window size; the home footer shows model, directory, and branch. Built-in footer content (context, cost, version) stays. `~/.local/share/opencode/log/*.log` has no `statusline` errors.
 
