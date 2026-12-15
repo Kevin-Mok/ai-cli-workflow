@@ -156,6 +156,9 @@ Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Ad
 - Push immediately after every commit by running that fetch-rebase-push cycle,
   without a separate ask, unless told local-only. Push the configured upstream
   only when the target is clear.
+- Standing authorization: the agent may always push uncommitted work (commit
+  it first through the scoped, privacy-gated flow) and must always push on
+  every commit. Push-on-commit is not optional in this repo.
 - Do not amend, squash, reset, force-push, or rewrite published history unless
   explicitly asked.
 
