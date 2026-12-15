@@ -3,8 +3,12 @@
   "model": "opencode-go/deepseek-v4.1-flash",
   "small_model": "opencode/deepseek-v4.1-flash-free",
   "agents": {
-    "general": { "model": "opencode-go/deepseek-v4.1-flash" },
-    "explore": { "model": "opencode/deepseek-v4.1-flash-free" }
+    "general": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "explore": {
+      "model": "opencode/deepseek-v4.1-flash-free"
+    }
   },
   "variant": "low",
   "compaction": {
@@ -127,6 +131,11 @@
     }
   },
   "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "allow"
+    },
     {
       "action": "websearch",
       "resource": "*",
