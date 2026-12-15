@@ -9,5 +9,15 @@
     "name": "opencode-transparent",
     "mode": "dark"
   },
+  "keybinds": {
+    "leader": "ctrl+space",
+    "session.new": "alt+w,<leader>n",
+    "session.tab.next": "alt+n,ctrl+tab,alt+down",
+    "session.tab.previous": "alt+p,ctrl+shift+tab,alt+up",
+    "session.tab.close": "alt+q,<leader>x,<leader>w",
+    "session.rename": ["alt+a", "<leader>,", "ctrl+r"],
+    "session.export": "none",
+    "input.visual.line.home": "none"
+  },
   "plugins": ["./plugins/statusline"]
 }

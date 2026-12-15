@@ -2258,3 +2258,8 @@ Do not use real credentials for this check.
   Expected: The report ends with `Insufficient balance or no resource package` (code 1113) and the Personal Coding Plan remedy, with exit status 1. Replace the key with one from the Personal Coding Plan tab, log in again, restart OpenCode and run `zai-plan-doctor --sync`. `quota-axi --provider zai --full` then reports `zai,lite,api,fresh`.
 - Action: Run `zai-quota`, `zai-quota --plain --details`, and `zai-quota --json`.
   Expected: Default prints emoji-decorated `5h limit`, derived `Daily` pace, and `Weekly` bars with Toronto reset times, off-peak/peak badge, and 30% failover headroom; `--plain --details` is pure ASCII with diagnostics and early-confidence note; `--json` is valid ASCII JSON; all exit 0.
+
+## OpenCode tmux-style tab keys
+
+- Action: Run `chezmoi apply ~/.config/opencode/cli.json`, restart OpenCode directly in Kitty (not inside tmux), then press `Alt+W`, `Alt+P`, `Alt+N`, `Alt+A`, `Ctrl+Space` `,` and `Alt+Q`. Open one more tab and press `Ctrl+Space` `x`.
+  Expected: In order: a new session tab opens, previous tab, next tab, rename dialog (both rename keys), tab closes (both close keys).
