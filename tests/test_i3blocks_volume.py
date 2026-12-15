@@ -21,7 +21,7 @@ amixer() {
 }
 source "$1"
 ''', "volume-test", str(SCRIPT)],
-                    env={**os.environ, "BLOCK_BUTTON": "", "SUBSCRIBE": "0", "TEST_DEVICE": name},
+                    env={**os.environ, "HOME": "/nonexistent", "BLOCK_BUTTON": "", "SUBSCRIBE": "0", "TEST_DEVICE": name},
                     capture_output=True, text=True, check=True,
                 )
                 full, short, _color = result.stdout.splitlines()
@@ -44,7 +44,7 @@ pacmd() {
 }
 source "$1"
 ''', "volume-test", str(SCRIPT)],
-                    env={**os.environ, "BLOCK_BUTTON": str(button), "SUBSCRIBE": "0", "AUDIO_DELTA": "3", "MIXER": "default", "SCONTROL": "Master"},
+                    env={**os.environ, "HOME": "/nonexistent", "BLOCK_BUTTON": str(button), "SUBSCRIBE": "0", "AUDIO_DELTA": "3", "MIXER": "default", "SCONTROL": "Master"},
                     capture_output=True, text=True, check=True,
                 )
                 self.assertIn(f"ACTION: -q -D default sset Master {action}\n", result.stdout)
