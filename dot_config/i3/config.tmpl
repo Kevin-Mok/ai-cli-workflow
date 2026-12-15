@@ -59,8 +59,7 @@ set $sch_dir "$HOME/Documents/School"
 set $type_delay_cmd sleep .3
 
 #bindsym Control+Return exec $term
-# Control+Return stays unbound so TUI apps receive ctrl+enter; large terminal on Super+Shift+Return.
-bindsym Mod4+Shift+Return exec $term --override font_size=19
+bindsym Control+Return exec $term --override font_size=19
 bindsym Control+Shift+Return exec $term
 #bindsym Control+Shift+Return exec $term --override font_size=19
 bindsym Control+$mod+Return exec $term_alt
