@@ -16533,7 +16533,16 @@
   "findings": [
    "local-opencode-tui-plugin-setup-spread"
   ]
- }
+ },
+  {
+   "sha256": "042e284015b76491e3e2bc629903adff885065342030732ac469f48203bf4e46",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-15-front-jack-jbl-intermittent-silence.md"
+   ],
+   "reviewed_on": "2026-12-15",
+   "decision": "Volume raise confirmed by the user as a workaround. Cause is likely but unproven; no reusable fix is established.",
+   "findings": []
+  }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",
