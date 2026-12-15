@@ -1,7 +1,6 @@
 ---
 name: commit-dirty
 description: Use only for current dirty Git commits/pushes: commit dirty, commit all dirty, commit and push this, or ship these changes. Excludes planning/history rewrites.
-disable-model-invocation: true
 ---
 
 # Commit Dirty

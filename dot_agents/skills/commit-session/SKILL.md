@@ -2,7 +2,6 @@
 name: commit-session
 description: >-
   Use for `commit-session`, `ship this session`, or committing only this Codex session: commit and push session-owned Git changes, preserving pre-existing or other-session dirty work. Excludes planning-only all-dirty shipping and history rewrites.
-disable-model-invocation: true
 ---
 
 # Commit Session

@@ -1,7 +1,6 @@
 ---
 name: commit-plan-push
 description: Use when planning dirty Git commits (`commit-plan`) or explicitly asked to plan, commit, and push or split and ship changes. Planning-only stays read-only.
-disable-model-invocation: true
 ---
 
 # Commit Plan Push
