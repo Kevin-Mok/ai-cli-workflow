@@ -14,6 +14,7 @@ handler = ModuleType("kittens.tui.handler")
 handler.result_handler = lambda **kw: lambda fn: fn
 fast = ModuleType("kitty.fast_data_types")
 fast.os_window_font_size = lambda wid: sizes[wid]
+fast.get_options = lambda: type("Options", (), {"font_size": 19.0})()
 
 
 def load(name, path):
@@ -69,6 +70,13 @@ class Scaling(unittest.TestCase):
         self.call({"101": "DP-2"})
         self.assertAlmostEqual(sizes[1], expected, places=3)
         self.assertEqual(sizes[2], 19.)
+
+    def test_config_reload_reset_on_side_monitor_is_not_a_zoom(self):
+        self.call({"101": "HDMI-0", "102": "HDMI-0"})
+        sizes.update({1: 19., 2: 19.})  # Kitty config reload restores the default.
+        rows = self.call({"101": "HDMI-0", "102": "HDMI-0"})
+        self.assertEqual([row["baseline"] for row in rows], [19., 19.])
+        self.assertAlmostEqual(sizes[1], 19 * adapter.RATIOS["HDMI-0"], places=3)
 
     def test_unknown_missing_status_and_restore(self):
         self.call({"101": "unknown", "102": "DP-2"})

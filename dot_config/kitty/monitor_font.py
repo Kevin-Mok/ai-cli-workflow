@@ -3,7 +3,7 @@ import json
 import math
 
 from kittens.tui.handler import result_handler
-from kitty.fast_data_types import os_window_font_size
+from kitty.fast_data_types import get_options, os_window_font_size
 
 RATIOS = {"DP-2": 1.0, "DVI-D-0": (1152 / 287) / (2160 / 400),
           "HDMI-0": (1080 / 336) / (2160 / 400)}
@@ -34,8 +34,12 @@ def handle_result(args, answer, target_window_id, boss):
         previous = state.get(wid)
         baseline = current if previous is None else previous["baseline"]
         if previous is not None and abs(current - previous["actual"]) > 0.001:
-            # A user zoom belongs to the monitor on which it was last observed.
-            baseline = current / previous["ratio"]
+            if ratio not in (None, 1.) and abs(current - get_options().font_size) <= 0.001:
+                # A config reload restores the configured default; that is not a zoom.
+                baseline = current
+            else:
+                # A user zoom belongs to the monitor on which it was last observed.
+                baseline = current / previous["ratio"]
         target = baseline if mode == "restore" else baseline * ratio if ratio else current
         target = max(4., target) if ratio and ratio != 1 and mode != "restore" else target
         known = ratio is not None or (mode == "restore" and previous is not None)
