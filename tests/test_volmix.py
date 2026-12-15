@@ -39,6 +39,30 @@ class VolmixTest(unittest.TestCase):
         self.assertNotIn('pending', history['vlc'])
         self.assertEqual(volmix.update(history, apps, now=6), [])
 
+    def test_filled_cells_scale_with_volume(self):
+        self.assertEqual([volmix.filled_cells(v, 10) for v in (-5, 0, 50, 100, 150)], [0, 0, 5, 10, 10])
+
+    def test_icons_by_app_type_with_ascii_fallback(self):
+        self.assertEqual(volmix.icon_for('Spotify'), '♫')
+        self.assertEqual(volmix.icon_for('Google Chrome'), '◎')
+        self.assertEqual(volmix.icon_for('opencode'), '▣')
+        self.assertEqual(volmix.icon_for('Master'), '◆')
+        self.assertEqual(volmix.icon_for('Unknown app'), '♪')
+        self.assertEqual(volmix.icon_for('Spotify', plain=True), '~')
+        self.assertTrue(volmix.icon_for('Unknown app', plain=True).isascii())
+
+    def test_scroll_keeps_selection_visible(self):
+        self.assertEqual(volmix.scroll_to(0, 7, 3, 10), 5)
+        self.assertEqual(volmix.scroll_to(5, 1, 3, 10), 1)
+        self.assertEqual(volmix.scroll_to(8, 9, 3, 10), 7)
+        self.assertEqual(volmix.scroll_to(0, 0, 3, 2), 0)
+
+    def test_geometry_leaves_bar_rows_below_header(self):
+        geometry = volmix.geometry(20)
+        self.assertEqual(geometry['bar_h'], 11)
+        self.assertEqual(geometry['label'], 16)
+        self.assertLess(geometry['label'], 19)
+
 
 if __name__ == '__main__':
     unittest.main()

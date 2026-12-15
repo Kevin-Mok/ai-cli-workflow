@@ -12,6 +12,7 @@ HARDWARE_SINK = 'alsa_output.pci-0000_30_00.6.pro-output-0'
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'volmix.json'
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 3
+COLUMN = 10
 
 
 def run(*command):
@@ -126,31 +127,94 @@ def jack(*args):
         return ''
 
 
-def line(row, width, plain):
-    """Return (text, bar start column, bar width)."""
-    name_width = max(8, min(22, width // 4))
-    bar = max(10, width - name_width - 16)
-    filled = round(min(row['volume'], 100) * bar / 100)
-    full, empty = ('#', '-') if plain else ('█', '░')
-    if row['mute']:
-        icon = 'M' if plain else '🔇'
-    else:
-        icon = ('>' if plain else '🔊') if row.get('playing') or row['kind'] == 'sink' else (' ' if plain else '  ')
-    head = f"{icon} {row['name'][:name_width]:<{name_width}} "
-    start = name_width + (3 if not plain else 2)
-    return f"{head}{full * filled}{empty * (bar - filled)} {row['volume']:>3}%", start, bar
+ICONS = (
+    (('spotify', 'music', 'rhythmbox'), '♫', '~'),
+    (('chrome', 'firefox', 'brave', 'chromium', 'edge'), '◎', '@'),
+    (('opencode', 'kitty', 'terminal', 'konsole', 'alacritty'), '▣', '>'),
+    (('discord', 'slack', 'telegram', 'signal', 'teams'), '✉', '%'),
+    (('mpv', 'vlc', 'obs'), '▶', '&'),
+    (('master',), '◆', '#'),
+    (('desktop',), '▤', '='),
+)
+GREEN, YELLOW, RED, CYAN = 1, 2, 3, 4
+
+
+def icon_for(name, plain=False):
+    lowered = name.lower()
+    for keywords, unicode_icon, ascii_icon in ICONS:
+        if any(keyword in lowered for keyword in keywords):
+            return ascii_icon if plain else unicode_icon
+    return '*' if plain else '♪'
+
+
+def filled_cells(volume, bar_h):
+    return round(min(max(volume, 0), 100) * bar_h / 100)
+
+
+def scroll_to(first, selected, visible, count):
+    first = min(first, selected)
+    first = max(first, selected - visible + 1)
+    return max(0, min(first, max(0, count - visible)))
+
+
+def geometry(height):
+    """Row numbers for one column: header, bar, mute, icon, label."""
+    bar_h = height - 9
+    return {'pct': 2, 'bar': 3, 'bar_h': bar_h, 'mute': 3 + bar_h, 'icon': 4 + bar_h, 'label': 5 + bar_h}
+
+
+def bar_colour(index, bar_h):
+    """Lower cells green, the upper band yellow, the top red, like alsamixer."""
+    share = (index + 1) / bar_h
+    return GREEN if share <= 0.7 else YELLOW if share <= 0.9 else RED
+
+
+def draw_column(win, x, row, geo, selected, plain):
+    width = COLUMN - 1
+    centre = x + width // 2
+    bar_h = geo['bar_h']
+    filled = filled_cells(row['volume'], bar_h)
+    attr = lambda pair: curses.color_pair(pair) if curses.has_colors() else 0
+    win.addnstr(geo['pct'], x, f"{row['volume']}%".center(width), width,
+                curses.A_BOLD if selected else curses.A_NORMAL)
+    for index in range(bar_h):
+        y = geo['bar'] + bar_h - 1 - index
+        if index < filled:
+            glyph, style = ('#' if plain else '█'), attr(bar_colour(index, bar_h))
+            if row['mute']:
+                style = curses.A_DIM
+        else:
+            glyph, style = ('|' if plain else '│'), curses.A_DIM
+        win.addnstr(y, centre - 1, glyph * 3, 3, style)
+    muted = row['mute']
+    marker = ('MM' if muted else 'OO')
+    win.addnstr(geo['mute'], x, marker.center(width), width, attr(RED) if muted else attr(GREEN))
+    win.addnstr(geo['icon'], x, icon_for(row['name'], plain).center(width), width, attr(CYAN))
+    label = row['name'][:width].center(width)
+    win.addnstr(geo['label'], x, label, width, curses.A_REVERSE if selected else curses.A_NORMAL)
+
+
+def summary(row, plain):
+    muted = ' muted' if row['mute'] else ''
+    return f"{icon_for(row['name'], plain)} {row['name']:<20} {row['volume']:>3}%{muted}"
 
 
 def screen(stdscr, plain):
     curses.curs_set(0)
     curses.set_escdelay(25)
-    curses.use_default_colors()
+    if curses.has_colors():
+        curses.start_color()
+        curses.use_default_colors()
+        curses.init_pair(GREEN, curses.COLOR_GREEN, -1)
+        curses.init_pair(YELLOW, curses.COLOR_YELLOW, -1)
+        curses.init_pair(RED, curses.COLOR_RED, -1)
+        curses.init_pair(CYAN, curses.COLOR_CYAN, -1)
     wheel_down = getattr(curses, 'BUTTON5_PRESSED', 0x200000)
     curses.mousemask(curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED | curses.BUTTON4_PRESSED | wheel_down)
     curses.mouseinterval(0)
     stdscr.timeout(1000)
     history = load_history()
-    selected, rows, output, error, stale = 'Master', [], '', '', 0.0
+    selected, rows, output, error, stale, first = 'Master', [], '', '', 0.0, 0
     while True:
         if time.monotonic() >= stale:
             try:
@@ -162,32 +226,36 @@ def screen(stdscr, plain):
         names = [row['name'] for row in rows]
         index = names.index(selected) if selected in names else 0
         height, width = stdscr.getmaxyx()
-        visible = max(1, height - 4)
-        top = max(0, index - visible + 1)
+        geo = geometry(height)
+        visible = max(1, width // COLUMN)
+        first = scroll_to(first, index, visible, len(rows))
         stdscr.erase()
         title = ('' if plain else '🎚️  ') + 'Volume mixer' + (f'  |  output: {output}' if output else '')
         stdscr.addnstr(0, 0, title, width - 1, curses.A_BOLD)
-        for y, row in enumerate(rows[top:top + visible], start=2):
-            style = curses.A_REVERSE if top + y - 2 == index else curses.A_NORMAL
-            if row['kind'] == 'app' and not row['ids']:
-                style |= curses.A_DIM
-            stdscr.addnstr(y, 0, line(row, width, plain)[0], width - 1, style)
-        footer = error or 'up/down select  left/right volume  m mute  o speakers/headphones  q quit'
-        stdscr.addnstr(height - 1, 0, footer, width - 1, curses.A_DIM)
+        if geo['bar_h'] < 4:
+            stdscr.addnstr(2, 0, 'Enlarge the window to show the mixer.', width - 1)
+        else:
+            for column, row in enumerate(rows[first:first + visible]):
+                draw_column(stdscr, column * COLUMN, row, geo, first + column == index, plain)
+        footer = error or 'left/right select  up/down volume  m mute  o speakers/headphones  q quit'
+        try:
+            stdscr.addnstr(height - 1, 0, footer, width - 1, curses.A_DIM)
+        except curses.error:
+            pass
         key = stdscr.getch()
         if key in (ord('q'), 27):
             return
         if not rows:
             continue
         row, volume, mute = rows[index], None, None
-        if key in (curses.KEY_UP, ord('k')):
+        if key in (curses.KEY_LEFT, ord('h')):
             selected = names[max(0, index - 1)]
-        elif key in (curses.KEY_DOWN, ord('j')):
-            selected = names[min(len(rows) - 1, index + 1)]
-        elif key in (curses.KEY_LEFT, ord('h')):
-            volume = row['volume'] - STEP
         elif key in (curses.KEY_RIGHT, ord('l')):
+            selected = names[min(len(rows) - 1, index + 1)]
+        elif key in (curses.KEY_UP, ord('k')):
             volume = row['volume'] + STEP
+        elif key in (curses.KEY_DOWN, ord('j')):
+            volume = row['volume'] - STEP
         elif key == ord('m'):
             mute = not row['mute']
         elif key == ord('o'):
@@ -199,17 +267,17 @@ def screen(stdscr, plain):
                 _, x, y, _, buttons = curses.getmouse()
             except curses.error:
                 continue
-            position = top + y - 2
-            if 2 <= y < 2 + visible and position < len(rows):
+            position = first + x // COLUMN
+            if position < len(rows) and geo['bar_h'] >= 4:
                 row = rows[position]
                 selected = row['name']
-                _, start, bar = line(row, width, plain)
+                bottom = geo['bar'] + geo['bar_h'] - 1
                 if buttons & curses.BUTTON4_PRESSED:
                     volume = row['volume'] + STEP
                 elif buttons & wheel_down:
                     volume = row['volume'] - STEP
-                elif start <= x < start + bar:
-                    volume = round((x - start + 1) * 100 / bar)
+                elif geo['bar'] <= y <= bottom:
+                    volume = round((bottom - y + 1) * 100 / geo['bar_h'])
         if volume is not None or mute is not None:
             try:
                 change(history, row, volume, mute)
@@ -226,7 +294,7 @@ def main():
     if args.list:
         history = load_history()
         for row in refresh(history):
-            print(line(row, 80, args.plain)[0])
+            print(summary(row, args.plain))
         save_history(history)
         return
     curses.wrapper(screen, args.plain)
