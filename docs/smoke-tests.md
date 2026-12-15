@@ -1098,6 +1098,13 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 
 ## Audio
 
+- Action: Play audio, then middle-click the volume block twice.
+  Expected: First only the rear speakers play (🔊), then only the front headphones (🎧). Volume is unchanged.
+
+- Action: Press Super+V with Spotify and Chrome playing, move each slider, then close Chrome.
+  Expected: Each slider changes only its own app, playing apps list first, and Chrome stays listed dimmed.
+
+
 - Action: On the ALC897 desktop with the [saved dual-output drop-in](audio/60-alc897-dual-output.conf) installed, select **Front and Rear Analog** and play ordinary stereo in Chrome with front headphones and rear powered speakers connected.
   Expected: Both outputs play the same stereo signal. If the front goes silent, reseat its plug and compare the ALC897 front jack control while both remain connected. A test tone that reaches both output pairs helps distinguish an application problem from an intermittent connection.
 

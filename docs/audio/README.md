@@ -2,6 +2,19 @@
 
 The desktop plays the same stereo sound through front/top headphones and rear green-jack speakers. Run `~/scripts/set-dual-jack-audio` to restore the mixer switches; `ubs` and i3 startup run it automatically. The helper preserves volume and requires `alsa-utils` but no sudo.
 
+## Switch jacks and mix applications
+
+Middle-click the volume block, or press `o` in the mixer, to play on the rear
+speakers only or the front headphones only. The choice is saved in
+`~/.local/state/dual-jack-output`, and later helper runs restore it. To play
+both jacks again, delete that file and run `~/scripts/set-dual-jack-audio`.
+
+**Super+V** runs `~/scripts/volmix`. Master is the physical output and affects
+everything. Desktop is the default output shown on the bar; Spotify bypasses
+it. Closed applications stay listed, and a volume set on one applies when it
+returns. The mixer has no daemon, so history and queued volumes update only
+while it is open.
+
 ## Saved boot mapping
 
 `alc897-dual-jack.fw` is the working HDA retask firmware snapshot for codec `0x10ec0897`, subsystem `0x14629c95`. It was already installed at `/lib/firmware/hda-jack-retask.fw`; `/etc/modprobe.d/hda-jack-retask.conf` already loads it with:

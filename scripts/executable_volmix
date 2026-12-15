@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Per-application volume mixer TUI for PipeWire/PulseAudio (pactl + curses)."""
+import argparse
+import curses
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+
+HARDWARE_SINK = 'alsa_output.pci-0000_30_00.6.pro-output-0'
+STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'volmix.json'
+JACK = Path.home() / 'scripts/set-dual-jack-audio'
+STEP = 3
+
+
+def run(*command):
+    return subprocess.run(command, check=True, capture_output=True, text=True, errors='replace',
+                          timeout=5, env={**os.environ, 'LC_NUMERIC': 'C'}).stdout
+
+
+def level(entry):
+    return max((int(c['value_percent'].rstrip('%')) for c in entry['volume'].values()), default=0)
+
+
+def group(streams):
+    """Merge sink inputs by application; unnamed streams are internal loopbacks."""
+    apps = {}
+    for stream in streams:
+        props = stream.get('properties', {})
+        name = props.get('application.name') or props.get('application.process.binary')
+        if not name:
+            continue
+        app = apps.setdefault(name, {'ids': [], 'volume': 0, 'mute': True, 'playing': False})
+        app['ids'].append(stream['index'])
+        app['volume'] = max(app['volume'], level(stream))
+        app['mute'] = app['mute'] and stream['mute']
+        app['playing'] = app['playing'] or not stream['corked']
+    return apps
+
+
+def update(history, apps, now):
+    """Record what is open; return (name, volume, mute) changes queued while an app was closed."""
+    pending = []
+    for name, app in apps.items():
+        entry = history.setdefault(name, {'last': now})
+        if entry.pop('pending', False):
+            app['volume'], app['mute'] = entry['volume'], entry['mute']
+            pending.append((name, app['volume'], app['mute']))
+        entry.update(volume=app['volume'], mute=app['mute'])
+        if app['playing']:
+            entry['last'] = now
+    return pending
+
+
+def app_rows(history, apps):
+    rows = [{'name': name, 'kind': 'app', 'volume': entry['volume'], 'mute': entry['mute'],
+             'ids': apps.get(name, {}).get('ids', []),
+             'playing': apps.get(name, {}).get('playing', False), 'last': entry['last']}
+            for name, entry in history.items()]
+    # Playing apps sort by name so rows do not jump on every refresh.
+    return sorted(rows, key=lambda r: (not r['playing'], 0 if r['playing'] else -r['last'], r['name'].lower()))
+
+
+def load_history():
+    try:
+        data = json.loads(STATE.read_text())
+        return {name: entry for name, entry in data.items()
+                if isinstance(entry, dict) and {'last', 'volume', 'mute'} <= entry.keys()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def save_history(history):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    temporary = STATE.with_suffix('.tmp')
+    temporary.write_text(json.dumps(history))
+    temporary.replace(STATE)
+
+
+def apply(row, volume=None, mute=None):
+    """Push a row's volume and/or mute to every sink or stream behind it."""
+    targets = [('sink', row['sink'])] if row['kind'] == 'sink' else [('sink-input', str(i)) for i in row['ids']]
+    for kind, target in targets:
+        if volume is not None:
+            run('pactl', f'set-{kind}-volume', target, f'{volume}%')
+        if mute is not None:
+            run('pactl', f'set-{kind}-mute', target, '1' if mute else '0')
+
+
+def refresh(history):
+    sinks = {s['name']: s for s in json.loads(run('pactl', '-f', 'json', 'list', 'sinks'))}
+    apps = group(json.loads(run('pactl', '-f', 'json', 'list', 'sink-inputs')))
+    for name, volume, mute in update(history, apps, time.time()):
+        apply({'kind': 'app', 'ids': apps[name]['ids']}, volume, mute)
+    default = run('pactl', 'get-default-sink').strip()
+    wanted = [('Master', HARDWARE_SINK if HARDWARE_SINK in sinks else default)]
+    if default != wanted[0][1]:
+        wanted.append(('Desktop', default))
+    rows = [{'name': label, 'kind': 'sink', 'sink': sink, 'volume': level(sinks[sink]),
+             'mute': sinks[sink]['mute'], 'default': sink == default}
+            for label, sink in wanted if sink in sinks]
+    return rows + app_rows(history, apps)
+
+
+def change(history, row, volume=None, mute=None):
+    if volume is not None:
+        volume = max(0, min(100, volume))
+        row['volume'] = volume
+    if mute is not None:
+        row['mute'] = mute
+    apply(row, volume, mute)
+    if row['kind'] == 'app':
+        entry = history[row['name']]
+        entry.update(volume=row['volume'], mute=row['mute'])
+        if not row['ids']:
+            entry['pending'] = True
+    elif row['default']:
+        subprocess.run(['pkill', '-RTMIN+1', 'i3blocks'], check=False)
+
+
+def jack(*args):
+    try:
+        return run(str(JACK), *args).strip()
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def line(row, width, plain):
+    """Return (text, bar start column, bar width)."""
+    name_width = max(8, min(22, width // 4))
+    bar = max(10, width - name_width - 16)
+    filled = round(min(row['volume'], 100) * bar / 100)
+    full, empty = ('#', '-') if plain else ('█', '░')
+    if row['mute']:
+        icon = 'M' if plain else '🔇'
+    else:
+        icon = ('>' if plain else '🔊') if row.get('playing') or row['kind'] == 'sink' else (' ' if plain else '  ')
+    head = f"{icon} {row['name'][:name_width]:<{name_width}} "
+    start = name_width + (3 if not plain else 2)
+    return f"{head}{full * filled}{empty * (bar - filled)} {row['volume']:>3}%", start, bar
+
+
+def screen(stdscr, plain):
+    curses.curs_set(0)
+    curses.set_escdelay(25)
+    curses.use_default_colors()
+    wheel_down = getattr(curses, 'BUTTON5_PRESSED', 0x200000)
+    curses.mousemask(curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED | curses.BUTTON4_PRESSED | wheel_down)
+    curses.mouseinterval(0)
+    stdscr.timeout(1000)
+    history = load_history()
+    selected, rows, output, error, stale = 'Master', [], '', '', 0.0
+    while True:
+        if time.monotonic() >= stale:
+            try:
+                rows, output, error = refresh(history), jack('--output'), ''
+                save_history(history)
+            except (OSError, ValueError, subprocess.SubprocessError) as failure:
+                error = f'Audio server unreachable: {type(failure).__name__}'
+            stale = time.monotonic() + 1
+        names = [row['name'] for row in rows]
+        index = names.index(selected) if selected in names else 0
+        height, width = stdscr.getmaxyx()
+        visible = max(1, height - 4)
+        top = max(0, index - visible + 1)
+        stdscr.erase()
+        title = ('' if plain else '🎚️  ') + 'Volume mixer' + (f'  |  output: {output}' if output else '')
+        stdscr.addnstr(0, 0, title, width - 1, curses.A_BOLD)
+        for y, row in enumerate(rows[top:top + visible], start=2):
+            style = curses.A_REVERSE if top + y - 2 == index else curses.A_NORMAL
+            if row['kind'] == 'app' and not row['ids']:
+                style |= curses.A_DIM
+            stdscr.addnstr(y, 0, line(row, width, plain)[0], width - 1, style)
+        footer = error or 'up/down select  left/right volume  m mute  o speakers/headphones  q quit'
+        stdscr.addnstr(height - 1, 0, footer, width - 1, curses.A_DIM)
+        key = stdscr.getch()
+        if key in (ord('q'), 27):
+            return
+        if not rows:
+            continue
+        row, volume, mute = rows[index], None, None
+        if key in (curses.KEY_UP, ord('k')):
+            selected = names[max(0, index - 1)]
+        elif key in (curses.KEY_DOWN, ord('j')):
+            selected = names[min(len(rows) - 1, index + 1)]
+        elif key in (curses.KEY_LEFT, ord('h')):
+            volume = row['volume'] - STEP
+        elif key in (curses.KEY_RIGHT, ord('l')):
+            volume = row['volume'] + STEP
+        elif key == ord('m'):
+            mute = not row['mute']
+        elif key == ord('o'):
+            jack('--toggle-output')
+            subprocess.run(['pkill', '-RTMIN+1', 'i3blocks'], check=False)
+            stale = 0.0
+        elif key == curses.KEY_MOUSE:
+            try:
+                _, x, y, _, buttons = curses.getmouse()
+            except curses.error:
+                continue
+            position = top + y - 2
+            if 2 <= y < 2 + visible and position < len(rows):
+                row = rows[position]
+                selected = row['name']
+                _, start, bar = line(row, width, plain)
+                if buttons & curses.BUTTON4_PRESSED:
+                    volume = row['volume'] + STEP
+                elif buttons & wheel_down:
+                    volume = row['volume'] - STEP
+                elif start <= x < start + bar:
+                    volume = round((x - start + 1) * 100 / bar)
+        if volume is not None or mute is not None:
+            try:
+                change(history, row, volume, mute)
+                save_history(history)
+            except (OSError, subprocess.SubprocessError):
+                stale = 0.0  # The stream vanished; redraw from the server.
+
+
+def main():
+    parser = argparse.ArgumentParser(description='🎚️ Per-application volume mixer.')
+    parser.add_argument('--plain', action='store_true', help='Use ASCII output')
+    parser.add_argument('--list', action='store_true', help='Print the mixer rows once and exit')
+    args = parser.parse_args()
+    if args.list:
+        history = load_history()
+        for row in refresh(history):
+            print(line(row, 80, args.plain)[0])
+        save_history(history)
+        return
+    curses.wrapper(screen, args.plain)
+
+
+if __name__ == '__main__':
+    main()

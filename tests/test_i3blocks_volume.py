@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 
@@ -28,7 +29,7 @@ source "$1"
                 self.assertEqual(short, f"{icon}44")
 
     def test_click_actions(self):
-        for button, action in [(1, "unmute"), (3, "mute"), (2, "15%"), (4, "3%+"), (5, "3%-")]:
+        for button, action in [(1, "unmute"), (3, "mute"), (4, "3%+"), (5, "3%-")]:
             with self.subTest(button=button):
                 result = subprocess.run(
                     ["bash", "-c", '''
@@ -48,6 +49,39 @@ source "$1"
                 )
                 self.assertIn(f"ACTION: -q -D default sset Master {action}\n", result.stdout)
                 self.assertNotIn("PACMD:", result.stdout)
+
+    def run_block(self, button, output):
+        with tempfile.TemporaryDirectory() as home:
+            (Path(home) / "scripts").mkdir()
+            helper = Path(home) / "scripts/set-dual-jack-audio"
+            helper.write_text('#!/bin/sh\necho "$*" >> "$HOME/calls"\n[ "$1" = --output ] && echo "$TEST_OUTPUT"\n')
+            helper.chmod(0o755)
+            result = subprocess.run(
+                ["bash", "-c", '''
+amixer() {
+    if [[ $1 == -q ]]; then printf 'ACTION: %s\\n' "$*"; fi
+    if [[ $* == *get* ]]; then printf '  Capabilities: pvolume pswitch\\n  Mono: Playback 50 [50%%] [on]\\n'; fi
+    if [[ $* == *scontrols* ]]; then echo "Simple mixer control 'Master',0"; fi
+}
+pkill() { :; }
+source "$1"
+''', "volume-test", str(SCRIPT)],
+                env={**os.environ, "HOME": home, "BLOCK_BUTTON": button, "SUBSCRIBE": "0", "TEST_OUTPUT": output},
+                capture_output=True, text=True, check=True,
+            )
+            calls = (Path(home) / "calls").read_text().splitlines()
+            return result.stdout, calls
+
+    def test_middle_click_toggles_jack(self):
+        stdout, calls = self.run_block("2", "headphones")
+        self.assertIn("--toggle-output", calls)
+        self.assertNotIn("ACTION:", stdout)
+
+    def test_icon_follows_jack(self):
+        for output, icon in [("headphones", "🎧"), ("speakers", "🔊"), ("both", "🔉")]:
+            with self.subTest(output=output):
+                stdout, _ = self.run_block("", output)
+                self.assertEqual(stdout.splitlines()[0], f"{icon}50%")
 
 
 if __name__ == "__main__":

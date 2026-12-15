@@ -14,12 +14,13 @@ ALC = 'card 3: Generic [HD-Audio], device 0: ALC897 Analog'
 
 
 class DualJackAudioTest(unittest.TestCase):
-    def run_script(self, listing, fail=False, *args, default_sink="alc897_dual_output", sinks=HW, revive=True):
+    def run_script(self, listing, fail=False, *args, default_sink="alc897_dual_output", sinks=HW, revive=True, on=('Front', 'Surround'), saved=None):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'aplay').write_text('#!/bin/sh\nprintf "%s\\n" "$CARD_LIST"\n')
             (root / 'amixer').write_text(
                 '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALL_LOG"\n'
+                'if [ "$3" = sget ]; then case " $ON " in *" $4 "*) echo "[on]";; *) echo "[off]";; esac; fi\n'
                 'test "$MIXER_FAIL" != 1\n'
             )
             (root / 'pactl').write_text(
@@ -31,7 +32,11 @@ class DualJackAudioTest(unittest.TestCase):
             (root / 'sleep').write_text('#!/bin/sh\n')
             for name in ('aplay', 'amixer', 'pactl', 'sleep'):
                 (root / name).chmod(0o755)
-            env = dict(os.environ, PATH=f'{tmp}:{os.environ["PATH"]}',
+            state = root / 'state' / 'dual-jack-output'
+            if saved:
+                state.parent.mkdir()
+                state.write_text(saved + '\n')
+            env = dict(os.environ, XDG_STATE_HOME=str(root / 'state'), ON=' '.join(on), PATH=f'{tmp}:{os.environ["PATH"]}',
                        CARD_LIST=listing, CALL_LOG=str(root / 'calls'),
                        MIXER_FAIL=str(int(fail)), DEFAULT_SINK=default_sink,
                        SINKS=sinks, HW=HW, REVIVE=str(int(revive)),
@@ -39,6 +44,7 @@ class DualJackAudioTest(unittest.TestCase):
             result = subprocess.run(['bash', str(SCRIPT), *args], env=env,
                                     text=True, capture_output=True)
             calls = (root / 'calls').read_text() if (root / 'calls').exists() else ''
+            self.saved = state.read_text().strip() if state.exists() else None
             return result, calls
 
     def test_unmutes_both_jacks_without_changing_volume(self):
@@ -91,6 +97,30 @@ class DualJackAudioTest(unittest.TestCase):
         result, _ = self.run_script('card 3: Generic [HD-Audio], device 0: ALC897 Analog', True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Could not unmute', result.stderr)
+
+    def test_toggle_cycles_between_speakers_and_headphones(self):
+        for on, target, front, surround in [
+            (('Front', 'Surround'), 'speakers', 'mute', 'unmute'),
+            (('Surround',), 'headphones', 'unmute', 'mute'),
+            (('Front',), 'speakers', 'mute', 'unmute'),
+        ]:
+            with self.subTest(on=on):
+                result, calls = self.run_script(ALC, False, '--toggle-output', on=on)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f'-q -c 3 sset Front {front}', calls.splitlines())
+                self.assertIn(f'-q -c 3 sset Surround {surround}', calls.splitlines())
+                self.assertEqual(self.saved, target)
+
+    def test_plain_run_restores_saved_output(self):
+        result, calls = self.run_script(ALC, saved='headphones')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('-q -c 3 sset Front unmute', calls.splitlines())
+        self.assertIn('-q -c 3 sset Surround mute', calls.splitlines())
+
+    def test_output_reports_live_state(self):
+        for on, name in [(('Front', 'Surround'), 'both'), (('Surround',), 'speakers'), (('Front',), 'headphones')]:
+            result, _ = self.run_script(ALC, False, '--output', on=on)
+            self.assertEqual(result.stdout.strip(), name)
 
     def test_plain_output(self):
         result, _ = self.run_script('', False, '--plain')

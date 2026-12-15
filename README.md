@@ -1377,8 +1377,11 @@ this.
   [`dot_config/dunst/dunstrc`](dot_config/dunst/dunstrc) and
   [`dot_config/picom/picom.conf`](dot_config/picom/picom.conf) cover the
   status-bar, notification, and compositing layer.
-  The volume block left-click unmutes and right-click mutes; middle-click sets
-  15% volume, and scrolling adjusts volume by 3%.
+  The volume block left-click unmutes and right-click mutes; middle-click
+  switches between rear speakers (🔊) and front headphones (🎧), and scrolling
+  adjusts volume by 3%. **Super+V** opens
+  [`volmix`](scripts/executable_volmix), a terminal mixer with master, desktop
+  and per-application sliders, recent apps first.
   Active blocks use native color emoji (speaker/headphones/display, thermometer,
   music notes, calendar and notification bells), with matching laptop
   battery, signal and brightness icons. Values retain pywal `color7`; Redshift
