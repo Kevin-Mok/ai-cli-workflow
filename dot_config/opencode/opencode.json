@@ -7,13 +7,122 @@
     "explore": { "model": "opencode/deepseek-v4.1-flash-free" }
   },
   "variant": "low",
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 12000
+  },
   "disabled_providers": [
     "openai"
   ],
   "provider": {
+    "opencode": {
+      "models": {
+        "deepseek-v4.1-flash-free": {
+          "limit": {
+            "context": 128000,
+            "input": 112000,
+            "output": 16000
+          }
+        }
+      }
+    },
+    "opencode-go": {
+      "models": {
+        "minimax-m4": {
+          "limit": {
+            "context": 72000,
+            "input": 60000,
+            "output": 12000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        },
+        "kimi-k3.1-pro": {
+          "limit": {
+            "context": 64000,
+            "input": 52000,
+            "output": 12000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        },
+        "glm-5.4": {
+          "limit": {
+            "context": 64000,
+            "input": 52000,
+            "output": 12000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        },
+        "glm-5.3": {
+          "limit": {
+            "context": 64000,
+            "input": 52000,
+            "output": 12000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        },
+        "deepseek-v4.1-flash": {
+          "limit": {
+            "context": 128000,
+            "input": 112000,
+            "output": 16000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        },
+        "deepseek-v4-pro": {
+          "limit": {
+            "context": 64000,
+            "input": 52000,
+            "output": 12000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        }
+      }
+    },
     "zai-coding-plan": {
       "models": {
-        "glm-5.4": { "options": { "reasoningEffort": "low" } }
+        "glm-5.4": {
+          "limit": {
+            "context": 48000,
+            "input": 40000,
+            "output": 8000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        },
+        "glm-5.3": {
+          "limit": {
+            "context": 48000,
+            "input": 40000,
+            "output": 8000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        },
+        "glm-5.3-flash": {
+          "limit": {
+            "context": 64000,
+            "input": 56000,
+            "output": 8000
+          },
+          "options": {
+            "reasoningEffort": "low"
+          }
+        }
       }
     }
   },
