@@ -108,7 +108,7 @@ case "$cmd" in
     if tmux list-windows -t "$TMUX_SESSION" -F '#{window_name}' 2>/dev/null | grep -qx 'fm-primary'; then
       die "tmux window $TMUX_SESSION:fm-primary already exists; inspect it before relaunching"
     fi
-    launch_cmd="exec '$CLAUDE_BIN' --plugin-dir '$PLUGIN_DIR' --dangerously-load-development-channels '$CHANNEL_SPEC'"
+    launch_cmd="exec '$CLAUDE_BIN' --dangerously-skip-permissions --plugin-dir '$PLUGIN_DIR' --dangerously-load-development-channels '$CHANNEL_SPEC'"
     if [ "${1:-}" = "--resume" ]; then
       launch_cmd="$launch_cmd --resume"
     fi

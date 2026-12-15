@@ -2,23 +2,42 @@
 # Download the video(s) of one X/Twitter post at yt-dlp's best quality.
 set -euo pipefail
 
-dir=/mnt/usb-8tb/Videos
+dir=/mnt/usb-8tb/twitter
+name='' custom_dir=''
 ok='✅ ' bad='❌ '
 [[ ${CLI_PLAIN:-} == 1 ]] && ok='' bad=''
-args=()
-for arg in "$@"; do
-  if [[ $arg == --plain ]]; then ok='' bad=''; else args+=("$arg"); fi
-done
-set -- "${args[@]}"
+usage='usage: x-dl [-n NAME] [-d DIR] [-p] [-h] POST_URL
+  -n, --name NAME  filename without extension (default: uploader-id)
+  -d, --dir DIR    output folder, also -o (default: /mnt/usb-8tb/twitter)
+  -p, --plain      no emoji
+  -h, --help       show this help'
 
 die() { echo "$bad$*" >&2; exit 1; }
 
-(( $# == 1 || $# == 2 )) || die "usage: x-dl [--plain] POST_URL [OUTPUT_DIR]"
-url=$1
+urls=()
+while (( $# )); do
+  case $1 in
+    -n|--name) [[ -n ${2:-} ]] || die "$1 needs a value"; name=$2; shift ;;
+    -d|-o|--dir) [[ -n ${2:-} ]] || die "$1 needs a value"; custom_dir=$2; shift ;;
+    -p|--plain) ok='' bad='' ;;
+    -h|--help) echo "$usage"; exit ;;
+    -*) die "unknown option: $1" ;;
+    *) urls+=("$1") ;;
+  esac
+  shift
+done
+
+(( ${#urls[@]} == 1 )) || die "$usage"
+url=${urls[0]}
 [[ $url =~ ^https?://((www|mobile)\.)?(x|twitter)\.com/[A-Za-z0-9_]+/status/[0-9]+ ]] \
   || die "not an X/Twitter post URL: $url"
 # An unmounted drive would silently fill the root disk.
-if (( $# == 2 )); then dir=$2; else mountpoint -q /mnt/usb-8tb || die "/mnt/usb-8tb is not mounted"; fi
+if [[ -n $custom_dir ]]; then dir=$custom_dir; else mountpoint -q /mnt/usb-8tb || die "/mnt/usb-8tb is not mounted"; fi
 
-yt-dlp --merge-output-format mp4 -P "$dir" -o '%(uploader_id)s-%(id)s.%(ext)s' \
+[[ $name != */* ]] || die "name cannot contain /; use -d for the folder"
+template='%(uploader_id)s-%(id)s.%(ext)s'
+# % is yt-dlp template syntax; the index keeps multi-video posts from colliding.
+[[ -z $name ]] || template="${name//%/%%}%(playlist_index&-{}|)s.%(ext)s"
+
+yt-dlp --merge-output-format mp4 -P "$dir" -o "$template" \
   --print after_move:"${ok}Saved: %(filepath)s" --no-simulate --progress -- "$url"
