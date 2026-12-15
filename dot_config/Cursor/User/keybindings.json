@@ -34,6 +34,11 @@
         "key": "capslock",
         "command": "workbench.action.closePanel",
         "when": "panelFocus"
+    },
+    {
+        "key": "ctrl+alt+s",
+        "command": "workbench.action.toggleUnifiedSidebarFromKeyboard",
+        "when": "!isAuxiliaryWindowFocusedContext"
     }
     // ... you may need to map it to several common "escape" actions
 ]
