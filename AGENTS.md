@@ -174,3 +174,12 @@ Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Ad
   review the rollback path, and ask whether the solution remains the simplest
   robust option.
 - Delegate repo search/file mapping to the `search` agent, test runs to `tests`, and API/library doc lookups to `docs` (see `~/.codex/agents/`).
+
+## Execution & Token Efficiency Rules (DeepSeek V4.1 Flash)
+
+- Batch independent tool calls in one message.
+- Offload file search and codebase discovery to the `explore` subagent; never grep broadly in the main context.
+- Read with `offset`/`limit` or `grep`; keep diffs and edits targeted.
+- Hard stop, no vision: tell the user to switch to `ocm` low, `glm-5.4`, or `gemini-3.8-flash`.
+- 3-strike loop breaker: after three failed attempts at one step, stop, post an at most 8-line summary, and prompt `/new` plus escalate to `ock` or `ocm`.
+- At about 70k context tokens, post a 4-line checkpoint: done, next, files, risks.

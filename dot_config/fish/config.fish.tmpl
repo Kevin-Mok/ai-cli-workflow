@@ -210,11 +210,14 @@ abbr f.. "cd ../.."
 abbr hsm "history merge"
 abbr nxv "$EDITOR ~/.config/fish/fish_variables"
 # AI model lanes: opencode.json pins the default; these override per launch.
-abbr -a oc  'opencode'                                                # Daily driver: opencode-go/deepseek-v4.1-flash
-abbr -a ocf 'opencode --model opencode/deepseek-v4.1-flash-free'      # $0 overflow / quick non-PII edits
-abbr -a ocp 'opencode --model opencode-go/deepseek-v4-pro'            # Stuck-bug escalation only (watch $60/mo Go pace)
-abbr -a ocz 'opencode --model zai-coding-plan/glm-5.4 --variant low'  # Bounded feature slice (<15 turns / <50k ctx) & PNG vision ONLY
-abbr -a pace 'ai-pace'                                                # Live pacing & model recommendation advisor
+abbr -a oc   'opencode'                                                # Daily driver: opencode-go/deepseek-v4.1-flash (low)
+abbr -a ocd  'opencode run -m opencode-go/deepseek-v4.1-flash'        # One-shot run on the Go Flash daily driver
+abbr -a ocf  'opencode --model opencode/deepseek-v4.1-flash-free'     # $0 overflow / quick single-file edits
+abbr -a ocm  'opencode --model opencode-go/minimax-m4'                # Manual escalation only (3-strike hard stop)
+abbr -a ock  'opencode --model opencode-go/kimi-k3.1-pro'            # Escalation scalpel (<=15 turns / <64k ctx)
+abbr -a ocp  'opencode --model opencode-go/deepseek-v4-pro'           # Text-only second-opinion escalation
+abbr -a ocz  'opencode --model zai-coding-plan/glm-5.4 --variant low' # Off-peak (<15 turn / <50k ctx) slice / vision
+abbr -a pace 'ai-pace'                                                # Live pacing + Go vs Go Plus benchmark
 abbr xf "fish_config"
 
 # ]]] fish-specific #

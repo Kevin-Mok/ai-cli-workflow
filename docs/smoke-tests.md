@@ -2237,6 +2237,19 @@ Do not use real credentials for this check.
 - Action: In a scratch repo, send `swarm add a test to a.py and to b.py` (two writer shards).
   Expected: Each writer works in its own `.worktrees/<shard>` on a `swarm/<shard>` branch, no `git stash` is used, the coordinator merges one branch at a time with tests after each, then `git worktree list` shows only the main checkout.
 
+## OpenCode DeepSeek V4.1 Flash daily driver and pacing
+
+- Action: Run `jq . ~/.config/opencode/opencode.json`, then inspect the `oc`, `ocd`, `ocf`, `ocm`, `ock`, `ocp`, and `ocz` abbreviations in a fresh Fish shell.
+  Expected: The default is `opencode-go/deepseek-v4.1-flash` with `limit.context` 128000, `reasoningEffort` set to `low` and `compaction.prune` true; small/explore use free Flash, general uses Go Flash. `ocd` is a one-shot `run`, `ocm` (MiniMax M4) and `ock` (Kimi K3.1 Pro) are manual escalations only, and the Fish lanes match those roles. Z.ai GLM-5.4 remains `low`.
+- Action: Run `ai-pace`, `ai-pace --model-bench`, and the compatibility alias `ai-pace --kimi-bench`.
+  Expected: DeepSeek V4.1 Flash (Go) is the primary daily driver in the routing table; MiniMax M4 and Kimi K3.1 Pro appear only as manual-escalation benchmark tables (`--model-bench`, `--kimi-bench`). Go and Go Plus show their rate/cap tables, direct monthly Replay/mo ratios, rolling-24h per-model spend, and 5h dollar/request/session headroom. Detailed output lists free Flash as the overflow lane. Early-cycle burn is informational and does not trigger a zero-spend model alarm.
+- Action: Run `ai-pace --plain`, `ai-pace --plain --details`, and `ai-pace --plain --debug` at 120 columns.
+  Expected: The default and `--details` output never mention MiniMax or Kimi. Every lane row lists all of its limit windows in `Left` (5h first, then the rest, for example `5h 0% · 7d 55% · 30d 59%`), `Resets` and the `Left` colour follow the lowest window, and no line exceeds 120 columns. `--debug` adds the compact MiniMax/Kimi block and appends `MiniMax/Kimi alarms use rolling 24h model spend` to the early-cycle notice.
+- Action: Point `AI_PACE_STATE` at fixtures whose Firstmate text or vision pick is MiniMax M4, then Kimi K3.1 Pro, and run `fm-model-router --plain` for each kind.
+  Expected: Protected text picks fall back to `opencode-go/deepseek-v4.1-flash`; protected vision picks fall back to `opencode/nemotron-3.5-super-vl-free`. Ordinary DeepSeek and eligible Z.ai worker picks remain unchanged.
+- Action: Run `ocd "Reply with OK and your model ID."`.
+  Expected: The live provider replies `OK` and identifies `deepseek-v4.1-flash`; auth, quota, or provider failures are reported rather than treated as a successful activation.
+
 ## Z.ai GLM Coding Plan in OpenCode
 
 - Action: Run `zai-plan-doctor` in a terminal.

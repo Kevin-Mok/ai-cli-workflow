@@ -29,6 +29,8 @@
 #     (0.5x) AND Z.ai 5h remaining > 30% AND weekly remaining > 15%.
 #   peak/failover text:   opencode-go/deepseek-v4.1-flash, or
 #     opencode/deepseek-v4.1-flash-free when Go monthly remaining < 15%.
+#   Never routes to opencode-go/minimax-m4 or opencode-go/kimi-k3.1-pro:
+#     both protect the interactive daytime pool, never overnight workers.
 #   peak/failover vision: opencode/nemotron-3.5-super-vl-free.
 #     opencode-go/gemini-4-argon is excluded (resume content-filter refusals).
 set -euo pipefail
@@ -98,6 +100,7 @@ try:
 except Exception:
     pass' "$STATE_FILE" "$1" 2>/dev/null || true)
   fi
+  case "$val" in *kimi-k3.1-pro*|*minimax-m4*) val='' ;; esac
   case "$1" in
     vision) [ -n "$val" ] && [ "$val" != 'opencode-go/gemini-4-argon' ] && printf '%s' "$val" || printf '%s' "$FALLBACK_VISION" ;;
     *)      [ -n "$val" ] && printf '%s' "$val" || printf '%s' "$FALLBACK_TEXT" ;;

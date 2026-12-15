@@ -9,8 +9,11 @@ Human output (no flags) is a merged quota + routing table. Machine interfaces:
   ai-pace --for <harness>    opencode|claude|codex|firstmate|fish|generic
   ai-pace --model <role>     editor|planning|vision|overflow -> model id
   ai-pace --command <role>   launch command/flag string for role
+  ai-pace --model-bench      MiniMax M4 + Kimi Go $10 vs Go Plus $40 benchmark
+  ai-pace --kimi-bench       compatibility alias for --model-bench
   ai-pace --details          include all windows and absolute reset times
   ai-pace --plain            ASCII output, no glyphs/color (also NO_COLOR)
+  ai-pace --debug            add the paid-model debug block
   ai-pace --apply [--yes]    write allowlisted harness config blocks/knobs
   ai-pace --history          list applied changes
   ai-pace --revert           restore most recent backup
@@ -27,6 +30,11 @@ import sys
 import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+import ai_pace_benchmark as benchmark  # noqa: E402
 
 TORONTO = ZoneInfo("America/Toronto")
 HOME = os.path.expanduser("~")
@@ -49,6 +57,19 @@ GO_PRO = "opencode-go/deepseek-v4-pro"
 FREE_FLASH = "opencode/deepseek-v4.1-flash-free"
 FREE_VISION = "opencode/nemotron-3.5-super-vl-free"
 ZAI = "zai-coding-plan/glm-5.4"
+KIMI_MODEL = benchmark.KIMI_MODEL
+MINIMAX_M4 = benchmark.MINIMAX_M4
+KIMI_RATES = benchmark.KIMI_RATES
+MINIMAX_RATES = benchmark.MINIMAX_RATES
+DEEPSEEK_FLASH_RATES = benchmark.DEEPSEEK_FLASH_RATES
+KIMI_SESSIONS = benchmark.KIMI_SESSIONS
+KIMI_PLANS = benchmark.KIMI_PLANS
+MINIMAX_PLANS = benchmark.MINIMAX_PLANS
+OPENCODE_DB = os.environ.get(
+    "AI_PACE_OPENCODE_DB", os.path.join(HOME, ".local", "share", "opencode", "opencode.db"))
+load_opencode_workload = benchmark.load_opencode_workload
+build_kimi_bench = benchmark.build_kimi_bench
+render_kimi = benchmark.render_kimi
 CAVEMAN_RULE = ("Output style: caveman. Terse short sentences, no filler, no "
                 "pleasantries; keep technical terms exact and commands unchanged. "
                 "Applies in every mode including Plan mode.")
@@ -235,14 +256,14 @@ def build(now, local, quota):
         if elapsed > 0.05:
             go_burn = (100.0 - go_month["remaining_pct"]) / elapsed
 
-    go_overflow_free = go_free or (go_burn is not None and go_burn > 2.8)
+    go_overflow_free = go_free or (go_burn is not None and go_burn > 3.3)
     text_model = ZAI if zai_ok else (FREE_FLASH if go_overflow_free else GO_FLASH)
     vision_model = ZAI if zai_ok else FREE_VISION
     fm_text = "zai-coding-plan/glm-5.4 --variant low" if zai_ok else text_model
-    if go_free or (go_burn is not None and go_burn > 2.8):
-        editor = (FREE_FLASH, "ocf")
-    else:
-        editor = (GO_FLASH, "oc")
+    # Go DeepSeek Flash is the interactive daily driver (cheapest Go pool
+    # spend); overnight Firstmate routing stays on Z.ai / DeepSeek Flash / Zen
+    # Free. MiniMax M4 and Kimi are manual escalations (ocm / ock) only.
+    editor = (GO_FLASH, "oc")
 
     claude_wk = rem("claude", "seven_day")
     if claude_wk is not None and claude_wk < 15:
@@ -277,6 +298,8 @@ def build(now, local, quota):
         if lane["status"] == "THROTTLE":
             warnings.append({"text": "THROTTLE %s" % lane["name"]})
 
+    workload = load_opencode_workload(now)
+    kimi_bench = build_kimi_bench(now, local, quota, workload)
     return {
         "schema_version": 3,
         "generated_at": datetime.fromtimestamp(now, timezone.utc).isoformat(),
@@ -286,12 +309,14 @@ def build(now, local, quota):
         "zai_offpeak": not peak,
         "zai_eligible": zai_ok,
         "thresholds": {"zai_5h_rem_pct": 30, "zai_weekly_rem_pct": 15,
-                       "go_free_tier_below_monthly_pct": 15, "go_daily_burn_pct": 2.8},
+                       "go_free_tier_below_monthly_pct": 15, "go_daily_burn_pct": 3.3},
         "opencode_go": {"monthly_remaining_pct": go_month and go_month["remaining_pct"],
                         "daily_burn_pct": go_burn,
                         "sustainable_pct_day": go_month and go_month["sustain_pct_day"],
                         "sustainable_usd_day": go_month and go_month["sustain_abs_day"],
-                        "free_tier": go_free},
+                        "free_tier": go_free,
+                        "interactive_model": GO_FLASH},
+        "kimi_bench": kimi_bench,
         "codex": {"model": codex_model()},
         "lanes": lanes,
         "zen_free": {"text": FREE_FLASH, "vision": FREE_VISION, "cost": "$0"},
@@ -326,13 +351,14 @@ def context_block(state):
         "- Overflow / subagents / overnight: %s" % r["overflow"]["model"],
         "",
         "Rules:",
+        "- Interactive daily driver: %s (oc); small/explore on %s." % (GO_FLASH, FREE_FLASH),
         "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30% AND weekly>15%.",
-        "- OpenCode Go monthly <15%% or burn >2.8%%/day -> use %s." % FREE_FLASH,
+        "- MiniMax rolling 24h >$0.50/day Go or >$2.00/day Go Plus or 5h<25%% -> use ocd (DeepSeek Flash) -> ocf (free Flash). Cycle burn is informational only.",
         "- Never use opencode-go/gemini-4-argon for resumes; use %s." % FREE_VISION,
         "- Claude Opus -p only before 15:00 Toronto; skip Opus 14:30-20:00 and save it for the 20:30 Firstmate kickoff.",
     ]
-    if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 2.8:
-        lines.append("- Go monthly %.0f%% left, burn %.1f%%/day vs %.2f%%/day cap." % (
+    if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 3.3:
+        lines.append("- Informational cycle pace: Go monthly %.0f%% left, burn %.1f%%/day (%.2f%%/day sustainable); not a paid-model throttle trigger." % (
             go["monthly_remaining_pct"], go["daily_burn_pct"], go["sustainable_pct_day"]))
     for w in state["warnings"]:
         if not w["text"].startswith("THROTTLE "):
@@ -353,18 +379,21 @@ def for_harness(state, harness):
             if lane["provider"] == "zai" and lane["status"] == "SURPLUS":
                 effort = "high"
         return json.dumps({
-            "model": FREE_FLASH if state["opencode_go"]["free_tier"] or (
-                (state["opencode_go"]["daily_burn_pct"] or 0) > 2.8) else GO_FLASH,
+            "model": GO_FLASH,
             "small_model": FREE_FLASH,
-            "provider": {"zai-coding-plan": {"models": {"glm-5.4": {"options": {
-                "reasoningEffort": effort}}}}},
+            "provider": {
+                "opencode-go": {"models": {"deepseek-v4.1-flash": {"options": {
+                    "reasoningEffort": "low"}}}},
+                "zai-coding-plan": {"models": {"glm-5.4": {"options": {
+                    "reasoningEffort": effort}}}},
+            },
             "context": ctx,
         }, indent=2)
     if harness == "claude":
         return ctx + "\n\nPlanning command: `%s`\n" % r["planning"]["command"]
     if harness == "codex":
         go = state["opencode_go"]
-        use_free = go["free_tier"] or (go["daily_burn_pct"] or 0) > 2.8
+        use_free = go["free_tier"] or (go["daily_burn_pct"] or 0) > 3.3
         return "# ai-pace codex adapter\nmodel = \"%s\"\n\n%s\n" % (
             FREE_FLASH if use_free else GO_FLASH, ctx)
     if harness == "firstmate":
@@ -444,20 +473,43 @@ def limiting_window(lane):
     return max(pool, key=lambda m: SEVERITY.get(m["status"], 2)) if pool else None
 
 
+LANE_MODEL_PREFIX = {"claude": "claude", "zai": "zai-coding-plan",
+                     "opencode-go": "opencode-go", "codex": "openai"}
+
+
+def short_model(model, provider):
+    """Drop the provider prefix when it is the lane's own provider."""
+    prefix = LANE_MODEL_PREFIX.get(provider)
+    if prefix and model.startswith(prefix + "/"):
+        return model[len(prefix) + 1:]
+    return model
+
+
 def lane_use_now(lane, state):
     pid = lane["provider"]
     if pid == "claude":
-        return "claude/opus" if "opus" in state["roles"]["planning"]["command"] else "claude/sonnet"
-    if pid == "zai":
-        return ZAI
-    if pid == "opencode-go":
-        return GO_PRO if lane["status"] == "SURPLUS" else GO_FLASH
-    if pid == "codex":
-        return state["codex"]["model"] or "codex"
-    return "\u2014"
+        model = "claude/opus" if "opus" in state["roles"]["planning"]["command"] else "claude/sonnet"
+    elif pid == "zai":
+        model = ZAI
+    elif pid == "opencode-go":
+        model = GO_PRO if lane["status"] == "SURPLUS" else GO_FLASH
+    elif pid == "codex":
+        model = state["codex"]["model"] or "codex"
+    else:
+        return "\u2014"
+    return short_model(model, pid)
 
 
-def render(state, plain=False, color=True, details=False):
+def window_budget(lane):
+    """All limit windows of a lane: session windows first, rest by remaining pct."""
+    wins = [m for m in lane["windows"] if m.get("status") != "INFO"]
+    if not wins:
+        return []
+    wins.sort(key=lambda m: (m["id"] not in SESSION_IDS, m["remaining_pct"]))
+    return wins
+
+
+def render(state, plain=False, color=True, details=False, debug=False):
     def paint(text, style):
         if plain or not color or not style:
             return text
@@ -475,11 +527,13 @@ def render(state, plain=False, color=True, details=False):
 
     go = state["opencode_go"]
     alerts = []
-    if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 2.8:
-        alerts.append(("red", "\U0001f525",
-                       "OpenCode Go burning %.1f%%/day vs %.2f%%/day cap ($%.2f/day)" % (
-                           go["daily_burn_pct"], go["sustainable_pct_day"],
-                           go["sustainable_usd_day"]), None))
+    notices = []
+    if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 3.3:
+        notices.append(
+            "OpenCode Go cycle pace %.1f%%/day; sustainable %.2f%%/day ($%.2f/day)%s" % (
+                go["daily_burn_pct"], go["sustainable_pct_day"],
+                go["sustainable_usd_day"],
+                "; paid-model alarms use rolling 24h model spend" if debug else ""))
     for w in state["warnings"]:
         if w["text"].startswith("THROTTLE "):
             continue
@@ -492,6 +546,11 @@ def render(state, plain=False, color=True, details=False):
             out.append("  " + paint(pad(icon(glyph, "!"), 2) + " " + text, style))
             if sub:
                 out.append("     " + paint("\u2192 " + sub, "dim"))
+    if notices:
+        out.append("")
+        out.append(paint("%s Informational" % icon("\u2139\ufe0f", "i"), "bold"))
+        for text in notices:
+            out.append("  " + paint(icon("\u2139\ufe0f", "i") + " " + text, "cyan"))
 
     out.append("")
     out.append(paint("%s Quota & routing" % icon("\U0001f4ca", "#"), "bold"))
@@ -501,14 +560,18 @@ def render(state, plain=False, color=True, details=False):
     for lane in state["lanes"]:
         if not lane["available"]:
             continue
-        lim = limiting_window(lane)
-        if not lim:
+        budget = window_budget(lane)
+        if not budget:
             continue
         burn = lane_pace(lane)
+        low = min(budget, key=lambda m: m["remaining_pct"])
         rows.append({
             "lane": lane, "best": BEST_FOR.get(lane["provider"], "\u2014"),
-            "use": lane_use_now(lane, state), "left": "%.0f%%" % lim["remaining_pct"],
-            "resets": lim["resets_in"] if lim["resets_in"] != "\u2014" else "\u2014",
+            "use": lane_use_now(lane, state),
+            "left": " \u00b7 ".join("%s %.0f%%" % (m["label"], m["remaining_pct"])
+                                  for m in budget),
+            "left_min": low["remaining_pct"],
+            "resets": low["resets_in"] if low["resets_in"] != "\u2014" else "\u2014",
             "pace": pace_text(burn), "pace_burn": burn, "status": lane["status"],
             "throttle": lane["status"] == "THROTTLE",
         })
@@ -546,8 +609,9 @@ def render(state, plain=False, color=True, details=False):
                 asc(r["resets"]), asc(r["pace"]), glyph + STATUS_TEXT.get(st, st)]
         out_line_cells = [pad(vals[i], widths[i], align[i]) for i in range(len(heads))]
         if not plain and color:
-            left_style = ("green" if int(r["left"].rstrip("%")) >= 50 else
-                          "yellow" if int(r["left"].rstrip("%")) >= 20 else "red")
+            left_min = r["left_min"]
+            left_style = ("green" if left_min >= 50 else
+                          "yellow" if left_min >= 20 else "red")
             pad_len = widths[3] - dwidth(vals[3])
             out_line_cells[3] = paint(vals[3], left_style) + " " * pad_len
             pc = pace_color(r["pace_burn"])
@@ -573,6 +637,11 @@ def render(state, plain=False, color=True, details=False):
                     m["label"], m["remaining_pct"], m["resets_in"],
                     fmt_sustain(m), pace_text(m["burn_multiple"]),
                     m["resets_at"] or "\u2014", extra))
+    kimi_lines = (render_kimi(state, detailed=False, plain=plain, color=color, paint=paint)
+                  if debug else [])
+    if kimi_lines:
+        out.append("")
+        out.extend(kimi_lines)
     return "\n".join(out)
 
 
@@ -659,13 +728,15 @@ def log_change(knob, path, detail):
 
 
 def desired_opencode_knobs(state):
-    go = state["opencode_go"]
-    model = FREE_FLASH if (go["free_tier"] or (go["daily_burn_pct"] or 0) > 2.8) else GO_FLASH
+    # Go DeepSeek Flash stays the interactive default; guardrails advise
+    # manual fallback (ocm / ock).
+    model = GO_FLASH
     effort = "low"
     for lane in state["lanes"]:
         if lane["provider"] == "zai" and lane["status"] == "SURPLUS":
             effort = "high"
-    return {"model": model, "reasoningEffort": effort}
+    return {"model": model, "reasoningEffort": effort,
+            "flashReasoningEffort": "low"}
 
 
 def apply_opencode_knobs(state, knobs, commit=False, reason="apply", batch=None):
@@ -684,6 +755,13 @@ def apply_opencode_knobs(state, knobs, commit=False, reason="apply", batch=None)
             old_effort = options.get("reasoningEffort")
             if old_effort != knobs["reasoningEffort"]:
                 changes.append(("reasoningEffort", old_effort, knobs["reasoningEffort"]))
+        if "flashReasoningEffort" in knobs:
+            options = cfg.get("provider", {}).get("opencode-go", {}).get(
+                "models", {}).get("deepseek-v4.1-flash", {}).get("options", {})
+            old_effort = options.get("reasoningEffort")
+            if old_effort != knobs["flashReasoningEffort"]:
+                changes.append(("flashReasoningEffort", old_effort,
+                                knobs["flashReasoningEffort"]))
         if not changes:
             continue
         if batch is None:
@@ -692,9 +770,13 @@ def apply_opencode_knobs(state, knobs, commit=False, reason="apply", batch=None)
         for knob, old, new in changes:
             if knob == "model":
                 cfg["model"] = new
-            else:
+            elif knob == "reasoningEffort":
                 options = cfg.setdefault("provider", {}).setdefault("zai-coding-plan", {}).setdefault(
                     "models", {}).setdefault("glm-5.4", {}).setdefault("options", {})
+                options["reasoningEffort"] = new
+            else:
+                options = cfg.setdefault("provider", {}).setdefault("opencode-go", {}).setdefault(
+                    "models", {}).setdefault("deepseek-v4.1-flash", {}).setdefault("options", {})
                 options["reasoningEffort"] = new
             log_change(knob, path, {"old": old, "new": new, "reason": reason})
             applied.append((path, knob, new))
@@ -719,6 +801,8 @@ def auto_sync_if_due(state, now):
         "model": cfg.get("model"),
         "reasoningEffort": cfg.get("provider", {}).get("zai-coding-plan", {}).get(
             "models", {}).get("glm-5.4", {}).get("options", {}).get("reasoningEffort"),
+        "flashReasoningEffort": cfg.get("provider", {}).get("opencode-go", {}).get(
+            "models", {}).get("deepseek-v4.1-flash", {}).get("options", {}).get("reasoningEffort"),
     }
     changed = []
     batch = new_backup_batch()
@@ -860,12 +944,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--model-bench", "--kimi-bench", dest="model_bench", action="store_true")
     ap.add_argument("--sync-if-due", action="store_true")
     ap.add_argument("--context", action="store_true")
     ap.add_argument("--for", dest="harness")
     ap.add_argument("--model", dest="model_role")
     ap.add_argument("--command", dest="command_role")
     ap.add_argument("--details", action="store_true")
+    ap.add_argument("--debug", action="store_true")
     ap.add_argument("--plain", action="store_true")
     ap.add_argument("--at")
     ap.add_argument("--apply", action="store_true")
@@ -916,6 +1002,10 @@ def main():
 
     if args.quiet:
         return 0
+    if args.model_bench:
+        color = not args.plain and os.environ.get("NO_COLOR") is None and sys.stdout.isatty()
+        print("\n".join(render_kimi(state, detailed=True, plain=args.plain, color=color)))
+        return 0
     if args.json:
         print(json.dumps(state, indent=2))
         return 0
@@ -947,7 +1037,8 @@ def main():
         return apply_all(state, yes=args.yes)
 
     color = not args.plain and os.environ.get("NO_COLOR") is None and sys.stdout.isatty()
-    print(render(state, plain=args.plain, color=color, details=args.details))
+    print(render(state, plain=args.plain, color=color, details=args.details,
+                 debug=args.debug))
     return 0
 
 

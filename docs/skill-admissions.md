@@ -22,3 +22,7 @@ existing:ai-workflow-doctor, existing:context-handoff.
 ## Push-after-commit rule — PASS (2026-12-13)
 
 80B=20tok; value2, uniqueness1, score25.0. Closest: delivery.md, commit-plan-push.
+
+## Execution-efficiency rule — PASS (2026-12-15)
+
+about 900B=200tok; value3, uniqueness2, score66.7. Closest: using-superpowers, dispatching-parallel-agents. Gate run was blocked by pre-existing failures (`sync-vetted-skills --check` 16 stale, `test_skill_admissions` 1/7 fail, `trigger-eval --check` 54/61); verdict recorded by hand.
