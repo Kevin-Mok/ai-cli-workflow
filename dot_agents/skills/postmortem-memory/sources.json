@@ -16542,6 +16542,15 @@
    "reviewed_on": "2026-12-15",
    "decision": "Volume raise confirmed by the user as a workaround. Cause is likely but unproven; no reusable fix is established.",
    "findings": []
+  },
+  {
+   "sha256": "42b403598572ffc153391c7b7cbec70fd1d7f618fe728817bacd28b204fb66ab",
+   "aliases": [
+    "/home/example/linux-config/docs/postmortem/2026-12-15-volume-toggle-live-state.md"
+   ],
+   "reviewed_on": "2026-12-15",
+   "decision": "No new learning: stale install and test host-state leak, both covered by existing verification rules.",
+   "findings": []
   }
  ],
  "review": {
