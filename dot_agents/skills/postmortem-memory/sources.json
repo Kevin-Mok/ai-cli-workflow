@@ -7996,10 +7996,31 @@
    "sources": [
     "e1d100796cfe6221cb54bc456fe73110cde769d39b401661b450be38da08ff1d"
    ]
-  }
+  },
+ {
+  "id": "local-opencode-tui-plugin-setup-spread",
+  "reference": "references/operational-drift.md#local-opencode-tui-plugin-setup-spread",
+  "status": "verified_fix",
+  "confidence": "confirmed",
+  "verification_scope": "runtime",
+  "symptoms": [
+   "OpenCode 2.5.1 shows Plugin failed: ./plugins/statusline at every launch and the statusline segments never render.",
+   "The server log records plugin operation failed for plugin=statusline.cli with either Spread syntax requires ...iterable at setup or src/tui.tsx: Unexpected token (79:43) at read."
+  ],
+  "applicability": "Any OpenCode TUI plugin (role=cli, ./tui export) written against the v2 plugin context; defects stack, so each one surfaces only after the previous is fixed.",
+  "diagnostics": [
+   "Grep ~/.local/share/opencode/log/opencode.log for 'plugin operation failed' and count per run after a fresh launch.",
+   "Run tsc --noEmit --jsx preserve on the .tsx and ignore only module-resolution errors."
+  ],
+  "remedy": "Never spread sync() (it returns a Promise); use context.data.session.message.list(sessionID). Write createMemo<Seg[], Seg[]> in .tsx because a single generic parses as JSX. Read the variant from context.ui.model.current()?.variant. Select assistant messages by type === \"assistant\" with a tokens guard. Apply with a targeted chezmoi apply of the OpenCode paths.",
+  "verification": "Fresh launch after the last fix shows the last statusline.cli failure at log line 8624 (run cb496a4a) and zero after; the session footer renders model, dir, branch, in/out tokens, ctx used, left percent and window size beside the built-in footer.",
+  "limitations": "Five-hour and weekly usage limits live in an internal TUI store with no plugin accessor and are omitted; tsc cannot resolve packages shipped inside the OpenCode binary, so it is a syntax check only.",
+  "sources": [
+   "e4595eeed60db7a597ebfcd9ceea43edb98ddd3dcda647cba782d0c3e50f645e"
+  ]
+ }
  ],
  "reports": [
-  {
    "sha256": "cad4b3e2bd28ec38db34d2899156337711979fca2d17aaba4eb8134757273ca4",
    "aliases": [
     "/home/kevin/linux-config/.worktrees/spotify-headphone-monitor/docs/postmortem/2026-12-01-spotify-headphone-routing.md",
@@ -16492,7 +16513,17 @@
    "findings": [
     "local-zai-coding-plan-key-type"
    ]
-  }
+  },
+ {
+  "sha256": "e4595eeed60db7a597ebfcd9ceea43edb98ddd3dcda647cba782d0c3e50f645e",
+  "aliases": [
+   "/home/kevin/linux-config/docs/postmortem/2026-12-14-opencode-statusline-plugin-setup-spread.md"
+  ],
+  "reviewed_on": "2026-12-15",
+  "findings": [
+   "local-opencode-tui-plugin-setup-spread"
+  ]
+ }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",

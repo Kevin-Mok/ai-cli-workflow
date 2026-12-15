@@ -476,3 +476,16 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification: the Personal Coding Plan key answered HTTP 200 for `glm-5.4` and `glm-5.3` where Standard keys answered 1113 on seven models; `opencode run -m zai-coding-plan/glm-5.4` completed tool calls; `quota-axi --provider zai --full` reported `zai,lite,api,fresh` after the sync.
 - Limitations: Z.ai exposes no API for a key's tab of origin, so key type is inferred from the chat answer; each later `opencode auth login` writes only to `opencode.db`, so `auth.json` goes stale again until the next `--sync` or a `quota-axi` release that reads the database.
 - Source: [Z.ai Coding Plan 1113](../../../../docs/postmortem/2026-12-13-zai-coding-plan-1113.md).
+
+
+## local-opencode-tui-plugin-setup-spread
+
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: OpenCode 2.5.1 shows `Plugin failed: ./plugins/statusline` at every launch and the statusline segments never render; the server log records `plugin operation failed` for `plugin=statusline.cli` with either `Spread syntax requires ...iterable` at setup or `src/tui.tsx: Unexpected token (79:43)` at read.
+- Applicability: Any OpenCode TUI plugin (`role=cli`, `./tui` export) written against the v2 plugin context; defects stack, so each one surfaces only after the previous is fixed.
+- Diagnostics: grep `~/.local/share/opencode/log/opencode.log` for `plugin operation failed` and count per run after a fresh launch; run `tsc --noEmit --jsx preserve` on the `.tsx` and ignore only module-resolution errors.
+- Remedy: Never spread `sync()` (it returns a Promise) - use `context.data.session.message.list(sessionID)`; write `createMemo<Seg[], Seg[]>` in `.tsx` (a single generic parses as JSX); read the variant from `context.ui.model.current()?.variant`; select assistant messages by `type === "assistant"` with a `tokens` guard; then apply with a targeted `chezmoi apply` of the OpenCode paths.
+- Verification: fresh launch after the last fix shows the last `statusline.cli` failure at log line 8624 (run `cb496a4a`) and zero after; session footer renders model, dir, branch, in/out tokens, ctx used, left percent and window size beside the built-in footer.
+- Limitations: five-hour and weekly usage limits live in an internal TUI store with no plugin accessor and are omitted; `tsc` cannot resolve packages shipped inside the OpenCode binary, so it is a syntax check only.
+- Source: [OpenCode statusline plugin setup spread](../../../../docs/postmortem/2026-12-14-opencode-statusline-plugin-setup-spread.md).
