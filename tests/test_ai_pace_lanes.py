@@ -422,6 +422,17 @@ class FirstmateDaytimePoolTest(unittest.TestCase):
             with self.subTest(model=model):
                 self.assertEqual(self.route(model), model)
 
+class OpencodeNativeOrchTest(unittest.TestCase):
+    def test_master_and_subagents_default_to_free_flash(self):
+        root = Path(__file__).resolve().parents[1]
+        config = json.loads((root / "dot_config/opencode/opencode.json").read_text())
+        free = "opencode/deepseek-v4.1-flash-free"
+        self.assertEqual(config["model"], free)
+        self.assertEqual(config["agents"]["general"]["model"], free)
+        self.assertEqual(config["agents"]["explore"]["model"], free)
+        self.assertIn("~/.config/opencode/worker-rules.md", config["instructions"])
+        self.assertTrue((root / "dot_config/opencode/worker-rules.md").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

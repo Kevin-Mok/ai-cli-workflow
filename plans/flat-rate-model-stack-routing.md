@@ -1,5 +1,8 @@
 # Flat-rate model stack routing and E2E pipeline validation
 
+> Router-based defaults are superseded on `feat/native-subagent-orch`: see
+> [native subagent orchestration](../docs/workflows/native-subagent-orchestration.md).
+
 ## Purpose and observable outcome
 
 Persist Kevin's 2026-12-13 flat-rate three-provider stack (Z.ai GLM Coding Plan

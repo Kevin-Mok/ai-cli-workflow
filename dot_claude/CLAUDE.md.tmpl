@@ -80,7 +80,10 @@ single-use `APPROVE <id>` flow. Follow Firstmate's
 `.agents/skills/fm-discord-bridge/SKILL.md` for correlated replies, approvals,
 privacy, model caps, and context rotation.
 
-### Router
+### Native subagent orchestration
 
-- `fm-model-router` (linux-config, `~/.local/bin`) plus the shared cap in Firstmate `config/crew-dispatch.json`: Mon-Fri 01:00-04:59 or any Toronto peak hour -> `opencode-go/deepseek-v4.1-flash` / `opencode/nemotron-3.5-super-vl-free` for vision; Toronto off-peak only -> `zai-coding-plan/glm-5.4` (`low`) only for `<=15`-turn, `<50k`-context slices or vision, with automatic fallback to `opencode-go/deepseek-v4.1-flash` on non-zero exit or cap overflow.
-
+In plain `claude` sessions outside `~/coding/firstmate`, read
+`~/.claude/native-orch.md` before delegating code edits or test runs. The
+Firstmate primary keeps Firstmate's own dispatch rules unless those native-orch
+rules are already in its system prompt, in which case they replace Firstmate's
+crew dispatch.

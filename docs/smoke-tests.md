@@ -2263,3 +2263,8 @@ Do not use real credentials for this check.
 
 - Action: Run `chezmoi apply ~/.config/opencode/cli.json`, restart OpenCode directly in Kitty (not inside tmux), then press `Alt+W`, `Alt+P`, `Alt+N`, `Alt+A`, `Ctrl+Space` `,` and `Alt+Q`. Open one more tab and press `Ctrl+Space` `x`.
   Expected: In order: a new session tab opens, previous tab, next tab, rename dialog (both rename keys), tab closes (both close keys).
+
+## Native subagent orchestration
+
+- Action: Activate with `docs/workflows/native-subagent-orchestration.md`, run `opencode debug config`, then launch Jarvis with `FM_NATIVE_ORCH=1` and ask on Discord for its delegation rules and a toy edit in a scratch worktree.
+  Expected: `general` resolves to `deepseek-v4.1-flash-free`. Jarvis replies, delegates through `opencode run`, and checks the diff itself.

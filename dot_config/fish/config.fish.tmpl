@@ -210,9 +210,10 @@ abbr f.. "cd ../.."
 abbr hsm "history merge"
 abbr nxv "$EDITOR ~/.config/fish/fish_variables"
 # AI model lanes: opencode.json pins the default; these override per launch.
-abbr -a oc   'opencode'                                                # Daily driver: opencode-go/deepseek-v4.1-flash (low)
+abbr -a oc   'opencode'                                                # Daily driver: $0 opencode/deepseek-v4.1-flash-free
 abbr -a ocd  'opencode run -m opencode-go/deepseek-v4.1-flash'        # One-shot run on the Go Flash daily driver
 abbr -a ocf  'opencode --model opencode/deepseek-v4.1-flash-free'     # $0 overflow / quick single-file edits
+abbr -a ocg  'opencode --model opencode-go/deepseek-v4.1-flash'      # Paid Go Flash TUI
 abbr -a ocm  'opencode --model opencode-go/minimax-m4'                # Manual escalation only (3-strike hard stop)
 abbr -a ock  'opencode --model opencode-go/kimi-k3.1-pro'            # Escalation scalpel (<=15 turns / <64k ctx)
 abbr -a ocp  'opencode --model opencode-go/deepseek-v4-pro'           # Text-only second-opinion escalation

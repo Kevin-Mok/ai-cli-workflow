@@ -58,6 +58,41 @@ class FirstmateChannelsTest(unittest.TestCase):
         self.assertIn("PID not alive", result.stdout)
         self.assertFalse(self.lock.exists())
 
+    def launch_command(self, **extra):
+        """Run `launch` against a fake tmux and return the window command."""
+        (self.home / "plugins/fm-discord").mkdir(parents=True, exist_ok=True)
+        bindir = self.home / "bin"
+        bindir.mkdir(exist_ok=True)
+        log = self.home / "tmux.log"
+        fake = bindir / "tmux"
+        fake.write_text(
+            '#!/bin/sh\n'
+            'case "$1" in\n'
+            f'new-window) for a; do last=$a; done; printf %s "$last" > "{log}" ;;\n'
+            'capture-pane) echo "I am using this for local development" ;;\n'
+            'esac\n')
+        fake.chmod(0o755)
+        self.env.pop("FM_NATIVE_ORCH", None)
+        self.env.update(PATH=f"{bindir}:{os.environ['PATH']}",
+                        CLAUDE_BIN="/bin/true", HOME=str(self.home), **extra)
+        result = self.run_script("launch")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return log.read_text()
+
+    def test_launch_default_has_no_system_prompt(self):
+        self.assertNotIn("--append-system-prompt", self.launch_command())
+
+    def test_launch_native_orch_appends_rules_file(self):
+        rules = self.home / ".claude/native-orch.md"
+        rules.parent.mkdir()
+        rules.write_text("rules\n")
+        cmd = self.launch_command(FM_NATIVE_ORCH="1")
+        self.assertIn(f"--append-system-prompt-file '{rules}'", cmd)
+
+    def test_launch_native_orch_without_rules_file_fails(self):
+        with self.assertRaisesRegex(AssertionError, "missing native-orch rules"):
+            self.launch_command(FM_NATIVE_ORCH="1")
+
 
 if __name__ == "__main__":
     unittest.main()

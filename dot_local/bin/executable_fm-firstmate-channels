@@ -109,6 +109,11 @@ case "$cmd" in
       die "tmux window $TMUX_SESSION:fm-primary already exists; inspect it before relaunching"
     fi
     launch_cmd="exec '$CLAUDE_BIN' --dangerously-skip-permissions --plugin-dir '$PLUGIN_DIR' --dangerously-load-development-channels '$CHANNEL_SPEC'"
+    if [ "${FM_NATIVE_ORCH:-}" = 1 ]; then
+      rules="$HOME/.claude/native-orch.md"
+      [ -r "$rules" ] || die "missing native-orch rules: $rules"
+      launch_cmd="$launch_cmd --append-system-prompt-file '$rules'"
+    fi
     if [ "${1:-}" = "--resume" ]; then
       launch_cmd="$launch_cmd --resume"
     fi
@@ -134,6 +139,7 @@ status archives state/.lock when its PID is dead or /proc/PID/cmdline is not
 a claude process (recycled PIDs such as opencode-pty are treated as stale).
 launch refuses a duplicate primary and starts one Claude Code window with the
 Firstmate Discord channel plugin. The old systemd bridge must stay disabled.
+FM_NATIVE_ORCH=1 also appends ~/.claude/native-orch.md to the system prompt.
 EOF
     ;;
   *)
