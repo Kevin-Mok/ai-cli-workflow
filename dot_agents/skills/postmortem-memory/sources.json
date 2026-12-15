@@ -8021,6 +8021,16 @@
  }
  ],
  "reports": [
+  {
+   "sha256": "4e885ca8de48a08517b71975e65619faa1b823c1b2e58817c5e7fb2cb743db85",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-14-minimax-m4-tooling-lookup.md"
+   ],
+   "reviewed_on": "2026-12-14",
+   "findings": [],
+   "decision": "No new generalized learning. The edit failures were exact-lookup misses with no mutation; the installed --compact example is stale, while the tracked skill has the correct no-flag form. The unrelated PipeWire reciprocal-link errors remain out of scope."
+  },
+  {
    "sha256": "cad4b3e2bd28ec38db34d2899156337711979fca2d17aaba4eb8134757273ca4",
    "aliases": [
     "/home/kevin/linux-config/.worktrees/spotify-headphone-monitor/docs/postmortem/2026-12-01-spotify-headphone-routing.md",
