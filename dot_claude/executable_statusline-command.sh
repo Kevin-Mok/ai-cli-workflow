@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Codex-style Claude Code status line:
-#   model · dir (branch) · ctx · tokens in/out · 5h/7d plan limits · session
+# Codex/OpenCode-style Claude Code status line (same segments and │ separators):
+#   model (effort) │ dir │ branch │ in/out tokens │ ctx used │ left % of window │ 5h │ 7d
 # Reads the statusLine JSON on stdin. Prefers the native context_window fields;
 # falls back to the transcript's latest assistant usage when they are absent.
 input=$(cat)
@@ -9,7 +9,7 @@ printf '%s' "$input" > "${TMPDIR:-/tmp}/claude-statusline-last.json" 2>/dev/null
 j() { jq -r "$1 // empty" <<<"$input" 2>/dev/null; }
 human() { awk -v n="${1:-0}" 'BEGIN{ if(n>=1e6) printf "%.1fM",n/1e6; else if(n>=1e3) printf "%.0fk",n/1e3; else printf "%d",n }'; }
 
-model=$(j '.model.display_name'); model_id=$(j '.model.id')
+model=$(j '.model.display_name'); model_id=$(j '.model.id'); effort=$(j '.effort.level')
 cwd=$(j '.workspace.current_dir'); [ -n "$cwd" ] || cwd=$(j '.cwd')
 sid=$(j '.session_id'); transcript=$(j '.transcript_path')
 
@@ -30,11 +30,9 @@ used=${used:-0}
 [ -z "$(j '.context_window.context_window_size')" ] && [ "$used" -gt 200000 ] && size=1000000
 pct=$(( size > 0 ? used * 100 / size : 0 ))
 
-# Color the context gauge like a fuel meter.
-if   [ "$pct" -ge 80 ]; then cc='\033[01;31m'
-elif [ "$pct" -ge 50 ]; then cc='\033[01;33m'
-else cc='\033[01;32m'; fi
-bar=$(awk -v p="$(( pct > 100 ? 100 : pct ))" 'BEGIN{ f=int(p/10); for(i=0;i<10;i++) printf (i<f?"▰":"▱") }')
+# Color the remaining-context figure red when little is left.
+left_pct=$(( 100 - (pct > 100 ? 100 : pct) ))
+if [ "$pct" -ge 80 ]; then cc='\033[01;31m'; else cc='\033[00m'; fi
 
 branch=""
 if [ -n "$cwd" ]; then
@@ -42,11 +40,13 @@ if [ -n "$cwd" ]; then
 fi
 dir=${cwd/#$HOME/\~}
 
-d='\033[02m·\033[00m'
-out="\033[01;35m${model:-claude}\033[00m $d \033[01;34m${dir}\033[00m"
-[ -n "$branch" ] && out+=" \033[00;36m(${branch})\033[00m"
-out+=" $d ctx ${cc}${bar} ${pct}%\033[00m $(human "$used")/$(human "$size")"
-[ -n "$tin$tout" ] && out+=" $d tok ↑$(human "$tin") ↓$(human "$tout")"
+d='\033[02m│\033[00m'
+out="\033[01;35m${model:-claude}${effort:+ ($effort)}\033[00m"
+[ -n "$dir" ] && out+=" $d \033[01;34m${dir}\033[00m"
+[ -n "$branch" ] && out+=" $d \033[00;36m${branch}\033[00m"
+[ -n "$tin$tout" ] && out+=" $d in $(human "$tin") out $(human "$tout")"
+out+=" $d ctx $(human "$used")"
+out+=" $d ${cc}left ${left_pct}%\033[00m of $(human "$size")"
 
 # Subscription usage limits (native rate_limits; absent for API-key sessions).
 limit() { # label pct resets_at
@@ -61,7 +61,18 @@ limit() { # label pct resets_at
   fi
   out+=" $d $1 ${c}${p}%\033[00m${eta}"
 }
-limit 5h "$(j '.rate_limits.five_hour.used_percentage')" "$(j '.rate_limits.five_hour.resets_at')"
-limit 7d "$(j '.rate_limits.seven_day.used_percentage')" "$(j '.rate_limits.seven_day.resets_at')"
-[ -n "$sid" ] && out+=" $d \033[02m${sid:0:8}\033[00m"
+# rate_limits is absent until a session's first API reply (e.g. on --resume), and
+# the limits are account-wide, so reuse the last snapshot seen by any session.
+# shortcut: one shared cache file, not per account; windows past resets_at are dropped.
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/claude-statusline-limits.json"
+if [ -n "$(j '.rate_limits')" ]; then
+  mkdir -p "$(dirname "$cache")" 2>/dev/null
+  j '.rate_limits' > "$cache" 2>/dev/null
+  rl=$(j '.rate_limits')
+elif [ -f "$cache" ]; then
+  rl=$(jq -c --argjson now "$(date +%s)" 'with_entries(select(.value.resets_at > $now))' "$cache" 2>/dev/null)
+fi
+get() { jq -r "$1 // empty" <<<"${rl:-{\}}" 2>/dev/null; }
+limit 5h "$(get '.five_hour.used_percentage')" "$(get '.five_hour.resets_at')"
+limit 7d "$(get '.seven_day.used_percentage')" "$(get '.seven_day.resets_at')"
 printf '%b' "$out"
