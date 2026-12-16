@@ -43,7 +43,7 @@ fm-plan-review --mode fable --prompt "0-to-1 architecture for X."
 OpenCode workers use free DeepSeek Flash by default, paid OpenCode Go Flash on
 guard failover, or Z.ai GLM-5.4 off-peak in isolated Git worktrees via
 persistent TUI sessions; never headless `opencode run`. OpenCode config lives at
-`dot_config/opencode/private_opencode.json` with `disabled_providers: ["openai"]`.
+`dot_config/opencode/opencode.json` with `disabled_providers: ["openai"]`.
 
 ### PR feedback webhook
 

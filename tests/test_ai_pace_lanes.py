@@ -1151,13 +1151,13 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
         self.assertFalse((Path(tmp) / "free-flash.json").exists())
 
-    def test_opencode_config_defaults_to_free_flash(self):
-        cfg_path = Path(__file__).resolve().parents[1] / "dot_config/opencode/private_opencode.json"
+    def test_opencode_config_defaults_to_go_flash(self):
+        cfg_path = Path(__file__).resolve().parents[1] / "dot_config/opencode/opencode.json"
         cfg = json.loads(cfg_path.read_text())
-        self.assertEqual(cfg["model"], "opencode/deepseek-v4.1-flash-free")
-        self.assertEqual(cfg["small_model"], "opencode/deepseek-v4.1-flash-free")
-        self.assertEqual(cfg["agents"]["general"]["model"], "opencode/deepseek-v4.1-flash-free")
-        self.assertEqual(cfg["agents"]["explore"]["model"], "opencode/deepseek-v4.1-flash-free")
+        self.assertEqual(cfg["model"], "opencode-go/deepseek-v4.1-flash")
+        self.assertEqual(cfg["small_model"], "opencode-go/deepseek-v4.1-flash")
+        self.assertEqual(cfg["agents"]["general"]["model"], "opencode-go/deepseek-v4.1-flash")
+        self.assertEqual(cfg["agents"]["explore"]["model"], "opencode-go/deepseek-v4.1-flash")
         self.assertNotIn("deepseek-v4-pro",
                          cfg["provider"]["opencode-go"]["models"])
 

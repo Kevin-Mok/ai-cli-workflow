@@ -85,7 +85,8 @@ Exit status: 0 quota displayed, 1 provider or input error, 2 usage error.
    credential.
 
 `~/.config/opencode/opencode.json` (repo source
-`dot_config/opencode/private_opencode.json`) defaults to free DeepSeek Flash;
+`dot_config/opencode/opencode.json`) defaults to paid OpenCode Go DeepSeek
+Flash;
 Z.ai `glm-5.4` is the off-peak worker route. Start OpenCode, or pick the model
 for one run:
 

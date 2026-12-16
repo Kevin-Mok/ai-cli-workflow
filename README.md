@@ -1106,12 +1106,12 @@ this.
 ### Editor, Terminal, And Media
 
 - The Vesktop launcher checks the official Debian release before opening the app. If a newer package is available, it asks for sudo in the terminal or through a Zenity password prompt on the desktop. Vesktop still opens if the check fails or you cancel authentication.
-- [`dot_config/opencode/private_opencode.json`](dot_config/opencode/private_opencode.json)
-  defaults opencode to `opencode/deepseek-v4.1-flash-free` and disables the
-  OpenAI provider. `ai-pace` uses the free pool first. It falls back to paid
-  `opencode-go/deepseek-v4.1-flash` when the free model disappears, becomes
-  paid, or its pool is exhausted (OpenCode session `provider.quota` errors
-  with `retryAfterMs`). The free tier has no published rate cap, but it does
+- [`dot_config/opencode/opencode.json`](dot_config/opencode/opencode.json)
+  defaults opencode to paid `opencode-go/deepseek-v4.1-flash` and disables the
+  OpenAI provider. `ai-pace` routes to the free pool first while it is enabled
+  and available. It falls back to paid `opencode-go/deepseek-v4.1-flash` when
+  the free model disappears, becomes paid, or its pool is exhausted (OpenCode
+  session `provider.quota` errors with `retryAfterMs`). The free tier has no published rate cap, but it does
   enforce a daily free usage limit surfaced only by that error and retry
   window; the catalog lists a limited-time promo with 200k context / 32k
   output. `ai-pace` shows those limits plus the 24h free-track status, token
