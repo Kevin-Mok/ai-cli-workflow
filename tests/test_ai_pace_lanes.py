@@ -171,6 +171,69 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
             self.assertEqual([line for line in output.splitlines() if len(line) > 120], [])
 
 
+class AiPaceResetClockTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = runpy.run_path(str(SCRIPT))
+        self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
+        self.local = datetime.fromtimestamp(self.now, self.mod["TORONTO"])
+        db_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(db_tmp.cleanup)
+        patcher = unittest.mock.patch.dict(
+            os.environ,
+            {"AI_PACE_OPENCODE_DB": str(Path(db_tmp.name) / "missing.db")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def ts(self, iso):
+        return datetime.fromisoformat(iso).timestamp()
+
+    def quota_table(self, mod, state):
+        text = mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
+        lines = [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
+        sep = next(i for i, line in enumerate(lines) if line.strip().startswith("-----"))
+        return lines[sep + 1:]
+
+    def test_reset_clock_labels_use_toronto_local_day(self):
+        fmt = self.mod["format_reset_clock"]
+        # 2026-12-14 17:00 UTC is 12:00pm in Toronto.
+        self.assertEqual(fmt(self.ts("2026-12-14T23:30:00+00:00"), self.now), "6:30pm")
+        self.assertEqual(fmt(self.ts("2026-12-15T23:00:00+00:00"), self.now), "6pm tmr")
+        self.assertEqual(fmt(self.ts("2026-12-17T17:00:00+00:00"), self.now), "Thu 12pm")
+        self.assertEqual(fmt(self.ts("2026-12-24T23:00:00+00:00"), self.now), "Dec 24 6pm")
+
+    def test_table_uses_clock_for_7d_reset_and_duration_for_5h(self):
+        def resets(iso):
+            return iso
+        quota = {"providers": [
+            {"provider": "claude", "windows": [
+                {"id": "five_hour", "percentRemaining": 90,
+                 "resetsAt": resets("2026-12-14T19:00:00+00:00"),
+                 "pace": {"burnMultiple": 0.2}},
+                {"id": "seven_day", "percentRemaining": 50,
+                 "resetsAt": resets("2026-12-15T23:00:00+00:00"),
+                 "pace": {"burnMultiple": 0.5}}]},
+            {"provider": "zai", "windows": [
+                {"id": "five_hour", "percentRemaining": 10,
+                 "resetsAt": resets("2026-12-14T17:30:00+00:00"),
+                 "pace": {"burnMultiple": 0.2}},
+                {"id": "weekly", "percentRemaining": 50,
+                 "resetsAt": resets("2026-12-17T17:00:00+00:00"),
+                 "pace": {"burnMultiple": 0.5}}]},
+        ]}
+        state = self.mod["build"](self.now, self.local, quota)
+        table = self.quota_table(self.mod, state)
+        claude = next(line for line in table if "Claude Pro" in line)
+        zai = next(line for line in table if "Z.ai Lite" in line)
+        self.assertIn("6pm tmr", claude)
+        self.assertNotIn("1d 6h", claude)
+        self.assertIn("in 30m", zai)
+        self.assertNotIn("Thu 12pm", zai)
+        window = next(w for lane in state["lanes"]
+                      if lane["provider"] == "claude"
+                      for w in lane["windows"] if w["id"] == "seven_day")
+        self.assertEqual(window["resets_in"], "in 1d 6h")
+
+
 class AiPaceCodexAndOrderTest(unittest.TestCase):
     def setUp(self):
         self.mod = runpy.run_path(str(SCRIPT))

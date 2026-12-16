@@ -1123,7 +1123,9 @@ this.
   Run `ai` (the Fish shortcut for `ai-pace`) in a terminal to open the live
   dashboard: it refreshes like `watch` every 5 seconds until Ctrl-C, while
   `ai-pace --once` prints one snapshot and piped/non-terminal output remains
-  one-shot. `ai-pace --watch 30` selects a different refresh interval.
+  one-shot. In the `Resets` column, non-5h windows show local Toronto clock
+  labels (`6pm`, `6pm tmr`, `Thu 12pm`, `Dec 24 6pm`) while 5h windows stay
+  relative (`in 18m`). `ai-pace --watch 30` selects a different refresh interval.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The
