@@ -1,7 +1,9 @@
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
+import curses
 import unittest
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/executable_volmix'
 loader = SourceFileLoader('volmix', str(SCRIPT))
@@ -77,6 +79,31 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(geometry['bar'], 2)
         self.assertEqual(geometry['label'], 18)
         self.assertLess(geometry['label'], 19)
+
+    def test_mouse_column_maps_visible_columns_only(self):
+        self.assertEqual(volmix.mouse_column(25, 2, 4, 10), 4)
+        self.assertIsNone(volmix.mouse_column(99, 2, 4, 10))
+        self.assertIsNone(volmix.mouse_column(-1, 0, 4, 10))
+        self.assertIsNone(volmix.mouse_column(15, 7, 4, 8))
+
+    def test_mouse_hover_does_not_change_volume(self):
+        geo = volmix.geometry(20)
+        wheel_down = 0x200000
+        self.assertEqual(volmix.MOTION, curses.REPORT_MOUSE_POSITION)
+        self.assertIsNone(volmix.mouse_volume(volmix.MOTION, geo['bar'], 50, geo, wheel_down))
+        self.assertIsNone(volmix.mouse_volume(volmix.MOTION | curses.BUTTON1_PRESSED, geo['bar'], 50, geo, wheel_down))
+        self.assertEqual(volmix.mouse_volume(curses.BUTTON4_PRESSED, geo['bar'], 50, geo, wheel_down), 55)
+        self.assertEqual(volmix.mouse_volume(wheel_down, geo['bar'], 50, geo, wheel_down), 45)
+        self.assertEqual(volmix.mouse_volume(curses.BUTTON1_PRESSED, geo['bar'], 50, geo, wheel_down), 100)
+        self.assertIsNone(volmix.mouse_volume(curses.BUTTON1_PRESSED, 0, 50, geo, wheel_down))
+
+    def test_hover_tracking_enables_any_motion_reporting(self):
+        with mock.patch.object(volmix.os, 'write') as write:
+            volmix.set_hover(True)
+            volmix.set_hover(False)
+        fd = volmix.sys.stdout.fileno()
+        self.assertEqual(write.call_args_list,
+                         [mock.call(fd, b'\x1b[?1003h'), mock.call(fd, b'\x1b[?1003l')])
 
 
 if __name__ == '__main__':

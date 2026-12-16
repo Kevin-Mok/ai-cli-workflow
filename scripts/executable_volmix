@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 
 HARDWARE_SINK = 'alsa_output.pci-0000_30_00.6.pro-output-0'
@@ -13,6 +14,9 @@ STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') /
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
 COLUMN = 10
+MOTION = getattr(curses, 'REPORT_MOUSE_POSITION', 0x10000000)
+MOUSE_MOTION_ON = b'\x1b[?1003h'
+MOUSE_MOTION_OFF = b'\x1b[?1003l'
 
 
 def run(*command):
@@ -167,6 +171,35 @@ def keyed_volume(key, current):
     return None
 
 
+def set_hover(enabled):
+    """Enable or disable terminal any-motion mouse reporting for hover selection."""
+    os.write(sys.stdout.fileno(), MOUSE_MOTION_ON if enabled else MOUSE_MOTION_OFF)
+
+
+def mouse_column(x, first, visible, count):
+    """Return the row under mouse column x, or None outside visible columns."""
+    column = x // COLUMN if x >= 0 else -1
+    position = first + column
+    if 0 <= column < visible and position < count:
+        return position
+    return None
+
+
+def mouse_volume(buttons, y, current, geo, wheel_down):
+    """Apply wheel or click volume changes; hover motion only selects."""
+    if buttons & curses.BUTTON4_PRESSED:
+        return current + STEP
+    if buttons & wheel_down:
+        return current - STEP
+    if buttons & MOTION:
+        return None
+    if buttons & (curses.BUTTON1_PRESSED | curses.BUTTON1_CLICKED):
+        bottom = geo['bar'] + geo['bar_h'] - 1
+        if geo['bar'] <= y <= bottom:
+            return round((bottom - y + 1) * 100 / geo['bar_h'])
+    return None
+
+
 def scroll_to(first, selected, visible, count):
     first = min(first, selected)
     first = max(first, selected - visible + 1)
@@ -226,8 +259,17 @@ def screen(stdscr, plain):
         curses.init_pair(RED, curses.COLOR_RED, -1)
         curses.init_pair(CYAN, curses.COLOR_CYAN, -1)
     wheel_down = getattr(curses, 'BUTTON5_PRESSED', 0x200000)
-    curses.mousemask(curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED | curses.BUTTON4_PRESSED | wheel_down)
+    curses.mousemask(curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED | curses.BUTTON4_PRESSED |
+                     wheel_down | MOTION)
     curses.mouseinterval(0)
+    set_hover(True)
+    try:
+        interactive(stdscr, plain, wheel_down)
+    finally:
+        set_hover(False)
+
+
+def interactive(stdscr, plain, wheel_down):
     stdscr.timeout(1000)
     history = load_history()
     selected, rows, output, error, stale, first = 'Master', [], '', '', 0.0, 0
@@ -281,17 +323,11 @@ def screen(stdscr, plain):
                 _, x, y, _, buttons = curses.getmouse()
             except curses.error:
                 continue
-            position = first + x // COLUMN
-            if position < len(rows) and geo['bar_h'] >= 4:
+            position = mouse_column(x, first, visible, len(rows))
+            if position is not None and geo['bar_h'] >= 4:
                 row = rows[position]
                 selected = row['name']
-                bottom = geo['bar'] + geo['bar_h'] - 1
-                if buttons & curses.BUTTON4_PRESSED:
-                    volume = row['volume'] + STEP
-                elif buttons & wheel_down:
-                    volume = row['volume'] - STEP
-                elif geo['bar'] <= y <= bottom:
-                    volume = round((bottom - y + 1) * 100 / geo['bar_h'])
+                volume = mouse_volume(buttons, y, row['volume'], geo, wheel_down)
         if volume is not None or mute is not None:
             try:
                 change(history, row, volume, mute)

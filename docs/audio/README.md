@@ -13,8 +13,9 @@ both jacks again, delete that file and run `~/scripts/set-dual-jack-audio`.
 everything. Desktop is the default output shown on the bar; Spotify bypasses
 it. Closed applications stay listed, and a volume set on one applies when it
 returns. The percentage sits under each bar (`M` when muted); number keys set
-10× their digit (press `5` for 50%), and Up/Down or the mouse wheel change
-volume by 5%. The mixer has no daemon, so history and queued volumes update only
+10× their digit (press `5` for 50%), Up/Down or the mouse wheel change
+volume by 5%, and hovering the mouse over a column selects it without changing
+volume. The mixer has no daemon, so history and queued volumes update only
 while it is open.
 
 ## Saved boot mapping
