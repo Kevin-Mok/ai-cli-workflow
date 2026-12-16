@@ -14,6 +14,7 @@ STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') /
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
 SINK_MAX = 200
+PINNED_APPS = ('chrome', 'spotify', 'mpv')
 COLUMN = 12
 GRADIENT_STEPS = 32
 GRADIENT_BASE = 10
@@ -68,13 +69,22 @@ def update(history, apps, now):
     return pending
 
 
+def app_rank(name):
+    lowered = name.lower()
+    for index, keyword in enumerate(PINNED_APPS):
+        if keyword in lowered:
+            return index
+    return len(PINNED_APPS)
+
+
 def app_rows(history, apps):
     rows = [{'name': name, 'kind': 'app', 'volume': entry['volume'], 'mute': entry['mute'],
              'ids': apps.get(name, {}).get('ids', []),
              'playing': apps.get(name, {}).get('playing', False), 'last': entry['last']}
             for name, entry in history.items()]
-    # Playing apps first by newest playback start; inactive apps by recency.
-    return sorted(rows, key=lambda r: (-1 if r['playing'] else 0, -r['last'], r['name'].lower()))
+    # Pinned apps first, then playing apps by newest playback start, then recency.
+    return sorted(rows, key=lambda r: (app_rank(r['name']), -1 if r['playing'] else 0,
+                                       -r['last'], r['name'].lower()))
 
 
 def load_history():

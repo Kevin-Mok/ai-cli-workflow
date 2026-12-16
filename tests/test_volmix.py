@@ -43,6 +43,18 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(volmix.update(history, apps, now=30), [])
         self.assertEqual(volmix.app_rows(history, apps)[0]['name'], 'beta')
 
+    def test_pinned_apps_order_before_playing_and_recency(self):
+        history = {
+            'zeta': {'last': 50, 'volume': 100, 'mute': False},
+            'mpv': {'last': 1, 'volume': 100, 'mute': False},
+            'Spotify': {'last': 2, 'volume': 100, 'mute': False},
+            'Google Chrome': {'last': 3, 'volume': 100, 'mute': False},
+            'alpha': {'last': 5, 'volume': 100, 'mute': False},
+        }
+        rows = volmix.app_rows(history, {})
+        self.assertEqual([row['name'] for row in rows],
+                         ['Google Chrome', 'Spotify', 'mpv', 'zeta', 'alpha'])
+
     def test_refresh_places_master_first_before_playing_apps(self):
         sinks = [{'name': volmix.HARDWARE_SINK, 'mute': False,
                   'volume': {'side': {'value_percent': '100%'}}}]

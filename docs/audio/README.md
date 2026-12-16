@@ -22,8 +22,9 @@ mouse wheel change volume by 5%, hovering over a column selects it without
 changing volume, and clicking a bar sets its volume by vertical position. The
 mixer has no daemon, so history and queued volumes update only while it is open.
 
-App columns on the right sort currently playing apps first, newest playback
-first, then inactive apps by recency; Master stays pinned on the left.
+Master stays pinned on the left, followed by Chrome, Spotify, and mpv columns in
+that order. Remaining app columns sort currently playing apps first, newest
+playback first, then inactive apps by recency.
 
 ## Cava replacement
 
