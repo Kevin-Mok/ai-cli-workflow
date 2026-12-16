@@ -66,10 +66,10 @@ fi
 
 start_command autorandr autorandr 4k-3-monitor
 
-if [ -f "${HOME}/Pictures/Backgrounds/dim/editing/c4d-black-rainbow.jpg" ]; then
-  "${HOME}/scripts/apply-pywal-theme" "${HOME}/Pictures/Backgrounds/dim/editing/c4d-black-rainbow.jpg" &
+if [ -f "${HOME}/Pictures/Backgrounds/dim/editing/c4d-gemini.jpeg" ]; then
+  "${HOME}/scripts/apply-pywal-theme" "${HOME}/Pictures/Backgrounds/dim/editing/c4d-gemini.jpeg" &
 else
-  printf '%sSkipping pywal startup: no wallpaper found at %s.\n' "$(cli_emoji '⚠️')" "${HOME}/Pictures/Backgrounds/dim/editing/c4d-black-rainbow.jpg" >&2
+  printf '%sSkipping pywal startup: no wallpaper found at %s.\n' "$(cli_emoji '⚠️')" "${HOME}/Pictures/Backgrounds/dim/editing/c4d-gemini.jpeg" >&2
 fi
 
 if [ -f "${GRAPHITI_COMPOSE_FILE}" ] && command -v docker >/dev/null 2>&1; then

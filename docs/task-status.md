@@ -2,6 +2,13 @@
 
 This document records delivery milestones and verification for completed repository work.
 
+## c4d-gemini wallpaper — fix(i3): use c4d-gemini at startup
+
+- Scope: use `dim/editing/c4d-gemini.jpeg` in shared `ubuntu-start` path for i3 login and `ubs`; preserve all other startup actions.
+- Verified: startup regression RED then GREEN; bash syntax, diff check, and deployed-script comparison covered before delivery.
+- Rollback: restore `c4d-black-rainbow.jpg` in startup script and docs, deploy, and apply prior image.
+- Delivery: focused session commit and push to `origin/main`; unrelated dirty work excluded.
+
 ## Black rainbow wallpaper — fix(i3): use c4d-black-rainbow at startup
 
 - Scope: use `dim/editing/c4d-black-rainbow.jpg` in shared `ubuntu-start` path for i3 login and `ubs`; preserve all other startup actions.
