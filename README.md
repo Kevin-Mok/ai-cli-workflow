@@ -1413,7 +1413,8 @@ this.
   switches between rear speakers (🔊) and front headphones (🎧), and scrolling
   adjusts volume by 3%. **Super+V** opens
   [`volmix`](scripts/executable_volmix), a terminal mixer with master
-  (hardware sink, up to 200% boost) and per-application sliders, recent apps first. Number keys jump to 10× the
+  (hardware sink; 50% is unity and 100% is 2x software gain) and
+  per-application sliders, recent apps first. Number keys jump to 10× the
   digit, Up/Down or the mouse wheel step volume by 5%, and hovering the mouse
   over a column selects it without changing volume.
   Active blocks use native color emoji (speaker/headphones/display, thermometer,

@@ -221,5 +221,7 @@ After `rf` and setup, confirm:
 - [ ] `jarvis post quota < /dev/null` posts fine; a fake token posts nothing.
 - [ ] Rollback works: `jarvis stop && fm-firstmate-channels start`.
 
-See also `plans/jarvis-discord-bridge.md` for the full design and
-`prompts/firstmate-harness-agnostic-bridge-review.md` for the brief review.
+See also `plans/jarvis-discord-bridge.md` for the full design,
+`prompts/firstmate-harness-agnostic-bridge-review.md` for the brief review, and
+[Jarvis Discord bridge smoke tests](jarvis-smoke-tests.md) for the live
+model-by-model checklist with expected replies.

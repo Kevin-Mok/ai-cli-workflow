@@ -135,26 +135,30 @@ class VolmixTest(unittest.TestCase):
     def test_refresh_uses_single_master_on_hardware_sink(self):
         rows = self.refresh_rows('desk')
         self.assertEqual(rows, [{'name': 'Master', 'kind': 'sink',
-                                 'sink': volmix.HARDWARE_SINK, 'volume': 100,
+                                 'sink': volmix.HARDWARE_SINK, 'volume': 50,
                                  'mute': False, 'default': False}])
 
     def test_refresh_falls_back_to_default_sink_when_hardware_missing(self):
         rows = self.refresh_rows('desk', hw=False)
         self.assertEqual(rows, [{'name': 'Master', 'kind': 'sink', 'sink': 'desk',
-                                 'volume': 65, 'mute': False, 'default': True}])
+                                 'volume': 32, 'mute': False, 'default': True}])
 
-    def test_master_boosts_to_double_volume_but_apps_stay_at_100(self):
+    def test_master_slider_50_is_unity_and_100_is_double_gain(self):
         master = {'name': 'Master', 'kind': 'sink', 'sink': volmix.HARDWARE_SINK,
-                  'volume': 100, 'mute': False, 'default': False}
+                  'volume': 50, 'mute': False, 'default': False}
         app = {'name': 'Spotify', 'kind': 'app', 'ids': [1], 'volume': 100, 'mute': False}
-        self.assertEqual(volmix.max_volume(master), 200)
-        self.assertEqual(volmix.max_volume(app), 100)
+        self.assertEqual(volmix.sink_volume(50), 100)
+        self.assertEqual(volmix.sink_volume(100), 200)
         history = {'Spotify': {'last': 1, 'volume': 100, 'mute': False}}
         with mock.patch.object(volmix, 'apply') as apply:
-            volmix.change(history, master, volume=250)
+            volmix.change(history, master, volume=50)
+            volmix.change(history, master, volume=150)
             volmix.change(history, app, volume=150)
+        self.assertEqual(master['volume'], 100)
+        self.assertEqual(history['Spotify']['volume'], 100)
         self.assertEqual(apply.call_args_list,
-                         [mock.call(master, 200, None), mock.call(app, 100, None)])
+                         [mock.call(master, 100, None), mock.call(master, 200, None),
+                          mock.call(app, 100, None)])
 
     def test_hover_tracking_enables_any_motion_reporting(self):
         with mock.patch.object(volmix.os, 'write') as write:
