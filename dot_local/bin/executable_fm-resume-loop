@@ -6,7 +6,7 @@ Usage:
                  [--start] [--feedback TEXT] [--delivery ID] [--dry-run]
 
 The PR comments hold the state: `<!-- fm-author rev=N -->` comments and
-`<!-- fm-reviewer rev=N -->` reviews. A round ends with one Neon review.
+`<!-- fm-reviewer rev=N -->` reviews. A round ends with one Claude Sonnet medium review.
 
 --workdir holds the private inputs (resume.tex, posting.txt, bank.md) and
 defaults to ~/.local/state/fm-resume-loop/<owner>-<repo>-<pr>. Those files and
@@ -147,13 +147,13 @@ def record(repo, pr, branch, rev, pdf, png):
 
 
 def review_page(repo, pr, work, rev, head, png, txt):
-    reply = run(["fm-plan-review", "--mode", "neon", "--prompt", REVIEW_ASK, "--file", str(work / "posting.txt"),
+    reply = run(["fm-plan-review", "--prompt", REVIEW_ASK, "--file", str(work / "posting.txt"),
                  "--file", str(txt), "--image", str(png)]).strip()
     first, _, rest = reply.partition("\n")
     score, verdicts = SCORE.search(first), VERDICT.findall(reply)
     if not score or not verdicts:
         sys.exit(f"reviewer reply lacks Score/VERDICT lines; nothing posted: {reply[:300]}")
-    body = (f"<!-- fm-reviewer rev={rev} -->\n**Neon · Revision {rev} · {score[1]}/10 · "
+    body = (f"<!-- fm-reviewer rev={rev} -->\n**Claude Sonnet medium · Revision {rev} · {score[1]}/10 · "
             f"{score[2].strip().strip('*')}**\n\n{rest.strip()}")
     gh(f"repos/{repo}/pulls/{pr}/reviews", {"event": "COMMENT", "commit_id": head, "body": body})
     print(f"posted reviewer revision {rev}: {score[1]}/10 {verdicts[-1]}")
@@ -179,7 +179,7 @@ def loop(args, state):
         return 3
     if args.dry_run:
         print(f"{key}: next is {'author' if role != 'reviewer' else 'reviewer'} revision {rev}, "
-              f"then Neon review; {args.rounds - used} of {args.rounds} rounds left (dry run, no writes)")
+              f"then Claude Sonnet medium review; {args.rounds - used} of {args.rounds} rounds left (dry run, no writes)")
         return 0
 
     work = Path(args.workdir)

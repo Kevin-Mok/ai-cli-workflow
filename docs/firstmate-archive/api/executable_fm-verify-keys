@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""fm-verify-keys — guard, bootstrap, and verify the Firstmate API keys.
+
+1. Fish guard: clears an exported universal ANTHROPIC_API_KEY so the claude
+   CLI keeps billing the Claude Pro subscription instead of draining the $5.00
+   prepaid API credit.
+2. Bootstrap: creates ~/.config/firstmate/keys.env (mode 600) with
+   placeholders when missing. Key values are never printed.
+3. Verify (after real keys are pasted): smoke-tests the installed
+   fm-plan-review (NEON_OK, FABLE_OK) and captures the Anthropic request ID
+   and token usage of one minimal billable call. A successful call is billed
+   to the account's prepaid usage credit; a zero balance returns HTTP 400
+   credit_balance_too_low. No public endpoint exposes the balance with a
+   standard key, so confirm the drawdown on the Console Billing page:
+   https://platform.claude.com/settings/billing
+
+Exit codes: 0 all checks passed, 1 a check failed, 2 keys not configured.
+"""
+
+import argparse
+import json
+import os
+import stat
+import subprocess
+import sys
+import threading
+import urllib.error
+import urllib.request
+
+KEYS_PATH = os.path.expanduser("~/.config/firstmate/keys.env")
+FM_PLAN_REVIEW = os.path.expanduser("~/.local/bin/fm-plan-review")
+PLACEHOLDER = "paste-"
+PLAIN = os.environ.get("CLI_PLAIN") == "1"
+
+KEYS_TEMPLATE = """# Firstmate API keys — loaded only by fm-* tools, never exported globally.
+# chmod 600; keep out of Git. Verify with: fm-verify-keys
+GEMINI_API_KEY="paste-your-AIza-key-here"
+ANTHROPIC_FABLE_API_KEY="paste-your-sk-ant-key-here"
+"""
+
+
+def say(emoji, message):
+    print(f"{'' if PLAIN else emoji + ' '}{message}")
+
+
+def note(message):
+    print(message, file=sys.stderr)
+
+
+def heartbeat(label, done):
+    start = threading.Event()
+    box = [0.0]
+    start.set()
+    while not done.wait(10):
+        box[0] += 10
+        note(f"🔄 {label} elapsed {int(box[0])}s")
+
+
+def masked(value):
+    if len(value) <= 14:
+        return "(too short)"
+    return f"{value[:7]}…{value[-4:]}"
+
+
+def load_keys():
+    keys = {}
+    with open(KEYS_PATH) as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                keys[k.strip()] = v.strip().strip('"').strip("'")
+    return keys
+
+
+def ensure_keys_env():
+    """Create keys.env with placeholders when missing; tighten mode to 600."""
+    if not os.path.exists(KEYS_PATH):
+        os.makedirs(os.path.dirname(KEYS_PATH), exist_ok=True)
+        with open(KEYS_PATH, "w") as f:
+            f.write(KEYS_TEMPLATE)
+        os.chmod(KEYS_PATH, 0o600)
+        say("🔑", f"Created {KEYS_PATH} with placeholder keys (mode 600)")
+        say("✍️", "Paste your real keys into it, then re-run fm-verify-keys")
+        return None
+    mode = stat.S_IMODE(os.stat(KEYS_PATH).st_mode)
+    if mode & 0o077:
+        os.chmod(KEYS_PATH, 0o600)
+        say("🔒", f"Tightened {KEYS_PATH} from {oct(mode)} to 0o600")
+    return load_keys()
+
+
+def fish_guard():
+    """Erase an exported universal ANTHROPIC_API_KEY that would drain the
+    prepaid credit via the claude CLI."""
+    def query():
+        out = subprocess.run(
+            ["fish", "--no-config", "-c",
+             "set -q ANTHROPIC_API_KEY; and echo SET; or echo UNSET"],
+            capture_output=True, text=True, timeout=30)
+        return out.stdout.strip().splitlines()[-1] if out.stdout.strip() else "UNSET"
+
+    if query() == "UNSET":
+        say("✅", "Fish guard clear: no universal ANTHROPIC_API_KEY")
+    else:
+        subprocess.run(
+            ["fish", "--no-config", "-c", "set -eU ANTHROPIC_API_KEY"],
+            capture_output=True, text=True, timeout=30)
+        if query() == "UNSET":
+            say("🧹", "Cleared universal ANTHROPIC_API_KEY (claude CLI keeps using Claude Pro)")
+        else:
+            say("❌", "Could not clear universal ANTHROPIC_API_KEY; run: set -eU ANTHROPIC_API_KEY")
+            return False
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        say("⚠️", "ANTHROPIC_API_KEY inherited from the launching shell; remove it there too")
+    return True
+
+
+def check_fm_plan_review():
+    if os.path.isfile(FM_PLAN_REVIEW) and os.access(FM_PLAN_REVIEW, os.X_OK):
+        say("✅", f"fm-plan-review installed at {FM_PLAN_REVIEW}")
+        return True
+    say("❌", f"Missing {FM_PLAN_REVIEW}; run: chezmoi apply ~/.local/bin/fm-plan-review")
+    return False
+
+
+def smoke(mode, expect):
+    say("⏳", f"Smoke-testing fm-plan-review --mode {mode} (expect {expect})…")
+    done = threading.Event()
+    thread = threading.Thread(target=heartbeat, args=(f"fm-plan-review {mode}", done), daemon=True)
+    thread.start()
+    try:
+        out = subprocess.run(
+            [FM_PLAN_REVIEW, "--mode", mode, "--prompt", f"Reply with {expect} in one line."],
+            capture_output=True, text=True, timeout=200)
+    finally:
+        done.set()
+    text = (out.stdout or "") + (out.stderr or "")
+    if out.returncode == 0 and expect in out.stdout:
+        say("✅", f"{expect}: {mode} key is live")
+        return True
+    say("❌", f"{mode} smoke failed (exit {out.returncode}): {text.strip()[:300]}")
+    return False
+
+
+def billing_probe(api_key, details):
+    """One minimal billable Fable call; its 200 is itself prepaid-credit
+    billing evidence (zero balance returns 400 credit_balance_too_low)."""
+    payload = {
+        "model": "claude-fable-5-2",
+        "max_tokens": 200,
+        "thinking": {"type": "adaptive"},
+        "output_config": {"effort": "low"},
+        "messages": [{"role": "user", "content": "Reply with exactly: BILLING_OK"}],
+    }
+    req = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+        },
+        method="POST",
+    )
+    say("⏳", "Probing one minimal billable Fable call…")
+    done = threading.Event()
+    threading.Thread(target=heartbeat, args=("billing probe", done), daemon=True).start()
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            request_id = resp.headers.get("request-id", "unknown")
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        if "credit" in body.lower():
+            say("❌", f"HTTP {e.code}: prepaid credit balance is too low to bill")
+        else:
+            say("❌", f"HTTP {e.code}: {body[:300]}")
+        if details:
+            note(body)
+        return False
+    finally:
+        done.set()
+    usage = data.get("usage", {})
+    say("✅", f"Request {request_id}: input {usage.get('input_tokens', '?')} + "
+             f"output {usage.get('output_tokens', '?')} tokens billed")
+    say("💳", "Successful calls bill the account's prepaid usage credit; a zero balance")
+    say("💳", "would have returned HTTP 400 credit_balance_too_low, so this 200 proves the")
+    say("💳", "credit is live. Confirm the drawdown on the Billing page:")
+    say("💳", "https://platform.claude.com/settings/billing")
+    if details:
+        note(json.dumps(data, indent=2))
+    return True
+
+
+def main():
+    global PLAIN
+    parser = argparse.ArgumentParser(
+        description="Guard, bootstrap, and verify the Firstmate API keys")
+    parser.add_argument("--plain", action="store_true", help="ASCII output without emojis")
+    parser.add_argument("--details", action="store_true", help="show raw API responses")
+    args = parser.parse_args()
+    if args.plain:
+        PLAIN = True
+
+    failures = []
+    configured = True
+
+    say("🚦", "Step 1/3: fish guard (protect the $5.00 prepaid credit)")
+    if not fish_guard():
+        failures.append("fish guard")
+
+    say("🔑", "Step 2/3: keys.env bootstrap and checks")
+    keys = ensure_keys_env()
+    if keys is None:
+        say("ℹ️", "keys.env was just created with placeholders; paste real keys and re-run")
+        sys.exit(2)
+    for name in ("GEMINI_API_KEY", "ANTHROPIC_FABLE_API_KEY"):
+        value = keys.get(name, "")
+        if not value:
+            say("⚠️", f"{name} missing from {KEYS_PATH}")
+            configured = False
+        elif value.startswith(PLACEHOLDER):
+            say("⚠️", f"{name} still a placeholder — paste your real key")
+            configured = False
+        else:
+            say("✅", f"{name} present ({masked(value)})")
+    if not check_fm_plan_review():
+        failures.append("fm-plan-review")
+
+    if not configured:
+        say("ℹ️", "Paste real keys into ~/.config/firstmate/keys.env, then re-run fm-verify-keys")
+        sys.exit(2)
+
+    say("🧪", "Step 3/3: live smoke tests and billing evidence")
+    if not smoke("neon", "NEON_OK"):
+        failures.append("neon smoke")
+    if not smoke("fable", "FABLE_OK"):
+        failures.append("fable smoke")
+    if not billing_probe(keys["ANTHROPIC_FABLE_API_KEY"], args.details):
+        failures.append("billing probe")
+
+    if failures:
+        say("❌", f"FAILED: {', '.join(failures)}")
+        sys.exit(1)
+    say("🏁", "All checks passed: keys live, Anthropic usage bills the prepaid credit")
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

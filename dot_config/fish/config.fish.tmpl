@@ -166,13 +166,15 @@ set --erase DB_NAME
 
 set -x OPENCLAW_CONFIG_PATH /home/example/coding/openclaw/.openclaw-dev/openclaw.json
 set -x OPENCLAW_STATE_DIR /home/example/coding/openclaw/.openclaw-dev
-if command -sq pass
-      set -lx PASSWORD_STORE_GPG_OPTS $PASSWORD_STORE_GPG_OPTS --batch --pinentry-mode=cancel
-      set -l openai_key (pass show career/openai-openclaw 2>/dev/null | head -n1)
-      if test -n "$openai_key"
-          set -gx OPENAI_API_KEY $openai_key
-      end
-  end
+# Archived API-key usage (2026-12-16): no pay-as-you-go keys in the active
+# workflow. Uncomment this block to restore OpenClaw's OPENAI_API_KEY loading.
+# if command -sq pass
+#       set -lx PASSWORD_STORE_GPG_OPTS $PASSWORD_STORE_GPG_OPTS --batch --pinentry-mode=cancel
+#       set -l openai_key (pass show career/openai-openclaw 2>/dev/null | head -n1)
+#       if test -n "$openai_key"
+#           set -gx OPENAI_API_KEY $openai_key
+#       end
+#   end
 
 # ]]] universal var's #
 

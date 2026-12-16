@@ -9,7 +9,8 @@
 #
 # --loop instead tests the live author/reviewer feedback loop: it opens a
 # throwaway DRAFT PR in the private job-search repo, runs fm-resume-loop on it
-# for two rounds with the PheedLoop fixtures (real model + Neon calls), checks
+# for two rounds with the PheedLoop fixtures, the reusable bullet bank, and the
+# Claude Sonnet medium reviewer (flat-rate claude CLI, no API calls), checks
 # the posted comments, then closes the PR and deletes its branch.
 #
 # Stack rules: dot_claude/CLAUDE.md.tmpl in linux-config; model routing:
@@ -111,7 +112,7 @@ if [ "$LOOP" = 1 ]; then
   mkdir -p "$work"
   cp "$JOB_FILE" "$work/posting.txt"
   cp "$TEX_FILE" "$work/resume.tex"
-  cp "$REPO/content/resume-bullet-bank.md" "$work/bank.md"
+  cp "$REPO/content/reusable_r_sum_bullet_bank.md" "$work/bank.md"
   branch="e2e-loop-$(date +%Y%m%d-%H%M%S)"
   pr=
   # shellcheck disable=SC2329  # invoked via trap

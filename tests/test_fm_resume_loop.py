@@ -17,7 +17,7 @@ def load(name):
 
 
 class Fake:
-    """Stands in for gh, the author model, LaTeX and Neon."""
+    """Stands in for gh, the author model, LaTeX and the Claude reviewer."""
 
     def __init__(self, comments, reviews, verdict="CHANGES", pages=1):
         self.comments, self.reviews, self.verdict, self.pages = list(comments), list(reviews), verdict, pages
@@ -40,6 +40,7 @@ class Fake:
         elif cmd[0] == "pdftotext":
             Path(cmd[-1]).write_text("resume text")
         elif cmd[0] == "fm-plan-review":
+            assert "--mode" not in cmd, cmd
             out = f"Score: 8/10 · fine\n\n1. Point.\n\nVERDICT: {self.verdict}\n"
         else:
             raise AssertionError(cmd)
@@ -116,7 +117,7 @@ class PheedLoopReplayTest(Base):
         self.assertIn("1. Added a baseline qualifier.", fake.posted[0][1]["body"])
         review = fake.posted[1][1]
         self.assertEqual((review["commit_id"], review["event"]), (HEAD, "COMMENT"))
-        self.assertTrue(review["body"].startswith("<!-- fm-reviewer rev=14 -->\n**Neon · Revision 14 · 8/10 · fine**"))
+        self.assertTrue(review["body"].startswith("<!-- fm-reviewer rev=14 -->\n**Claude Sonnet medium · Revision 14 · 8/10 · fine**"))
         self.assertNotIn("resume text", json.dumps([b for _, b in fake.posted]))
 
     def test_round_cap_holds_and_persists(self):

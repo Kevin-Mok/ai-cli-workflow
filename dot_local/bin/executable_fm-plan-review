@@ -1,114 +1,68 @@
 #!/usr/bin/env python3
-import argparse, base64, json, os, sys, urllib.request, urllib.error
+"""Read-only planner/reviewer on the flat-rate Claude Code subscription.
 
-KEYS_PATH = os.path.expanduser("~/.config/firstmate/keys.env")
+Uses `claude --model sonnet --effort medium -p` (no API keys, no direct API
+calls). Text files are inlined into the prompt; images are passed as read-only
+paths for Claude's Read tool.
+"""
+import argparse, os, shutil, subprocess, sys
+
 MAX_FILE_BYTES = 200_000
+SYSTEM_PROMPT = (
+    "You are a read-only architectural planner and strict evidence reviewer for Firstmate. "
+    "Output concrete, file-by-file implementation specs or bounded next-step cards. "
+    "Never assume unverified metrics. In resume reviews never ask to remove an owner-confirmed number; "
+    "flag unclear context as [NEEDS SCOPE] and ask for a baseline or sample qualifier that keeps it. "
+    "Never propose OpenAI models/APIs, and do not modify files."
+)
 
-def load_keys():
-    if not os.path.exists(KEYS_PATH):
-        sys.exit(f"Missing {KEYS_PATH}")
-    with open(KEYS_PATH) as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
-def image_part(path):
+def check_image(path):
     with open(path, "rb") as f:
-        data = f.read()
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        mime = "image/png"
-    elif data.startswith(b"\xff\xd8\xff"):
-        mime = "image/jpeg"
-    else:
+        head = f.read(8)
+    if not (head.startswith(b"\x89PNG\r\n\x1a\n") or head.startswith(b"\xff\xd8\xff")):
         sys.exit(f"Not a PNG or JPEG: {path}")
-    return {"inlineData": {"mimeType": mime, "data": base64.b64encode(data).decode()}}
 
-def call_neon(system_prompt, user_prompt, images=()):
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key or key.startswith("paste-"):
-        sys.exit("GEMINI_API_KEY not configured in ~/.config/firstmate/keys.env")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent?key={key}"
-    payload = {
-        "store": False,
-        "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "contents": [{"role": "user", "parts": [{"text": user_prompt}, *images]}],
-        "generationConfig": {"maxOutputTokens": 8192, "thinkingConfig": {"thinkingLevel": "HIGH"}}
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    candidate = data["candidates"][0]
-    if candidate.get("finishReason") == "MAX_TOKENS":
-        sys.exit("Neon hit the 8192 output token cap; reply is incomplete, narrow the request")
-    parts = candidate["content"]["parts"]
-    return "\n".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
-
-def call_fable(system_prompt, user_prompt):
-    key = os.environ.get("ANTHROPIC_FABLE_API_KEY")
-    if not key or key.startswith("paste-"):
-        sys.exit("ANTHROPIC_FABLE_API_KEY not configured in ~/.config/firstmate/keys.env")
-    url = "https://api.anthropic.com/v1/messages"
-    payload = {
-        "model": "claude-fable-5-2",
-        "max_tokens": 16384,
-        "thinking": {"type": "adaptive"},
-        "output_config": {"effort": "high"},
-        "system": [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}],
-        "messages": [{"role": "user", "content": user_prompt}],
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "x-api-key": key,
-            "anthropic-version": "2023-06-01",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    return "\n".join(b["text"] for b in data["content"] if b.get("type") == "text")
 
 def main():
-    parser = argparse.ArgumentParser(description="Read-only Firstmate planner/reviewer")
-    parser.add_argument("--mode", choices=["neon", "fable"], default="neon")
+    parser = argparse.ArgumentParser(description="Read-only planner/reviewer via Claude Code CLI")
     parser.add_argument("--prompt", required=True, help="Planning or review instruction")
     parser.add_argument("--file", action="append", default=[], help="Read-only evidence file(s)")
-    parser.add_argument("--image", action="append", default=[], help="PNG/JPEG evidence (neon only)")
+    parser.add_argument("--image", action="append", default=[], help="PNG/JPEG evidence")
+    parser.add_argument("--model", default="sonnet", help="Claude model alias (default: sonnet)")
+    parser.add_argument("--effort", default="medium", choices=["low", "medium", "high"],
+                        help="Claude effort level (default: medium)")
     args = parser.parse_args()
-    if args.image and args.mode != "neon":
-        parser.error("--image requires --mode neon")
+    if not shutil.which("claude"):
+        sys.exit("claude CLI not found in PATH")
     for path in args.file:
+        if not os.path.isfile(path):
+            sys.exit(f"missing --file: {path}")
         if os.path.getsize(path) > MAX_FILE_BYTES:
             sys.exit(f"--file over {MAX_FILE_BYTES} bytes: {path}")
-    images = [image_part(path) for path in args.image]
+    for path in args.image:
+        if not os.path.isfile(path):
+            sys.exit(f"missing --image: {path}")
+        check_image(path)
 
-    load_keys()
-    system_prompt = (
-        "You are a read-only architectural planner and strict evidence reviewer for Firstmate. "
-        "Output concrete, file-by-file implementation specs or bounded next-step cards. "
-        "Never assume unverified metrics. In resume reviews never ask to remove an owner-confirmed number; "
-        "flag unclear context as [NEEDS SCOPE] and ask for a baseline or sample qualifier that keeps it. Never propose OpenAI models/APIs, and do not modify files."
-    )
-    chunks = [args.prompt]
+    chunks = [SYSTEM_PROMPT, "", args.prompt]
     for path in args.file:
         with open(path, "r", errors="replace") as f:
             chunks.append(f"\n--- FILE: {path} (READ-ONLY) ---\n{f.read()}")
+    for path in args.image:
+        chunks.append(f"\n--- IMAGE: {os.path.abspath(path)} (READ-ONLY) ---\nUse Read on this image.")
     full_prompt = "\n".join(chunks)
 
-    try:
-        out = call_neon(system_prompt, full_prompt, images) if args.mode == "neon" else call_fable(system_prompt, full_prompt)
-        print(out)
-    except urllib.error.HTTPError as e:
-        sys.exit(f"API error {e.code}: {e.read().decode('utf-8', errors='replace')}")
+    cmd = ["claude", "--model", args.model, "--effort", args.effort, "--tools", "Read", "--print"]
+    for path in args.image:
+        parent = os.path.dirname(os.path.abspath(path))
+        cmd += ["--add-dir", parent]
+    cmd += ["--", full_prompt]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode:
+        sys.exit(f"claude failed ({result.returncode}): {(result.stderr or result.stdout)[-800:]}")
+    print(result.stdout.rstrip())
+
 
 if __name__ == "__main__":
     main()

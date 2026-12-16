@@ -1,6 +1,6 @@
 ---
 name: coordinated-plan
-description: Use for a Dot and Firstmate coordinated plan with a Gemini 4 Neon planning pass (fm-plan-review --mode neon) and a decision-complete OpenCode Go implementation handoff. Plans only; does not start execution.
+description: Use for a Dot and Firstmate coordinated plan with a flat-rate Claude Sonnet medium planning pass (fm-plan-review) and a decision-complete OpenCode Go implementation handoff. Plans only; does not start execution.
 ---
 
 # Coordinated plan
@@ -14,10 +14,10 @@ description: Use for a Dot and Firstmate coordinated plan with a Gemini 4 Neon p
    about decisions or actions requiring the owner. Put the cutoff in both docs.
    After it, log new questions and continue independent work; do not ping unless
    the owner asks or explicitly authorized an exception.
-2. **Firstmate → Dot:** Use `fm-plan-review --mode neon` (Gemini 4 Neon,
-   store=false, HIGH thinking; `--mode fable` for 0-to-1 blueprints) for a
-   bounded, read-only inspection of actual files, interfaces, fixtures,
-   dependencies, and failure evidence. No execution, extra workers, or external
+2. **Firstmate → Dot:** Use `fm-plan-review` (Claude Sonnet medium via the
+   flat-rate `claude` CLI; no API keys or API calls) for a bounded, read-only
+   inspection of actual files, interfaces, fixtures, dependencies, and failure
+   evidence. No execution, extra workers, or external
    publication. Return implementation decisions and proof references, not raw
    reasoning or transcripts. Count planning against the same budget unless
    the owner sets another one.

@@ -51,7 +51,7 @@ Each round does the following:
    - Gate: `pdflatex` twice, then `pdfinfo` must report `Pages: 1`, then `pdftoppm` renders the preview PNG.
    - On a passing gate, commit and push the same branch, then post `<!-- fm-author rev=N+1 -->` with a numbered "answers to review" body.
    - The PNG stays local: record its sha256 in the body, never upload it.
-3. **Reviewer.** Run `fm-plan-review --mode neon` on the posting, the résumé text and the preview PNG.
+3. **Reviewer.** Run `fm-plan-review` (Claude Sonnet medium via the flat-rate `claude` CLI) on the posting, the résumé text and the preview PNG.
    - The prompt requires the first line `Score: N/10` and the line `VERDICT: ACCEPT|CHANGES`.
    - The prompt keeps the metric-preservation rule from `docs/resume-pr-review.md`.
    - Post the result as a COMMENT review pinned to the verified head SHA, marked `<!-- fm-reviewer rev=N -->`.
@@ -136,7 +136,7 @@ Cases:
 
 ## Risks
 
-- Live tier uses Neon (Gemini key) and opencode quota. It is opt-in only and never runs in CI.
+- Live tier uses the flat-rate Claude Code subscription (Claude Sonnet medium reviewer) and opencode quota, with no API keys. It is opt-in only and never runs in CI.
 - PR #26 itself is never written to: the live run uses a throwaway draft PR, and the dry-run is read-only.
 - `gh` cannot upload PNG attachments. Author comments therefore carry a hash, not an image. This differs from the PR #26 history and is intentional: `resume-pr-review.md` keeps PNGs off GitHub.
 - The firstmate data directory must still exist for the one-time fixture copy. Confirmed present on 2026-12-16.
@@ -151,7 +151,15 @@ Changes from the plan:
 
 - The driver records file hashes on the PR branch through the GitHub contents API; `resume.tex` is never committed,
   matching PR #26.
-- The reviewer reply's first line is `Score: N/10 · summary`; the driver builds the `**Neon · Revision N** ` header.
+- The reviewer reply's first line is `Score: N/10 · summary`; the driver builds the `**Claude Sonnet medium · Revision N** ` header.
 - The round cap counts reviews per PR in the state file, so webhook events cannot loop forever.
 - A PR without markers is ignored unless `--start` is passed.
 - Markers live only in the driver; the webhook no longer needs them.
+
+## API removal + reusable-bank initial test (2026-12-16)
+
+- [x] Replaced `fm-plan-review` API clients (Gemini Neon, Anthropic Fable) with the flat-rate `claude --model sonnet --effort medium --print` CLI; no API keys or `keys.env`.
+- [x] `fm-resume-loop` uses `fm-plan-review` (no `--mode neon`), reviewer header `**Claude Sonnet medium · ...**`.
+- [x] `fm-verify-keys` guards the fish `ANTHROPIC_API_KEY` and smoke-tests Claude Sonnet medium with no key bootstrap/billing probe.
+- [x] `fm-resume-e2e --loop` copies `content/reusable_r_sum_bullet_bank.md` as `bank.md` and runs the throwaway live loop test with Claude Sonnet medium.
+- [x] Updated tests, docs, `coordinated-plan` skill, and appended the routing change to `feedback.log`.

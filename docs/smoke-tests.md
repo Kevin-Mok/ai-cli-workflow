@@ -2242,17 +2242,17 @@ Do not use real credentials for this check.
   Expected: Q chooses dim or bright and recursively includes both editing and non-editing, excluding root-level images and other collections. R/W/Y use the full recursive ~/Pictures/Backgrounds image pool. Scripts, .git entries, shuffle.txt and incomplete downloads are never selected. Paths containing spaces apply correctly. Startup selection and the explicit black shortcut retain their own behavior.
 - Action: Run `~/scripts/wallpaper-history` after a wallpaper change, restore the same theme, then run it again. Also inspect `~/scripts/wallpaper-history --plain`.
   Expected: Successful apply-pywal-theme applications appear with readable timestamps and full paths, oldest first and newest at the bottom. Same-wallpaper consecutive restores do not duplicate entries. History persists across shell/i3 restarts in XDG_STATE_HOME (default ~/.local/state), and default output has decorative emojis while --plain uses ASCII. No older history is invented; direct feh/wal calls are not tracked. A history-write warning does not mean the wallpaper application itself failed.
-## Firstmate API key verification
+## Flat-rate Claude CLI verification
 
-- Action: Run `fm-verify-keys` before and after pasting real keys into `~/.config/firstmate/keys.env` (mode 600, never tracked by Git).
-  Expected: First run reports the fish universal `ANTHROPIC_API_KEY` guard clear, creates `keys.env` with placeholders, confirms `fm-plan-review` is installed, and exits 2 with paste instructions. Second run prints masked key IDs only, verifies `fm-plan-review --mode neon` replies NEON_OK and `--mode fable` replies FABLE_OK, then prints the minimal Fable call's request ID and token usage: a 200 there is proof of billing against the prepaid usage credit (zero balance returns HTTP 400 credit_balance_too_low). No key value is ever printed; the drawdown is confirmed on the Console Billing page.
+- Action: Run `fm-verify-keys`.
+  Expected: Reports the fish universal `ANTHROPIC_API_KEY` guard clear, confirms `claude` and `fm-plan-review` are installed, smoke-tests `fm-plan-review` (Claude Sonnet medium) and prints `SONNET_OK: fm-plan-review (Claude Sonnet medium) is live`, then exits 0. No API keys or `keys.env` are used.
 - Action: In a test fish shell run `set -Ux ANTHROPIC_API_KEY dummy`, then run `fm-verify-keys`.
   Expected: The guard detects the exported universal variable, erases it with `set -eU`, re-verifies as clear, and explains the claude-CLI Pro-billing protection. Remove the dummy value afterwards.
 - Action: Finish any OpenCode prompt in an unfocused terminal with `dot_config/opencode/cli.json` attention enabled and the `fm-done-speak` plugin loaded.
   Expected: A desktop notification appears and the Piper Ryan voice reads a short summary of the last assistant message; failures log without breaking the session. First activation may need an OpenCode TUI or service restart.
 - Action: Run `fm-pr-comment-webhook --repo OWNER/REPO`, then comment on a résumé loop PR whose private inputs sit in `~/.local/state/fm-resume-loop/<owner>-<repo>-<pr>/` (`resume.tex`, `posting.txt`, `bank.md`).
   Expected: The log prints `loop issue_comment <delivery> rc=...`; the PR gets the next `fm-author` comment and `fm-reviewer` review, or the log says it is held at the round cap. A PR without loop markers logs `not a résumé loop PR`. A reply containing `<!-- fm-fix-worker -->` logs `skip`. Ctrl-C stops forwarding and GitHub removes the temporary `cli` webhook.
-- Action: Run `fm-resume-e2e --loop` (live: real model and Neon calls, throwaway draft PR in the private job-search repo).
+- Action: Run `fm-resume-e2e --loop` (live: real model and Claude Sonnet medium reviewer, reusable bullet bank, throwaway draft PR in the private job-search repo).
   Expected: Every check prints `PASS`, exit 0, and afterwards the draft PR is closed and no `e2e-loop-*` branch remains.
 - Action: Run `JOB_SEARCH_REPO=~/coding/job-search-discord-mvp python3 -m unittest tests/test_fm_resume_loop.py` in linux-config.
   Expected: `Ran 8 tests` and `OK`, with no network or model calls.

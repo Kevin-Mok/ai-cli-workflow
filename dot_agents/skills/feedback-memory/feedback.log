@@ -77,3 +77,4 @@
 2026-12-16 - Swarm coordinator is Sonnet medium (replaces Opus); 1214 workers unchanged.
 2026-12-16 - Web AI prompts (e.g. Gemini) go in docs/ as concise kebab-case Markdown docs, not only in prompts/ or chat.
 2026-12-16 - When changing the Discord/Jarvis bridge, run live connectivity probes `jarvis test claude` and `jarvis test opencode`; use Claude `haiku` medium and OpenCode `1214` (`opencode-go/deepseek-v4.1-flash#low`).
+2026-12-16 - Remove API usage everywhere, especially Neon/Gemini and Anthropic Fable API billing. fm-plan-review now runs on the flat-rate Claude Code CLI with Claude Sonnet medium (no keys.env, no direct API calls); the resume author/reviewer loop uses Claude Sonnet medium as reviewer and the reusable bullet bank for the live loop test. This supersedes the 2026-12-12 Neon/Fable API-key routing entry.

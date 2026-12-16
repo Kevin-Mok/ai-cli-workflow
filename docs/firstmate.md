@@ -17,7 +17,7 @@ fm-resume-loop --repo Kevin-Mok/job-search-discord-mvp --pr 26 --dry-run
 ```
 
 PR comments hold the state (`<!-- fm-author rev=N -->`, `<!-- fm-reviewer rev=N -->`). Each round is one author
-revision plus one Neon review, stopping on `VERDICT: ACCEPT` or after `--rounds` (default 2). Private inputs stay in
+revision plus one Claude Sonnet medium review, stopping on `VERDICT: ACCEPT` or after `--rounds` (default 2). Private inputs stay in
 `--workdir`; the PR branch only records file hashes. `fm-pr-comment-webhook` triggers it, and `fm-resume-e2e --loop`
 tests it live. The sections below are historical.
 
@@ -40,17 +40,18 @@ to install.
 
 `~/.local/bin/fm-plan-review` (chezmoi source:
 `dot_local/bin/executable_fm-plan-review`) is the default planner and strict
-evidence reviewer. It loads keys only from `~/.config/firstmate/keys.env`.
+evidence reviewer. It runs on the flat-rate Claude Code subscription via
+`claude --model sonnet --effort medium --print` and makes no API calls.
 
 ```fish
-fm-plan-review --mode neon --prompt "Plan the change." --file path/to/evidence
-fm-plan-review --mode fable --prompt "0-to-1 architecture for X."
+fm-plan-review --prompt "Plan the change." --file path/to/evidence
+fm-plan-review --prompt "Review this page." --file resume.txt --image preview.png
 ```
 
-- `--mode neon` (default): `gemini-4-neon`, `store=false`,
-  `thinkingLevel: HIGH` — bounded, read-only planning and review.
-- `--mode fable`: `claude-fable-5-2`, prompt-cached, drawing only the small
-  prepaid reserve — reserved for 0-to-1 architectural blueprints.
+- `--model` defaults to `sonnet`; `--effort` defaults to `medium`
+  (`low`/`medium`/`high`).
+- `--file` inlines text evidence (200 KB cap); `--image` passes a read-only
+  PNG/JPEG path to Claude's `Read` tool.
 
 ### Workers
 
@@ -72,24 +73,16 @@ or replies containing `<!-- fm-fix-worker -->` are ignored to prevent loops.
 It runs only while the command runs. Test offline with
 `--replay issue_comment payload.json`.
 
-### Shell env isolation and keys
+### Shell env isolation
 
 Never export `ANTHROPIC_API_KEY` in `fish` or `bash` configs. A globally
-exported key makes the `claude` CLI bill the $5.00 prepaid API credit
-instead of Claude Pro. Both API keys live only in
-`~/.config/firstmate/keys.env` (`chmod 600`, never committed):
+exported key makes the `claude` CLI bill pay-as-you-go API usage instead of
+the Claude Pro flat rate. No API keys or `keys.env` are needed by
+`fm-plan-review` or the résumé loop.
 
-```fish
-mkdir -p ~/.config/firstmate
-printf 'GEMINI_API_KEY="paste-your-AIza-key-here"\nANTHROPIC_FABLE_API_KEY="paste-your-sk-ant-key-here"\n' > ~/.config/firstmate/keys.env
-chmod 600 ~/.config/firstmate/keys.env
-```
-
-Verify the whole setup with `fm-verify-keys`: it clears stray fish universal
-`ANTHROPIC_API_KEY` variables, smoke-tests both keys (`NEON_OK` /
-`FABLE_OK`), and prints the request ID and token usage of one minimal
-billable Fable call — a 200 there proves the prepaid credit is live and
-being drawn down (a zero balance returns HTTP 400 `credit_balance_too_low`).
+Verify the setup with `fm-verify-keys`: it clears a stray fish universal
+`ANTHROPIC_API_KEY`, checks that `claude` and `fm-plan-review` are installed,
+and smoke-tests `fm-plan-review` (Claude Sonnet medium) with a tiny prompt.
 
 ### Hard constraint
 
