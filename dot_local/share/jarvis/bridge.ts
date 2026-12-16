@@ -1,0 +1,980 @@
+import { Client, GatewayIntentBits, Partials } from "discord.js";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+// ---------- paths / config ----------
+
+export const SCRIPT_DIR = import.meta.dir;
+
+export function configDir(): string {
+  return process.env.JARVIS_CONFIG_DIR ?? join(homedir(), ".config", "jarvis");
+}
+
+export function stateDir(): string {
+  return process.env.JARVIS_STATE_DIR ?? join(homedir(), ".local", "state", "jarvis");
+}
+
+export function defaultWorkdir(): string {
+  return join(stateDir(), "home");
+}
+
+export function loadJson<T = any>(path: string, fallback: T): T {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeJson0600(path: string, data: unknown): void {
+  mkdirSync(join(path, ".."), { recursive: true });
+  const tmp = `${path}.tmp.${process.pid}.${randomBytes(4).toString("hex")}`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { mode: 0o600 });
+  renameSync(tmp, path);
+}
+
+let cachedHarnesses: any | null = null;
+export function loadHarnesses(): any {
+  if (!cachedHarnesses) cachedHarnesses = loadJson(join(SCRIPT_DIR, "harnesses.json"), {});
+  return cachedHarnesses;
+}
+
+let cachedAliases: Record<string, string> | null = null;
+export function commandAliases(): Record<string, string> {
+  if (!cachedAliases) {
+    const cmds = loadJson<any>(join(SCRIPT_DIR, "commands.json"), { commands: [] });
+    const map: Record<string, string> = {};
+    for (const c of cmds.commands ?? []) {
+      map[c.name] = c.name;
+      for (const a of c.aliases ?? []) map[a] = c.name;
+    }
+    cachedAliases = map;
+  }
+  return cachedAliases;
+}
+
+export function isOwner(userId: string | null | undefined, owner: string | null | undefined): boolean {
+  return !!owner && userId === owner;
+}
+
+export function requireOwner(access: any): string {
+  const owner = typeof access?.owner === "string" ? access.owner.trim() : "";
+  if (!owner) throw new Error("access.json is missing owner");
+  return owner;
+}
+
+export function expandHome(p: string): string {
+  if (p === "~") return homedir();
+  if (p.startsWith("~/")) return join(homedir(), p.slice(2));
+  return p;
+}
+
+// ---------- 1. buildArgv ----------
+
+export function buildArgv(
+  harnessCfg: any,
+  opts: { prompt: string; session_id?: string | null; model?: string; effort?: string; approved?: boolean },
+  aliases: Record<string, string> = loadHarnesses().aliases ?? {},
+): string[] {
+  const model = resolveAlias(opts.model ?? harnessCfg?.defaults?.model ?? "", aliases);
+  const effort = opts.effort ?? harnessCfg?.defaults?.effort ?? "";
+  const vars: Record<string, string> = {
+    prompt: opts.prompt.startsWith("-") ? " " + opts.prompt : opts.prompt,
+    session: opts.session_id ?? "",
+    model,
+    effort,
+  };
+  const sub = (s: string) => s.replace(/\{(prompt|session|model|effort)\}/g, (_, k) => vars[k] ?? "");
+  const argv = (harnessCfg?.argv ?? []).map(sub);
+  if (opts.session_id) {
+    for (const part of harnessCfg?.session_argv ?? []) argv.push(sub(part));
+  }
+  if (opts.approved) {
+    const approved = harnessCfg?.approved_argv ?? [];
+    if (approved[0] === "--permission-mode" && approved.length >= 2) {
+      const i = argv.indexOf("--permission-mode");
+      if (i >= 0 && i + 1 < argv.length) argv[i + 1] = approved[1];
+      else argv.push(...approved);
+    } else if (approved.length) {
+      argv.push(...approved);
+    }
+  }
+  return argv;
+}
+
+export function buildEnv(harnessCfg: any, opts: { approved?: boolean } = {}): Record<string, string> {
+  if (opts.approved) return {};
+  return { ...(harnessCfg?.safe_env ?? {}) };
+}
+
+export function resolveAlias(model: string, aliases: Record<string, string> = loadHarnesses().aliases ?? {}): string {
+  return aliases[model] ?? model;
+}
+
+// ---------- 2. parseOutput ----------
+
+function describeDenied(tool: unknown, input: any): string {
+  const name = String(tool ?? "tool");
+  let detail = "";
+  if (input && typeof input === "object") {
+    if (input.command != null) detail = String(input.command);
+    else if (input.file_path != null) detail = String(input.file_path);
+    else if (input.filePath != null) detail = String(input.filePath);
+    else detail = JSON.stringify(input);
+  } else if (input != null) {
+    detail = String(input);
+  }
+  return `${name}: ${detail}`;
+}
+
+export function parseOutput(
+  harnessName: string,
+  stdout: string,
+): { text: string; session_id: string | null; denied: string[] } {
+  if (harnessName === "claude") {
+    try {
+      const obj = JSON.parse(stdout.trim());
+      const denied: string[] = [];
+      for (const d of Array.isArray(obj?.permission_denials) ? obj.permission_denials : []) {
+        denied.push(describeDenied(d?.tool_name, d?.tool_input));
+      }
+      return {
+        text: typeof obj?.result === "string" ? obj.result : "",
+        session_id: typeof obj?.session_id === "string" ? obj.session_id : null,
+        denied,
+      };
+    } catch {
+      return { text: "", session_id: null, denied: [] };
+    }
+  }
+  // opencode (and any JSON-lines harness): tolerate unknown shapes, ignore non-JSON.
+  let session_id: string | null = null;
+  const texts: string[] = [];
+  const denied: string[] = [];
+  for (const raw of stdout.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    let ev: any;
+    try {
+      ev = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!ev || typeof ev !== "object") continue;
+    if (session_id === null) {
+      if (typeof ev.sessionID === "string") session_id = ev.sessionID;
+      else if (typeof ev.part?.sessionID === "string") session_id = ev.part.sessionID;
+    }
+    if (ev.part && ev.part.type === "text" && typeof ev.part.text === "string") {
+      texts.push(ev.part.text);
+    } else if (typeof ev.text === "string") {
+      texts.push(ev.text);
+    }
+    if (
+      ev.type === "tool_use" &&
+      ev.part?.type === "tool" &&
+      ev.part.state?.status === "error" &&
+      typeof ev.part.state.error === "string" &&
+      /rejected/i.test(ev.part.state.error)
+    ) {
+      denied.push(describeDenied(ev.part.tool, ev.part.state.input));
+    }
+  }
+  return { text: texts.join(""), session_id, denied };
+}
+
+// ---------- 3. resolveChat ----------
+
+export interface ChatState {
+  harness: string;
+  model: string;
+  effort: string;
+  workdir: string;
+  session_id: string | null;
+}
+
+export function resolveChat(
+  sessions: Record<string, any>,
+  channels: Record<string, any>,
+  chatId: string,
+  parentId?: string | null,
+): ChatState {
+  const h = loadHarnesses();
+  const def = h.default ?? { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low" };
+  const binding = channels?.[chatId] ?? (parentId ? channels?.[parentId] : undefined) ?? {};
+  const sess = sessions?.[chatId] ?? {};
+  const merged = { ...def, ...binding, ...sess };
+  const harnessDefaults = h.harnesses?.[merged.harness]?.defaults ?? {};
+  return {
+    harness: merged.harness ?? def.harness,
+    model: merged.model ?? harnessDefaults.model ?? def.model,
+    effort: merged.effort ?? harnessDefaults.effort ?? def.effort,
+    workdir: expandHome(merged.workdir ?? defaultWorkdir()),
+    session_id: sess.session_id ?? null,
+  };
+}
+
+export function workdirError(workdir: string): string | null {
+  try {
+    if (!statSync(workdir).isDirectory()) return `workdir is not a directory: ${workdir}`;
+  } catch {
+    return `workdir does not exist: ${workdir}`;
+  }
+  return null;
+}
+
+// ---------- 4. applyCommand ----------
+
+export interface CommandOpts {
+  harnesses?: any;
+  aliases?: Record<string, string>;
+  opencodeModels?: string[];
+}
+
+function argsToStrings(args: unknown): string[] {
+  if (args == null) return [];
+  if (typeof args === "string") return args.trim().split(/\s+/).filter(Boolean);
+  if (Array.isArray(args)) return args.map((x) => String(x));
+  return [String(args)];
+}
+
+function errorReply(state: ChatState, reply: string) {
+  return { state, reply };
+}
+
+export function applyCommand(
+  state: ChatState,
+  name: string,
+  args: unknown = [],
+  opts: CommandOpts = {},
+): { state: ChatState; reply: string } {
+  const h = opts.harnesses ?? loadHarnesses();
+  const aliases = opts.aliases ?? h.aliases ?? {};
+  const canonical = commandAliases()[name] ?? name;
+  const a = argsToStrings(args);
+  const first = a[0] ?? "";
+  const def = h.default ?? { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low" };
+  const next: ChatState = { ...state };
+
+  switch (canonical) {
+    case "harness": {
+      const harness = first.trim();
+      const hc = h.harnesses?.[harness];
+      if (!harness || !hc) {
+        return errorReply(state, `unknown harness "${harness}". Available: ${Object.keys(h.harnesses ?? {}).join(", ")}`);
+      }
+      const defaults = harness === "opencode"
+        ? { model: def.model, effort: def.effort }
+        : { model: hc.defaults?.model ?? "sonnet", effort: hc.defaults?.effort ?? "medium" };
+      if (next.harness !== harness) next.session_id = null;
+      next.harness = harness;
+      next.model = defaults.model;
+      next.effort = defaults.effort;
+      return { state: next, reply: `harness set to ${next.harness} (${next.model} ${next.effort})` };
+    }
+    case "model": {
+      const raw = first.trim();
+      if (!raw) return errorReply(state, "usage: model <id-or-alias>");
+      const resolved = resolveAlias(raw, aliases);
+      const allowed = allowedModels(next.harness, h, opts.opencodeModels);
+      if (!allowed.includes(resolved)) {
+        return errorReply(state, `unknown model "${raw}" for ${next.harness}. Available: ${allowed.join(", ")}`);
+      }
+      next.model = resolved;
+      return { state: next, reply: `model set to ${next.model} (${next.harness})` };
+    }
+    case "effort": {
+      const level = first.trim();
+      if (!["low", "medium", "high"].includes(level)) {
+        return errorReply(state, `unknown effort "${level}". Available: low, medium, high`);
+      }
+      next.effort = level;
+      return { state: next, reply: `effort set to ${level}` };
+    }
+    case "default": {
+      next.harness = def.harness;
+      next.model = def.model;
+      next.effort = def.effort;
+      return { state: next, reply: `reset to default: ${def.harness} ${def.model} ${def.effort}` };
+    }
+    case "new": {
+      next.session_id = null;
+      return { state: next, reply: "started a fresh session" };
+    }
+    case "cd": {
+      const raw = first.trim();
+      if (!raw) return errorReply(state, "usage: cd <absolute-dir>");
+      let dir = raw;
+      if (dir === "~") dir = homedir();
+      else if (dir.startsWith("~/")) dir = join(homedir(), dir.slice(2));
+      if (!dir.startsWith("/")) return errorReply(state, `cd requires an absolute directory, got "${raw}"`);
+      try {
+        if (!statSync(dir).isDirectory()) return errorReply(state, `not a directory: ${dir}`);
+      } catch {
+        return errorReply(state, `directory does not exist: ${dir}`);
+      }
+      next.workdir = dir;
+      return { state: next, reply: `workdir set to ${dir}` };
+    }
+    case "status": {
+      const lines = [
+        `harness: ${state.harness}`,
+        `model: ${state.model}`,
+        `effort: ${state.effort}`,
+        `workdir: ${state.workdir}`,
+        `session: ${state.session_id ?? "(none)"}`,
+      ];
+      return { state, reply: lines.join("\n") };
+    }
+    case "bind": {
+      return { state, reply: `bound channel to ${state.harness} ${state.model} ${state.effort} in ${state.workdir}` };
+    }
+    case "approve": {
+      if (!first) return errorReply(state, "usage: approve <id>");
+      return { state, reply: `approve ${first}` };
+    }
+    case "deny": {
+      if (!first) return errorReply(state, "usage: deny <id>");
+      return { state, reply: `deny ${first}` };
+    }
+    default:
+      return errorReply(state, `unknown command "${name}". Try: ${Object.keys(commandAliases()).filter((k) => k.length > 1).join(", ")}`);
+  }
+}
+
+export function allowedModels(harness: string, h: any = loadHarnesses(), opencodeModels?: string[]): string[] {
+  if (harness === "claude") return h.harnesses?.claude?.models ?? ["sonnet", "opus", "haiku", "fable"];
+  const cfgList = h.harnesses?.[harness]?.models;
+  if (Array.isArray(cfgList) && cfgList.length) return cfgList;
+  if (opencodeModels?.length) return opencodeModels;
+  const claudeModels = new Set<string>(h.harnesses?.claude?.models ?? []);
+  const list = new Set<string>();
+  const dm = h.harnesses?.[harness]?.defaults?.model ?? h.default?.model;
+  if (dm) list.add(dm);
+  for (const v of Object.values(h.aliases ?? {})) {
+    if (claudeModels.has(String(v)) && harness !== "claude") continue;
+    list.add(String(v));
+  }
+  return [...list];
+}
+
+// ---------- 5. ChatQueue ----------
+
+export class ChatQueue {
+  private tails = new Map<string, Promise<unknown>>();
+
+  enqueue<T>(chatId: string, job: () => Promise<T> | T): Promise<T> {
+    const prev = this.tails.get(chatId) ?? Promise.resolve();
+    const run = prev.then(() => job());
+    const tail = run.then(() => undefined, () => undefined);
+    this.tails.set(chatId, tail);
+    tail.then(() => {
+      if (this.tails.get(chatId) === tail) this.tails.delete(chatId);
+    });
+    return run;
+  }
+
+  get activeChats(): number {
+    return this.tails.size;
+  }
+}
+
+// ---------- 6. filterOutbound ----------
+
+export async function filterOutbound(text: string, filterPath: string, timeoutMs = 10_000): Promise<string | null> {
+  let proc;
+  try {
+    proc = Bun.spawn(["python3", filterPath], {
+      stdin: Buffer.from(text, "utf8"),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+  } catch {
+    return null;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => {
+      try { proc.kill(); } catch {}
+      resolve("timeout");
+    }, timeoutMs);
+  });
+  try {
+    const result = await Promise.race([proc.exited, timeout]);
+    if (result === "timeout") return null;
+    if (result !== 0) return null;
+    const out = await new Response(proc.stdout as ReadableStream).text();
+    return out;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+// ---------- 7. chunk ----------
+
+export function chunk(text: string, max = 1900): string[] {
+  if (!text) return [];
+  const out: string[] = [];
+  let cur = "";
+  for (const line of text.split("\n")) {
+    const candidate = cur ? cur + "\n" + line : line;
+    if (candidate.length <= max) {
+      cur = candidate;
+      continue;
+    }
+    if (cur) {
+      out.push(cur);
+      cur = "";
+    }
+    if (line.length <= max) {
+      cur = line;
+      continue;
+    }
+    for (let i = 0; i < line.length; i += max) {
+      const part = line.slice(i, i + max);
+      if (i + max < line.length) out.push(part);
+      else cur = part;
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+// ---------- 8. approvals ----------
+
+export interface Approval {
+  chat: string;
+  prompt: string;
+  created: number;
+  used: boolean;
+}
+
+export function createApproval(store: Record<string, Approval>, chat: string, prompt: string): string {
+  let id = "";
+  do {
+    id = randomBytes(3).toString("hex");
+  } while (store[id]);
+  store[id] = { chat, prompt, created: Date.now(), used: false };
+  return id;
+}
+
+export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function consumeApproval(
+  store: Record<string, Approval>,
+  id: string,
+  userId: string,
+  owner: string,
+): boolean {
+  const a = store?.[id];
+  if (!a || a.used) return false;
+  if (!isOwner(userId, owner)) return false;
+  if (typeof a.created !== "number" || Date.now() - a.created > APPROVAL_TTL_MS) return false;
+  a.used = true;
+  return true;
+}
+
+export function parseApprovalText(content: string): { action: "approve" | "deny"; id: string } | null {
+  const m = /^(APPROVE|DENY)\s+(\S+)$/i.exec(content.trim());
+  if (!m) return null;
+  return { action: m[1].toLowerCase() === "approve" ? "approve" : "deny", id: m[2] };
+}
+
+export function pickApprovalsChannelId(
+  allowedIds: string[],
+  nameOf: (id: string) => string | undefined,
+  fallback: string,
+): string {
+  for (const id of allowedIds) {
+    if (nameOf(id) === "approvals") return id;
+  }
+  return fallback;
+}
+
+export function approvalChallengeText(id: string, denied: string[]): string {
+  return [
+    `Approval ${id} needed for blocked action${denied.length === 1 ? "" : "s"}:`,
+    ...denied.map((d) => `- ${d}`),
+    "",
+    "Approve re-runs this turn with full permissions.",
+    `Reply APPROVE ${id} or DENY ${id} (or use the buttons).`,
+  ].join("\n");
+}
+
+export function approvalComponents(id: string): any[] {
+  return [
+    {
+      type: 1,
+      components: [
+        { type: 2, style: 3, label: "Approve", customId: `approve:${id}` },
+        { type: 2, style: 4, label: "Deny", customId: `deny:${id}` },
+      ],
+    },
+  ];
+}
+
+// ---------- 9. session updates ----------
+
+export interface RunSnapshot {
+  harness: string;
+  resetToken: number;
+}
+
+export function pickSessionUpdate(
+  current: ChatState,
+  snapshot: RunSnapshot,
+  currentResetToken: number,
+  sessionId: string | null,
+): ChatState | null {
+  if (!sessionId) return null;
+  if (current.harness !== snapshot.harness) return null;
+  if (currentResetToken !== snapshot.resetToken) return null;
+  return { ...current, session_id: sessionId };
+}
+
+// ---------- 10. process helpers ----------
+
+export async function collectProcess(
+  proc: any,
+  timeoutMs = 600_000,
+): Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }> {
+  const stdoutP = new Response(proc.stdout as ReadableStream).text();
+  const stderrP = new Response(proc.stderr as ReadableStream).text();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => {
+      try { proc.kill(); } catch {}
+      resolve("timeout");
+    }, timeoutMs);
+  });
+  try {
+    const code = await Promise.race<number | "timeout">([proc.exited, timeout]);
+    if (timer) clearTimeout(timer);
+    if (code === "timeout") {
+      return { code: null, stdout: "", stderr: "", timedOut: true };
+    }
+    const [stdout, stderr] = await Promise.all([stdoutP, stderrP]);
+    return { code, stdout, stderr, timedOut: false };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export function parseModels(stdout: string): string[] {
+  const out: string[] = [];
+  for (const raw of stdout.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.includes("/") && !out.includes(line)) out.push(line);
+  }
+  return out;
+}
+
+export async function loadModels(cmd: string[] | undefined, timeoutMs = 30_000): Promise<string[]> {
+  if (!Array.isArray(cmd) || !cmd.length) return [];
+  try {
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    const res = await collectProcess(proc, timeoutMs);
+    if (res.timedOut || res.code !== 0) return [];
+    return parseModels(res.stdout);
+  } catch {
+    return [];
+  }
+}
+
+// ---------- main ----------
+
+function parseEnvFile(path: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  try {
+    for (const raw of readFileSync(path, "utf8").split("\n")) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eq = line.indexOf("=");
+      if (eq < 0) continue;
+      let v = line.slice(eq + 1).trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+      out[line.slice(0, eq).trim()] = v;
+    }
+  } catch {}
+  return out;
+}
+
+function listCdChoices(typed: string): string[] {
+  const dirs: string[] = [];
+  const coding = join(homedir(), "coding");
+  try {
+    for (const e of readdirSync(coding, { withFileTypes: true })) {
+      if (e.isDirectory()) dirs.push(`~/coding/${e.name}`);
+    }
+  } catch {}
+  dirs.push("~/linux-config");
+  const needle = typed.toLowerCase();
+  dirs.sort();
+  return dirs.filter((d) => d.toLowerCase().includes(needle)).slice(0, 25);
+}
+
+async function main() {
+  const cfgDir = configDir();
+  const stDir = stateDir();
+  const env = parseEnvFile(join(cfgDir, ".env"));
+  const token = env.DISCORD_BOT_TOKEN ?? process.env.DISCORD_BOT_TOKEN ?? "";
+  if (!token) throw new Error(`missing DISCORD_BOT_TOKEN in ${join(cfgDir, ".env")}`);
+
+  const access = loadJson<any>(join(cfgDir, "access.json"), {});
+  const owner: string = requireOwner(access);
+  const allowedChannels = new Set<string>(Array.isArray(access.channels) ? access.channels : []);
+  const channelsPath = join(cfgDir, "channels.json");
+  const sessionsPath = join(stDir, "sessions.json");
+  const approvalsPath = join(stDir, "approvals.json");
+  const channels: Record<string, any> = loadJson(channelsPath, {});
+  const sessions: Record<string, any> = loadJson(sessionsPath, {});
+  const approvals: Record<string, Approval> = loadJson(approvalsPath, {});
+  const harnesses = loadHarnesses();
+  const h = harnesses;
+  const opencodeModels = await loadModels(h.harnesses?.opencode?.modelsCmd);
+
+  const filterPath = process.env.JARVIS_PRIVACY_FILTER ?? join(SCRIPT_DIR, "privacy-filter.py");
+  const queue = new ChatQueue();
+  const sessionResets = new Map<string, number>();
+  const bumpReset = (chatId: string) => sessionResets.set(chatId, (sessionResets.get(chatId) ?? 0) + 1);
+
+  async function safeOutbound(text: string): Promise<string[]> {
+    const filtered = await filterOutbound(text, filterPath);
+    if (filtered === null) return ["reply blocked by privacy filter"];
+    return chunk(filtered);
+  }
+
+  async function sendOutbound(target: any, text: string, opts: { ephemeral?: boolean; interaction?: boolean } = {}) {
+    const parts = await safeOutbound(text);
+    if (opts.interaction) {
+      const payload: any = { content: parts[0] ?? "", ephemeral: !!opts.ephemeral };
+      if (target.replied || target.deferred) await target.followUp(payload);
+      else await target.reply(payload);
+      for (const p of parts.slice(1)) await target.followUp({ content: p, ephemeral: !!opts.ephemeral });
+      return;
+    }
+    for (const p of parts) await target.send(p);
+  }
+
+  function persistSessions() {
+    writeJson0600(sessionsPath, sessions);
+  }
+
+  function persistChannels() {
+    writeJson0600(channelsPath, channels);
+  }
+
+  function persistApprovals() {
+    writeJson0600(approvalsPath, approvals);
+  }
+
+  function stateFor(chatId: string, parentId?: string | null): ChatState {
+    return resolveChat(sessions, channels, chatId, parentId);
+  }
+
+  function saveState(chatId: string, state: ChatState) {
+    sessions[chatId] = {
+      harness: state.harness,
+      model: state.model,
+      effort: state.effort,
+      workdir: state.workdir,
+      session_id: state.session_id,
+    };
+    persistSessions();
+  }
+
+  const client = new Client({
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.MessageContent,
+      GatewayIntentBits.DirectMessages,
+    ],
+    partials: [Partials.Channel],
+  });
+
+  async function executeTurn(
+    chatId: string,
+    channel: any,
+    prompt: string,
+    parentId: string | null | undefined,
+    approved: boolean,
+  ) {
+    const state = stateFor(chatId, parentId);
+    const snapshot: RunSnapshot = { harness: state.harness, resetToken: sessionResets.get(chatId) ?? 0 };
+    const typing = setInterval(() => {
+      try { (channel as any).sendTyping?.(); } catch {}
+    }, 8000);
+    try {
+      try { (channel as any).sendTyping?.(); } catch {}
+      const cfg = h.harnesses?.[state.harness];
+      if (!cfg) {
+        await sendOutbound(channel, `unknown harness: ${state.harness}`);
+        return;
+      }
+      const wdErr = workdirError(state.workdir);
+      if (wdErr) {
+        await sendOutbound(channel, wdErr);
+        return;
+      }
+      const argv = buildArgv(
+        cfg,
+        { prompt, session_id: state.session_id, model: state.model, effort: state.effort, approved },
+        h.aliases ?? {},
+      );
+      const spawnEnv: Record<string, any> = { ...process.env, ...buildEnv(cfg, { approved }) };
+      if (approved) {
+        for (const k of Object.keys(cfg?.safe_env ?? {})) delete spawnEnv[k];
+      }
+      const proc = Bun.spawn(argv, {
+        cwd: state.workdir,
+        env: spawnEnv,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const res = await collectProcess(proc, 600_000);
+      if (res.timedOut) {
+        await sendOutbound(channel, "agent timed out after 600s");
+        return;
+      }
+      if (res.code !== 0) {
+        const detail = res.stderr.trim().slice(0, 500);
+        await sendOutbound(channel, `agent failed (exit ${res.code})${detail ? `: ${detail}` : ""}`);
+        return;
+      }
+      const parsed = parseOutput(state.harness, res.stdout);
+      const current = stateFor(chatId, parentId);
+      const next = pickSessionUpdate(current, snapshot, sessionResets.get(chatId) ?? 0, parsed.session_id);
+      if (next) saveState(chatId, next);
+      if (parsed.text) await sendOutbound(channel, parsed.text);
+      else if (!parsed.denied.length) await sendOutbound(channel, "(empty reply)");
+      if (parsed.denied.length) {
+        const id = createApproval(approvals, chatId, prompt);
+        persistApprovals();
+        const target = await resolveApprovalsChannel(channel, chatId);
+        const parts = await safeOutbound(approvalChallengeText(id, parsed.denied));
+        const components = approvalComponents(id);
+        for (let i = 0; i < parts.length; i++) {
+          await target.send({
+            content: parts[i],
+            components: i === parts.length - 1 ? components : undefined,
+          });
+        }
+      }
+    } catch (err: any) {
+      await sendOutbound(channel, `bridge error: ${String(err?.message ?? err).slice(0, 500)}`);
+    } finally {
+      clearInterval(typing);
+    }
+  }
+
+  async function resolveApprovalsChannel(origin: any, originId: string): Promise<any> {
+    const names = new Map<string, string>();
+    const byId = new Map<string, any>();
+    for (const id of allowedChannels) {
+      let ch: any = client.channels.cache.get(id);
+      if (!ch) {
+        try { ch = await client.channels.fetch(id); } catch { ch = null; }
+      }
+      if (ch) {
+        byId.set(id, ch);
+        names.set(id, ch.name ?? "");
+      }
+    }
+    const chosen = pickApprovalsChannelId([...allowedChannels], (id) => names.get(id), originId);
+    if (chosen === originId) return origin;
+    return byId.get(chosen) ?? origin;
+  }
+
+  async function performApproval(
+    chatId: string,
+    channel: any,
+    action: "approve" | "deny",
+    id: string,
+    userId: string,
+  ): Promise<string> {
+    const ok = consumeApproval(approvals, id, userId, owner);
+    if (!ok) return `invalid or already used approval: ${id}`;
+    const a = approvals[id];
+    persistApprovals();
+    if (action === "deny") return `denied ${id}`;
+    let target = a.chat === chatId ? channel : client.channels.cache.get(a.chat);
+    if (!target) {
+      try { target = await client.channels.fetch(a.chat); } catch { target = null; }
+    }
+    if (!target) return `approved ${id}, but original chat ${a.chat} was not found`;
+    const parentId = (target as any)?.isThread?.() ? (target as any).parentId ?? null : null;
+    queue
+      .enqueue(a.chat, () => executeTurn(a.chat, target, a.prompt, parentId, true))
+      .catch((err) => console.error("approval rerun error:", err));
+    return `approved ${id}`;
+  }
+
+  async function runCommand(
+    chatId: string,
+    parentId: string | null | undefined,
+    channel: any,
+    name: string,
+    args: string[],
+    userId: string,
+  ) {
+    const canonical = commandAliases()[name] ?? name;
+    if (canonical === "approve" || canonical === "deny") {
+      const id = args[0] ?? "";
+      if (!id) return { state: stateFor(chatId, parentId), reply: `usage: ${canonical} <id>` };
+      const reply = await performApproval(chatId, channel, canonical, id, userId);
+      return { state: stateFor(chatId, parentId), reply };
+    }
+    const state = stateFor(chatId, parentId);
+    const res = applyCommand(state, name, args, { harnesses: h, opencodeModels });
+    if (canonical === "bind") {
+      channels[chatId] = {
+        harness: res.state.harness,
+        model: res.state.model,
+        effort: res.state.effort,
+        workdir: res.state.workdir,
+        ...(channels[chatId]?.key ? { key: channels[chatId].key } : {}),
+      };
+      persistChannels();
+    } else {
+      if (canonical === "new" || res.state.harness !== state.harness) bumpReset(chatId);
+      saveState(chatId, res.state);
+    }
+    return res;
+  }
+
+  client.on("messageCreate", async (msg) => {
+    try {
+      if (msg.author.bot) return;
+      if (!isOwner(msg.author.id, owner)) return;
+      const isDM = !msg.guildId;
+      const channel: any = msg.channel;
+      const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
+      if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
+      const content = msg.content.trim();
+      if (!content) return;
+
+      const approval = parseApprovalText(content);
+      if (approval) {
+        const reply = await performApproval(msg.channelId, msg.channel, approval.action, approval.id, msg.author.id);
+        await sendOutbound(msg.channel, reply);
+        return;
+      }
+
+      if (content.startsWith("!")) {
+        const parts = content.slice(1).trim().split(/\s+/);
+        const name = parts.shift() ?? "";
+        if (!name) return;
+        const res = await runCommand(msg.channelId, parentId, msg.channel, name, parts, msg.author.id);
+        await sendOutbound(msg.channel, res.reply);
+        return;
+      }
+
+      await queue.enqueue(msg.channelId, () => executeTurn(msg.channelId, msg.channel, content, parentId, false));
+    } catch (err) {
+      console.error("messageCreate error:", err);
+    }
+  });
+
+  client.on("interactionCreate", async (interaction: any) => {
+    try {
+      if (interaction.isAutocomplete?.()) {
+        if (!isOwner(interaction.user.id, owner)) {
+          await interaction.respond([]).catch(() => {});
+          return;
+        }
+        const name = commandAliases()[interaction.commandName] ?? interaction.commandName;
+        const focused = interaction.options.getFocused?.() ?? "";
+        const channel: any = interaction.channel;
+        const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
+        if (name === "cd") {
+          const choices = listCdChoices(String(focused)).map((d) => ({ name: d, value: d }));
+          await interaction.respond(choices.slice(0, 25));
+          return;
+        }
+        if (name === "model") {
+          const state = stateFor(interaction.channelId, parentId);
+          const models = allowedModels(state.harness, h, opencodeModels)
+            .filter((m) => m.toLowerCase().includes(String(focused).toLowerCase()));
+          await interaction.respond(models.slice(0, 25).map((m) => ({ name: m, value: m })));
+          return;
+        }
+        await interaction.respond([]);
+        return;
+      }
+
+      if (interaction.isButton?.()) {
+        const customId: string = interaction.customId ?? "";
+        const m = /^(approve|deny):(.+)$/.exec(customId);
+        if (!m) return;
+        if (!isOwner(interaction.user.id, owner)) {
+          await interaction.reply({ content: "Not authorized.", ephemeral: true });
+          return;
+        }
+        const [, action, id] = m;
+        const reply = await performApproval(
+          interaction.channelId,
+          interaction.channel,
+          action as "approve" | "deny",
+          id,
+          interaction.user.id,
+        );
+        await interaction.reply({ content: reply, ephemeral: true });
+        return;
+      }
+
+      if (interaction.isChatInputCommand?.()) {
+        if (!isOwner(interaction.user.id, owner)) {
+          await interaction.reply({ content: "Not authorized.", ephemeral: true });
+          return;
+        }
+        const canonical = commandAliases()[interaction.commandName] ?? interaction.commandName;
+        const cmdDef = loadJson<any>(join(SCRIPT_DIR, "commands.json"), { commands: [] }).commands
+          ?.find((c: any) => c.name === canonical);
+        const optName = cmdDef?.options?.[0]?.name;
+        const args: string[] = [];
+        if (optName) {
+          const v = interaction.options.getString(optName);
+          if (v != null) args.push(v);
+        }
+        const channel: any = interaction.channel;
+        const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
+        const res = await runCommand(
+          interaction.channelId,
+          parentId,
+          interaction.channel,
+          interaction.commandName,
+          args,
+          interaction.user.id,
+        );
+        await sendOutbound(interaction, res.reply, {
+          ephemeral: canonical === "status" || canonical === "approve" || canonical === "deny",
+          interaction: true,
+        });
+        return;
+      }
+    } catch (err) {
+      console.error("interactionCreate error:", err);
+      try {
+        if (!interaction.replied && !interaction.deferred) {
+          await interaction.reply({ content: "bridge error", ephemeral: true });
+        }
+      } catch {}
+    }
+  });
+
+  await client.login(token);
+  console.log("jarvis bridge online");
+}
+
+if (import.meta.main) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
