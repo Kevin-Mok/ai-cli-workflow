@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+UNIT="jarvis-bridge.service"
+SOURCE="$ROOT/dot_config/systemd/user/$UNIT"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+DEST="$CONFIG_HOME/systemd/user/$UNIT"
+CHECK=false
+PLAIN=false
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/executable_setup-jarvis-systemd [--check] [--plain]
+
+Install the repo-managed jarvis-bridge.service user unit, reload systemd,
+enable it on login, enable linger when needed, and start or restart it.
+Run refresh-config first so ~/.local/bin/jarvis and ~/.local/share/jarvis exist.
+
+  --check   validate the source unit and report whether install is needed
+  --plain   ASCII output without emoji
+EOF
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --check) CHECK=true ;;
+    --plain) PLAIN=true ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "error: unknown option: $arg" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+say() {
+  if [[ "$PLAIN" == true ]]; then
+    printf '%s\n' "$*"
+  else
+    printf '🔧 %s\n' "$*"
+  fi
+}
+
+fail() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ -f "$SOURCE" ]] || fail "missing unit source: $SOURCE"
+command -v systemctl >/dev/null 2>&1 || fail "systemctl not found"
+command -v systemd-analyze >/dev/null 2>&1 || fail "systemd-analyze not found"
+systemd-analyze --user verify "$SOURCE" >/dev/null || fail "invalid unit: $SOURCE"
+
+if [[ "$CHECK" == true ]]; then
+  if [[ -f "$DEST" ]] && cmp -s "$SOURCE" "$DEST"; then
+    say "unit source valid; installed unit matches"
+  else
+    say "unit source valid; install needed: $DEST"
+  fi
+  exit 0
+fi
+
+[[ -x "$HOME/.local/bin/jarvis" ]] || fail "missing ~/.local/bin/jarvis; run refresh-config first"
+
+mkdir -p "$(dirname "$DEST")"
+if [[ ! -f "$DEST" ]] || ! cmp -s "$SOURCE" "$DEST"; then
+  install -m 0644 "$SOURCE" "$DEST"
+  say "installed $DEST"
+fi
+
+systemctl --user daemon-reload
+
+if command -v loginctl >/dev/null 2>&1; then
+  linger="$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)"
+  if [[ "$linger" != "yes" ]]; then
+    if loginctl enable-linger "$USER" >/dev/null 2>&1; then
+      say "enabled linger for $USER"
+    else
+      say "warning: could not enable linger; service starts after login"
+    fi
+  fi
+fi
+
+systemctl --user enable "$UNIT" >/dev/null
+if systemctl --user is-active --quiet "$UNIT"; then
+  systemctl --user restart "$UNIT"
+else
+  systemctl --user start "$UNIT"
+fi
+systemctl --user is-active --quiet "$UNIT" || fail "service did not become active"
+say "enabled and active: $UNIT"

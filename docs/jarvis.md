@@ -36,7 +36,10 @@ a CLI adapter rather than hard-coded logic.
 1. Run `refresh-config` (`rf`) in `linux-config` to apply the chezmoi files
    (`dot_local/share/jarvis` -> `~/.local/share/jarvis`,
    `dot_local/bin/executable_jarvis`, systemd unit).
-2. Run `jarvis setup`.
+2. Run `./scripts/executable_setup-jarvis-systemd` to install the repo-managed
+   `jarvis-bridge.service` user unit, reload systemd, enable it on login, and
+   start or restart it. No `sudo` needed. `--check` validates without changes.
+3. Run `jarvis setup`.
 
 `jarvis setup` is idempotent and never deletes. There are exactly two manual
 steps, both about 30 seconds, one time:
