@@ -8128,7 +8128,27 @@
   "sources": [
    "c26f3fd2ef0b8511b0f77b3da561212b0fc7155e3e5393b7cd45513430885865"
   ]
- }
+ },
+  {
+   "id": "local-llm-author-invented-claim-qualifiers",
+   "reference": "references/artifact-verification.md#local-llm-author-invented-claim-qualifiers",
+   "status": "verified_workaround",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "symptoms": [
+    "A model editing a résumé or other claim document adds baselines, comparisons or scope wording that the evidence source does not state, while structural gates still pass."
+   ],
+   "applicability": "LLM author steps that revise evidence-bound prose in response to a reviewer asking for more context.",
+   "diagnostics": [
+    "Search the evidence source for each newly added qualifier; treat suggested or unmeasured entries as not evidence."
+   ],
+   "remedy": "Name baselines and scope qualifiers as claims in the author prompt, exclude suggestions as evidence, and require a 'baseline not in bank' answer; review the diff before use.",
+   "verification": "One replay of the same review and source added no unsupported baseline, kept every percentage and passed the one-page gate.",
+   "limitations": "Prompt guard only; no deterministic claim-grounding gate, one model and one replay.",
+   "sources": [
+    "1ae35c17342aebce760469927662c8171e4be76975f5e1a05b35f428fd18d827"
+   ]
+  }
  ],
  "reports": [
   {
@@ -16710,6 +16730,16 @@
    "reviewed_on": "2026-12-16",
    "findings": [
     "local-snap-cache-cleanup-path"
+   ]
+  },
+  {
+   "sha256": "1ae35c17342aebce760469927662c8171e4be76975f5e1a05b35f428fd18d827",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-16-resume-loop-invented-baselines.md"
+   ],
+   "reviewed_on": "2026-12-16",
+   "findings": [
+    "local-llm-author-invented-claim-qualifiers"
    ]
   }
  ],

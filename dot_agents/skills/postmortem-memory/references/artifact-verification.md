@@ -678,3 +678,16 @@ A 1080-pixel WebP passes dimension and MIME checks but still looks pixelated at 
 For aligned inputs, remove replicated pixels before contour reconstruction. Preserve source shading and alpha. Verify recognizable features in the delivered art and compare deployed bytes with the reviewed release. Sharper inferred contours do not establish the correctness of unknown fine features. The three visually reviewed samples do not substitute for human review of every character.
 
 [Catalog image quality incident](/home/kevin/coding/rotfinder-reverse-engineer/docs/postmortem/2026-12-01-soft-catalog-art.md) · SHA-256 `1c3798fcfa90414bcf93a8e7b460dad84b2604fdd41b9019dca78e1d498fb044`
+
+## local-llm-author-invented-claim-qualifiers
+
+- Status: verified_workaround
+- Confidence: confirmed
+- Verification scope: code
+- Symptoms: A model editing a résumé or other claim document adds baselines, comparisons or scope wording that the evidence source does not state, while structural gates still pass.
+- Applicability: LLM author steps that revise evidence-bound prose in response to a reviewer asking for more context.
+- Diagnostics: Search the evidence source for each newly added qualifier; treat suggested or unmeasured entries as not evidence.
+- Remedy: Name baselines and scope qualifiers as claims in the author prompt, exclude suggestions as evidence, and require a 'baseline not in bank' answer; review the diff before use.
+- Verification: One replay of the same review and source added no unsupported baseline, kept every percentage and passed the one-page gate.
+- Limitations: Prompt guard only; no deterministic claim-grounding gate, one model and one replay.
+- Source: [Résumé loop invented baselines](/home/kevin/linux-config/docs/postmortem/2026-12-16-resume-loop-invented-baselines.md) (SHA-256 `1ae35c17342aebce760469927662c8171e4be76975f5e1a05b35f428fd18d827`).

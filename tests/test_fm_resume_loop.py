@@ -1,0 +1,165 @@
+import base64, importlib.machinery, importlib.util, io, json, os, subprocess, tempfile, unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+BIN = Path(__file__).parents[1] / "dot_local/bin"
+REPO_DIR = os.environ.get("JOB_SEARCH_REPO", "")
+FIXTURES = Path(REPO_DIR or "/nonexistent") / "test/fixtures/pheedloop-49014"
+HEAD = "c" * 40
+
+
+def load(name):
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), str(BIN / f"executable_{name}"))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(m)
+    return m
+
+
+class Fake:
+    """Stands in for gh, the author model, LaTeX and Neon."""
+
+    def __init__(self, comments, reviews, verdict="CHANGES", pages=1):
+        self.comments, self.reviews, self.verdict, self.pages = list(comments), list(reviews), verdict, pages
+        self.posted, self.puts, self.authored = [], [], 0
+
+    def __call__(self, cmd, **kw):
+        out = ""
+        if cmd[0] == "gh":
+            out = self.gh(cmd, kw.get("input"))
+        elif cmd[0] == "fm-model-router":
+            self.authored += 1
+            Path(kw["cwd"], "answers.md").write_text("1. Added a baseline qualifier.\n")
+        elif cmd[0] == "pdflatex":
+            build = Path(kw["cwd"], "build")
+            (build / "resume.pdf").write_bytes(b"%PDF")
+        elif cmd[0] == "pdfinfo":
+            out = f"Pages: {self.pages}\n"
+        elif cmd[0] == "pdftoppm":
+            Path(cmd[-1] + ".png").write_bytes(b"\x89PNG")
+        elif cmd[0] == "pdftotext":
+            Path(cmd[-1]).write_text("resume text")
+        elif cmd[0] == "fm-plan-review":
+            out = f"Score: 8/10 · fine\n\n1. Point.\n\nVERDICT: {self.verdict}\n"
+        else:
+            raise AssertionError(cmd)
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+
+    def gh(self, cmd, data):
+        path = next(a for a in cmd if a.startswith("repos/"))
+        body = json.loads(data) if data else None
+        if body is None:
+            if path.endswith("/comments"):
+                return "".join(json.dumps(c) + "\n" for c in self.comments)
+            if path.endswith("/reviews"):
+                return "".join(json.dumps(r) + "\n" for r in self.reviews)
+            if path.endswith("/files"):
+                return json.dumps({"filename": "review-cases/pheedloop-recruiter-loop.md"}) + "\n"
+            if "/contents/" in path:
+                return json.dumps({"sha": "old", "content": base64.b64encode(b"# loop\n").decode()})
+            return json.dumps({"head": {"sha": HEAD, "ref": "fm/x"}})
+        if "/contents/" in path:
+            self.puts.append(body)
+            return json.dumps({"commit": {"sha": HEAD}})
+        self.posted.append((path, body))
+        (self.reviews if path.endswith("/reviews") else self.comments).append(body)
+        return "{}"
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        self.state = self.work / "state.json"
+
+    def run_loop(self, fake, *args):
+        with mock.patch.object(self.m.subprocess, "run", fake), redirect_stdout(io.StringIO()) as out, \
+             redirect_stderr(io.StringIO()):
+            rc = self.m.main(["--repo", "o/r", "--pr", "26", "--workdir", str(self.work),
+                              "--state", str(self.state), *args])
+        return rc, out.getvalue()
+
+
+@unittest.skipUnless(REPO_DIR and FIXTURES.is_dir(), "set JOB_SEARCH_REPO to the private job-search checkout")
+class PheedLoopReplayTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.m = load("fm-resume-loop")
+        self.comments = json.loads((FIXTURES / "comments.json").read_text())
+        self.reviews = json.loads((FIXTURES / "reviews.json").read_text())
+        (self.work / "resume.tex").write_bytes((FIXTURES / "resume.tex").read_bytes())
+        (self.work / "posting.txt").write_bytes((FIXTURES / "posting.txt").read_bytes())
+        (self.work / "bank.md").write_text("R1\n")
+
+    def fake(self, **kw):
+        return Fake(self.comments, self.reviews, **kw)
+
+    def test_history_markers_and_routing(self):
+        marks = [self.m.marker(b) for b in self.comments + self.reviews]
+        self.assertEqual(marks, [("author", 11), ("author", 12), ("reviewer", 11), ("reviewer", 12), ("reviewer", 13)])
+        self.assertEqual(self.m.next_step(self.comments + self.reviews)[:2], ("author", 14))
+        self.assertEqual(self.m.next_step(self.comments)[:2], ("reviewer", 12))
+
+    def test_dry_run_writes_nothing(self):
+        fake = self.fake()
+        rc, out = self.run_loop(fake, "--dry-run")
+        self.assertEqual((rc, fake.posted, fake.puts, fake.authored), (0, [], [], 0))
+        self.assertIn("author revision 14", out)
+        self.assertFalse(self.state.exists())
+
+    def test_accept_stops_loop_and_pins_head(self):
+        fake = self.fake(verdict="ACCEPT")
+        self.assertEqual(self.run_loop(fake)[0], 0)
+        self.assertEqual([p.rsplit("/", 1)[1] for p, _ in fake.posted], ["comments", "reviews"])
+        self.assertTrue(fake.posted[0][1]["body"].startswith("<!-- fm-author rev=14 -->"))
+        self.assertIn("1. Added a baseline qualifier.", fake.posted[0][1]["body"])
+        review = fake.posted[1][1]
+        self.assertEqual((review["commit_id"], review["event"]), (HEAD, "COMMENT"))
+        self.assertTrue(review["body"].startswith("<!-- fm-reviewer rev=14 -->\n**Neon · Revision 14 · 8/10 · fine**"))
+        self.assertNotIn("resume text", json.dumps([b for _, b in fake.posted]))
+
+    def test_round_cap_holds_and_persists(self):
+        fake = self.fake()
+        self.assertEqual(self.run_loop(fake, "--rounds", "2")[0], 3)
+        self.assertEqual((fake.authored, len(fake.posted)), (2, 4))
+        self.assertEqual(self.run_loop(fake, "--rounds", "2")[0], 3)
+        self.assertEqual(len(fake.posted), 4)
+
+    def test_two_page_resume_posts_nothing_and_restores_source(self):
+        fake = self.fake(pages=2)
+        before = (self.work / "resume.tex").read_bytes()
+        self.assertEqual(self.run_loop(fake)[0], 1)
+        self.assertEqual((fake.posted, fake.puts), ([], []))
+        self.assertEqual((self.work / "resume.tex").read_bytes(), before)
+
+    def test_replayed_delivery_runs_once(self):
+        fake = self.fake()
+        self.run_loop(fake, "--rounds", "1", "--delivery", "d1")
+        rc, out = self.run_loop(fake, "--rounds", "9", "--delivery", "d1")
+        self.assertEqual((rc, len(fake.posted)), (0, 2))
+        self.assertIn("already handled", out)
+
+    def test_unmarked_pr_needs_start(self):
+        fake = Fake([], [], verdict="ACCEPT")
+        self.assertEqual((self.run_loop(fake)[0], fake.posted), (0, []))
+        self.assertEqual(self.run_loop(fake, "--start")[0], 0)
+        self.assertEqual(fake.authored, 0)
+        self.assertEqual(len(fake.posted), 2)
+
+
+class WebhookTest(unittest.TestCase):
+    def test_feedback_runs_driver_not_firstmate(self):
+        m = load("fm-pr-comment-webhook")
+        payload = {"action": "created", "issue": {"number": 26, "pull_request": {}},
+                   "comment": {"body": "tighten bullet 2", "user": {"login": "k"}}}
+        args = mock.Mock(repo="o/r")
+        with mock.patch.object(m.subprocess, "run") as run, redirect_stdout(io.StringIO()):
+            run.return_value = subprocess.CompletedProcess([], 0, "", "")
+            m.note(args, "issue_comment", "d1", payload)
+        self.assertEqual(run.call_args.args[0], ["fm-resume-loop", "--repo", "o/r", "--pr", "26",
+                                                 "--delivery", "d1", "--feedback", "tighten bullet 2"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""Forward GitHub PR feedback to Firstmate as a durable inbox note.
+"""Run the résumé feedback loop when a GitHub PR gets feedback.
 
 Usage:
-  fm-pr-comment-webhook --repo OWNER/REPO [--port 8765] [--fm-home DIR]
-  fm-pr-comment-webhook --replay EVENT PAYLOAD.json --repo OWNER/REPO [--fm-home DIR]
+  fm-pr-comment-webhook --repo OWNER/REPO [--port 8765]
+  fm-pr-comment-webhook --replay EVENT PAYLOAD.json --repo OWNER/REPO
 
 Runs `gh webhook forward` (gh extension cli/gh-webhook) for issue_comment,
 pull_request_review and pull_request_review_comment events and a local HMAC-
-checked receiver on 127.0.0.1. Each new piece of PR feedback becomes one
-`fm-inbox.sh note`, which wakes Firstmate; Firstmate dispatches the fix worker.
-The GitHub delivery id is the note's request id, so a redelivery never
-queues a second note.
+checked receiver on 127.0.0.1. Each new piece of PR feedback runs
+`fm-resume-loop`, which reads the PR's fm-author/fm-reviewer markers, ignores
+PRs without them and holds at its round cap. Unmarked (human) text is passed to
+it as feedback; the delivery id stops a redelivery running twice.
 
-Roles: a body carrying AUTHOR_MARKER is a new revision (route to the
-reviewer); REVIEWER_MARKER is review feedback (route to the author, or end the
-loop on "VERDICT: ACCEPT"); anything else is human feedback for the author.
 Loop guard: FIX_MARKER replies and bot accounts are ignored. --replay feeds one
 saved payload through the same filter, for testing without GitHub.
 """
@@ -30,8 +27,6 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FIX_MARKER = "<!-- fm-fix-worker -->"
-AUTHOR_MARKER = "<!-- fm-author"
-REVIEWER_MARKER = "<!-- fm-reviewer"
 EVENTS = "issue_comment,pull_request_review,pull_request_review_comment"
 
 
@@ -65,24 +60,12 @@ def note(args, event, delivery, p):
     if not fb:
         print(f"skip {event} {delivery}", flush=True)
         return
-    n, url, author, body = fb
-    if AUTHOR_MARKER in body:
-        role = "AUTHOR REVISION -> send to the reviewer for a harsh recruiter review"
-    elif REVIEWER_MARKER in body:
-        role = ("REVIEW ACCEPTED -> loop done; report to captain"
-                if "VERDICT: ACCEPT" in body else
-                "REVIEW CHANGES -> send to the author to fix and redo")
-    else:
-        role = "HUMAN FEEDBACK -> dispatch or steer a worker to apply every actionable fix"
-    text = (
-        f"PR {role}\n{args.repo}#{n} by {author}: {url}\n\n"
-        f"Excerpt:\n{body[:1500]}"
-    )
-    env = dict(os.environ, FM_HOME=args.fm_home)
-    inbox = os.path.join(args.fm_home, "bin", "fm-inbox.sh")
-    r = subprocess.run([inbox, "note", "--request-id", f"gh-{delivery}", "--", text],
-                       env=env, capture_output=True, text=True)
-    print(f"note {event} {delivery} rc={r.returncode} {r.stdout.strip()} {r.stderr.strip()}", flush=True)
+    n, _, _, body = fb
+    cmd = ["fm-resume-loop", "--repo", args.repo, "--pr", str(n), "--delivery", delivery]
+    if not body.lstrip().startswith(("<!-- fm-author", "<!-- fm-reviewer")):
+        cmd += ["--feedback", body]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    print(f"loop {event} {delivery} rc={r.returncode} {r.stdout.strip()} {r.stderr.strip()}", flush=True)
 
 
 def serve(args, secret):
@@ -107,7 +90,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", required=True)
     ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--fm-home", default=os.path.expanduser("~/coding/firstmate"))
+    ap.add_argument("--fm-home", help="deprecated, ignored (Firstmate retired)")
     ap.add_argument("--replay", nargs=2, metavar=("EVENT", "PAYLOAD"))
     args = ap.parse_args()
 

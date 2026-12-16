@@ -7,6 +7,20 @@ resume that conversation, describe the project outcome, and let Firstmate
 delegate and supervise OpenCode Go workers. This guide covers startup,
 everyday requests, the CTO role, planning, and returning to existing work.
 
+## Résumé loop after Firstmate
+
+Firstmate was retired on 2026-12-16 ([archive](firstmate-archive/README.md)). Its résumé author/reviewer loop now runs
+without it:
+
+```fish
+fm-resume-loop --repo Kevin-Mok/job-search-discord-mvp --pr 26 --dry-run
+```
+
+PR comments hold the state (`<!-- fm-author rev=N -->`, `<!-- fm-reviewer rev=N -->`). Each round is one author
+revision plus one Neon review, stopping on `VERDICT: ACCEPT` or after `--rounds` (default 2). Private inputs stay in
+`--workdir`; the PR branch only records file hashes. `fm-pr-comment-webhook` triggers it, and `fm-resume-e2e --loop`
+tests it live. The sections below are historical.
+
 ## The setup
 
 **You → Firstmate acting as CTO (Claude Code, Claude Pro) → OpenCode Go

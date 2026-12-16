@@ -2250,8 +2250,12 @@ Do not use real credentials for this check.
   Expected: The guard detects the exported universal variable, erases it with `set -eU`, re-verifies as clear, and explains the claude-CLI Pro-billing protection. Remove the dummy value afterwards.
 - Action: Finish any OpenCode prompt in an unfocused terminal with `dot_config/opencode/cli.json` attention enabled and the `fm-done-speak` plugin loaded.
   Expected: A desktop notification appears and the Piper Ryan voice reads a short summary of the last assistant message; failures log without breaking the session. First activation may need an OpenCode TUI or service restart.
-- Action: Run `fm-pr-comment-webhook --repo OWNER/REPO` with Firstmate open, then leave a comment on one of that repo's PRs.
-  Expected: The log prints `note issue_comment <delivery> rc=0 queued ...` within about ten seconds and Firstmate wakes with a captain inbox note naming the PR comment URL. A reply whose body contains `<!-- fm-fix-worker -->` logs `skip`, so the fix worker never re-triggers itself. Ctrl-C stops forwarding and GitHub removes the temporary `cli` webhook.
+- Action: Run `fm-pr-comment-webhook --repo OWNER/REPO`, then comment on a résumé loop PR whose private inputs sit in `~/.local/state/fm-resume-loop/<owner>-<repo>-<pr>/` (`resume.tex`, `posting.txt`, `bank.md`).
+  Expected: The log prints `loop issue_comment <delivery> rc=...`; the PR gets the next `fm-author` comment and `fm-reviewer` review, or the log says it is held at the round cap. A PR without loop markers logs `not a résumé loop PR`. A reply containing `<!-- fm-fix-worker -->` logs `skip`. Ctrl-C stops forwarding and GitHub removes the temporary `cli` webhook.
+- Action: Run `fm-resume-e2e --loop` (live: real model and Neon calls, throwaway draft PR in the private job-search repo).
+  Expected: Every check prints `PASS`, exit 0, and afterwards the draft PR is closed and no `e2e-loop-*` branch remains.
+- Action: Run `JOB_SEARCH_REPO=~/coding/job-search-discord-mvp python3 -m unittest tests/test_fm_resume_loop.py` in linux-config.
+  Expected: `Ran 8 tests` and `OK`, with no network or model calls.
 
 ## Claude Code native plugins
 

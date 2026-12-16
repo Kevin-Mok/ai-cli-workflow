@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Drive the résumé author -> reviewer loop on one GitHub PR.
+
+Usage:
+  fm-resume-loop --repo OWNER/REPO --pr N [--workdir DIR] [--rounds 2]
+                 [--start] [--feedback TEXT] [--delivery ID] [--dry-run]
+
+The PR comments hold the state: `<!-- fm-author rev=N -->` comments and
+`<!-- fm-reviewer rev=N -->` reviews. A round ends with one Neon review.
+
+--workdir holds the private inputs (resume.tex, posting.txt, bank.md) and
+defaults to ~/.local/state/fm-resume-loop/<owner>-<repo>-<pr>. Those files and
+the rendered PDF/PNG never go to GitHub; the PR branch only gets a short record
+with their hashes.
+
+--start     open the loop on a PR with no markers (posts the current page as rev 1)
+--rounds    total reviews this driver may post for the PR before holding
+--feedback  human feedback for the author to apply
+--dry-run   print the next step; no model calls, no writes
+
+Exit status: 0 accepted or nothing to do, 3 held at the round cap, 1 failure.
+"""
+import argparse
+import base64
+import fcntl
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+MARKER = re.compile(r"<!-- fm-(author|reviewer) rev=(\d+) -->")
+VERDICT = re.compile(r"^VERDICT: (ACCEPT|CHANGES)\s*$", re.M)
+SCORE = re.compile(r"Score: (10|[0-9])/10\s*[·:-]?\s*(.*)")
+
+REVIEW_ASK = """You are a harsh technical recruiter reviewing this résumé against the posting.
+Line 1 must be exactly: Score: N/10 · <one-sentence summary>
+Then 3 to 6 numbered findings, each with a concrete fix.
+The last line must be exactly VERDICT: ACCEPT or VERDICT: CHANGES.
+Never ask to delete or replace a confirmed number. If its baseline is unclear, flag [NEEDS SCOPE] and ask for
+a short factual qualifier that keeps the number."""
+
+AUTHOR_PROMPT = """Résumé revision slice. Read review.md (numbered feedback), posting.txt, bank.md and resume.tex.
+Edit resume.tex to address the feedback. Use only claims and numbers found in bank.md or already in resume.tex,
+keep every confirmed number, keep the LaTeX structure and keep it to one Letter page.
+A baseline, comparison, sample size or scope qualifier is a claim. Add one only when bank.md states it as fact for
+that same bullet; bank examples, "would verify" suggestions and unmeasured notes are not facts. Feedback asking for an
+unsupported qualifier gets no résumé change: leave the metric wording and answer "baseline not in bank".
+Then write answers.md: one short numbered answer per feedback point, without contact details.
+Edit no other file. Do not commit."""
+
+
+def run(cmd, **kw):
+    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    if r.returncode:
+        sys.exit(f"{cmd[0]} failed ({r.returncode}): {(r.stderr or r.stdout)[-800:]}")
+    return r.stdout
+
+
+def gh(path, body=None, method="POST"):
+    if body is None:
+        return run(["gh", "api", path])
+    return run(["gh", "api", "--method", method, path, "--input", "-"], input=json.dumps(body))
+
+
+def gh_list(path):
+    return [json.loads(line) for line in run(["gh", "api", "--paginate", path, "--jq", ".[] | @json"]).splitlines()]
+
+
+def marker(item):
+    m = MARKER.match((item.get("body") or "").lstrip())
+    return (m[1], int(m[2])) if m else None
+
+
+def next_step(items):
+    """Return (role, rev, review_body); role is author, reviewer, done or none."""
+    latest = {"author": (0, ""), "reviewer": (0, "")}
+    for item in items:
+        found = marker(item)
+        if found and found[1] >= latest[found[0]][0]:
+            latest[found[0]] = (found[1], item["body"])
+    (a, _), (r, review) = latest["author"], latest["reviewer"]
+    if not a and not r:
+        return "none", 0, ""
+    if a > r:
+        return "reviewer", a, review
+    verdicts = VERDICT.findall(review)
+    if verdicts and verdicts[-1] == "ACCEPT":
+        return "done", r, review
+    return "author", r + 1, review
+
+
+def build(work):
+    """One-page gate: compile, check Pages == 1, render the preview and text."""
+    (work / "build").mkdir(exist_ok=True)
+    latex = ["pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
+             "-output-directory", "build", "resume.tex"]
+    run(latex, cwd=work)
+    run(latex, cwd=work)
+    pdf, png, txt = work / "build/resume.pdf", work / "build/preview.png", work / "build/resume.txt"
+    pages = re.search(r"^Pages:\s*(\d+)", run(["pdfinfo", str(pdf)]), re.M)
+    if not pages or pages[1] != "1":
+        sys.exit(f"one-page gate failed: Pages = {pages[1] if pages else '?'}")
+    run(["pdftoppm", "-png", "-r", "200", "-singlefile", str(pdf), str(png.with_suffix(""))])
+    run(["pdftotext", "-layout", str(pdf), str(txt)])
+    return pdf, png, txt
+
+
+def author(work, review):
+    """Fresh model process edits resume.tex; restore it if the page gate fails."""
+    tex = work / "resume.tex"
+    backup = tex.read_bytes()
+    (work / "review.md").write_text(review)
+    (work / "answers.md").unlink(missing_ok=True)
+    ok = False
+    try:
+        run(["fm-model-router", "--run", "--", "--archived", "--title", "resume loop author", "--auto",
+             AUTHOR_PROMPT], cwd=work)
+        if not (work / "answers.md").is_file():
+            sys.exit("author slice wrote no answers.md")
+        built = build(work)
+        ok = True
+    finally:
+        if not ok:
+            tex.write_bytes(backup)
+    return built, (work / "answers.md").read_text().strip()
+
+
+def record(repo, pr, branch, rev, pdf, png):
+    """Commit the revision hashes to the PR branch; return the new head SHA."""
+    names = [f["filename"] for f in gh_list(f"repos/{repo}/pulls/{pr}/files")]
+    path = next((n for n in names if n.startswith("review-cases/")), f"review-cases/pr-{pr}-recruiter-loop.md")
+    current = {}
+    if path in names:
+        current = json.loads(gh(f"repos/{repo}/contents/{path}?ref={branch}"))
+    old = base64.b64decode(current.get("content", "")).decode() or f"# PR {pr} recruiter review loop\n"
+    digest = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (pdf, png)}
+    new = old + f"\nRevision {rev}. Passed the one-page gate; sources stay local.\n\n" + "".join(
+        f"- {name} SHA-256: `{value}`\n" for name, value in digest.items())
+    body = {"message": f"Record résumé revision {rev}", "branch": branch,
+            "content": base64.b64encode(new.encode()).decode()}
+    if current:
+        body["sha"] = current["sha"]
+    return json.loads(gh(f"repos/{repo}/contents/{path}", body, "PUT"))["commit"]["sha"]
+
+
+def review_page(repo, pr, work, rev, head, png, txt):
+    reply = run(["fm-plan-review", "--mode", "neon", "--prompt", REVIEW_ASK, "--file", str(work / "posting.txt"),
+                 "--file", str(txt), "--image", str(png)]).strip()
+    first, _, rest = reply.partition("\n")
+    score, verdicts = SCORE.search(first), VERDICT.findall(reply)
+    if not score or not verdicts:
+        sys.exit(f"reviewer reply lacks Score/VERDICT lines; nothing posted: {reply[:300]}")
+    body = (f"<!-- fm-reviewer rev={rev} -->\n**Neon · Revision {rev} · {score[1]}/10 · "
+            f"{score[2].strip().strip('*')}**\n\n{rest.strip()}")
+    gh(f"repos/{repo}/pulls/{pr}/reviews", {"event": "COMMENT", "commit_id": head, "body": body})
+    print(f"posted reviewer revision {rev}: {score[1]}/10 {verdicts[-1]}")
+    return body
+
+
+def loop(args, state):
+    repo, pr, key = args.repo, args.pr, f"{args.repo}#{args.pr}"
+    items = gh_list(f"repos/{repo}/issues/{pr}/comments") + gh_list(f"repos/{repo}/pulls/{pr}/reviews")
+    role, rev, review = next_step(items)
+    if args.start and role == "none":
+        role, rev = "start", 1
+    if args.feedback and role in ("author", "done"):
+        if role == "done":
+            role, rev = "author", rev + 1
+        review = f"{review}\n\nHuman feedback (apply first):\n{args.feedback}"
+    if role in ("none", "done"):
+        print(f"{key}: {'not a résumé loop PR' if role == 'none' else f'revision {rev} accepted'}; nothing to do")
+        return 0
+    used = state["rounds"].get(key, 0)
+    if used >= args.rounds:
+        print(f"{key}: held after {used} review rounds (cap {args.rounds}); waiting for Kevin")
+        return 3
+    if args.dry_run:
+        print(f"{key}: next is {'author' if role != 'reviewer' else 'reviewer'} revision {rev}, "
+              f"then Neon review; {args.rounds - used} of {args.rounds} rounds left (dry run, no writes)")
+        return 0
+
+    work = Path(args.workdir)
+    missing = [n for n in ("resume.tex", "posting.txt", "bank.md") if not (work / n).is_file()]
+    if missing:
+        sys.exit(f"missing in {work}: {', '.join(missing)}")
+
+    while used < args.rounds:
+        pull = json.loads(gh(f"repos/{repo}/pulls/{pr}"))
+        head = pull["head"]["sha"]
+        if role == "reviewer":
+            _, png, txt = build(work)
+        else:
+            if role == "start":
+                (pdf, png, txt), answers = build(work), "Current page, unchanged. Opening the loop."
+            else:
+                (pdf, png, txt), answers = author(work, review)
+            head = record(repo, pr, pull["head"]["ref"], rev, pdf, png)
+            digest = hashlib.sha256(png.read_bytes()).hexdigest()
+            gh(f"repos/{repo}/issues/{pr}/comments", {"body": (
+                f"<!-- fm-author rev={rev} -->\n**Author · Revision {rev}**\n\n{answers}\n\n"
+                f"Preview stays local. PNG SHA-256: `{digest}`")})
+            print(f"posted author revision {rev}")
+        review = review_page(repo, pr, work, rev, head, png, txt)
+        used = state["rounds"][key] = used + 1
+        save(args.state, state)
+        if VERDICT.findall(review)[-1] == "ACCEPT":
+            print(f"{key}: accepted at revision {rev}")
+            return 0
+        role, rev = "author", rev + 1
+    print(f"{key}: held after {used} review rounds (cap {args.rounds}); waiting for Kevin")
+    return 3
+
+
+def save(path, state):
+    Path(path).write_text(json.dumps(state))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--pr", required=True, type=int)
+    ap.add_argument("--workdir")
+    ap.add_argument("--rounds", type=int, default=2)
+    ap.add_argument("--start", action="store_true")
+    ap.add_argument("--feedback")
+    ap.add_argument("--delivery")
+    ap.add_argument("--state", default=os.path.expanduser("~/.local/state/fm-resume-loop/state.json"))
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(argv)
+    args.workdir = args.workdir or os.path.expanduser(
+        f"~/.local/state/fm-resume-loop/{args.repo.replace('/', '-')}-{args.pr}")
+
+    state = {"rounds": {}, "deliveries": []}
+    try:
+        if args.dry_run:
+            if os.path.exists(args.state):
+                state.update(json.loads(Path(args.state).read_text()))
+            return loop(args, state)
+        Path(args.state).parent.mkdir(parents=True, exist_ok=True)
+        with open(f"{args.state}.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # webhook events arrive concurrently
+            if os.path.exists(args.state):
+                state.update(json.loads(Path(args.state).read_text()))
+            if args.delivery and args.delivery in state["deliveries"]:
+                print(f"delivery {args.delivery} already handled")
+                return 0
+            code = loop(args, state)
+            if args.delivery:
+                state["deliveries"] = state["deliveries"][-500:] + [args.delivery]
+                save(args.state, state)
+            return code
+    except SystemExit as e:
+        print(f"fm-resume-loop: {e.code}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

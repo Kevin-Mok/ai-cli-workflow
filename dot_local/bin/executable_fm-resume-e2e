@@ -7,6 +7,11 @@
 # scorecard, then removes the worktree and branch. Nothing is pushed and no
 # PR is opened.
 #
+# --loop instead tests the live author/reviewer feedback loop: it opens a
+# throwaway DRAFT PR in the private job-search repo, runs fm-resume-loop on it
+# for two rounds with the PheedLoop fixtures (real model + Neon calls), checks
+# the posted comments, then closes the PR and deletes its branch.
+#
 # Stack rules: dot_claude/CLAUDE.md.tmpl in linux-config; model routing:
 # fm-model-router. Every slice is a brand-new opencode run process with zero
 # starting context, per the atomic slice standard.
@@ -26,6 +31,7 @@
 #   fm-resume-e2e [--repo <path>] [--branch <name>] [--worktree <rel-path>]
 #                 [--job <file>] [--tex <file>] [--vision-models <a,b,c>]
 #                 [--with-claude] [--keep] [--plain] [--details]
+#                 [--loop] [--gh-repo <owner/name>]
 #
 # Options:
 #   --repo <path>        job-search repo (default /home/kevin/coding/job-search-discord-mvp)
@@ -35,6 +41,8 @@
 #   --tex <file>         base resume tex (copied into the worktree; original never edited)
 #   --vision-models <a,b,c>  slice-03 model chain, tried in order
 #                        (default zai-coding-plan/glm-5.4,opencode/nemotron-3.5-super-vl-free)
+#   --loop               live feedback-loop test on a throwaway draft PR
+#   --gh-repo <o/n>      --loop target (default Kevin-Mok/job-search-discord-mvp)
 #   --with-claude        also run the stateless claude sonnet prose gate
 #   --keep               keep the worktree and branch for inspection
 #   --plain              ASCII output (or CLI_PLAIN=1)
@@ -47,8 +55,10 @@ set -euo pipefail
 REPO=/home/kevin/coding/job-search-discord-mvp
 BRANCH=e2e-pipeline-test
 WT_REL=worktrees/e2e-pipeline-test
-JOB_FILE=/home/kevin/coding/firstmate/data/2026-12-11-resume-recruiter-night/cases/pheedloop-49014/official-description.txt
-TEX_FILE=/home/kevin/coding/firstmate/data/pheedloop-rev13/rev-13/resume.tex
+JOB_FILE=
+TEX_FILE=
+LOOP=0
+GH_REPO=Kevin-Mok/job-search-discord-mvp
 VISION_MODELS='zai-coding-plan/glm-5.4,opencode/nemotron-3.5-super-vl-free'
 WITH_CLAUDE=0
 KEEP=0
@@ -64,6 +74,8 @@ while [ $# -gt 0 ]; do
     --tex) TEX_FILE="$2"; shift 2 ;;
     --vision-models) VISION_MODELS="$2"; shift 2 ;;
     --with-claude) WITH_CLAUDE=1; shift ;;
+    --loop) LOOP=1; shift ;;
+    --gh-repo) GH_REPO="$2"; shift 2 ;;
     --keep) KEEP=1; shift ;;
     --plain) PLAIN=1; shift ;;
     --details) DETAILS=1; shift ;;
@@ -72,6 +84,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ "${CLI_PLAIN:-0}" = 1 ] && PLAIN=1
+FIXTURES="$REPO/test/fixtures/pheedloop-49014"
+JOB_FILE=${JOB_FILE:-$FIXTURES/posting.txt}
+TEX_FILE=${TEX_FILE:-$FIXTURES/resume.tex}
 
 LOGDIR="/tmp/opencode/fm-resume-e2e/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$LOGDIR/artifacts"
@@ -86,6 +101,60 @@ record() { # <stage> <verdict PASS|FAIL|SKIP> <detail> <model> <seconds>
   row_names+=("$1"); row_verdicts+=("$2"); row_details+=("$3"); row_models+=("$4"); row_secs+=("$5")
 }
 epoch_now() { date +%s; }
+
+# ---------- --loop: live feedback loop on a throwaway draft PR ----------
+if [ "$LOOP" = 1 ]; then
+  for tool in gh jq opencode fm-model-router fm-resume-loop fm-plan-review pdflatex pdfinfo pdftoppm pdftotext; do
+    command -v "$tool" >/dev/null 2>&1 || { bad "missing required tool: $tool"; exit 2; }
+  done
+  work="$LOGDIR/loop"
+  mkdir -p "$work"
+  cp "$JOB_FILE" "$work/posting.txt"
+  cp "$TEX_FILE" "$work/resume.tex"
+  cp "$REPO/content/resume-bullet-bank.md" "$work/bank.md"
+  branch="e2e-loop-$(date +%Y%m%d-%H%M%S)"
+  pr=
+  # shellcheck disable=SC2329  # invoked via trap
+  loop_cleanup() {
+    if [ "$KEEP" = 1 ]; then note "--keep: PR ${pr:-none} and branch $branch kept"; return; fi
+    if [ -n "$pr" ]; then gh pr close "$pr" --repo "$GH_REPO" >/dev/null || bad "close PR $pr by hand"; fi
+    gh api --method DELETE "repos/$GH_REPO/git/refs/heads/$branch" >/dev/null 2>&1 || note "branch $branch not deleted or never created"
+  }
+  trap loop_cleanup EXIT
+
+  base_sha=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+  gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$base_sha" >/dev/null
+  gh api --method PUT "repos/$GH_REPO/contents/review-cases/$branch.md" -f branch="$branch" \
+    -f message="Open throwaway résumé loop test" -f content="$(printf '# Throwaway e2e loop test\n' | base64 -w0)" >/dev/null
+  url=$(gh pr create --repo "$GH_REPO" --draft --base main --head "$branch" \
+    --title "E2E résumé loop test (auto-closed)" --body "Throwaway test PR from fm-resume-e2e --loop.")
+  pr=${url##*/}
+  note "draft PR: $url"
+
+  rc=0
+  fm-resume-loop --repo "$GH_REPO" --pr "$pr" --workdir "$work" --state "$work/state.json" --start --rounds 2 \
+    2>&1 | tee "$LOGDIR/loop.log" || rc=$?
+  head_sha=$(gh api "repos/$GH_REPO/pulls/$pr" --jq .head.sha)
+  comments=$(gh api "repos/$GH_REPO/issues/$pr/comments")
+  reviews=$(gh api "repos/$GH_REPO/pulls/$pr/reviews")
+
+  fail=0
+  check() { # <label> <command...>
+    local label="$1"; shift
+    if "$@" >/dev/null; then ok "$label"; else bad "$label"; fail=1; fi
+  }
+  check "loop ended accepted or held (rc=$rc)" test "$rc" = 0 -o "$rc" = 3
+  check "author revision 1 comment posted" jq -e 'any(.[]; .body | startswith("<!-- fm-author rev=1 -->"))' <<<"$comments"
+  check "reviewer review posted with a score" jq -e 'any(.[]; .body | test("^<!-- fm-reviewer rev=1 -->\\n.*[0-9]+/10"))' <<<"$reviews"
+  # shellcheck disable=SC2016  # $h is a jq variable
+  check "last review pinned to PR head" jq -e --arg h "$head_sha" 'last.commit_id == $h' <<<"$reviews"
+  if [ "$rc" = 3 ]; then
+    check "feedback applied: author revision 2" jq -e 'any(.[]; .body | startswith("<!-- fm-author rev=2 -->"))' <<<"$comments"
+    check "second review posted" jq -e 'any(.[]; .body | startswith("<!-- fm-reviewer rev=2 -->"))' <<<"$reviews"
+  fi
+  printf 'logs + artifacts: %s\n' "$LOGDIR"
+  exit "$fail"
+fi
 
 WT="$REPO/$WT_REL"
 E2E_T0=$(epoch_now)
