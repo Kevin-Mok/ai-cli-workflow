@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+# Wrapper for mosh clients that do not support --port=START:END.
+# Usage: mosh --server="/path/to/this 60000:60030" HOST
+set -euo pipefail
+
+range="${1:-60000:61000}"
+shift || true
+
+if [ "${1:-}" = "new" ]; then
+  shift
+fi
+
+exec /usr/bin/mosh-server new -p "$range" "$@"

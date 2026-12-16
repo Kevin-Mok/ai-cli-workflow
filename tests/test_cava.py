@@ -18,12 +18,13 @@ loader.exec_module(cava)
 class CavaTest(unittest.TestCase):
     def test_monitor_and_parec_command_use_sink_monitor(self):
         self.assertEqual(cava.monitor_for_sink('alc897_dual_output'), 'alc897_dual_output.monitor')
-        command = cava.parec_command('alc897_dual_output.monitor', rate=48000)
-        self.assertEqual(command[:2], ['parec', '--raw'])
-        self.assertIn('--format=float32le', command)
-        self.assertIn('--channels=1', command)
-        self.assertIn('--rate=48000', command)
-        self.assertEqual(command[-1], '--device=alc897_dual_output.monitor')
+        command = cava.capture_command('alc897_dual_output.monitor', rate=48000)
+        self.assertEqual(command[:2], ['pw-cat', '--record'])
+        self.assertEqual(command[command.index('--target') + 1], 'alc897_dual_output')
+        self.assertEqual(command[command.index('--format') + 1], 'f32')
+        self.assertEqual(command[command.index('--channels') + 1], '1')
+        self.assertEqual(command[command.index('--rate') + 1], '48000')
+        self.assertEqual(command[-1], '-')
 
     def test_discover_source_prefers_default_sink_monitor(self):
         with mock.patch.object(cava, 'run', return_value='desk\n') as run:

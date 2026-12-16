@@ -2,7 +2,7 @@
 """Cava-compatible terminal spectrum visualizer for PipeWire/PulseAudio.
 
 Replaces the distro cava 0.7.4 binary, which segfaults on this host, with a
-small curses visualizer fed by parec from the default sink monitor.
+small curses visualizer fed by pw-cat from the default sink monitor.
 """
 import argparse
 import curses
@@ -53,9 +53,11 @@ def discover_source():
     return monitor_for_sink(sink)
 
 
-def parec_command(source, rate=RATE):
-    return ['parec', '--raw', '--format=float32le', f'--rate={int(rate)}',
-            '--channels=1', f'--device={source}']
+def capture_command(source, rate=RATE):
+    # pw-cat sees sink-monitor audio that parec returns as silence on this PipeWire setup.
+    target = source[:-len('.monitor')] if source.endswith('.monitor') else source
+    return ['pw-cat', '--record', '--target', target, '--format', 'f32',
+            '--channels', '1', '--rate', str(int(rate)), '-']
 
 
 def parse_config(path):
@@ -365,10 +367,10 @@ def main(argv=None):
         print('❌ cava: interactive terminal required (use `cava` in a terminal)', file=sys.stderr)
         return 1
     try:
-        process = subprocess.Popen(parec_command(source), stdout=subprocess.PIPE,
+        process = subprocess.Popen(capture_command(source), stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=False)
     except OSError as failure:
-        print(f'❌ cava: cannot start parec ({failure}); install pulseaudio-utils', file=sys.stderr)
+        print(f'❌ cava: cannot start pw-cat ({failure}); install pipewire-bin', file=sys.stderr)
         return 1
     try:
         curses.wrapper(interactive, source, options, process)
