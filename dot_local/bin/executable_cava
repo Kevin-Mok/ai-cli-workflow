@@ -6,6 +6,7 @@ small curses visualizer fed by pw-cat from the default sink monitor.
 """
 import argparse
 import curses
+import json
 import math
 import os
 from pathlib import Path
@@ -24,12 +25,14 @@ FREQ_MIN = 20.0
 FREQ_MAX = 16000.0
 GRADIENT_STEPS = 32
 GRADIENT_BASE = 20
-STOPS = (
+PALETTE_POLL_SECONDS = 0.5
+DEFAULT_STOPS = (
     (0.0, (60, 200, 120)),
     (0.6, (120, 220, 80)),
     (0.8, (245, 200, 60)),
     (1.0, (255, 80, 80)),
 )
+STOPS = DEFAULT_STOPS
 GREEN, YELLOW, RED = 1, 2, 3
 
 
@@ -88,6 +91,93 @@ def parse_config(path):
         elif section == 'input' and key == 'source' and value:
             options['source'] = value
     return options
+
+
+def pywal_colors_path():
+    override = os.environ.get('CAVA_PYWAL_COLORS')
+    return Path(override).expanduser() if override else Path.home() / '.cache/wal/colors.json'
+
+
+def hex_rgb(value):
+    if not isinstance(value, str):
+        raise ValueError('expected #RRGGBB string')
+    stripped = value.strip().lstrip('#')
+    if len(stripped) != 6:
+        raise ValueError('expected #RRGGBB string')
+    return tuple(int(stripped[index:index + 2], 16) for index in range(0, 6, 2))
+
+
+def palette_rgbs(palette):
+    colors = palette['colors']
+    if not isinstance(colors, dict):
+        raise ValueError('palette colors must be an object')
+    return [hex_rgb(colors[f'color{index}']) for index in range(1, 7)]
+
+
+def read_raw_scheme_rgbs(path, wallpaper):
+    """Read pywal's per-wallpaper palette cache before readable repair."""
+    schemes = path.parent / 'schemes'
+    best = None
+    try:
+        entries = list(schemes.iterdir())
+    except OSError:
+        return None
+    for entry in entries:
+        if entry.suffix != '.json':
+            continue
+        try:
+            raw = json.loads(entry.read_text(encoding='utf-8'))
+            if raw.get('wallpaper') != wallpaper:
+                continue
+            rgbs = palette_rgbs(raw)
+            mtime = entry.stat().st_mtime_ns
+        except (OSError, KeyError, TypeError, ValueError, UnicodeDecodeError):
+            continue
+        if best is None or mtime > best[0]:
+            best = (mtime, rgbs)
+    return best[1] if best is not None else None
+
+
+def read_pywal_stops(path=None):
+    path = Path(path) if path is not None else pywal_colors_path()
+    palette = json.loads(path.read_text(encoding='utf-8'))
+    rgbs = palette_rgbs(palette)
+    wallpaper = palette.get('wallpaper')
+    if isinstance(wallpaper, str) and wallpaper:
+        raw_rgbs = read_raw_scheme_rgbs(path, wallpaper)
+        if raw_rgbs is not None:
+            rgbs = raw_rgbs
+    last = len(rgbs) - 1
+    return tuple((index / last, rgb) for index, rgb in enumerate(rgbs))
+
+
+def load_pywal_stops(path=None):
+    try:
+        return read_pywal_stops(path)
+    except (OSError, KeyError, TypeError, ValueError, UnicodeDecodeError):
+        return DEFAULT_STOPS
+
+
+def palette_signature(path=None):
+    path = Path(path) if path is not None else pywal_colors_path()
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return (info.st_mtime_ns, info.st_size, info.st_ino)
+
+
+def reload_pywal_stops_if_changed(path, previous_signature):
+    signature = palette_signature(path)
+    if signature == previous_signature:
+        return previous_signature, None
+    try:
+        stops = read_pywal_stops(path)
+    except (OSError, KeyError, TypeError, ValueError, UnicodeDecodeError):
+        if signature is None:
+            return None, DEFAULT_STOPS
+        return previous_signature, None
+    return signature, stops
 
 
 def band_edges(bars, rate=RATE):
@@ -159,13 +249,14 @@ def render_bar(level, rows, plain=False):
     return ''.join(cells[:rows])
 
 
-def gradient_rgb(fraction):
+def gradient_rgb(fraction, stops=None):
+    stops = STOPS if stops is None else stops
     fraction = max(0.0, min(1.0, fraction))
-    for (start, low), (end, high) in zip(STOPS, STOPS[1:]):
+    for (start, low), (end, high) in zip(stops, stops[1:]):
         if fraction <= end:
             share = (fraction - start) / (end - start)
             return tuple(round(a + (b - a) * share) for a, b in zip(low, high))
-    return STOPS[-1][1]
+    return stops[-1][1]
 
 
 def palette_index(rgb):
@@ -173,7 +264,8 @@ def palette_index(rgb):
     return 16 + 36 * red + 6 * green + blue
 
 
-def setup_colors(plain):
+def setup_colors(plain, stops=None):
+    stops = STOPS if stops is None else stops
     gradient = False
     if plain or not curses.has_colors():
         return False
@@ -185,11 +277,20 @@ def setup_colors(plain):
     if curses.COLORS >= 256:
         try:
             for step in range(GRADIENT_STEPS):
-                rgb = gradient_rgb(step / (GRADIENT_STEPS - 1))
+                rgb = gradient_rgb(step / (GRADIENT_STEPS - 1), stops)
                 curses.init_pair(GRADIENT_BASE + step, palette_index(rgb), -1)
             gradient = True
         except curses.error:
             gradient = False
+    return gradient
+
+
+def apply_palette(stdscr, plain, stops):
+    gradient = setup_colors(plain, stops)
+    try:
+        stdscr.clearok(True)
+    except curses.error:
+        pass
     return gradient
 
 
@@ -256,7 +357,11 @@ def interactive(stdscr, source, options, process):
     curses.curs_set(0)
     curses.set_escdelay(25)
     plain = options['plain']
-    gradient = setup_colors(plain)
+    palette_path = pywal_colors_path()
+    stops = options['stops']
+    palette_sig = palette_signature(palette_path)
+    next_palette_check = 0.0
+    gradient = setup_colors(plain, stops)
     stdscr.timeout(0)
     rate = RATE
     framerate = options['framerate']
@@ -271,6 +376,13 @@ def interactive(stdscr, source, options, process):
     try:
         while True:
             frame_start = time.monotonic()
+            if frame_start >= next_palette_check:
+                next_palette_check = frame_start + PALETTE_POLL_SECONDS
+                new_sig, new_stops = reload_pywal_stops_if_changed(palette_path, palette_sig)
+                if new_stops is not None:
+                    palette_sig = new_sig
+                    stops = new_stops
+                    gradient = apply_palette(stdscr, plain, stops)
             height, width = stdscr.getmaxyx()
             bars = choose_bars(width, bars_override)
             if process.poll() is not None:
@@ -315,6 +427,9 @@ def interactive(stdscr, source, options, process):
                 framerate = max(1, min(120, int(reloaded.get('framerate', 60))))
                 sensitivity = max(0.1, min(10.0, float(reloaded.get('sensitivity', 1.0))))
                 bars_override = max(0, min(200, int(reloaded.get('bars', 0))))
+                stops = load_pywal_stops(palette_path)
+                palette_sig = palette_signature(palette_path)
+                gradient = apply_palette(stdscr, plain, stops)
             elif key == curses.KEY_RESIZE:
                 continue
             delay = frame_start + 1.0 / max(1, framerate) - time.monotonic()
@@ -344,7 +459,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     options = {'bars': 0, 'framerate': 60, 'sensitivity': 1.0, 'plain': False,
-               'config': str(args.config)}
+               'config': str(args.config), 'stops': load_pywal_stops()}
     options.update(parse_config(args.config))
     if args.source:
         options['source'] = args.source

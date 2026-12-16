@@ -2,7 +2,9 @@ from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
 from unittest import mock
+import json
 import math
+import os
 import tempfile
 import unittest
 
@@ -86,6 +88,131 @@ class CavaTest(unittest.TestCase):
         self.assertGreater(low[1], low[0])
         self.assertGreater(mid[0], low[0])
         self.assertGreater(high[0], high[1])
+
+    def test_pywal_palette_builds_bottom_to_top_gradient(self):
+        colors = {f'color{i}': f'#{i:02X}0000' for i in range(1, 7)}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'colors.json'
+            path.write_text(json.dumps({'colors': colors}))
+            stops = cava.load_pywal_stops(path)
+        self.assertEqual([fraction for fraction, _ in stops],
+                         [0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        self.assertEqual([rgb for _, rgb in stops],
+                         [(1, 0, 0), (2, 0, 0), (3, 0, 0),
+                          (4, 0, 0), (5, 0, 0), (6, 0, 0)])
+        self.assertEqual(cava.gradient_rgb(0.4, stops), (3, 0, 0))
+        self.assertEqual(cava.gradient_rgb(-1, stops), (1, 0, 0))
+        self.assertEqual(cava.gradient_rgb(2, stops), (6, 0, 0))
+
+    def test_pywal_raw_scheme_colors_drive_gradient_over_static_repaired_palette(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            schemes = cache / 'schemes'
+            schemes.mkdir()
+            palette = cache / 'colors.json'
+            wallpaper = '/wallpapers/city-lights.jpg'
+            repaired = {f'color{i}': '#DF989A' for i in range(1, 7)}
+            raw = {f'color{i}': f'#{i:02X}0000' for i in range(1, 7)}
+            palette.write_text(json.dumps({'wallpaper': wallpaper, 'colors': repaired}))
+            (schemes / '_wallpapers_city-lights_jpg_dark_None_0.8_1.1.0.json').write_text(
+                json.dumps({'wallpaper': wallpaper, 'colors': raw}))
+            stops = cava.load_pywal_stops(palette)
+        self.assertEqual([rgb for _, rgb in stops],
+                         [(1, 0, 0), (2, 0, 0), (3, 0, 0),
+                          (4, 0, 0), (5, 0, 0), (6, 0, 0)])
+
+    def test_pywal_palette_falls_back_when_raw_scheme_is_missing_or_malformed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            schemes = cache / 'schemes'
+            schemes.mkdir()
+            palette = cache / 'colors.json'
+            wallpaper = '/wallpapers/no-cache.png'
+            repaired = {f'color{i}': f'#{i:02X}1010' for i in range(1, 7)}
+            palette.write_text(json.dumps({'wallpaper': wallpaper, 'colors': repaired}))
+            (schemes / '_wallpapers_no-cache_png_dark_None_0.8_1.1.0.json').write_text(
+                json.dumps({'wallpaper': wallpaper, 'colors': {'color1': 'bad'}}))
+            stops = cava.load_pywal_stops(palette)
+        self.assertEqual([rgb for _, rgb in stops],
+                         [(i, 16, 16) for i in range(1, 7)])
+
+    def test_palette_watcher_changes_gradient_when_wallpaper_scheme_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            schemes = cache / 'schemes'
+            schemes.mkdir()
+            palette = cache / 'colors.json'
+            repaired = {f'color{i}': '#DF989A' for i in range(1, 7)}
+            stops_for_wallpaper = ('/wallpapers/a.jpg', (10, 0, 0))
+            signature = None
+            for index in range(2):
+                wallpaper, rgb = stops_for_wallpaper if index == 0 else (
+                    '/wallpapers/b.jpg', (0, 0, 20))
+                palette.write_text(json.dumps({'wallpaper': wallpaper, 'colors': repaired}))
+                raw = {f'color{i}': '#{:02X}{:02X}{:02X}'.format(*rgb) for i in range(1, 7)}
+                name = f'_{wallpaper.lstrip("/").replace("/", "_")}_dark_None_0.8_1.1.0.json'
+                (schemes / name).write_text(json.dumps({'wallpaper': wallpaper, 'colors': raw}))
+                if signature is None:
+                    signature = cava.palette_signature(palette)
+                    self.assertEqual(cava.load_pywal_stops(palette)[0][1], rgb)
+                else:
+                    later = signature[0] + 1_000_000
+                    os.utime(palette, ns=(later, later))
+                    new_signature, stops = cava.reload_pywal_stops_if_changed(palette, signature)
+                    self.assertNotEqual(new_signature, signature)
+                    self.assertEqual(stops[0][1], rgb)
+
+    def test_missing_or_malformed_pywal_palette_uses_default_gradient(self):
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / 'missing.json'
+            malformed = Path(directory) / 'colors.json'
+            malformed.write_text('{"colors": {"color1": "not-a-color"}}')
+            self.assertEqual(cava.load_pywal_stops(missing), cava.DEFAULT_STOPS)
+            self.assertEqual(cava.load_pywal_stops(malformed), cava.DEFAULT_STOPS)
+
+    def test_palette_watcher_reloads_on_rewrite_and_survives_partial_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'colors.json'
+            first = {f'color{i}': f'#{i:02X}0000' for i in range(1, 7)}
+            path.write_text(json.dumps({'colors': first}))
+            signature = cava.palette_signature(path)
+            self.assertEqual(
+                cava.reload_pywal_stops_if_changed(path, signature),
+                (signature, None),
+            )
+
+            second = {f'color{i}': f'#0000{i:02X}' for i in range(1, 7)}
+            path.write_text(json.dumps({'colors': second}))
+            later = signature[0] + 1_000_000
+            os.utime(path, ns=(later, later))
+            new_signature, stops = cava.reload_pywal_stops_if_changed(path, signature)
+            self.assertNotEqual(new_signature, signature)
+            self.assertEqual(stops[0][1], (0, 0, 1))
+            self.assertEqual(stops[-1][1], (0, 0, 6))
+
+            path.write_text('{"colors":')
+            os.utime(path, ns=(later + 1_000_000, later + 1_000_000))
+            self.assertEqual(
+                cava.reload_pywal_stops_if_changed(path, new_signature),
+                (new_signature, None),
+            )
+
+            path.unlink()
+            self.assertEqual(
+                cava.reload_pywal_stops_if_changed(path, new_signature),
+                (None, cava.DEFAULT_STOPS),
+            )
+
+    def test_palette_reload_forces_full_screen_repaint(self):
+        stdscr = mock.Mock()
+        stops = cava.DEFAULT_STOPS
+        with mock.patch.object(cava.curses, 'has_colors', return_value=True), \
+                mock.patch.object(cava.curses, 'start_color'), \
+                mock.patch.object(cava.curses, 'use_default_colors'), \
+                mock.patch.object(cava.curses, 'init_pair'), \
+                mock.patch.object(cava.curses, 'COLORS', 256, create=True):
+            self.assertTrue(cava.apply_palette(stdscr, False, stops))
+        stdscr.clearok.assert_called_once_with(True)
 
     def test_band_edges_cover_audible_log_range(self):
         edges = cava.band_edges(10, 48000)

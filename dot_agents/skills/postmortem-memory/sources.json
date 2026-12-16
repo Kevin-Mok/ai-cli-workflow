@@ -8084,7 +8084,29 @@
    "sources": [
     "aa62c80fbf44c4efe8767062e05e13ac37fef04883e2d212c007d050a15f2d6c"
    ]
-  }
+  },
+  {
+  "id": "local-cava-pywal-live-repaint-restart",
+  "reference": "references/operational-drift.md#local-cava-pywal-live-repaint-restart",
+  "status": "verified_fix",
+  "confidence": "confirmed",
+  "verification_scope": "code",
+  "symptoms": [
+   "A long-running curses app watches a rewritten palette/config but bar colors do not visibly change after redefining color pairs, pre-deploy processes may lack the watcher entirely, or the repaired palette source may keep accent colors static across theme changes."
+  ],
+  "applicability": "Long-running curses/TUI processes that reload color definitions in place, especially live theme/wallpaper watchers.",
+  "diagnostics": [
+   "Compare process start times with deployment time to detect stale in-memory code.",
+   "Check whether the render loop redraws cells with the same color-pair IDs after redefining pairs; force full repaint if so.",
+   "Diff the source palette accents across wallpapers; if a readable-palette pass rewrites them to fixed values, inspect the raw per-wallpaper scheme cache instead."
+  ],
+  "remedy": "Call clearok(True) (or equivalent full repaint) after updating color pairs, and load wallpaper-varying raw palette values when the repaired palette holds static accents; verify with repaint and palette-switch tests, deploy, and restart already-running processes once.",
+  "verification": "Repaint and raw-scheme regressions failed before their fixes and pass afterward; 17 cava tests pass, refresh-config deployed the script, cmp matched source, and a pty run of the deployed script changed SGR color codes after a simulated wallpaper palette rewrite.",
+  "limitations": "Code and pty verification prove repaint, watcher, and raw-scheme color changes; live terminal colors still require restarting existing cava processes and observing an actual wallpaper change.",
+  "sources": [
+   "db8480e0c647dd9c9ef4d0167b23b12ba2660624ea9f1a7356f008ad610f13d6"
+  ]
+ }
  ],
  "reports": [
   {
@@ -16647,7 +16669,17 @@
    "findings": [
     "local-custom-font-window-manager-restart"
    ]
-  }
+  },
+  {
+  "sha256": "db8480e0c647dd9c9ef4d0167b23b12ba2660624ea9f1a7356f008ad610f13d6",
+  "aliases": [
+   "/home/kevin/linux-config/docs/postmortem/2026-12-16-cava-pywal-live-redraw.md"
+  ],
+  "reviewed_on": "2026-12-16",
+  "findings": [
+   "local-cava-pywal-live-repaint-restart"
+  ]
+ }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",

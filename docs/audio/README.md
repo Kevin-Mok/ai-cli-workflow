@@ -35,14 +35,24 @@ The distro `/usr/bin/cava` 0.7.4 segfaults on this PipeWire/PulseAudio host.
 `~/.local/bin/cava` from this repo shadows it and provides `cv`/`cava` as a
 Python curses spectrum visualizer. It captures the default sink monitor with
 `parec` (override with `--source <monitor>`), computes log-spaced FFT bands
-with numpy, and draws a green-to-yellow-to-red bar graph with eighth-block
-partial tops.
+with numpy, and draws a bar graph with eighth-block partial tops. Bar colors
+follow the active wallpaper's pywal palette: for wallpapers recorded in
+`~/.cache/wal/colors.json`, cava uses `color1` through `color6` from the
+matching raw scheme in `~/.cache/wal/schemes/` (the readable-theme pass in
+`colors.json` intentionally keeps its ANSI accents nearly static across
+wallpapers). If no raw scheme matches, cava falls back to `color1`–`color6`
+in `colors.json`, and uses the legacy green-to-yellow-to-red gradient when the
+palette is missing or malformed. Set `CAVA_PYWAL_COLORS` to override the
+palette path for diagnostics. Running `cava` watches the palette file,
+repaints its bars, and updates colors within half a second after an i3
+wallpaper change rewrites the pywal theme. Restart any cava process that was
+already running before this watcher was deployed.
 
 Use `--plain` for ASCII, `-b/--bars`, `-f/--framerate`, and `-S/--sensitivity`
 to override settings, or `-p/--config` to read the basic `bars`, `framerate`,
 `sensitivity`, and `input` `source` options from a cava-style INI file. In the
 TUI, `q`/Esc quits, Up/Down changes sensitivity, Left/Right changes bar count,
-and `r` reloads the config.
+and `r` reloads the config and pywal palette immediately.
 
 ## Saved boot mapping
 

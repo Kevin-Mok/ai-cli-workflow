@@ -525,3 +525,15 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification: After `i3-msg restart` (same i3 PID, fresh decoration state), all three live OC titlebars rendered the custom outlined-square spinner glyph in 46px decorations with no hex boxes; `i3 -C -c ~/.config/i3/config` exited 0.
 - Limitations: This is an activation requirement, not a code/font defect; an untouched running window manager cannot pick up the new font state without restart. Existing Kitty titles refresh automatically because the plugin updates the X11 title.
 - Source: [Pango titlebar custom spinner glyph tofu](../../../../docs/postmortem/2026-12-16-pango-custom-spinner-glyph-tofu.md).
+
+
+## local-cava-pywal-live-repaint-restart
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **code**.
+- Symptoms: A long-running curses app watches a rewritten palette/config but bar colors do not visibly change after redefining color pairs, pre-deploy processes may lack the watcher entirely, or the repaired palette source may keep accent colors static across theme changes.
+- Applicability: Long-running curses/TUI processes that reload color definitions in place, especially live theme/wallpaper watchers.
+- Diagnostic checks: Compare process start times with deployment time to detect stale in-memory code.; Check whether the render loop redraws cells with the same color-pair IDs after redefining pairs; force full repaint if so.; Diff the source palette accents across wallpapers; if a readable-palette pass rewrites them to fixed values, inspect the raw per-wallpaper scheme cache instead.
+- Remedy: Call clearok(True) (or equivalent full repaint) after updating color pairs, and load wallpaper-varying raw palette values when the repaired palette holds static accents; verify with repaint and palette-switch tests, deploy, and restart already-running processes once.
+- Verification evidence: Repaint and raw-scheme regressions failed before their fixes and pass afterward; 17 cava tests pass, refresh-config deployed the script, cmp matched source, and a pty run of the deployed script changed SGR color codes after a simulated wallpaper palette rewrite.
+- Limitations: Code and pty verification prove repaint, watcher, and raw-scheme color changes; live terminal colors still require restarting existing cava processes and observing an actual wallpaper change.
+- Source: [cava pywal live redraw outage](../../../../docs/postmortem/2026-12-16-cava-pywal-live-redraw.md); reviewed hash and aliases in [sources.json](../sources.json).
