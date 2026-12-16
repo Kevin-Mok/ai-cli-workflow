@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG_DIR="${JARVIS_CONFIG_DIR:-$HOME/.config/jarvis}"
+STATE_DIR="${JARVIS_STATE_DIR:-$HOME/.local/state/jarvis}"
+JARVIS_HOME="${JARVIS_HOME:-$HOME/.local/share/jarvis}"
+LEGACY_ENV="${JARVIS_LEGACY_ENV:-$HOME/.claude/channels/discord/.env}"
+WEBHOOKS_FILE="$CONFIG_DIR/webhooks.env"
+UNIT="jarvis-bridge.service"
+
+usage() {
+  cat <<'EOF'
+Usage: jarvis <command> [args...]
+
+Commands:
+  bridge                 Run the Discord bridge in the foreground
+  start                  Start jarvis-bridge.service (refuses if legacy plugin runs)
+  stop                   Stop jarvis-bridge.service
+  restart                Restart jarvis-bridge.service
+  status                 Show active state and configured guild id
+  setup [args...]        Run the interactive server setup
+  post <key> [--ping]    Post stdin to a Discord webhook channel
+  help                   Show this help
+EOF
+}
+
+legacy_running() {
+  local proc_root="${JARVIS_PROC_ROOT:-/proc}" pid cwd cmdline
+  while IFS= read -r pid; do
+    [[ -n "$pid" ]] || continue
+    cwd="$(readlink "$proc_root/$pid/cwd" 2>/dev/null || true)"
+    if [[ "$cwd" == */plugins/fm-discord ]]; then
+      return 0
+    fi
+    cmdline="$(tr '\0' ' ' < "$proc_root/$pid/cmdline" 2>/dev/null || true)"
+    if [[ "$cmdline" == *fm-discord* ]]; then
+      return 0
+    fi
+  done < <(pgrep -f 'bun.*server\.ts' 2>/dev/null || true)
+  return 1
+}
+
+refuse_if_legacy() {
+  if legacy_running; then
+    echo "refusing to start bridge: legacy Firstmate Discord plugin is running (stop fm-firstmate-channels first)" >&2
+    exit 3
+  fi
+}
+
+ensure_token() {
+  if [[ ! -f "$CONFIG_DIR/.env" && -f "$LEGACY_ENV" ]]; then
+    local token_line
+    token_line="$(grep -m1 '^DISCORD_BOT_TOKEN=' "$LEGACY_ENV" || true)"
+    if [[ -n "$token_line" ]]; then
+      mkdir -p "$CONFIG_DIR"
+      (umask 077; printf '%s\n' "$token_line" > "$CONFIG_DIR/.env")
+    fi
+  fi
+  if [[ ! -f "$CONFIG_DIR/.env" ]] || ! grep -q '^DISCORD_BOT_TOKEN=' "$CONFIG_DIR/.env"; then
+    echo "error: missing bot token; expected DISCORD_BOT_TOKEN in $CONFIG_DIR/.env" >&2
+    exit 1
+  fi
+}
+
+ensure_state_home() {
+  local home_dir="$STATE_DIR/home"
+  mkdir -p "$home_dir"
+  if [[ ! -f "$home_dir/AGENTS.md" ]]; then
+    printf '%s\n' "You are Jarvis, Kevin's CTO assistant replying on Discord. Be brief." > "$home_dir/AGENTS.md"
+  fi
+  if [[ ! -f "$home_dir/CLAUDE.md" ]]; then
+    printf '%s\n' "You are Jarvis, Kevin's CTO assistant replying on Discord. Be brief." > "$home_dir/CLAUDE.md"
+  fi
+}
+
+lookup_webhook() {
+  local want="$1" line name value found=""
+  [[ -f "$WEBHOOKS_FILE" ]] || return 1
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
+    name="${line%%=*}"
+    value="${line#*=}"
+    name="${name#export }"
+    if [[ "$name" == "$want" ]]; then
+      found="$value"
+      break
+    fi
+  done < "$WEBHOOKS_FILE"
+  [[ -n "$found" ]] || return 1
+  printf '%s' "$found"
+}
+
+cmd_bridge() {
+  ensure_token
+  refuse_if_legacy
+  ensure_state_home
+  if [[ ! -d "$JARVIS_HOME/node_modules" ]]; then
+    (cd "$JARVIS_HOME" && bun install --frozen-lockfile)
+  fi
+  exec bun "$JARVIS_HOME/bridge.ts"
+}
+
+cmd_status() {
+  local state guild=""
+  state="$(systemctl --user is-active "$UNIT" 2>/dev/null || true)"
+  printf 'state: %s\n' "${state:-unknown}"
+  if [[ -f "$STATE_DIR/guild-id" ]]; then
+    guild="$(cat "$STATE_DIR/guild-id")"
+    printf 'guild: %s\n' "$guild"
+  fi
+}
+
+cmd_post() {
+  local key="${1:-}"
+  if [[ -z "$key" ]]; then
+    echo "error: usage: jarvis post <key> [--ping]" >&2
+    exit 2
+  fi
+  shift
+  local ping="false" arg
+  for arg in "$@"; do
+    case "$arg" in
+      --ping) ping="true" ;;
+      *) echo "error: unknown option: $arg" >&2; exit 2 ;;
+    esac
+  done
+
+  local env_key env_name url
+  env_key="$(printf '%s' "$key" | tr '[:lower:]-' '[:upper:]_')"
+  env_name="JARVIS_WEBHOOK_${env_key}"
+  if ! url="$(lookup_webhook "$env_name")"; then
+    echo "error: no webhook for key '$key' ($env_name missing in $WEBHOOKS_FILE)" >&2
+    exit 1
+  fi
+
+  local text filtered content owner="" body
+  text="$(cat)"
+  if [[ -z "${text//[[:space:]]/}" ]]; then
+    exit 0
+  fi
+
+  if ! filtered="$(printf '%s' "$text" | python3 "$JARVIS_HOME/privacy-filter.py")"; then
+    echo "blocked by privacy filter" >&2
+    exit 4
+  fi
+
+  content="$filtered"
+  if [[ "$ping" == "true" ]]; then
+    owner="$(jq -r '.owner // empty' "$CONFIG_DIR/access.json" 2>/dev/null || true)"
+    if [[ -z "$owner" ]]; then
+      echo "error: no owner in $CONFIG_DIR/access.json for --ping" >&2
+      exit 1
+    fi
+    content="<@${owner}> ${content}"
+  fi
+
+  if [[ "$ping" == "true" ]]; then
+    body="$(jq -n --arg content "$content" --arg owner "$owner" \
+      '{content: ($content[0:1900]), allowed_mentions: {users: [$owner]}}')"
+  else
+    body="$(jq -n --arg content "$content" '{content: ($content[0:1900])}')"
+  fi
+  printf '%s' "$body" | curl -fsS -H 'Content-Type: application/json' --data-binary @- "$url"
+}
+
+cmd="${1:-help}"
+if [[ $# -gt 0 ]]; then shift; fi
+
+case "$cmd" in
+  bridge) cmd_bridge ;;
+  start) refuse_if_legacy; systemctl --user start "$UNIT" ;;
+  stop) systemctl --user stop "$UNIT" ;;
+  restart) systemctl --user restart "$UNIT" ;;
+  status) cmd_status ;;
+  setup) ensure_token; exec bun "$JARVIS_HOME/setup-server.ts" "$@" ;;
+  post) cmd_post "$@" ;;
+  help|-h|--help) usage ;;
+  *) echo "error: unknown command: $cmd" >&2; usage >&2; exit 2 ;;
+esac
