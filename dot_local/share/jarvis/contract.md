@@ -1,0 +1,59 @@
+# Jarvis shared contract
+
+Every Jarvis component follows this file. Source lives in linux-config at
+`dot_local/share/jarvis/`; chezmoi installs it to `~/.local/share/jarvis/`.
+Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
+
+## Paths
+
+| Path | Mode | Owner | Content |
+|---|---|---|---|
+| `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...` (copied once from `~/.claude/channels/discord/.env`) |
+| `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...]}` |
+| `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
+| `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
+| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
+| `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
+| `~/.local/state/jarvis/home/` | dir | launcher | neutral default workdir with a tiny `AGENTS.md` + `CLAUDE.md` |
+| `~/.local/state/jarvis/guild-id` | 0600 | setup | configured guild snowflake |
+
+All override roots come from env: `JARVIS_CONFIG_DIR` (default `~/.config/jarvis`),
+`JARVIS_STATE_DIR` (default `~/.local/state/jarvis`). Tests must set both to temp dirs.
+
+Owner id: `access.json.owner`. When absent, setup seeds it from
+`~/.claude/channels/discord/access.json` `allowFrom[0]`.
+
+## Channel keys
+
+`jarvis lc tasks approvals bts pr-ready ci night-runs quota health incidents capture digest`
+
+Webhook env name: `JARVIS_WEBHOOK_` + key upper-cased with `-` replaced by `_`
+(e.g. `pr-ready` -> `JARVIS_WEBHOOK_PR_READY`).
+
+## Defaults
+
+The "1214" messenger is the default for every chat:
+`{"harness": "opencode", "model": "opencode-go/deepseek-v4.1-flash", "effort": "low"}`.
+Model aliases (in `harnesses.json`): `1214` -> `opencode-go/deepseek-v4.1-flash`,
+`sonnet`, `opus`, `haiku` (claude), `glm` -> `zai-coding-plan/glm-5.4`.
+Picking harness `claude` with no model sets `sonnet` + `medium`.
+
+## Harness adapter contract
+
+Input: prompt, session_id (nullable), model, effort, workdir.
+Output: reply text, session_id. Non-zero exit or timeout (default 600 s) = error reply.
+Run with `cwd = workdir`, no shell (argv array), stdin closed.
+
+## Privacy filter
+
+`privacy-filter.py` reads text on stdin. Exit 0 = print sanitized text to stdout;
+any non-zero exit or timeout = do not post. Every outbound Discord text
+(bridge replies, `jarvis post`) passes through it. Fail closed.
+
+## Slash commands
+
+Defined in `commands.json`. Each entry registers its `name` and each `aliases`
+entry as separate guild commands; the bridge maps alias -> canonical name.
+Interactions must be acknowledged within 3 s and never spawn an agent inline.
+Every interaction checks `user.id == owner`; others get an ephemeral refusal.
+DM fallback: `!<name-or-alias> [args]`.

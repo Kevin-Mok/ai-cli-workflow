@@ -1,0 +1,13 @@
+{
+  "name": "jarvis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bridge": "bun bridge.ts",
+    "setup": "bun setup-server.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "discord.js": "^14.14.0"
+  }
+}

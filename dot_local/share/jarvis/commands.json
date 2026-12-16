@@ -1,0 +1,20 @@
+{
+  "commands": [
+    { "name": "harness", "aliases": ["h"], "description": "Set harness for this chat", "options": [
+      { "name": "name", "type": "string", "required": true, "description": "Harness", "choices": ["opencode", "claude"] } ] },
+    { "name": "model", "aliases": ["m"], "description": "Set model for this chat", "options": [
+      { "name": "id", "type": "string", "required": true, "description": "Model id or alias", "autocomplete": true } ] },
+    { "name": "effort", "aliases": ["e"], "description": "Set reasoning effort", "options": [
+      { "name": "level", "type": "string", "required": true, "description": "Effort", "choices": ["low", "medium", "high"] } ] },
+    { "name": "default", "aliases": ["d"], "description": "Reset chat to the 1214 messenger default", "options": [] },
+    { "name": "new", "aliases": ["n"], "description": "Start a fresh session", "options": [] },
+    { "name": "cd", "aliases": ["c"], "description": "Set working directory", "options": [
+      { "name": "dir", "type": "string", "required": true, "description": "Directory", "autocomplete": true } ] },
+    { "name": "status", "aliases": ["s"], "description": "Show chat state (only you see it)", "options": [] },
+    { "name": "bind", "aliases": ["b"], "description": "Save current state as this channel's default", "options": [] },
+    { "name": "approve", "aliases": ["a"], "description": "Approve a pending action", "options": [
+      { "name": "id", "type": "string", "required": true, "description": "Approval id" } ] },
+    { "name": "deny", "aliases": ["x"], "description": "Deny a pending action", "options": [
+      { "name": "id", "type": "string", "required": true, "description": "Approval id" } ] }
+  ]
+}

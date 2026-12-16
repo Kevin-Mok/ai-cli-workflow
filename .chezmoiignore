@@ -29,3 +29,7 @@ txt/
 # Canonical instructions are linked into each harness, not deployed to ~.
 AGENTS.md
 references
+
+.local/share/jarvis/node_modules
+
+.local/share/jarvis/node_modules/**
