@@ -134,13 +134,13 @@ def jack(*args):
 
 
 ICONS = (
-    (('spotify', 'music', 'rhythmbox'), '♫', '~'),
-    (('chrome', 'firefox', 'brave', 'chromium', 'edge'), '◎', '@'),
-    (('opencode', 'kitty', 'terminal', 'konsole', 'alacritty'), '▣', '>'),
-    (('discord', 'slack', 'telegram', 'signal', 'teams'), '✉', '%'),
-    (('mpv', 'vlc', 'obs'), '▶', '&'),
-    (('master',), '◆', '#'),
-    (('desktop',), '▤', '='),
+    (('spotify', 'music', 'rhythmbox'), '🎵', '~'),
+    (('chrome', 'firefox', 'brave', 'chromium', 'edge'), '🌐', '@'),
+    (('opencode', 'kitty', 'terminal', 'konsole', 'alacritty'), '💻', '>'),
+    (('discord', 'slack', 'telegram', 'signal', 'teams'), '💬', '%'),
+    (('mpv', 'vlc', 'obs'), '🎬', '&'),
+    (('master',), '🔊', '#'),
+    (('desktop',), '🖥️', '='),
 )
 GREEN, YELLOW, RED, CYAN = 1, 2, 3, 4
 
@@ -150,7 +150,7 @@ def icon_for(name, plain=False):
     for keywords, unicode_icon, ascii_icon in ICONS:
         if any(keyword in lowered for keyword in keywords):
             return ascii_icon if plain else unicode_icon
-    return '*' if plain else '♪'
+    return '*' if plain else '🎶'
 
 
 def filled_cells(volume, bar_h):
@@ -262,7 +262,10 @@ def volume_style(fraction, attr):
 def draw_row(win, y, row, geo, selected, plain):
     attr = lambda pair: curses.color_pair(pair) if curses.has_colors() else 0
     width = geo['name_w']
-    win.addnstr(y, 0, icon_for(row['name'], plain), 1, attr(CYAN))
+    if plain:
+        win.addnstr(y, 0, icon_for(row['name'], plain), 1, attr(CYAN))
+    else:
+        win.addstr(y, 0, icon_for(row['name']), attr(CYAN))
     name_style = curses.A_REVERSE | curses.A_BOLD if selected else curses.A_NORMAL
     win.addnstr(y, 2, row['name'][:width].ljust(width), width, name_style)
     cells = bar_cells(row['volume'], geo['bar_w'], plain)

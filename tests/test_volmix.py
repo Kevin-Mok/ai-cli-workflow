@@ -45,11 +45,12 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual([volmix.filled_cells(v, 10) for v in (-5, 0, 50, 100, 150)], [0, 0, 5, 10, 10])
 
     def test_icons_by_app_type_with_ascii_fallback(self):
-        self.assertEqual(volmix.icon_for('Spotify'), '♫')
-        self.assertEqual(volmix.icon_for('Google Chrome'), '◎')
-        self.assertEqual(volmix.icon_for('opencode'), '▣')
-        self.assertEqual(volmix.icon_for('Master'), '◆')
-        self.assertEqual(volmix.icon_for('Unknown app'), '♪')
+        self.assertEqual(volmix.icon_for('Spotify'), '🎵')
+        self.assertEqual(volmix.icon_for('Google Chrome'), '🌐')
+        self.assertEqual(volmix.icon_for('opencode'), '💻')
+        self.assertEqual(volmix.icon_for('Master'), '🔊')
+        self.assertEqual(volmix.icon_for('Desktop'), '🖥️')
+        self.assertEqual(volmix.icon_for('Unknown app'), '🎶')
         self.assertEqual(volmix.icon_for('Spotify', plain=True), '~')
         self.assertTrue(volmix.icon_for('Unknown app', plain=True).isascii())
 
