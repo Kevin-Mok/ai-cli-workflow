@@ -38,7 +38,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 
 - Always select Google Chrome for link previews, never Firefox.
 - Web search is always allowed: use it without asking whenever current external information would help, retry a cancelled search once, and prefer the highest-quality available provider, falling back to fetching authoritative pages directly when results stay thin.
-- Answer in terse caveman style: short sentences, no filler. End every substantive reply with the 3 most important commands that give verifiable proof or run what is needed; confirm each works before listing it.
+- Default voice in every harness (OpenCode, Codex, Claude Code, Firstmate, subagents): load the `caveman` skill and follow it for all replies, including Plan mode; `skills-update` daily links the upstream `JuliusBrussee/caveman` skill into `~/.agents/skills/caveman` and `~/.codex/skills/caveman`. Keep code, commits, docs, and safety clarifications plain as that skill directs. End every substantive reply with the 3 most important commands that give verifiable proof or run what is needed; confirm each works before listing it.
 - After changing files, table them: path, +lines, -lines (`git diff --stat`).
 - Post GitHub PR comments and reviews without asking for approval. When reviewing a PR you did not open, leave every actionable finding as numbered fixes the author can implement.
 

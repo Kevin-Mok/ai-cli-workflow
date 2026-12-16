@@ -2233,6 +2233,13 @@ Do not use real credentials for this check.
 - Action: Run `rf`, then `ls ~/.claude/skills`.
   Expected: No symlink duplicates a plugin skill (e.g. no `impeccable`, `polish`, `hallmark`); custom skills such as `commit-session` stay linked, and `~/.agents/skills` is unchanged for Codex.
 
+## Caveman default voice (all harnesses)
+
+- Action: Run `python3 -m unittest tests.test_caveman_harness_output`; add `CAVEMAN_LIVE=1` to call models.
+  Expected: Wiring tests pass, and the live run has OpenCode, Codex and Claude each name `caveman` and answer in one terse line with no ceremony.
+- Action: Run `bash run_after_link-agents.sh`, then `readlink ~/.codex/AGENTS.md ~/.config/opencode/AGENTS.md`.
+  Expected: Both point at the main checkout's AGENTS.md, even when the script runs from a feature worktree, and the file contains the caveman-skill rule.
+
 ## xqc-swarm read-only fan-out
 
 - Action: In a fresh Claude Code or Codex session in this repo, send `/xqc-swarm map scripts/, tests/ and dot_config/i3blocks/ (read-only)`.

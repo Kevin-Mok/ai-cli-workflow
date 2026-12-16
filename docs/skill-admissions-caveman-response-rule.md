@@ -1,5 +1,9 @@
 # Caveman response style and 3-command proof — PASS (2026-12-12)
 
+Superseded 2026-12-15 by
+[the caveman-skill default record](skill-admissions-caveman-skill-default.md):
+the skill body now loads through a daily-updated upstream symlink.
+
 Explicit user demand; value4, uniqueness2. This satisfies the 2026-10-22
 `caveman` DENY would_change condition ("repeated explicit demand and
 measured response benefit; minimal install") as a self-contained standing

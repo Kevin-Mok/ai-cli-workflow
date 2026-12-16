@@ -72,4 +72,8 @@ for p in "${plugins[@]}"; do
   fi
 done
 
+# Give Codex and OpenCode the same daily-updated Caveman skill Claude's plugin
+# loads, so one upstream pull updates every harness.
+"$HOME/scripts/link-caveman-skill" || failed=1
+
 exit "$failed"

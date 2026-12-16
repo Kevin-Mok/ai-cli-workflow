@@ -37,6 +37,9 @@ fi
 step "claude plugins"
 "$HOME/scripts/claude-plugins-sync" || failed=1
 
+step "caveman skill links"
+"$HOME/scripts/link-caveman-skill" || failed=1
+
 step "claude skill links"
 "$HOME/scripts/link-claude-skills" && echo "ok   $(ls "$HOME/.claude/skills" | wc -l) linked" || failed=1
 

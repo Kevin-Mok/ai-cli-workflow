@@ -70,9 +70,9 @@ OPENCODE_DB = os.environ.get(
 load_opencode_workload = benchmark.load_opencode_workload
 build_kimi_bench = benchmark.build_kimi_bench
 render_kimi = benchmark.render_kimi
-CAVEMAN_RULE = ("Output style: caveman. Terse short sentences, no filler, no "
-                "pleasantries; keep technical terms exact and commands unchanged. "
-                "Applies in every mode including Plan mode.")
+CAVEMAN_RULE = ("Output style: caveman. Load and follow the `caveman` skill for every "
+                "reply, including Plan mode; keep technical terms exact and commands "
+                "unchanged.")
 
 LANES = [
     ("claude", "Claude Pro", None, {

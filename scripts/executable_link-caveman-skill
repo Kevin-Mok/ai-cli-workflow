@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Link the daily-updated Caveman skill checkout into the shared agent skill
+# directories, so OpenCode, Codex and Claude all read one upstream copy.
+#
+# Source: the Claude plugin marketplace checkout that claude-plugins-sync pulls
+# every day (skills-update.timer). Claude itself loads the plugin directly; this
+# only gives the other harnesses the same SKILL.md. Sources are never modified.
+# A stale hand-installed directory is archived under
+# ~/.local/share/caveman/retired/, never deleted.
+set -euo pipefail
+
+src="${CAVEMAN_SKILL_SRC:-$HOME/.claude/plugins/marketplaces/caveman/skills/caveman}"
+if [ ! -f "$src/SKILL.md" ]; then
+    echo "caveman skill source missing: $src" >&2
+    exit 1
+fi
+
+for dest in "$HOME/.agents/skills/caveman" "$HOME/.codex/skills/caveman"; do
+    mkdir -p "$(dirname "$dest")"
+    if [ -L "$dest" ]; then
+        [ "$(readlink "$dest")" = "$src" ] && continue
+        rm -f -- "$dest"
+    elif [ -e "$dest" ]; then
+        slug=$(printf '%s' "${dest#"$HOME"/}" | tr '/' '-')
+        retired="$HOME/.local/share/caveman/retired/${slug}-caveman-$(date +%Y%m%d-%H%M%S)"
+        mkdir -p "$(dirname "$retired")"
+        mv -- "$dest" "$retired"
+        echo "archived stale $dest -> $retired"
+    fi
+    ln -s -- "$src" "$dest"
+    echo "linked $dest -> $src"
+done
