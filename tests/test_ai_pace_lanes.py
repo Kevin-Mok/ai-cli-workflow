@@ -136,7 +136,7 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         alt = state["recommendations"]["feature_slice"]["model"]
         self.assertIn("Save Opus for 20:30 Firstmate", output)
         self.assertIn("→ use %s (5h resets in 2h 24m)" % alt.replace(
-            "deepseek", "ds"), output)
+            "deepseek-v4.1-flash", "ds-1214"), output)
         self.assertNotIn("in in ", output)
         self.assertEqual(self.mod["dwidth"]("⚠️"), 2)
         self.assertEqual(self.mod["dwidth"]("🔥"), 2)
@@ -211,7 +211,7 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         self.assertIn(self.mod["ZAI"].split("/", 1)[1], table)
         self.assertNotIn("zai-coding-plan/", table)
         self.assertIn(self.mod["GO_FLASH"].split("/", 1)[1].replace(
-            "deepseek", "ds"), table)
+            "deepseek-v4.1-flash", "ds-1214"), table)
         self.assertNotIn("opencode-go/", table)
         self.assertNotIn(" -p", table)
         self.assertNotIn(" high ", table)
@@ -407,21 +407,21 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(adapter_flash.get("options", {}).get("reasoningEffort"), "low")
         ctx = mod["context_block"](state)
         self.assertIn("Interactive daily driver: %s" % mod["FREE_FLASH"].replace(
-            "deepseek", "ds"), ctx)
+            "deepseek-v4.1-flash", "ds-1214"), ctx)
         self.assertIn("paid fallback: %s" % mod["GO_FLASH"].replace(
-            "deepseek", "ds"), ctx)
-        self.assertIn("use ocf (free Flash) -> ocd (paid ds Flash)", ctx)
+            "deepseek-v4.1-flash", "ds-1214"), ctx)
+        self.assertIn("use ocf (free ds-1214) -> ocd (paid ds-1214)", ctx)
 
-    def test_display_abbreviates_deepseek_to_ds(self):
+    def test_display_abbreviates_deepseek_to_ds_1214(self):
         mod = runpy.run_path(str(SCRIPT))
         state = mod["build"](self.now, self.local, quota_with_cursor())
         output = mod["render"](state, plain=True, details=True)
         self.assertNotIn("deepseek", output.lower())
-        self.assertIn("ds-v4.1-flash", output)
+        self.assertIn("ds-1214", output)
         ctx = mod["context_block"](state)
         self.assertNotIn("deepseek", ctx.lower())
-        self.assertIn("paid ds Flash", ctx)
-        self.assertIn("opencode/ds-v4.1-flash-free", ctx)
+        self.assertIn("paid ds-1214", ctx)
+        self.assertIn("opencode/ds-1214-free", ctx)
         self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
 
     def test_free_flash_guard_disabled_reverts_everything_to_paid(self):
@@ -441,8 +441,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         adapter = json.loads(mod["for_harness"](state, "opencode"))
         self.assertEqual(adapter["model"], mod["GO_FLASH"])
         ctx = mod["context_block"](state)
-        self.assertIn("Free Flash guard disabled", ctx)
-        self.assertIn(mod["GO_FLASH"].replace("deepseek", "ds"), ctx)
+        self.assertIn("Free ds-1214 guard disabled", ctx)
+        self.assertIn(mod["GO_FLASH"].replace("deepseek-v4.1-flash", "ds-1214"), ctx)
 
     def test_free_flash_guard_env_overrides(self):
         mod = runpy.run_path(str(SCRIPT))
@@ -749,9 +749,9 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("OpenCode Free", bottom)
         self.assertIn("Exhausted", bottom)
         self.assertNotIn("Buffer", table)
-        self.assertNotIn("Free Flash 1214 active", rendered)
+        self.assertNotIn("Free ds-1214 active", rendered)
         ctx = mod["context_block"](state)
-        self.assertIn("Free Flash guard disabled", ctx)
+        self.assertIn("Free ds-1214 guard disabled", ctx)
         self.assertIn("buffer", ctx)
         route = mod["route_knobs"](status)
         self.assertEqual(set(route.values()), {mod["GO_FLASH"]})
@@ -1314,7 +1314,7 @@ class AiPaceRouteOpencodeTest(unittest.TestCase):
         self.assertEqual((back["changed"], back["model"]), (True, self.FREE))
         self.assertEqual(run.call_count, 2)
         self.assertEqual(run.call_args[0][0][-3:], ["api", "POST", "/api/location/reload"])
-        self.assertIn("OpenCode -> %s" % self.GO.replace("deepseek", "ds"),
+        self.assertIn("OpenCode -> %s" % self.GO.replace("deepseek-v4.1-flash", "ds-1214"),
                       err.getvalue())
 
     def test_route_flag_exits_zero_even_on_error(self):

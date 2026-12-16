@@ -51,7 +51,7 @@ After:
   Codex Free      720h    80%     27d21h     5.0%/day                  🟩 ON PACE
 
 💰 WHAT TO USE NOW
-  🟢 Editor / quick coding      OpenCode Go (ds-v4.1-flash, 80% left)
+  🟢 Editor / quick coding      OpenCode Go (ds-1214, 80% left)
   🧩 Feature slice (<15t/<50k)  zai-coding-plan/glm-5.4
 ```
 

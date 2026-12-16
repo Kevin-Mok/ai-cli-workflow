@@ -71,3 +71,4 @@
 2026-12-16 - Always abbreviate DeepSeek to `ds` across user-facing output, especially ai-pace tables and context; keep exact real model IDs in machine/config/command values.
 2026-12-16 - After updating `lc` (linux-config), always run `refresh-config` (`rf`) to apply live changes.
 2026-12-16 - wsg wants short status updates; keep status updates brief.
+2026-12-16 - Call DeepSeek V4.1 Flash 1214 `ds-1214` in all user-facing output, including ai-pace tables/context; keep exact real model IDs in machine/config/command values. Supersedes the earlier `ds` shorthand.

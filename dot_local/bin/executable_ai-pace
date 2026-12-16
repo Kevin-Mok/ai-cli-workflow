@@ -872,7 +872,12 @@ def build(now, local, quota, free_flash=None):
 
 
 def abbrev_ds(text):
-    """Abbreviate DeepSeek to ds in human-facing output only."""
+    """Call DeepSeek V4.1 Flash 1214 'ds-1214' in human-facing output only."""
+    text = re.sub(r"deepseek[-\s]+v4\.1[-\s]+flash(?:[-\s]+1214)?",
+                  "ds-1214", text, flags=re.IGNORECASE)
+    text = re.sub(r"deepseek[-\s]+flash(?:\s+1214)?",
+                  "ds-1214", text, flags=re.IGNORECASE)
+    text = re.sub(r"flash(?:[-\s]+1214)?", "ds-1214", text, flags=re.IGNORECASE)
     return re.sub(r"deepseek", "ds", text, flags=re.IGNORECASE)
 
 
@@ -1199,7 +1204,7 @@ def render(state, plain=False, color=True, details=False, debug=False):
         free_row = {
             "lane": {"name": "OpenCode Free", "provider": "opencode-free"},
             "best": best_lines,
-            "use": ["v4.1-flash-free" if is_free else "\u2014"],
+            "use": ["ds-1214-free" if is_free else "\u2014"],
             "left": left_lines,
             "resets": [("in " + pool["resets_in"]) if pool.get("resets_in")
                        else "\u2014"],
