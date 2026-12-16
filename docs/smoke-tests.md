@@ -2292,3 +2292,8 @@ Do not use real credentials for this check.
 
 - Action: Run `chezmoi apply ~/.config/opencode/cli.json`, restart OpenCode directly in Kitty (not inside tmux), then press `Alt+W`, `Alt+P`, `Alt+N`, `Alt+A`, `Ctrl+Space` `,` and `Alt+Q`. Open one more tab and press `Ctrl+Space` `x`.
   Expected: In order: a new session tab opens, previous tab, next tab, rename dialog (both rename keys), tab closes (both close keys).
+
+## OpenCode session tab terminal cleanup
+
+- Action: After applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/session-terminal-cleanup/`, open a session in the OpenCode TUI, start a terminal in it, then close the tab with `Alt+Q` or the tab context menu's Close action.
+  Expected: The terminal process is killed and `opencode api get /api/experimental/session/<sessionID>/terminal` returns `{"data":[]}` while the session itself still exists. Other tabs and their terminals stay running, and `~/.local/share/opencode/log/*.log` has no `session-terminal-cleanup` errors.
