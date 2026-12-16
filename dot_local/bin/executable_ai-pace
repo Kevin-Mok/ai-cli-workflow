@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -47,7 +48,8 @@ BACKUP_DIR = os.path.join(STATE_DIR, "backups")
 LOCK_FILE = os.path.join(STATE_DIR, "sync.lock")
 CONTEXT_FILE = os.path.join(STATE_DIR, "context.md")
 OPENCODE_LIVE = os.path.join(HOME, ".config", "opencode", "opencode.json")
-OPENCODE_SRC = os.path.join(LC, "dot_config", "opencode", "opencode.json")
+OPENCODE_SRC = os.path.join(LC, "dot_config", "opencode", "private_opencode.json")
+OPENCODE_BIN = shutil.which("opencode") or os.path.join(HOME, ".opencode", "bin", "opencode")
 CLAUDE_MD = os.path.join(HOME, ".claude", "CLAUDE.md")
 CODEX_CONFIG = os.path.join(HOME, ".codex", "config.toml")
 CODEX_CONFIG_SRC = os.path.join(LC, "dot_codex", "config.toml")
@@ -55,6 +57,12 @@ CODEX_CONFIG_SRC = os.path.join(LC, "dot_codex", "config.toml")
 GO_FLASH = "opencode-go/deepseek-v4.1-flash"
 GO_PRO = "opencode-go/deepseek-v4-pro"
 FREE_FLASH = "opencode/deepseek-v4.1-flash-free"
+FREE_FLASH_MODEL_ID = "deepseek-v4.1-flash-free"
+FREE_FLASH_CATALOG_URL = "https://opencode.ai/zen/v1/models"
+FREE_FLASH_CACHE_TTL = 6 * 3600
+FREE_FLASH_CACHE = os.path.join(STATE_DIR, "free-flash.json")
+ROUTE_KNOBS = ("model", "small_model", "general_model", "explore_model")
+FREE_SUCCESS_FINISHES = ("stop", "tool-calls", "length")
 FREE_VISION = "opencode/nemotron-3.5-super-vl-free"
 ZAI = "zai-coding-plan/glm-5.4"
 KIMI_MODEL = benchmark.KIMI_MODEL
@@ -89,13 +97,16 @@ SESSION_IDS = {"five_hour", "rolling"}
 SEVERITY = {"USE NOW (EXPIRING)": 0, "SURPLUS": 1, "ON PACE": 2, "THROTTLE": 3}
 STATUS_TEXT = {"USE NOW (EXPIRING)": "Use now", "SURPLUS": "Surplus",
                "ON PACE": "On pace", "THROTTLE": "Throttle", "INFO": "Info",
-               "NO DATA": "No data", "UNKNOWN": "Unknown"}
+               "NO DATA": "No data", "UNKNOWN": "Unknown",
+               "FREE": "Use first", "EXHAUSTED": "Exhausted", "DISABLED": "Disabled"}
 STATUS_GLYPH = {"USE NOW (EXPIRING)": "\U0001f7e2", "SURPLUS": "\U0001f4b0",
                 "ON PACE": "\U0001f7e9", "THROTTLE": "\U0001f525",
-                "INFO": "\u2139\ufe0f", "NO DATA": "\u2754", "UNKNOWN": "\u2754"}
+                "INFO": "\u2139\ufe0f", "NO DATA": "\u2754", "UNKNOWN": "\u2754",
+                "FREE": "\U0001f193", "EXHAUSTED": "⛔", "DISABLED": "❔"}
 ANSI = {"green": "32", "yellow": "33", "red": "31", "cyan": "36", "dim": "2", "bold": "1"}
 STATUS_COLOR = {"USE NOW (EXPIRING)": "green", "SURPLUS": "green", "ON PACE": "green",
-                "THROTTLE": "red", "INFO": "cyan", "NO DATA": "yellow", "UNKNOWN": "yellow"}
+                "THROTTLE": "red", "INFO": "cyan", "NO DATA": "yellow", "UNKNOWN": "yellow",
+                "FREE": "green", "EXHAUSTED": "red", "DISABLED": "yellow"}
 BEST_FOR = {
     "claude": "Planning", "zai": "Vision",
     "opencode-go": "Editor / overflow", "codex": "Backup",
@@ -196,7 +207,318 @@ def fmt_sustain(m):
     return "%.1f%%/day" % m["sustain_pct_day"]
 
 
-def build(now, local, quota):
+def parse_free_flash_limits(row):
+    """Extract published free Flash model limits and promo note."""
+    limit = row.get("limit") if isinstance(row, dict) else None
+    limit = limit if isinstance(limit, dict) else {}
+    context = limit.get("context")
+    output = limit.get("output")
+    return {
+        "context": context if isinstance(context, int) else None,
+        "output": output if isinstance(output, int) else None,
+        "rate_limit": None,
+        "promo": ("limited-time promo; daily free quota resets when the service "
+                  "retry window ends; no published rate cap"),
+    }
+
+
+def _fmt_token_count(value):
+    if not isinstance(value, int):
+        return None
+    if value >= 1000000 and value % 1000000 == 0:
+        return "%gM" % (value / 1000000)
+    if value >= 1000:
+        return "%gk" % (value / 1000)
+    return str(value)
+
+
+def free_flash_limits_summary(limits):
+    if not isinstance(limits, dict):
+        return None
+    ctx = _fmt_token_count(limits.get("context"))
+    out = _fmt_token_count(limits.get("output"))
+    parts = []
+    if ctx:
+        parts.append("%s ctx" % ctx)
+    if out:
+        parts.append("%s out" % out)
+    return (" / ".join(parts) + "; no published rate cap") if parts else "no published rate cap"
+
+
+def _fmt_tokens_short(value):
+    value = int(value or 0)
+    if value >= 1000000:
+        return "%.1fM" % (value / 1000000.0)
+    if value >= 1000:
+        return "%dk" % (value // 1000)
+    return str(value)
+
+
+def free_pool_summary(free_flash, now):
+    """Free Flash pool state for the dashboard; independent of paid Go quota."""
+    quota = free_flash.get("quota") or {}
+    if quota.get("exhausted"):
+        status = "EXHAUSTED"
+    elif free_flash.get("enabled", True):
+        status = "FREE"
+    else:
+        status = "DISABLED"
+    until = quota.get("until")
+    return {
+        "status": status, "model": FREE_FLASH,
+        "until_iso": quota.get("until_iso"),
+        "resets_in": human_duration(until - now) if until else None,
+        "steps_24h": quota.get("steps_24h", 0),
+        "tokens_24h": quota.get("tokens_24h", 0),
+        "hits_24h": quota.get("hits_24h", 0),
+        "last_hit_iso": quota.get("last_hit_iso"),
+        "reason": free_flash.get("reason"),
+    }
+
+
+def free_pool_line(pool):
+    if pool["status"] == "FREE":
+        head = "open"
+    elif pool["status"] == "EXHAUSTED":
+        head = "empty, resets in %s" % (pool["resets_in"] or "?")
+    else:
+        head = "disabled"
+    return "%s (%s tok/24h, %d limit hits/24h)" % (
+        head, _fmt_tokens_short(pool["tokens_24h"]), pool["hits_24h"])
+
+
+def _iso_ts(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat()
+
+
+def _opencode_db_path(db_path=None):
+    # Read env at call time so tests and callers can redirect after import.
+    return db_path or os.environ.get("AI_PACE_OPENCODE_DB") or OPENCODE_DB
+
+
+def _is_free_limit_error(err):
+    if not isinstance(err, dict):
+        return False
+    msg = str(err.get("message") or "").lower()
+    resp = err.get("response") if isinstance(err.get("response"), dict) else {}
+    body = str(resp.get("body") or "").lower()
+    return "free usage limit" in msg or "freelimit" in body or "freeusagelimit" in body
+
+
+def _row_tokens(obj):
+    tok = obj.get("tokens") if isinstance(obj.get("tokens"), dict) else {}
+    cache = tok.get("cache") if isinstance(tok.get("cache"), dict) else {}
+    vals = (tok.get("input"), tok.get("output"), tok.get("reasoning"),
+            cache.get("read"), cache.get("write"))
+    return int(sum(v for v in vals if isinstance(v, (int, float))))
+
+
+def detect_free_quota(now, db_path=None):
+    """Detect free Flash pool exhaustion and 24h usage from OpenCode session rows.
+
+    OpenCode stores provider.quota errors (assistant + idle rows) with the
+    server retryAfterMs. Compaction/user rows quote the same text without an
+    error object, so every match is parsed. A later successful free Flash step
+    (finish stop/tool-calls/length) clears an earlier error. Free and paid Go
+    quotas are independent. Reasons never include message bodies (they hold
+    the workspace ID).
+    """
+    db_path = _opencode_db_path(db_path)
+    usage = {"steps_24h": 0, "tokens_24h": 0, "hits_24h": 0}
+    if not db_path or not os.path.isfile(db_path):
+        return dict(usage, exhausted=False, checked=False,
+                    reason="OpenCode session DB unavailable; assuming free quota available")
+    import sqlite3
+    since_ms = int((now - 86400) * 1000)
+    latest_error = None  # (created_ms, retry_ms)
+    last_success_ms = None
+    try:
+        db = sqlite3.connect("file:%s?mode=ro" % db_path, uri=True, timeout=5)
+        try:
+            for created_ms, data in db.execute(
+                    "select time_created, data from session_message "
+                    "where lower(data) like '%free usage limit%' "
+                    "or data like '%FreeLimit%' or data like '%FreeUsageLimit%' "
+                    "order by time_created desc"):
+                try:
+                    obj = json.loads(data)
+                except (TypeError, ValueError):
+                    continue
+                err = obj.get("error") if isinstance(obj, dict) else None
+                if not _is_free_limit_error(err):
+                    continue
+                if latest_error is None:
+                    retry_ms = err.get("retryAfterMs")
+                    if not isinstance(retry_ms, (int, float)) or retry_ms <= 0:
+                        retry_ms = 86400 * 1000
+                    latest_error = (created_ms, retry_ms)
+                if created_ms < since_ms:
+                    break
+                if isinstance(obj.get("model"), dict):  # count assistant rows, not idle twins
+                    usage["hits_24h"] += 1
+            scan_from = min(since_ms, latest_error[0]) if latest_error else since_ms
+            for created_ms, data in db.execute(
+                    "select time_created, data from session_message "
+                    "where time_created > ? and data like ? order by time_created",
+                    (scan_from, "%" + FREE_FLASH_MODEL_ID + "%")):
+                try:
+                    obj = json.loads(data)
+                except (TypeError, ValueError):
+                    continue
+                model = obj.get("model") if isinstance(obj, dict) else None
+                if not isinstance(model, dict) or model.get("id") != FREE_FLASH_MODEL_ID:
+                    continue
+                if obj.get("finish") not in FREE_SUCCESS_FINISHES:
+                    continue
+                last_success_ms = created_ms
+                if created_ms > since_ms:
+                    usage["steps_24h"] += 1
+                    usage["tokens_24h"] += _row_tokens(obj)
+        finally:
+            db.close()
+    except sqlite3.Error as exc:
+        return dict(usage, exhausted=False, checked=False,
+                    reason="OpenCode session DB unreadable (%s); assuming free quota available"
+                    % exc.__class__.__name__)
+    if latest_error is None:
+        return dict(usage, exhausted=False, checked=True,
+                    reason="no free Flash quota errors found")
+    created_ms, retry_ms = latest_error
+    usage["last_hit_iso"] = _iso_ts(created_ms / 1000.0)
+    if last_success_ms is not None and last_success_ms > created_ms:
+        return dict(usage, exhausted=False, checked=True,
+                    reason="later successful free Flash message cleared earlier quota error")
+    until = (created_ms + retry_ms) / 1000.0
+    if now >= until:
+        return dict(usage, exhausted=False, checked=True,
+                    reason="free Flash quota retry window elapsed at %s" % _iso_ts(until))
+    return dict(usage, exhausted=True, checked=True, until=until,
+                until_iso=_iso_ts(until), retry_after_s=retry_ms / 1000.0,
+                source="opencode-session-db",
+                reason="free Flash quota exhausted until %s" % _iso_ts(until))
+
+
+def parse_free_flash_catalog(payload):
+    """Return whether the OpenCode free Flash catalog entry exists at $0."""
+    rows = payload.get("data", []) if isinstance(payload, dict) else payload
+    if isinstance(rows, dict):
+        rows = rows.get("data", [])
+    row = next((r for r in (rows or []) if isinstance(r, dict)
+                and r.get("id") == FREE_FLASH_MODEL_ID), None)
+    if row is None:
+        return {"enabled": False, "reason": "model missing from OpenCode catalog"}
+    cost = row.get("cost")
+    if not isinstance(cost, dict):
+        return {"enabled": False, "reason": "cost metadata missing for free Flash"}
+    text = cost.get("text") or {}
+    inp = text.get("input") or {}
+    outp = text.get("output") or {}
+    cache = inp.get("cache") or {}
+    prices = [
+        inp.get("price") if isinstance(inp, dict) else None,
+        cache.get("read") if isinstance(cache, dict) else None,
+        outp.get("price") if isinstance(outp, dict) else None,
+    ]
+    if any(not isinstance(v, (int, float)) for v in prices):
+        return {"enabled": False, "reason": "cost metadata missing for free Flash"}
+    if any(v != 0 for v in prices):
+        return {"enabled": False,
+                "reason": "free Flash is not free anymore (input=%s cache=%s output=%s)" % tuple(prices)}
+    return {"enabled": True, "reason": "free Flash catalog entry is zero-cost",
+            "limits": parse_free_flash_limits(row)}
+
+
+def _read_free_flash_cache(path):
+    try:
+        with open(path) as fh:
+            data = json.load(fh)
+        if isinstance(data, dict) and isinstance(data.get("checked_at"), (int, float)):
+            return data
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _write_free_flash_cache(path, checked_at, parsed):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        atomic_write(path, json.dumps({"checked_at": checked_at, "status": parsed},
+                                      indent=2) + "\n")
+    except OSError:
+        pass
+
+
+def _fetch_free_flash_catalog(url):
+    req = urllib.request.Request(url, headers={"Accept": "application/json",
+                                               "User-Agent": "ai-pace/1"})
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def free_flash_guard(now, cache_path=None, fetcher=None, read_only=False, db_path=None):
+    """Guard the temporary free Flash daily-driver assumption.
+
+    AI_PACE_FREE_FLASH=off|on forces the choice. Otherwise a cached/live
+    OpenCode catalog probe confirms the model still exists at zero cost, and
+    the OpenCode session DB checks whether the independent free quota is
+    exhausted (server retryAfterMs). On network failure, reuse a stale
+    successful cache; with no cache at all, assume free because it costs $0
+    and paid Go is only the fallback after free is exhausted or unavailable.
+    read_only skips writing the cache.
+    """
+    cache_path = cache_path or FREE_FLASH_CACHE
+    override = (os.environ.get("AI_PACE_FREE_FLASH") or "").strip().lower()
+    if override in ("off", "0", "false", "no", "paid"):
+        return {"enabled": False, "source": "override",
+                "reason": "AI_PACE_FREE_FLASH=off manual override to paid Go Flash"}
+    if override in ("on", "1", "true", "yes", "free"):
+        return {"enabled": True, "source": "override",
+                "reason": "AI_PACE_FREE_FLASH=on manual override to free Flash"}
+
+    cached = _read_free_flash_cache(cache_path)
+    if cached and 0 <= now - cached["checked_at"] <= FREE_FLASH_CACHE_TTL:
+        status = dict(cached["status"])
+        status["source"] = "cache"
+    else:
+        fetch = fetcher or _fetch_free_flash_catalog
+        try:
+            parsed = parse_free_flash_catalog(fetch(FREE_FLASH_CATALOG_URL))
+        except Exception as exc:  # noqa: BLE001 - offline probe falls back to cache
+            if cached:
+                status = dict(cached["status"])
+                status["source"] = "stale-cache"
+                status["reason"] = "%s (stale cache; probe failed: %s)" % (
+                    status.get("reason", "catalog unavailable"), exc)
+            else:
+                status = {"enabled": True, "source": "probe-failed",
+                          "reason": ("catalog probe failed with no cache: %s; "
+                                     "assuming free" % exc)}
+                status["limits"] = parse_free_flash_limits({})
+        else:
+            if not read_only:
+                _write_free_flash_cache(cache_path, now, parsed)
+            status = dict(parsed)
+            status["source"] = "live"
+
+    if status.get("enabled"):
+        quota = detect_free_quota(now, db_path=db_path)
+        status["quota"] = quota
+        if quota.get("exhausted"):
+            status["enabled"] = False
+            status["catalog_source"] = status.get("source")
+            status["source"] = "quota"
+            reason = quota.get("reason", "free Flash quota exhausted")
+            if status.get("reason"):
+                reason += " (%s)" % status["reason"]
+            status["reason"] = reason
+    return status
+
+
+def build(now, local, quota, free_flash=None):
+    if free_flash is None:
+        free_flash = {"enabled": True, "source": "default",
+                      "reason": "free Flash enabled (direct build)"}
+    free_enabled = bool(free_flash.get("enabled"))
     lanes, by_provider = [], {}
     for pid, name, unit, spec in LANES:
         prov = next((p for p in quota.get("providers", []) if p.get("provider") == pid), None)
@@ -256,14 +578,18 @@ def build(now, local, quota):
         if elapsed > 0.05:
             go_burn = (100.0 - go_month["remaining_pct"]) / elapsed
 
-    go_overflow_free = go_free or (go_burn is not None and go_burn > 3.3)
-    text_model = ZAI if zai_ok else (FREE_FLASH if go_overflow_free else GO_FLASH)
+    # Free Flash is always recommended while its independent free quota is
+    # available; Z.ai and paid Go are fallbacks, not overrides.
+    if free_enabled:
+        text_model = FREE_FLASH
+    else:
+        text_model = ZAI if zai_ok else GO_FLASH
     vision_model = ZAI if zai_ok else FREE_VISION
-    fm_text = "zai-coding-plan/glm-5.4 --variant low" if zai_ok else text_model
-    # Go DeepSeek Flash is the interactive daily driver (cheapest Go pool
-    # spend); overnight Firstmate routing stays on Z.ai / DeepSeek Flash / Zen
-    # Free. MiniMax M4 and Kimi are manual escalations (ocm / ock) only.
-    editor = (GO_FLASH, "oc")
+    fm_text = text_model
+    # Free Flash is the interactive daily driver while the temporary guard
+    # confirms it stays available at $0; paid Go Flash is the fallback and
+    # long-context route. MiniMax M4 and Kimi remain manual escalations only.
+    editor = (FREE_FLASH if free_enabled else GO_FLASH, "oc")
 
     claude_wk = rem("claude", "seven_day")
     if claude_wk is not None and claude_wk < 15:
@@ -272,7 +598,7 @@ def build(now, local, quota):
         planning_cmd = "claude --model opus --effort high -p"
     else:
         planning_cmd = "claude --model sonnet --effort low -p (or glm-5.4 high single-shot)"
-    overflow_model = FREE_FLASH if go_overflow_free else GO_FLASH
+    overflow_model = FREE_FLASH if free_enabled else GO_FLASH
 
     roles = {
         "editor": {"model": editor[0], "abbr": editor[1],
@@ -315,11 +641,15 @@ def build(now, local, quota):
                         "sustainable_pct_day": go_month and go_month["sustain_pct_day"],
                         "sustainable_usd_day": go_month and go_month["sustain_abs_day"],
                         "free_tier": go_free,
-                        "interactive_model": GO_FLASH},
+                        "interactive_model": editor[0]},
         "kimi_bench": kimi_bench,
         "codex": {"model": codex_model()},
         "lanes": lanes,
-        "zen_free": {"text": FREE_FLASH, "vision": FREE_VISION, "cost": "$0"},
+        "zen_free": {"text": FREE_FLASH, "vision": FREE_VISION, "cost": "$0",
+                     "limits": free_flash.get("limits"),
+                     "quota": free_flash.get("quota")},
+        "free_flash": free_flash,
+        "free_pool": free_pool_summary(free_flash, now),
         "roles": roles,
         "recommendations": {
             "editor_quick_coding": {"abbr": editor[1], "model": editor[0]},
@@ -351,12 +681,27 @@ def context_block(state):
         "- Overflow / subagents / overnight: %s" % r["overflow"]["model"],
         "",
         "Rules:",
-        "- Interactive daily driver: %s (oc); small/explore on %s." % (GO_FLASH, FREE_FLASH),
+        ("- Interactive daily driver: %s (oc, free); paid fallback: %s (ocd) on errors, rate limits, long context, or promo end." % (
+            FREE_FLASH, GO_FLASH) if state.get("free_flash", {}).get("enabled", True) else
+         "- Interactive daily driver: %s (oc); Free Flash guard disabled: %s." % (
+             GO_FLASH, state.get("free_flash", {}).get("reason", "unavailable"))),
+        "- Free quota first, then OpenCode Go quota: free Flash uses its own daily quota; paid Go Flash uses its independent 5h/weekly/monthly quota only after free is exhausted or unavailable.",
+        "- Free pool: %s; paid Go Flash is fallback only." % free_pool_line(
+            state.get("free_pool") or free_pool_summary(state.get("free_flash", {}), state["generated_ts"])),
         "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30% AND weekly>15%.",
-        "- MiniMax rolling 24h >$0.50/day Go or >$2.00/day Go Plus or 5h<25%% -> use ocd (DeepSeek Flash) -> ocf (free Flash). Cycle burn is informational only.",
+        "- MiniMax rolling 24h >$0.50/day Go or >$2.00/day Go Plus or 5h<25%% -> use ocf (free Flash) -> ocd (paid DeepSeek Flash). Cycle burn is informational only.",
         "- Never use opencode-go/gemini-4-argon for resumes; use %s." % FREE_VISION,
         "- Claude Opus -p only before 15:00 Toronto; skip Opus 14:30-20:00 and save it for the 20:30 Firstmate kickoff.",
     ]
+    ff = state.get("free_flash", {})
+    ff_limits = ff.get("limits")
+    if ff_limits:
+        summary = free_flash_limits_summary(ff_limits)
+        promo = ff_limits.get("promo")
+        detail = summary or "limits unknown"
+        if promo:
+            detail += "; " + promo
+        lines.insert(-3, "- Free Flash 1214 limits: %s." % detail)
     if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 3.3:
         lines.append("- Informational cycle pace: Go monthly %.0f%% left, burn %.1f%%/day (%.2f%%/day sustainable); not a paid-model throttle trigger." % (
             go["monthly_remaining_pct"], go["daily_burn_pct"], go["sustainable_pct_day"]))
@@ -378,9 +723,11 @@ def for_harness(state, harness):
         for lane in state["lanes"]:
             if lane["provider"] == "zai" and lane["status"] == "SURPLUS":
                 effort = "high"
+        free_enabled = state.get("free_flash", {}).get("enabled", True)
+        active_model = FREE_FLASH if free_enabled else GO_FLASH
         return json.dumps({
-            "model": GO_FLASH,
-            "small_model": FREE_FLASH,
+            "model": active_model,
+            "small_model": active_model,
             "provider": {
                 "opencode-go": {"models": {"deepseek-v4.1-flash": {"options": {
                     "reasoningEffort": "low"}}}},
@@ -392,8 +739,7 @@ def for_harness(state, harness):
     if harness == "claude":
         return ctx + "\n\nPlanning command: `%s`\n" % r["planning"]["command"]
     if harness == "codex":
-        go = state["opencode_go"]
-        use_free = go["free_tier"] or (go["daily_burn_pct"] or 0) > 3.3
+        use_free = state.get("free_flash", {}).get("enabled", True)
         return "# ai-pace codex adapter\nmodel = \"%s\"\n\n%s\n" % (
             FREE_FLASH if use_free else GO_FLASH, ctx)
     if harness == "firstmate":
@@ -528,6 +874,19 @@ def render(state, plain=False, color=True, details=False, debug=False):
     go = state["opencode_go"]
     alerts = []
     notices = []
+    ff = state.get("free_flash", {})
+    ff_limits = ff.get("limits")
+    ff_summary = free_flash_limits_summary(ff_limits)
+    if ff.get("enabled", True):
+        line = "Free Flash 1214 active"
+        if ff_summary:
+            line += " (%s)" % ff_summary
+        notices.append(line)
+    elif state.get("free_pool", {}).get("status") == "EXHAUSTED":
+        notices.append("Free Flash pool empty, resets in %s; using paid Go Flash" % (
+            state["free_pool"]["resets_in"] or "?"))
+    else:
+        notices.append("Free Flash 1214 unavailable: %s" % ff.get("reason", "unavailable"))
     if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 3.3:
         notices.append(
             "OpenCode Go cycle pace %.1f%%/day; sustainable %.2f%%/day ($%.2f/day)%s" % (
@@ -566,7 +925,9 @@ def render(state, plain=False, color=True, details=False, debug=False):
         burn = lane_pace(lane)
         low = min(budget, key=lambda m: m["remaining_pct"])
         rows.append({
-            "lane": lane, "best": BEST_FOR.get(lane["provider"], "\u2014"),
+            "lane": lane, "best": ("Paid fallback" if lane["provider"] == "opencode-go"
+                                   and state.get("free_pool", {}).get("status") == "FREE"
+                                   else BEST_FOR.get(lane["provider"], "\u2014")),
             "use": lane_use_now(lane, state),
             "left": " \u00b7 ".join("%s %.0f%%" % (m["label"], m["remaining_pct"])
                                   for m in budget),
@@ -575,13 +936,27 @@ def render(state, plain=False, color=True, details=False, debug=False):
             "pace": pace_text(burn), "pace_burn": burn, "status": lane["status"],
             "throttle": lane["status"] == "THROTTLE",
         })
+    pool = state.get("free_pool")
+    free_row = None
+    if pool:
+        is_free = pool["status"] == "FREE"
+        free_row = {
+            "lane": {"name": "OpenCode Free", "provider": "opencode-free"},
+            "best": "$0 daily driver",
+            "use": FREE_FLASH.split("/", 1)[1] if is_free else "—",
+            "left": "open" if is_free else ("empty" if pool["status"] == "EXHAUSTED" else "off"),
+            "left_min": 100 if is_free else 0,
+            "resets": pool["resets_in"] or "—",
+            "pace": "%s tok/24h" % _fmt_tokens_short(pool["tokens_24h"]),
+            "pace_burn": None, "status": pool["status"], "throttle": False,
+        }
     usable = sorted([r for r in rows if not r["throttle"]],
                     key=lambda r: (r["pace_burn"] is None, r["pace_burn"] or 0))
     throttled = sorted([r for r in rows if r["throttle"]],
                        key=lambda r: (THROTTLE_ORDER.get(r["lane"]["provider"],
                                                          len(THROTTLE_ORDER)),
                                       r["pace_burn"] if r["pace_burn"] is not None else -1))
-    all_rows = usable + ([None] + throttled if throttled else [])
+    all_rows = ([free_row] if free_row else []) + usable + ([None] + throttled if throttled else [])
     cells = []
     for r in all_rows:
         if r is None:
@@ -627,6 +1002,14 @@ def render(state, plain=False, color=True, details=False, debug=False):
     if details:
         out.append("")
         out.append(paint("Details", "bold"))
+        if pool:
+            out.append("  OpenCode Free pool: %s%s" % (
+                free_pool_line(pool),
+                ("; last hit " + pool["last_hit_iso"]) if pool.get("last_hit_iso") else ""))
+        if ff_limits:
+            out.append("  Free Flash 1214: %s%s" % (
+                free_flash_limits_summary(ff_limits) or "limits unknown",
+                ("; " + ff_limits["promo"]) if ff_limits.get("promo") else ""))
         for lane in state["lanes"]:
             if not lane["available"]:
                 continue
@@ -676,7 +1059,7 @@ def refresh_quota(now=None):
     if now is None:
         now = datetime.now(timezone.utc).timestamp()
     local = datetime.fromtimestamp(now, TORONTO)
-    return build(now, local, quota)
+    return build(now, local, quota, free_flash=free_flash_guard(now))
 
 
 def apply_context_file(state):
@@ -727,21 +1110,26 @@ def log_change(knob, path, detail):
                              "path": path, "detail": detail}) + "\n")
 
 
+def route_knobs(free_flash):
+    model = FREE_FLASH if (free_flash or {}).get("enabled", True) else GO_FLASH
+    return {knob: model for knob in ROUTE_KNOBS}
+
+
 def desired_opencode_knobs(state):
-    # Go DeepSeek Flash stays the interactive default; guardrails advise
-    # manual fallback (ocm / ock).
-    model = GO_FLASH
+    # Free Flash while its pool is open; paid Go Flash is the automatic
+    # fallback. MiniMax/Kimi stay manual.
+    knobs = route_knobs(state.get("free_flash", {}))
     effort = "low"
     for lane in state["lanes"]:
         if lane["provider"] == "zai" and lane["status"] == "SURPLUS":
             effort = "high"
-    return {"model": model, "reasoningEffort": effort,
-            "flashReasoningEffort": "low"}
+    knobs.update({"reasoningEffort": effort, "flashReasoningEffort": "low"})
+    return knobs
 
 
-def apply_opencode_knobs(state, knobs, commit=False, reason="apply", batch=None):
+def apply_opencode_knobs(state, knobs, commit=False, reason="apply", batch=None, paths=None):
     applied = []
-    for path in (OPENCODE_LIVE, OPENCODE_SRC):
+    for path in (paths or (OPENCODE_LIVE, OPENCODE_SRC)):
         if not os.path.isfile(path):
             continue
         with open(path) as fh:
@@ -749,6 +1137,12 @@ def apply_opencode_knobs(state, knobs, commit=False, reason="apply", batch=None)
         changes = []
         if "model" in knobs and cfg.get("model") != knobs["model"]:
             changes.append(("model", cfg.get("model"), knobs["model"]))
+        if "small_model" in knobs and cfg.get("small_model") != knobs["small_model"]:
+            changes.append(("small_model", cfg.get("small_model"), knobs["small_model"]))
+        for agent, knob in (("general", "general_model"), ("explore", "explore_model")):
+            old_agent_model = cfg.get("agents", {}).get(agent, {}).get("model")
+            if knob in knobs and old_agent_model != knobs[knob]:
+                changes.append((knob, old_agent_model, knobs[knob]))
         if "reasoningEffort" in knobs:
             options = cfg.get("provider", {}).get("zai-coding-plan", {}).get(
                 "models", {}).get("glm-5.4", {}).get("options", {})
@@ -770,6 +1164,12 @@ def apply_opencode_knobs(state, knobs, commit=False, reason="apply", batch=None)
         for knob, old, new in changes:
             if knob == "model":
                 cfg["model"] = new
+            elif knob in ("small_model", "general_model", "explore_model"):
+                if knob == "small_model":
+                    cfg["small_model"] = new
+                else:
+                    agent = knob.split("_", 1)[0]
+                    cfg.setdefault("agents", {}).setdefault(agent, {})["model"] = new
             elif knob == "reasoningEffort":
                 options = cfg.setdefault("provider", {}).setdefault("zai-coding-plan", {}).setdefault(
                     "models", {}).setdefault("glm-5.4", {}).setdefault("options", {})
@@ -799,6 +1199,9 @@ def auto_sync_if_due(state, now):
         cfg = {}
     current = {
         "model": cfg.get("model"),
+        "small_model": cfg.get("small_model"),
+        "general_model": cfg.get("agents", {}).get("general", {}).get("model"),
+        "explore_model": cfg.get("agents", {}).get("explore", {}).get("model"),
         "reasoningEffort": cfg.get("provider", {}).get("zai-coding-plan", {}).get(
             "models", {}).get("glm-5.4", {}).get("options", {}).get("reasoningEffort"),
         "flashReasoningEffort": cfg.get("provider", {}).get("opencode-go", {}).get(
@@ -807,6 +1210,9 @@ def auto_sync_if_due(state, now):
     changed = []
     batch = new_backup_batch()
     for knob, value in desired.items():
+        if knob in ROUTE_KNOBS:  # route_opencode owns these: immediate, live-only
+            auto["pending"].pop(knob, None)
+            continue
         if current.get(knob) == value:
             auto["pending"].pop(knob, None)
             continue
@@ -830,6 +1236,34 @@ def auto_sync_if_due(state, now):
     return changed
 
 
+def reload_opencode_service():
+    """Hot-reload the background OpenCode service; running sessions keep going."""
+    try:
+        proc = subprocess.run([OPENCODE_BIN, "api", "POST", "/api/location/reload"],
+                              capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0
+
+
+def route_opencode(now, free_flash=None, reload=True):
+    """Point live OpenCode default + subagents at free Flash, or paid Go when free is out.
+
+    Writes only the live config (the repo source keeps the free default) and
+    reloads the service only when a value changed.
+    """
+    if free_flash is None:
+        free_flash = free_flash_guard(now)
+    knobs = route_knobs(free_flash)
+    applied = apply_opencode_knobs({}, knobs, reason="route", paths=(OPENCODE_LIVE,))
+    reloaded = bool(applied) and reload and reload_opencode_service()
+    if applied:
+        note = "" if reloaded or not reload else "; reload failed, run: opencode service restart"
+        why = (free_flash.get("quota") or {}).get("reason") or free_flash.get("reason", "route")
+        print("ai-pace: OpenCode -> %s (%s)%s" % (knobs["model"], why, note), file=sys.stderr)
+    return {"model": knobs["model"], "changed": bool(applied), "reloaded": reloaded}
+
+
 def sync_if_due(now, force=False):
     os.makedirs(STATE_DIR, exist_ok=True)
     with open(LOCK_FILE, "w") as lock:
@@ -845,6 +1279,7 @@ def sync_if_due(now, force=False):
         write_state(state)
         apply_context_file(state)
         auto_sync_if_due(state, now)
+        route_opencode(now, free_flash=state.get("free_flash"))
     return 0
 
 
@@ -853,10 +1288,10 @@ def apply_all(state, yes=False):
     desired = desired_opencode_knobs(state)
     print(ctx)
     print("\nProposed linux-config/live edits:")
-    print("  - %s: model=%s, reasoningEffort=%s" % (
-        OPENCODE_LIVE, desired["model"], desired["reasoningEffort"]))
-    print("  - %s: model=%s, reasoningEffort=%s" % (
-        OPENCODE_SRC, desired["model"], desired["reasoningEffort"]))
+    print("  - %s: model=%s small/general/explore=%s reasoningEffort=%s" % (
+        OPENCODE_LIVE, desired["model"], desired["small_model"], desired["reasoningEffort"]))
+    print("  - %s: model=%s small/general/explore=%s reasoningEffort=%s" % (
+        OPENCODE_SRC, desired["model"], desired["small_model"], desired["reasoningEffort"]))
     print("  - %s: caveman + routing context block" % CLAUDE_MD)
     print("  - %s: context block" % CONTEXT_FILE)
     if not yes:
@@ -946,6 +1381,7 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--model-bench", "--kimi-bench", dest="model_bench", action="store_true")
     ap.add_argument("--sync-if-due", action="store_true")
+    ap.add_argument("--route-opencode", action="store_true")
     ap.add_argument("--context", action="store_true")
     ap.add_argument("--for", dest="harness")
     ap.add_argument("--model", dest="model_role")
@@ -969,6 +1405,12 @@ def main():
         return show_history()
     if args.revert:
         return revert_last()
+    if args.route_opencode:
+        try:
+            route_opencode(now)
+        except Exception as exc:  # noqa: BLE001 - never block an OpenCode launch
+            print("ai-pace: route failed: %s" % exc, file=sys.stderr)
+        return 0
     if args.sync_if_due and not args.at:
         try:
             return sync_if_due(now)
@@ -980,7 +1422,8 @@ def main():
         try:
             proc = subprocess.run(["quota-axi", "--json"], capture_output=True, text=True, timeout=60)
             quota = json.loads(proc.stdout)
-            state = build(now, local, quota)
+            state = build(now, local, quota,
+                          free_flash=free_flash_guard(now, read_only=True))
         except Exception as exc:  # noqa: BLE001
             print("ai-pace: quota-axi --json failed: %s" % exc, file=sys.stderr)
             return 1

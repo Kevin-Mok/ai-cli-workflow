@@ -19,16 +19,19 @@
 #                                   run `opencode run --model <routed>` with
 #                                   the args after `--` (add --auto yourself
 #                                   for unattended slices); on non-zero exit
-#                                   it retries once with deepseek-v4.1-flash
-#                                   (nemotron-free for vision).
+#                                   it retries once with a distinct fallback
+#                                   (paid deepseek-v4.1-flash for text,
+#                                   nemotron-free for vision).
 #
 # Routing is delegated to `ai-pace` (live quota pacing; see its --help).
 # Before selecting, this script runs `ai-pace --quiet` unless
 # ~/.cache/ai-pace/routing-state.json is fresher than 5 minutes.
 #   Z.ai (zai-coding-plan/glm-5.4, low effort) ONLY when Toronto is off-peak
 #     (0.5x) AND Z.ai 5h remaining > 30% AND weekly remaining > 15%.
-#   peak/failover text:   opencode-go/deepseek-v4.1-flash, or
-#     opencode/deepseek-v4.1-flash-free when Go monthly remaining < 15%.
+#   peak/failover text:   opencode/deepseek-v4.1-flash-free by default;
+#     paid opencode-go/deepseek-v4.1-flash if the free guard trips or a run
+#     exits non-zero. AI_PACE_FREE_FLASH=off forces paid Go immediately.
+#     Free-pool exhaustion (OpenCode provider.quota) also routes to paid Go.
 #   Never routes to opencode-go/minimax-m4 or opencode-go/kimi-k3.1-pro:
 #     both protect the interactive daytime pool, never overnight workers.
 #   peak/failover vision: opencode/nemotron-3.5-super-vl-free.
@@ -121,8 +124,14 @@ if [ "$mode" = run ]; then
   printf '🚀 fm-model-router: %s (%s)\n' "$model" "$window" >&2
   if opencode run --model "$model" "${args[@]+"${args[@]}"}"; then
     exit 0
+  else
+    primary_status=$?
   fi
   if [ "$kind" = vision ]; then FALLBACK=$FALLBACK_VISION; fi
+  if [ "$FALLBACK" = "$model" ]; then
+    printf '⚠️  primary model exited %s; no distinct fallback configured\n' "$primary_status" >&2
+    exit "$primary_status"
+  fi
   printf '⚠️  primary model exited non-zero; retrying with %s\n' "$FALLBACK" >&2
   exec opencode run --model "$FALLBACK" "${args[@]+"${args[@]}"}"
 fi

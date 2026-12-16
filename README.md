@@ -1106,8 +1106,17 @@ this.
 ### Editor, Terminal, And Media
 
 - The Vesktop launcher checks the official Debian release before opening the app. If a newer package is available, it asks for sudo in the terminal or through a Zenity password prompt on the desktop. Vesktop still opens if the check fails or you cancel authentication.
-- [`dot_config/opencode/opencode.json`](dot_config/opencode/opencode.json)
-  defaults opencode to `opencode-go/glm-5.3` and disables the OpenAI provider.
+- [`dot_config/opencode/private_opencode.json`](dot_config/opencode/private_opencode.json)
+  defaults opencode to `opencode/deepseek-v4.1-flash-free` and disables the
+  OpenAI provider. `ai-pace` uses the free pool first. It falls back to paid
+  `opencode-go/deepseek-v4.1-flash` when the free model disappears, becomes
+  paid, or its pool is exhausted (OpenCode session `provider.quota` errors
+  with `retryAfterMs`). The fish `opencode` function and the 5-minute
+  `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
+  live model and subagent models and hot-reloads the OpenCode service. The
+  `free-flash-failover.js` plugin switches a running session to paid Go
+  and continues it when the free limit hits mid-task. Paid Go exhaustion
+  never disables free; set `AI_PACE_FREE_FLASH=off` to force the paid route.
   Run `opencode service restart` after changing it.
 
 - [Monitor-aware Kitty fonts](docs/kitty-monitor-font-sizing.md) preserve each

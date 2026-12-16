@@ -1104,7 +1104,6 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 - Action: Press Super+V with Spotify and Chrome playing, move each slider, then close Chrome.
   Expected: Each slider changes only its own app, playing apps list first, and Chrome stays listed dimmed.
 
-
 - Action: On the ALC897 desktop with the [saved dual-output drop-in](audio/60-alc897-dual-output.conf) installed, select **Front and Rear Analog** and play ordinary stereo in Chrome with front headphones and rear powered speakers connected.
   Expected: Both outputs play the same stereo signal. If the front goes silent, reseat its plug and compare the ALC897 front jack control while both remain connected. A test tone that reaches both output pairs helps distinguish an application problem from an intermittent connection.
 
@@ -2258,15 +2257,21 @@ Do not use real credentials for this check.
 ## OpenCode DeepSeek V4.1 Flash daily driver and pacing
 
 - Action: Run `jq . ~/.config/opencode/opencode.json`, then inspect the `oc`, `ocd`, `ocf`, `ocm`, `ock`, `ocp`, and `ocz` abbreviations in a fresh Fish shell.
-  Expected: The default is `opencode-go/deepseek-v4.1-flash` with `limit.context` 128000, `reasoningEffort` set to `low` and `compaction.prune` true; small/explore use free Flash, general uses Go Flash. `ocd` is a one-shot `run`, `ocm` (MiniMax M4) and `ock` (Kimi K3.1 Pro) are manual escalations only, and the Fish lanes match those roles. Z.ai GLM-5.4 remains `low`.
+  Expected: The default is `opencode/deepseek-v4.1-flash-free` with free `limit.context` 128000 and `compaction.prune` true; small/general/explore all use free Flash, and paid `opencode-go/deepseek-v4.1-flash` keeps its `reasoningEffort` `low` fallback config. `ocd` is a paid Go one-shot `run`, `ocf` explicitly selects free Flash, `ocm` (MiniMax M4) and `ock` (Kimi K3.1 Pro) are manual escalations only, and the Fish lanes match those roles. Z.ai GLM-5.4 remains `low`.
+- Action: While free Flash is exhausted (a recent `Free usage limit reached` error in OpenCode), run `ai-pace --json | jq '.free_pool, .free_flash.source'` and `ai-pace --plain`.
+  Expected: `.free_pool.status == "EXHAUSTED"` with `resets_in` and `until_iso`; `.free_flash.source == "quota"`; the Quota table starts with `OpenCode Free ... Exhausted`; editor and overflow are `opencode-go/deepseek-v4.1-flash`. No `org_` value appears anywhere.
+- Action: Run `opencode` from fish, then `jq '.model, .small_model, .agents.general.model, .agents.explore.model' ~/.config/opencode/opencode.json`.
+  Expected: All four match the pool state (free while open, paid Go while exhausted). When the route changes, one `ai-pace: OpenCode -> ...` line prints and other open sessions keep running.
+- Action: In a top-level OpenCode session on free Flash, keep working until the free limit hits.
+  Expected: The session switches to `opencode-go/deepseek-v4.1-flash` and continues the task without a manual `/models` change; new subagents use paid Go; after the retry window the next launch or timer run returns to free Flash.
 - Action: Run `ai-pace`, `ai-pace --model-bench`, and the compatibility alias `ai-pace --kimi-bench`.
-  Expected: DeepSeek V4.1 Flash (Go) is the primary daily driver in the routing table; MiniMax M4 and Kimi K3.1 Pro appear only as manual-escalation benchmark tables (`--model-bench`, `--kimi-bench`). Go and Go Plus show their rate/cap tables, direct monthly Replay/mo ratios, rolling-24h per-model spend, and 5h dollar/request/session headroom. Detailed output lists free Flash as the overflow lane. Early-cycle burn is informational and does not trigger a zero-spend model alarm.
+  Expected: Free DeepSeek V4.1 Flash is the primary daily driver while `ai-pace --json` reports `.free_flash.enabled == true`; `AI_PACE_FREE_FLASH=off ai-pace --json` reverts editor/small/general/explore to paid Go Flash, and a failed catalog probe with no cache also reverts to paid Go. MiniMax M4 and Kimi K3.1 Pro appear only as manual-escalation benchmark tables (`--model-bench`, `--kimi-bench`). Go and Go Plus show their rate/cap tables, direct monthly Replay/mo ratios, rolling-24h per-model spend, and 5h dollar/request/session headroom. Early-cycle burn is informational and does not trigger a zero-spend model alarm.
 - Action: Run `ai-pace --plain`, `ai-pace --plain --details`, and `ai-pace --plain --debug` at 120 columns.
   Expected: The default and `--details` output never mention MiniMax or Kimi. Every lane row lists all of its limit windows in `Left` (5h first, then the rest, for example `5h 0% · 7d 55% · 30d 59%`), `Resets` and the `Left` colour follow the lowest window, and no line exceeds 120 columns. `--debug` adds the compact MiniMax/Kimi block and appends `MiniMax/Kimi alarms use rolling 24h model spend` to the early-cycle notice.
 - Action: Point `AI_PACE_STATE` at fixtures whose Firstmate text or vision pick is MiniMax M4, then Kimi K3.1 Pro, and run `fm-model-router --plain` for each kind.
   Expected: Protected text picks fall back to `opencode-go/deepseek-v4.1-flash`; protected vision picks fall back to `opencode/nemotron-3.5-super-vl-free`. Ordinary DeepSeek and eligible Z.ai worker picks remain unchanged.
-- Action: Run `ocd "Reply with OK and your model ID."`.
-  Expected: The live provider replies `OK` and identifies `deepseek-v4.1-flash`; auth, quota, or provider failures are reported rather than treated as a successful activation.
+- Action: Run `ocf "Reply with OK and your model ID."`, then `ocd "Reply with OK and your model ID."`.
+  Expected: `ocf` replies `OK` on free Flash; `ocd` replies `OK` and identifies paid `deepseek-v4.1-flash`; auth, quota, or provider failures are reported rather than treated as a successful activation.
 
 ## Z.ai GLM Coding Plan in OpenCode
 

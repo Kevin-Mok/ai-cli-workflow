@@ -1,4 +1,6 @@
 """ai-pace lane, MiniMax benchmark, and Firstmate routing regressions."""
+import contextlib
+import io
 import json
 import os
 import runpy
@@ -75,8 +77,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         output = self.mod["render"](state, plain=True)
         self.assertNotIn("Zen Free", output)
         self.assertNotIn("Zen:", output)
-        self.assertNotIn(self.mod["FREE_FLASH"], output)
         self.assertNotIn(self.mod["FREE_VISION"], output)
+        self.assertIn("1214", output)
 
     def test_cutoff_warning_is_a_direct_action(self):
         now = datetime(2026, 12, 14, 19, 35, tzinfo=timezone.utc).timestamp()
@@ -186,6 +188,13 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
         self.local = datetime.fromtimestamp(self.now, timezone.utc)
+        # Never read the live OpenCode DB: default to a missing temp path.
+        db_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(db_tmp.cleanup)
+        patcher = unittest.mock.patch.dict(
+            os.environ, {"AI_PACE_OPENCODE_DB": str(Path(db_tmp.name) / "missing.db")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def load_with_rows(self, rows, quota=None, dashboard=False):
         tmp = tempfile.TemporaryDirectory()
@@ -206,18 +215,410 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
             self.now, self.local, quota or benchmark_quota(self.now), workload)
         return mod, bench
 
-    def test_go_flash_is_default_everywhere(self):
+    def test_free_flash_is_default_with_paid_fallback(self):
         mod = runpy.run_path(str(SCRIPT))
         state = mod["build"](self.now, self.local, quota_with_cursor())
-        self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
+        self.assertTrue(state["free_flash"]["enabled"])
         knobs = mod["desired_opencode_knobs"](state)
-        self.assertEqual(knobs["model"], mod["GO_FLASH"])
+        self.assertEqual(knobs["model"], mod["FREE_FLASH"])
+        self.assertEqual(knobs["small_model"], mod["FREE_FLASH"])
+        self.assertEqual(knobs["general_model"], mod["FREE_FLASH"])
+        self.assertEqual(knobs["explore_model"], mod["FREE_FLASH"])
         self.assertEqual(knobs["flashReasoningEffort"], "low")
         adapter = json.loads(mod["for_harness"](state, "opencode"))
-        self.assertEqual(adapter["model"], mod["GO_FLASH"])
+        self.assertEqual(adapter["model"], mod["FREE_FLASH"])
+        self.assertEqual(adapter["small_model"], mod["FREE_FLASH"])
         adapter_flash = adapter.get("provider", {}).get("opencode-go", {}).get(
             "models", {}).get("deepseek-v4.1-flash", {})
         self.assertEqual(adapter_flash.get("options", {}).get("reasoningEffort"), "low")
+        ctx = mod["context_block"](state)
+        self.assertIn("Interactive daily driver: %s" % mod["FREE_FLASH"], ctx)
+        self.assertIn("paid fallback: %s" % mod["GO_FLASH"], ctx)
+        self.assertIn("use ocf (free Flash) -> ocd (paid DeepSeek Flash)", ctx)
+
+    def test_free_flash_guard_disabled_reverts_everything_to_paid(self):
+        mod = runpy.run_path(str(SCRIPT))
+        state = mod["build"](
+            self.now, self.local, quota_with_cursor(),
+            free_flash={"enabled": False, "reason": "model missing from OpenCode catalog"})
+        self.assertFalse(state["free_flash"]["enabled"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
+        self.assertEqual(state["roles"]["overflow"]["model"], mod["GO_FLASH"])
+        self.assertEqual(state["recommendations"]["firstmate"]["text_model"], mod["GO_FLASH"])
+        knobs = mod["desired_opencode_knobs"](state)
+        self.assertEqual(knobs["model"], mod["GO_FLASH"])
+        self.assertEqual(knobs["small_model"], mod["GO_FLASH"])
+        self.assertEqual(knobs["general_model"], mod["GO_FLASH"])
+        self.assertEqual(knobs["explore_model"], mod["GO_FLASH"])
+        adapter = json.loads(mod["for_harness"](state, "opencode"))
+        self.assertEqual(adapter["model"], mod["GO_FLASH"])
+        ctx = mod["context_block"](state)
+        self.assertIn("Free Flash guard disabled", ctx)
+        self.assertIn(mod["GO_FLASH"], ctx)
+
+    def test_free_flash_guard_env_overrides(self):
+        mod = runpy.run_path(str(SCRIPT))
+        with unittest.mock.patch.dict(os.environ, {"AI_PACE_FREE_FLASH": "off"}):
+            off = mod["free_flash_guard"](self.now)
+        self.assertFalse(off["enabled"])
+        self.assertEqual(off["source"], "override")
+        self.assertIn("AI_PACE_FREE_FLASH=off", off["reason"])
+        with unittest.mock.patch.dict(os.environ, {"AI_PACE_FREE_FLASH": "on"}):
+            on = mod["free_flash_guard"](self.now)
+        self.assertTrue(on["enabled"])
+        self.assertEqual(on["source"], "override")
+
+    def test_free_flash_catalog_parser_requires_missing_and_zero_cost(self):
+        mod = runpy.run_path(str(SCRIPT))
+        free = {"id": "deepseek-v4.1-flash-free", "cost": {"text": {
+            "input": {"price": 0, "cache": {"read": 0}}, "output": {"price": 0}}}}
+        self.assertTrue(mod["parse_free_flash_catalog"]({"data": [free]})["enabled"])
+        missing = mod["parse_free_flash_catalog"]({"data": []})
+        self.assertFalse(missing["enabled"])
+        self.assertIn("missing", missing["reason"])
+        paid = json.loads(json.dumps(free))
+        paid["cost"]["text"]["input"]["price"] = 0.12
+        not_free = mod["parse_free_flash_catalog"]({"data": [paid]})
+        self.assertFalse(not_free["enabled"])
+        self.assertIn("not free", not_free["reason"])
+        no_cost = {"id": "deepseek-v4.1-flash-free"}
+        self.assertFalse(mod["parse_free_flash_catalog"]({"data": [no_cost]})["enabled"])
+
+    def test_free_flash_guard_caches_probe_and_assumes_free_without_cache(self):
+        mod = runpy.run_path(str(SCRIPT))
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "free-flash.json"
+            free = {"id": "deepseek-v4.1-flash-free", "cost": {"text": {
+                "input": {"price": 0, "cache": {"read": 0}}, "output": {"price": 0}}}}
+            payload = {"data": [free]}
+            dry_cache = Path(tmp) / "dry-run.json"
+            dry = mod["free_flash_guard"](
+                self.now, cache_path=str(dry_cache), fetcher=lambda url: payload,
+                read_only=True)
+            self.assertTrue(dry["enabled"])
+            self.assertFalse(dry_cache.exists())
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(cache), fetcher=lambda url: payload)
+            self.assertTrue(status["enabled"])
+            self.assertEqual(status["source"], "live")
+            self.assertTrue(cache.exists())
+            cached = mod["free_flash_guard"](
+                self.now + 60, cache_path=str(cache),
+                fetcher=lambda url: (_ for _ in ()).throw(RuntimeError("offline")))
+            self.assertTrue(cached["enabled"])
+            self.assertEqual(cached["source"], "cache")
+            stale = mod["free_flash_guard"](
+                self.now + mod["FREE_FLASH_CACHE_TTL"] + 60, cache_path=str(cache),
+                fetcher=lambda url: (_ for _ in ()).throw(RuntimeError("offline")))
+            self.assertTrue(stale["enabled"])
+            self.assertEqual(stale["source"], "stale-cache")
+            missing = mod["free_flash_guard"](
+                self.now, cache_path=str(Path(tmp) / "absent.json"),
+                fetcher=lambda url: (_ for _ in ()).throw(RuntimeError("offline")))
+            self.assertTrue(missing["enabled"])
+            self.assertEqual(missing["source"], "probe-failed")
+            self.assertIn("assuming free", missing["reason"])
+
+    def test_free_flash_limits_documented_without_rate_cap(self):
+        mod = runpy.run_path(str(SCRIPT))
+        payload = {"data": [{
+            "id": "deepseek-v4.1-flash-free",
+            "cost": {"text": {"input": {"price": 0, "cache": {"read": 0}},
+                              "output": {"price": 0}}},
+            "limit": {"context": 200000, "output": 32000},
+        }]}
+        with tempfile.TemporaryDirectory() as tmp:
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: payload)
+        self.assertTrue(status["enabled"])
+        self.assertEqual(status["limits"]["context"], 200000)
+        self.assertEqual(status["limits"]["output"], 32000)
+        self.assertIsNone(status["limits"]["rate_limit"])
+        self.assertIn("limited-time", status["limits"]["promo"])
+        state = mod["build"](self.now, self.local, quota_with_cursor(),
+                             free_flash=status)
+        self.assertEqual(state["free_flash"]["limits"], status["limits"])
+        self.assertEqual(state["zen_free"]["limits"], status["limits"])
+        rendered = mod["render"](state, plain=True)
+        self.assertIn("no published rate cap", rendered)
+        self.assertIn("200k ctx / 32k out", rendered)
+        details = mod["render"](state, plain=True, details=True)
+        self.assertIn("limited-time promo", details)
+        ctx = mod["context_block"](state)
+        self.assertIn("200k ctx / 32k out", ctx)
+        self.assertIn("no published rate cap", ctx)
+
+    def quota_table(self, mod, state):
+        text = mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
+        return [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
+
+    def test_free_pool_lane_renders_first_and_go_is_fallback(self):
+        mod = runpy.run_path(str(SCRIPT))
+        state = mod["build"](self.now, self.local, quota_with_cursor())
+        self.assertEqual(state["free_pool"]["status"], "FREE")
+        rows = self.quota_table(mod, state)
+        self.assertIn("OpenCode Free", rows[2])
+        self.assertIn("Use first", rows[2])
+        self.assertIn("Paid fallback", "\n".join(rows))
+        self.assertIn("Free pool: open", mod["context_block"](state))
+
+    def test_free_pool_lane_shows_exhausted_with_reset(self):
+        mod = runpy.run_path(str(SCRIPT))
+        status = {"enabled": False, "source": "quota",
+                  "reason": "free Flash quota exhausted until 2026-12-14T18:00:00+00:00",
+                  "quota": {"exhausted": True, "until": self.now + 3600,
+                            "until_iso": "2026-12-14T18:00:00+00:00",
+                            "steps_24h": 3, "tokens_24h": 45000, "hits_24h": 1}}
+        state = mod["build"](self.now, self.local, quota_with_cursor(), free_flash=status)
+        pool = state["free_pool"]
+        self.assertEqual(pool["status"], "EXHAUSTED")
+        self.assertEqual(pool["resets_in"], "1h 0m")
+        table = "\n".join(self.quota_table(mod, state))
+        self.assertIn("Exhausted", table)
+        self.assertIn("1h 0m", table)
+        self.assertIn("45k tok/24h", table)
+        self.assertNotIn("fallback", table)
+        self.assertIn("Free pool: empty", mod["context_block"](state))
+        self.assertIn("OpenCode Free pool", mod["render"](state, plain=True, details=True))
+        rendered = mod["render"](state, plain=True)
+        self.assertIn("Free Flash pool empty, resets in 1h 0m", rendered)
+        self.assertEqual([l for l in rendered.splitlines() if len(l) > 120], [])
+
+    def make_free_db(self, rows):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = Path(tmp.name) / "opencode.db"
+        db = sqlite3.connect(db_path)
+        db.execute("CREATE TABLE session_message (time_created INTEGER, data TEXT)")
+        db.executemany("INSERT INTO session_message VALUES (?, ?)", rows)
+        db.commit()
+        db.close()
+        return db_path
+
+    def free_payload(self):
+        return {"data": [{
+            "id": "deepseek-v4.1-flash-free",
+            "name": "DeepSeek V4.1 Flash 1214 Free",
+            "cost": {"text": {"input": {"price": 0, "cache": {"read": 0}},
+                              "output": {"price": 0}}},
+            "limit": {"context": 200000, "output": 32000},
+        }]}
+
+    def free_limit_error(self, created_ms, retry_after_ms):
+        return json.dumps({
+            "time": {"created": created_ms},
+            "model": {"id": "deepseek-v4.1-flash-free", "providerID": "opencode"},
+            "finish": "error",
+            "error": {
+                "type": "provider.quota",
+                "message": "Free usage limit reached. This workspace has OpenCode Go",
+                "status": 429,
+                "response": {"body": json.dumps({"error": {
+                    "type": "FreeLimitGoActiveError",
+                    "message": "Free usage limit reached."}})},
+                "retryAfterMs": retry_after_ms,
+            },
+        })
+
+    def free_success(self, created_ms, finish="stop", tokens=0):
+        return json.dumps({
+            "time": {"created": created_ms},
+            "model": {"id": "deepseek-v4.1-flash-free", "providerID": "opencode"},
+            "finish": finish,
+            "tokens": {"input": tokens, "output": 0, "reasoning": 0,
+                       "cache": {"read": 0, "write": 0}},
+        })
+
+    def quoted_text_row(self, created_ms):
+        return json.dumps({
+            "time": {"created": created_ms}, "reason": "auto",
+            "summary": "Earlier: Free usage limit reached. FreeLimitGoActiveError",
+        })
+
+    def guard_with_db(self, mod, rows, now=None):
+        db_path = self.make_free_db(rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            return mod["free_flash_guard"](
+                now or self.now, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: self.free_payload(), db_path=str(db_path))
+
+    def test_free_quota_exhaustion_falls_back_to_paid_go_until_retry(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        db_path = self.make_free_db([
+            (now_ms - 1000, self.free_limit_error(now_ms - 1000, 3600_000)),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: self.free_payload(), db_path=str(db_path))
+            self.assertFalse(status["enabled"])
+            self.assertEqual(status["source"], "quota")
+            self.assertIn("quota exhausted", status["reason"])
+            self.assertTrue(status["quota"]["exhausted"])
+            self.assertIsNotNone(status["quota"]["until"])
+            state = mod["build"](self.now, self.local, quota_with_cursor(),
+                                 free_flash=status)
+            self.assertFalse(state["free_flash"]["enabled"])
+            self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
+            self.assertEqual(state["roles"]["overflow"]["model"], mod["GO_FLASH"])
+            self.assertEqual(mod["desired_opencode_knobs"](state)["model"], mod["GO_FLASH"])
+            ctx = mod["context_block"](state)
+            self.assertIn("quota exhausted", ctx)
+            after = mod["free_flash_guard"](
+                self.now + 3601, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: self.free_payload(), db_path=str(db_path))
+            self.assertTrue(after["enabled"])
+            # Catalog comes from the 6h cache; quota is re-read fresh every call.
+            self.assertEqual(after["source"], "cache")
+            self.assertFalse(after["quota"]["exhausted"])
+            self.assertIn("retry window elapsed", after["quota"]["reason"])
+
+    def test_free_quota_clears_after_later_successful_free_message(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        db_path = self.make_free_db([
+            (now_ms - 7200_000,
+             self.free_limit_error(now_ms - 7200_000, 86400_000)),
+            (now_ms - 60_000, self.free_success(now_ms - 60_000)),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: self.free_payload(), db_path=str(db_path))
+        self.assertTrue(status["enabled"])
+        self.assertFalse(status["quota"]["exhausted"])
+        self.assertIn("later successful", status["quota"]["reason"])
+
+    def test_free_quota_ignores_quoted_text_rows(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        rows = [(now_ms - 600_000, self.free_limit_error(now_ms - 600_000, 3600_000))]
+        rows += [(now_ms - 500_000 + i, self.quoted_text_row(now_ms - 500_000 + i))
+                 for i in range(15)]
+        status = self.guard_with_db(mod, rows)
+        self.assertFalse(status["enabled"])
+        self.assertEqual(status["source"], "quota")
+
+    def test_free_quota_cleared_by_tool_calls_finish(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        status = self.guard_with_db(mod, [
+            (now_ms - 7200_000, self.free_limit_error(now_ms - 7200_000, 86400_000)),
+            (now_ms - 60_000, self.free_success(now_ms - 60_000, finish="tool-calls")),
+        ])
+        self.assertTrue(status["enabled"])
+        self.assertIn("later successful", status["quota"]["reason"])
+
+    def test_paid_go_quota_error_does_not_disable_free(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        go_error = json.dumps({
+            "model": {"id": "deepseek-v4.1-flash", "providerID": "opencode-go"},
+            "finish": "error",
+            "error": {"type": "provider.quota",
+                      "message": "Go usage limit reached for this window",
+                      "status": 429,
+                      "response": {"body": json.dumps({"error": {"type": "GoUsageLimitError"}})},
+                      "retryAfterMs": 3600_000},
+        })
+        status = self.guard_with_db(mod, [(now_ms - 60_000, go_error)])
+        self.assertTrue(status["enabled"])
+
+    def test_free_quota_reason_hides_workspace_id(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        row = json.loads(self.free_limit_error(now_ms - 1000, 3600_000))
+        row["error"]["message"] += " Details: https://opencode.ai/console/org_TESTWORKSPACE123/go"
+        status = self.guard_with_db(mod, [(now_ms - 1000, json.dumps(row))])
+        self.assertFalse(status["enabled"])
+        state = mod["build"](self.now, self.local, quota_with_cursor(), free_flash=status)
+        outputs = [json.dumps(status), mod["context_block"](state),
+                   mod["render"](state, plain=True, details=True)]
+        for text in outputs:
+            self.assertNotIn("org_TESTWORKSPACE123", text)
+
+    def test_free_pool_usage_counts_last_24h(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        db_path = self.make_free_db([
+            (now_ms - 25 * 3600_000, self.free_success(now_ms - 25 * 3600_000, tokens=9999)),
+            (now_ms - 7200_000, self.free_success(now_ms - 7200_000, tokens=500)),
+            (now_ms - 3600_000, self.free_success(now_ms - 3600_000, "tool-calls", 1000)),
+            (now_ms - 1800_000, self.free_limit_error(now_ms - 1800_000, 3600_000)),
+        ])
+        quota = mod["detect_free_quota"](self.now, db_path=str(db_path))
+        self.assertTrue(quota["exhausted"])
+        self.assertEqual(quota["steps_24h"], 2)
+        self.assertEqual(quota["tokens_24h"], 1500)
+        self.assertEqual(quota["hits_24h"], 1)
+        self.assertIn("last_hit_iso", quota)
+
+    def test_free_quota_ordering_is_independent_of_paid_go_quota(self):
+        mod = runpy.run_path(str(SCRIPT))
+        quota = quota_with_cursor()
+        quota["providers"][1]["windows"][0]["percentRemaining"] = 0
+        state = mod["build"](self.now, self.local, quota)
+        self.assertTrue(state["free_flash"]["enabled"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
+
+    def test_free_flash_recommended_even_when_zai_is_off_peak(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()  # 12:00 Toronto
+        local = datetime.fromtimestamp(now, mod["TORONTO"])
+        quota = {"providers": [{"provider": "zai", "windows": [
+            {"id": "five_hour", "percentRemaining": 100,
+             "resetsAt": "2026-12-14T22:00:00+00:00", "pace": {"burnMultiple": 0.5}},
+            {"id": "weekly", "percentRemaining": 90,
+             "resetsAt": "2026-12-20T00:00:00+00:00", "pace": {"burnMultiple": 0.5}}]}]}
+        state = mod["build"](now, local, quota)
+        self.assertTrue(state["zai_eligible"])
+        self.assertEqual(state["recommendations"]["feature_slice"]["model"], mod["FREE_FLASH"])
+        self.assertEqual(state["recommendations"]["firstmate"]["text_model"], mod["FREE_FLASH"])
+        self.assertEqual(state["recommendations"]["firstmate"]["text_command"], mod["FREE_FLASH"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
+
+    def test_free_flash_guard_probe_reverts_when_price_changes(self):
+        mod = runpy.run_path(str(SCRIPT))
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "free-flash.json"
+            paid = {"id": "deepseek-v4.1-flash-free", "cost": {"text": {
+                "input": {"price": 0.12, "cache": {"read": 0.0024}},
+                "output": {"price": 0.48}}}}
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(cache),
+                fetcher=lambda url: {"data": [paid]})
+            self.assertFalse(status["enabled"])
+            self.assertIn("not free", status["reason"])
+
+    def test_at_path_respects_free_flash_guard_without_writing_state(self):
+        mod = runpy.run_path(str(SCRIPT))
+        quota = quota_with_cursor()
+        proc = unittest.mock.Mock(stdout=json.dumps(quota), returncode=0)
+        with tempfile.TemporaryDirectory() as tmp, \
+                unittest.mock.patch.dict(os.environ, {
+                    "AI_PACE_FREE_FLASH": "off", "AI_PACE_STATE": tmp,
+                    "AI_PACE_OPENCODE_DB": str(Path(tmp) / "missing.db")}), \
+                unittest.mock.patch.object(mod["subprocess"], "run", return_value=proc), \
+                unittest.mock.patch.object(mod["sys"], "argv", [
+                    "ai-pace", "--at", "2026-12-15T12:00:00", "--json"]), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = mod["main"]()
+        self.assertEqual(rc, 0)
+        state = json.loads(out.getvalue())
+        self.assertFalse(state["free_flash"]["enabled"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
+        self.assertFalse((Path(tmp) / "free-flash.json").exists())
+
+    def test_opencode_config_defaults_to_free_flash(self):
+        cfg_path = Path(__file__).resolve().parents[1] / "dot_config/opencode/private_opencode.json"
+        cfg = json.loads(cfg_path.read_text())
+        self.assertEqual(cfg["model"], "opencode/deepseek-v4.1-flash-free")
+        self.assertEqual(cfg["small_model"], "opencode/deepseek-v4.1-flash-free")
+        self.assertEqual(cfg["agents"]["general"]["model"], "opencode/deepseek-v4.1-flash-free")
+        self.assertEqual(cfg["agents"]["explore"]["model"], "opencode/deepseek-v4.1-flash-free")
 
     def test_minimax_rate_and_cap_table_renders_for_both_plans(self):
         mod, bench = self.load_with_rows([])
@@ -341,7 +742,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
                 advice = guard.get("advice", "")
                 self.assertIn("ocd", advice)
                 self.assertIn("ocf", advice)
-                self.assertLess(advice.index("ocd"), advice.index("ocf"))
+                self.assertLess(advice.index("ocf"), advice.index("ocd"))
 
     def test_kimi_rolling_spend_uses_its_own_plan_thresholds(self):
         row = message_row(self.now, "opencode-go/kimi-k3.1-pro", input_tokens=1_125_000)
@@ -383,7 +784,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("15-turn", output)
         self.assertIn("25-turn", output)
         self.assertIn("50-turn", output)
-        self.assertIn("fallback order: ocd", output)
+        self.assertIn("fallback order: ocf (%s) -> ocd" % mod["FREE_FLASH"], output)
 
     def test_compact_benchmark_lines_fit_terminal(self):
         mod, bench = self.load_with_rows([], benchmark_quota(self.now, five_hour=50))
@@ -421,6 +822,108 @@ class FirstmateDaytimePoolTest(unittest.TestCase):
         for model in ("opencode-go/deepseek-v4.1-flash", "zai-coding-plan/glm-5.4"):
             with self.subTest(model=model):
                 self.assertEqual(self.route(model), model)
+
+    def run_router(self, model, exit_first):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            state = tmp_path / "routing-state.json"
+            state.write_text(json.dumps({"recommendations": {"firstmate": {
+                "text_model": model, "vision_model": model,
+            }}}))
+            log = tmp_path / "calls.log"
+            fake = tmp_path / "opencode"
+            fake.write_text(
+                "#!/usr/bin/env bash\n"
+                "printf '%s\\n' \"$*\" >> \"$CALL_LOG\"\n"
+                "n=$(wc -l < \"$CALL_LOG\")\n"
+                "if [ \"$n\" -eq 1 ] && [ \"${EXIT_FIRST:-0}\" = 1 ]; then exit 7; fi\n"
+                "exit 0\n")
+            fake.chmod(0o755)
+            env = dict(os.environ, AI_PACE_STATE=str(state), CALL_LOG=str(log),
+                       PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
+                       EXIT_FIRST="1" if exit_first else "0")
+            result = subprocess.run(
+                ["bash", str(ROUTER), "--run", "--", "hello"], env=env,
+                capture_output=True, text=True)
+            calls = log.read_text().splitlines() if log.exists() else []
+            return result, calls
+
+    def test_only_retries_when_fallback_differs_from_primary(self):
+        result, calls = self.run_router(
+            "opencode/deepseek-v4.1-flash-free", exit_first=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("opencode/deepseek-v4.1-flash-free", calls[0])
+        self.assertIn("opencode-go/deepseek-v4.1-flash", calls[1])
+
+        result, calls = self.run_router(
+            "opencode-go/deepseek-v4.1-flash", exit_first=True)
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("no distinct fallback", result.stderr)
+
+
+class AiPaceRouteOpencodeTest(unittest.TestCase):
+    FREE = "opencode/deepseek-v4.1-flash-free"
+    GO = "opencode-go/deepseek-v4.1-flash"
+
+    def setUp(self):
+        self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.live = self.home / ".config/opencode/opencode.json"
+        self.live.parent.mkdir(parents=True)
+        self.live.write_text(json.dumps({
+            "model": self.FREE, "small_model": self.FREE,
+            "agents": {"general": {"model": self.FREE}, "explore": {"model": self.FREE}},
+        }))
+        patcher = unittest.mock.patch.dict(os.environ, {
+            "HOME": str(self.home),
+            "AI_PACE_OPENCODE_DB": str(self.home / "missing.db")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.mod = runpy.run_path(str(SCRIPT))
+
+    def models(self):
+        cfg = json.loads(self.live.read_text())
+        return [cfg["model"], cfg["small_model"], cfg["agents"]["general"]["model"],
+                cfg["agents"]["explore"]["model"]]
+
+    def test_route_writes_live_only_and_reloads_on_change(self):
+        proc = unittest.mock.Mock(returncode=0, stdout="", stderr="")
+        exhausted = {"enabled": False, "reason": "free Flash quota exhausted until X"}
+        with unittest.mock.patch.object(self.mod["subprocess"], "run", return_value=proc) as run, \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            first = self.mod["route_opencode"](self.now, free_flash=exhausted)
+            again = self.mod["route_opencode"](self.now, free_flash=exhausted)
+            self.assertEqual(self.models(), [self.GO] * 4)
+            back = self.mod["route_opencode"](self.now, free_flash={"enabled": True, "reason": "ok"})
+        self.assertEqual(self.models(), [self.FREE] * 4)
+        self.assertEqual((first["changed"], first["reloaded"]), (True, True))
+        self.assertEqual((again["changed"], again["reloaded"]), (False, False))
+        self.assertEqual((back["changed"], back["model"]), (True, self.FREE))
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args[0][0][-3:], ["api", "POST", "/api/location/reload"])
+        self.assertIn("OpenCode -> %s" % self.GO, err.getvalue())
+
+    def test_route_flag_exits_zero_even_on_error(self):
+        def boom(*args, **kwargs):
+            raise RuntimeError("probe exploded")
+        with unittest.mock.patch.dict(self.mod["main"].__globals__, {"route_opencode": boom}), \
+                unittest.mock.patch.object(self.mod["sys"], "argv", ["ai-pace", "--route-opencode"]), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = self.mod["main"]()
+        self.assertEqual(rc, 0)
+        self.assertIn("route failed", err.getvalue())
+
+    def test_auto_sync_leaves_route_knobs_to_router(self):
+        state = self.mod["build"](self.now, datetime.fromtimestamp(self.now, timezone.utc),
+                                  quota_with_cursor(),
+                                  free_flash={"enabled": False, "reason": "exhausted"})
+        for step in range(4):
+            self.mod["auto_sync_if_due"](state, self.now + step * 1000)
+        self.assertEqual(self.models(), [self.FREE] * 4)
 
 
 if __name__ == "__main__":
