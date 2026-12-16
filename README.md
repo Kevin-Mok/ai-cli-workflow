@@ -1207,7 +1207,8 @@ this.
   `U+1FBE6`/`U+1FBE7` frames and has no outlined square with a moving filled
   inner square; regenerate it with
   `scripts/executable_build-title-spinner-font`. If the font is newly
-  installed, run `fc-cache -f ~/.local/share/fonts` so fontconfig sees it.
+  installed, run `fc-cache -f ~/.local/share/fonts` so fontconfig sees it and
+  restart i3 (`i3-msg restart`) so its Pango titlebar state picks up the font.
   Idle restores the normal title, including `OpenCode` on home and untitled
   sessions; restart the OpenCode TUI after applying changes.
 - [`scripts/executable_apply-pywal-theme`](scripts/executable_apply-pywal-theme)

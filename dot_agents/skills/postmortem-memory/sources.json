@@ -8063,6 +8063,27 @@
    "sources": [
     "2cf98499f165bd6ed4169bf2c67b7921dfb5f45c25b96b4be1f1c870a9168974"
    ]
+  },
+  {
+   "id": "local-custom-font-window-manager-restart",
+   "reference": "references/operational-drift.md#local-custom-font-window-manager-restart",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Pango/i3 titlebars show missing-glyph hex boxes such as 0FFF01 for newly generated custom PUA code points even though window titles carry the right code points, fc-match resolves the font, a fresh pango-view renders the glyph, and fc-cache reports the font installed."
+   ],
+   "applicability": "A long-running i3 (or similar window manager owning Pango-rendered decorations) whose font was installed after the process started, especially with supplementary-plane PUA code points.",
+   "diagnostics": [
+    "Compare a fresh pango-view --no-display --font='<family> <size>' --text=$'\\U000fff01' render with an isolated fresh i3 against the live titlebar; inspect process start time versus font install time.",
+    "Distinguish i3's Pango titlebar from Kitty tab/OSC titles by capturing the frame or testing after i3-msg restart."
+   ],
+   "remedy": "Install the font and run fc-cache -f ~/.local/share/fonts, then restart the window manager (i3-msg restart) to reinitialize its Pango titlebar state; document the activation step alongside the font deployment.",
+   "verification": "After i3-msg restart (same i3 PID, fresh decoration state), all three live OC titlebars rendered the custom outlined-square spinner glyph in 46px decorations with no hex boxes; i3 -C -c ~/.config/i3/config exited 0.",
+   "limitations": "This is an activation requirement, not a code/font defect; an untouched running window manager cannot pick up the new font state without restart. Existing Kitty titles refresh automatically because the plugin updates the X11 title.",
+   "sources": [
+    "aa62c80fbf44c4efe8767062e05e13ac37fef04883e2d212c007d050a15f2d6c"
+   ]
   }
  ],
  "reports": [
@@ -16615,6 +16636,16 @@
    "reviewed_on": "2026-12-16",
    "findings": [
     "local-ai-pace-daily-allowance-semantics"
+   ]
+  },
+  {
+   "sha256": "aa62c80fbf44c4efe8767062e05e13ac37fef04883e2d212c007d050a15f2d6c",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-16-pango-custom-spinner-glyph-tofu.md"
+   ],
+   "reviewed_on": "2026-12-16",
+   "findings": [
+    "local-custom-font-window-manager-restart"
    ]
   }
  ],

@@ -514,3 +514,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification: Regression tests cover throttled fixture rates (`23.3`, `8.3`, `3.0`, `2.5 %/d`), the Claude 63%/29h case rendering `52.1%/d` instead of `6.4%/d`, and the zero-remaining `0.0%/d` case; 63 of 64 ai-pace lane tests passed, with the remaining error caused by unrelated pre-existing deletion of `dot_config/opencode/private_opencode.json`.
 - Limitations: The displayed `%/d` is a forward remaining-pool allowance over the longest window, not quota-axi `burnMultiple` push advice or real-time spend rate.
 - Source: [ai-pace daily burn semantics](../../../../docs/postmortem/2026-12-16-ai-pace-daily-burn-semantics.md).
+
+## local-custom-font-window-manager-restart
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: Pango/i3 titlebars show missing-glyph hex boxes such as `0FFF01` for newly generated custom PUA code points even though window titles carry the right code points, `fc-match` resolves the font, a fresh `pango-view` renders the glyph, and `fc-cache` reports the font installed.
+- Applicability: A long-running i3 (or similar window manager owning Pango-rendered decorations) whose font was installed after the process started, especially with supplementary-plane PUA code points.
+- Diagnostics: Compare a fresh `pango-view --no-display --font='<family> <size>' --text=$'\U000fff01'` render with an isolated fresh i3 against the live titlebar; inspect process start time versus font install time. Distinguish i3's Pango titlebar from Kitty tab/OSC titles by capturing the frame or testing after `i3-msg restart`.
+- Remedy: Install the font and run `fc-cache -f ~/.local/share/fonts`, then restart the window manager (`i3-msg restart`) to reinitialize its Pango titlebar state; document the activation step alongside the font deployment.
+- Verification: After `i3-msg restart` (same i3 PID, fresh decoration state), all three live OC titlebars rendered the custom outlined-square spinner glyph in 46px decorations with no hex boxes; `i3 -C -c ~/.config/i3/config` exited 0.
+- Limitations: This is an activation requirement, not a code/font defect; an untouched running window manager cannot pick up the new font state without restart. Existing Kitty titles refresh automatically because the plugin updates the X11 title.
+- Source: [Pango titlebar custom spinner glyph tofu](../../../../docs/postmortem/2026-12-16-pango-custom-spinner-glyph-tofu.md).
