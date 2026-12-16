@@ -1438,7 +1438,7 @@ this.
   The wizard uses `sudo` for disk and fstab changes and never installs packages.
 - [`x-dl`](scripts/executable_x-dl) downloads the video of one X/Twitter post to
   `/mnt/usb-8tb/twitter` and immediately transcribes each saved file to SRT
-  beside it via `video-srt`: `x-dl [-n NAME] [-d DIR] [-p] [-h] POST_URL`.
+  beside it via `video-srt` (CPU fallback if GPU fails): `x-dl [-n NAME] [-d DIR] [-p] [-h] POST_URL`.
   `-n` sets the filename, `-d` (or `-o`) the folder, `-p` drops emoji.
 - [`yt-dl`](scripts/executable_yt-dl) downloads one YouTube video — or every
   listed playlist video with `--playlist` — with audio at

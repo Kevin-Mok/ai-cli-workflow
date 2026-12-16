@@ -44,4 +44,5 @@ template='%(uploader_id)s-%(id)s.%(ext)s'
 
 yt-dlp --merge-output-format mp4 -P "$dir" -o "$template" \
   --print after_move:"${ok}Saved: %(filepath)s" \
-  --exec "after_move:video-srt {}" --no-simulate --progress -- "$url"
+  --exec "after_move:video-srt {} || video-srt -d cpu {}" \
+  --no-simulate --progress -- "$url"

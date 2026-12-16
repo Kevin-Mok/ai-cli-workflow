@@ -36,7 +36,8 @@ class XDlTest(unittest.TestCase):
         result = self.run_x_dl(URL)
         self.assertEqual(result.returncode, 0, result.stderr)
         argv = result.stdout.splitlines()
-        self.assertEqual(argv[argv.index("--exec") + 1], "after_move:video-srt {}")
+        self.assertEqual(argv[argv.index("--exec") + 1],
+                         "after_move:video-srt {} || video-srt -d cpu {}")
 
     def test_name_and_dir_in_any_order(self):
         for args in (["-n", "clip", "-d", "/x", URL], [URL, "--name", "clip", "-o", "/x"]):
