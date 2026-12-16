@@ -50,6 +50,10 @@ terminal commands run as `kevin` with no sudo.
 | 42 | Timer reminder | `!remind smoke timer 1m` | `⏰ Reminder set for <YYYY-MM-DD HH:MM>: smoke timer`; within about 75 s the same chat gets `<@owner> ⏰ Reminder: smoke timer` |
 | 43 | Clock reminder | `/remind smoke clock 17.30` | confirmation shows today at `17:30` (or tomorrow if already past); due reminder arrives at that local time |
 | 44 | Optional jarvis address | `jarvis Smoke test J15. Do not use tools. Reply with exactly: JARVIS_OK J15` | `JARVIS_OK J15`; behaves like the bare message |
+| 45 | Reminders-only guild (`hevin` `#jarvis`) | `!remind smoke hevin 1m` | confirmation and due reminder work |
+| 46 | Reminders-only guild blocks agent | `Smoke test. Reply with exactly: JARVIS_OK` | no reply, no agent turn |
+| 47 | Reminders-only guild blocks commands | `!status` | no reply; `!h claude` also ignored |
+| 48 | PC guild keeps full control | in `Jarvis` guild `#jarvis`, run `!status` then a J1 message | status reply and `JARVIS_OK J1` |
 
 Notes:
 

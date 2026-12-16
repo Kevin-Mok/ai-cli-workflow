@@ -26,6 +26,9 @@ import {
   loadModels,
   collectProcess,
   stripOptionalAddress,
+  capabilitiesFor,
+  canRunCommand,
+  ALL_CAPABILITIES,
   APPROVAL_TTL_MS,
 } from "./bridge";
 
@@ -625,5 +628,76 @@ describe("13. optional jarvis address", () => {
 
   test("keeps a lone jarvis address", () => {
     expect(stripOptionalAddress("jarvis")).toBe("jarvis");
+  });
+});
+
+describe("14. guild capability policies", () => {
+  const HEVIN = "430798446723727367";
+  const PC = "1582831201968980202";
+  const accessWithPolicy = {
+    owner: "142822767497052161",
+    channels: ["1582846931049128007", "1582831690252812300"],
+    policies: {
+      guilds: {
+        [HEVIN]: { capabilities: ["remind"] },
+        [PC]: { capabilities: [...ALL_CAPABILITIES] },
+      },
+      channels: {
+        "special-channel": { capabilities: ["remind", "agent"] },
+      },
+    },
+  };
+
+  test("no policy defaults to all capabilities for backwards compatibility", () => {
+    const caps = capabilitiesFor({ owner: "o", channels: [] }, PC, "any");
+    expect([...caps].sort()).toEqual([...ALL_CAPABILITIES].sort());
+  });
+
+  test("hevin guild resolves to reminders only", () => {
+    const caps = capabilitiesFor(accessWithPolicy, HEVIN, "1582846931049128007");
+    expect([...caps]).toEqual(["remind"]);
+    expect(canRunCommand(caps, "remind")).toBe(true);
+    expect(canRunCommand(caps, "r")).toBe(true);
+    expect(canRunCommand(caps, "status")).toBe(false);
+    expect(canRunCommand(caps, "harness")).toBe(false);
+    expect(canRunCommand(caps, "approve")).toBe(false);
+    expect(canRunCommand(caps, "deny")).toBe(false);
+    expect(caps.has("agent")).toBe(false);
+    expect(caps.has("approvals")).toBe(false);
+  });
+
+  test("PC guild resolves to full capabilities", () => {
+    const caps = capabilitiesFor(accessWithPolicy, PC, "1582831690252812300");
+    expect([...caps].sort()).toEqual([...ALL_CAPABILITIES].sort());
+    expect(canRunCommand(caps, "remind")).toBe(true);
+    expect(canRunCommand(caps, "status")).toBe(true);
+    expect(canRunCommand(caps, "approve")).toBe(true);
+    expect(caps.has("agent")).toBe(true);
+  });
+
+  test("channel policy overrides guild policy and thread inherits parent", () => {
+    const caps = capabilitiesFor(accessWithPolicy, PC, "special-channel");
+    expect([...caps].sort()).toEqual(["agent", "remind"]);
+    const threadCaps = capabilitiesFor(accessWithPolicy, PC, "thread-id", "special-channel");
+    expect([...threadCaps].sort()).toEqual(["agent", "remind"]);
+  });
+
+  test("explicit empty or unknown-only policy denies all capabilities", () => {
+    const access = {
+      policies: {
+        guilds: {
+          empty: { capabilities: [] },
+          unknown: { capabilities: ["teleport"] },
+        },
+      },
+    };
+    expect([...capabilitiesFor(access, "empty", "c")]).toEqual([]);
+    expect([...capabilitiesFor(access, "unknown", "c")]).toEqual([]);
+    expect(canRunCommand(capabilitiesFor(access, "empty", "c"), "remind")).toBe(false);
+  });
+
+  test("unknown capability names are ignored while known ones remain", () => {
+    const access = { policies: { guilds: { g: { capabilities: ["remind", "teleport"] } } } };
+    expect([...capabilitiesFor(access, "g", "c")]).toEqual(["remind"]);
   });
 });

@@ -127,6 +127,27 @@ times use the local 24-hour clock and assume today; a time already passed rolls
 to tomorrow. The bridge checks every 15 s and posts due reminders back to the
 same chat (mentioning the owner in guild channels) through the privacy filter.
 
+**Guild capabilities:** `~/.config/jarvis/access.json` can include a
+`policies` object to limit guilds or channels to specific capabilities:
+`remind`, `commands`, `agent`, and `approvals`. Example reminders-only guild
+(for example `hevin`, guild `430798446723727367`):
+
+```json
+"policies": {
+  "guilds": {
+    "430798446723727367": { "capabilities": ["remind"] }
+  }
+}
+```
+
+Channel policies override guild policies, threads inherit the parent channel
+policy, and guilds without a policy keep all capabilities. Unknown capability
+names are ignored; an empty capability list denies everything. In a
+reminders-only guild the owner can use `!r`/`!remind` (and `/remind` if the
+command is registered there); plain messages and other commands get no agent
+turn, approval, or PC control. The PC `Jarvis` guild
+(`1582831201968980202`) keeps full control with all four capabilities.
+
 
 ## `jarvis` CLI
 
@@ -161,7 +182,7 @@ to temp directories.
 | Path | Mode | Owner | Content |
 |---|---|---|---|
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...`, copied once from `~/.claude/channels/discord/.env` |
-| `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...]}` |
+| `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": [...]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |

@@ -9,7 +9,7 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | Path | Mode | Owner | Content |
 |---|---|---|---|
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...` (copied once from `~/.claude/channels/discord/.env`) |
-| `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...]}` |
+| `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": ["remind"]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
@@ -23,6 +23,30 @@ All override roots come from env: `JARVIS_CONFIG_DIR` (default `~/.config/jarvis
 
 Owner id: `access.json.owner`. When absent, setup seeds it from
 `~/.claude/channels/discord/access.json` `allowFrom[0]`.
+
+## Capability policies
+
+`access.json.policies` optionally limits what a guild or channel can do.
+Capabilities: `remind` (reminder commands), `commands` (other slash and `!`
+commands), `agent` (normal agent replies), `approvals` (`APPROVE`/`DENY`,
+`/approve`, `/deny`, approval buttons). Shape:
+
+```json
+{
+  "policies": {
+    "guilds": { "<guildId>": { "capabilities": ["remind"] } },
+    "channels": { "<channelId>": { "capabilities": ["remind", "agent"] } }
+  }
+}
+```
+
+Resolution precedence is channel id, thread parent channel id, guild id,
+then default all capabilities when no policy matches (backwards-compatible).
+Unknown capability names are ignored; an explicit empty or invalid capability
+list denies everything. Threads inherit the parent channel policy. A
+reminders-only guild uses `["remind"]`: `!r`/`!remind` work, while plain
+messages, other commands, and approvals are ignored or refused. Slash commands
+must still be registered in that guild to appear in Discord.
 
 ## Channel keys
 

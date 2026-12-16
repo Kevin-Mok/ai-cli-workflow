@@ -79,6 +79,53 @@ export function requireOwner(access: any): string {
   return owner;
 }
 
+export const ALL_CAPABILITIES = ["remind", "commands", "agent", "approvals"] as const;
+export type Capability = (typeof ALL_CAPABILITIES)[number];
+
+function policyCapabilities(entry: unknown): Set<Capability> {
+  const caps = new Set<Capability>();
+  if (!entry || typeof entry !== "object") return caps;
+  const list = (entry as any).capabilities;
+  if (!Array.isArray(list)) return caps;
+  for (const value of list) {
+    if (typeof value === "string" && (ALL_CAPABILITIES as readonly string[]).includes(value)) {
+      caps.add(value as Capability);
+    }
+  }
+  return caps;
+}
+
+export function capabilitiesFor(
+  access: any,
+  guildId: string | null | undefined,
+  channelId?: string | null,
+  parentId?: string | null,
+): Set<Capability> {
+  const policies = access?.policies;
+  const channelPolicies = policies?.channels;
+  let entry: unknown;
+  let configured = false;
+  if (channelId && channelPolicies && Object.prototype.hasOwnProperty.call(channelPolicies, channelId)) {
+    entry = channelPolicies[channelId];
+    configured = true;
+  } else if (parentId && channelPolicies && Object.prototype.hasOwnProperty.call(channelPolicies, parentId)) {
+    entry = channelPolicies[parentId];
+    configured = true;
+  } else if (guildId && policies?.guilds && Object.prototype.hasOwnProperty.call(policies.guilds, guildId)) {
+    entry = policies.guilds[guildId];
+    configured = true;
+  }
+  if (!configured) return new Set<Capability>(ALL_CAPABILITIES);
+  return policyCapabilities(entry);
+}
+
+export function canRunCommand(capabilities: Set<Capability>, commandName: string): boolean {
+  const canonical = commandAliases()[commandName] ?? commandName;
+  if (canonical === "remind") return capabilities.has("remind");
+  if (canonical === "approve" || canonical === "deny") return capabilities.has("approvals");
+  return capabilities.has("commands");
+}
+
 export function expandHome(p: string): string {
   if (p === "~") return homedir();
   if (p.startsWith("~/")) return join(homedir(), p.slice(2));
@@ -877,11 +924,13 @@ async function main() {
       const channel: any = msg.channel;
       const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
       if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
+      const caps = capabilitiesFor(access, msg.guildId ?? null, msg.channelId, parentId);
       const content = stripOptionalAddress(msg.content);
       if (!content) return;
 
       const approval = parseApprovalText(content);
       if (approval) {
+        if (!caps.has("approvals")) return;
         const reply = await performApproval(msg.channelId, msg.channel, approval.action, approval.id, msg.author.id);
         await sendOutbound(msg.channel, reply);
         return;
@@ -891,11 +940,13 @@ async function main() {
         const parts = content.slice(1).trim().split(/\s+/);
         const name = parts.shift() ?? "";
         if (!name) return;
+        if (!canRunCommand(caps, name)) return;
         const res = await runCommand(msg.channelId, parentId, msg.channel, name, parts, msg.author.id);
         await sendOutbound(msg.channel, res.reply);
         return;
       }
 
+      if (!caps.has("agent")) return;
       await queue.enqueue(msg.channelId, () => executeTurn(msg.channelId, msg.channel, content, parentId, false));
     } catch (err) {
       console.error("messageCreate error:", err);
@@ -913,6 +964,11 @@ async function main() {
         const focused = interaction.options.getFocused?.() ?? "";
         const channel: any = interaction.channel;
         const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
+        const caps = capabilitiesFor(access, interaction.guildId ?? null, interaction.channelId, parentId);
+        if (!canRunCommand(caps, name)) {
+          await interaction.respond([]);
+          return;
+        }
         if (name === "cd") {
           const choices = listCdChoices(String(focused)).map((d) => ({ name: d, value: d }));
           await interaction.respond(choices.slice(0, 25));
@@ -937,6 +993,13 @@ async function main() {
           await interaction.reply({ content: "Not authorized.", ephemeral: true });
           return;
         }
+        const buttonChannel: any = interaction.channel;
+        const buttonParentId = buttonChannel?.isThread?.() ? buttonChannel.parentId ?? null : null;
+        const buttonCaps = capabilitiesFor(access, interaction.guildId ?? null, interaction.channelId, buttonParentId);
+        if (!buttonCaps.has("approvals")) {
+          await interaction.reply({ content: "Not authorized.", ephemeral: true });
+          return;
+        }
         const [, action, id] = m;
         const reply = await performApproval(
           interaction.channelId,
@@ -955,6 +1018,13 @@ async function main() {
           return;
         }
         const canonical = commandAliases()[interaction.commandName] ?? interaction.commandName;
+        const channel: any = interaction.channel;
+        const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
+        const caps = capabilitiesFor(access, interaction.guildId ?? null, interaction.channelId, parentId);
+        if (!canRunCommand(caps, canonical)) {
+          await interaction.reply({ content: "Not authorized.", ephemeral: true });
+          return;
+        }
         const cmdDef = loadJson<any>(join(SCRIPT_DIR, "commands.json"), { commands: [] }).commands
           ?.find((c: any) => c.name === canonical);
         const args: string[] = [];
@@ -962,8 +1032,6 @@ async function main() {
           const v = interaction.options.getString(opt.name);
           if (v != null) args.push(v);
         }
-        const channel: any = interaction.channel;
-        const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
         const res = await runCommand(
           interaction.channelId,
           parentId,
