@@ -483,6 +483,26 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("45k tok/24h", rendered)
         self.assertEqual([l for l in rendered.splitlines() if len(l) > 120], [])
 
+    def test_exhausted_free_pool_is_fenced_below_throttled_lanes(self):
+        mod = runpy.run_path(str(SCRIPT))
+        status = {"enabled": False, "source": "quota",
+                  "reason": "free Flash quota exhausted",
+                  "quota": {"exhausted": True, "until": self.now + 3600,
+                            "until_iso": "2026-12-14T18:00:00+00:00",
+                            "steps_24h": 3, "tokens_24h": 45000, "hits_24h": 1}}
+        state = mod["build"](self.now, self.local, throttled_quota(self.now),
+                             free_flash=status)
+        lines = self.quota_table(mod, state)
+        free_idx = next(i for i, line in enumerate(lines)
+                        if "OpenCode Free" in line)
+        throttled_idx = [next(i for i, line in enumerate(lines) if name in line)
+                         for name in ("OpenCode Go", "Codex Free", "Z.ai Lite")]
+        self.assertTrue(all(i < free_idx for i in throttled_idx))
+        last_throttled = max(throttled_idx)
+        dividers = [i for i, line in enumerate(lines) if "Back off" in line]
+        self.assertTrue(any(last_throttled < i < free_idx for i in dividers))
+        self.assertIn("Exhausted", lines[free_idx])
+
     def make_free_db(self, rows):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
