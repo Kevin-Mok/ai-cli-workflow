@@ -1175,6 +1175,8 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: Block and volmix Master both rise by 5%; 50% is unity and 100% is 2x software gain, and both stay in sync.
 - Action: Open `volmix` while two apps are playing, then start playback in a third app.
   Expected: Master is the leftmost column, followed by Chrome, Spotify, and mpv in that order when present. Remaining columns put the recently started app first, other playing apps newest-first, and inactive apps after by recency without rows jumping while playback continues.
+- Action: Open `volmix` with one playing app and one inactive app, then pause and resume playback.
+  Expected: The playing app's middle row shows an animated cava-style spectrum that changes several times per second; the inactive app keeps its normal icon. Pausing restores the icon, and the dot-matrix bar and percentage still show each app's set volume.
 - Action: Start audio playback, then run `cava` (alias `cv`) in a terminal.
   Expected: The local `~/.local/bin/cava` shows a live green-to-yellow-to-red spectrum fed by the default sink monitor. `cava --version` reports the system remake, `--plain` renders ASCII bars, Up/Down changes sensitivity, Left/Right changes bar count, and `q` exits cleanly without a segfault.
 - Action: Inspect the HDMI-0 right-screen bar after reloading i3.

@@ -3,6 +3,7 @@
 import argparse
 import curses
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -14,6 +15,10 @@ STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') /
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
 SINK_MAX = 200
+IDLE_MS = 1000
+ANIMATION_MS = 125
+CAVA_BLOCKS = '▁▂▃▄▅▆▇█'
+PLAIN_BLOCKS = ' .:-=+*#%'
 PINNED_APPS = ('chrome', 'spotify', 'mpv')
 COLUMN = 12
 GRADIENT_STEPS = 32
@@ -180,6 +185,35 @@ def filled_cells(volume, bar_h):
     return round(min(max(volume, 0), 100) * bar_h / 100)
 
 
+def cava_levels(name, frame, count):
+    seed = sum((index + 1) * ord(char) for index, char in enumerate(name))
+    levels = []
+    for index in range(count):
+        wave = math.sin(frame * 0.9 + index * 1.7 + seed * 0.13)
+        flutter = math.sin(frame * 1.7 - index * 0.9 + seed * 0.07)
+        levels.append(max(0, min(8, round(4 + 3.4 * wave + 0.6 * flutter))))
+    return levels
+
+
+def cava_frame(name, frame, width, plain=False):
+    if width <= 0:
+        return ''
+    count = max(1, (width + 1) // 3)
+    glyphs = PLAIN_BLOCKS if plain else ' ' + CAVA_BLOCKS
+    cells = [glyphs[level] * 2 for level in cava_levels(name, frame, count)]
+    return ' '.join(cells)[:width].center(width)
+
+
+def middle_indicator(row, frame, width, plain=False):
+    if row.get('playing'):
+        return cava_frame(row['name'], frame, width, plain)
+    return icon_for(row['name'], plain)
+
+
+def frame_timeout(rows):
+    return ANIMATION_MS if any(row.get('playing') for row in rows) else IDLE_MS
+
+
 def percent_label(row):
     muted = ' M' if row['mute'] else ''
     return f"{row['volume']}%{muted}"
@@ -275,7 +309,7 @@ def volume_style(fraction, attr):
     return attr(pair)
 
 
-def draw_column(win, x, row, geo, selected, plain):
+def draw_column(win, x, row, geo, selected, plain, frame=0):
     attr = lambda pair: curses.color_pair(pair) if curses.has_colors() else 0
     width = COLUMN - 1
     centre = x + width // 2
@@ -296,7 +330,9 @@ def draw_column(win, x, row, geo, selected, plain):
     if selected:
         style |= curses.A_BOLD
     win.addnstr(geo['pct'], x, percent_label(row).center(width), width, style)
-    win.addnstr(geo['icon'], x, icon_for(row['name'], plain).center(width), width, attr(CYAN))
+    indicator = middle_indicator(row, frame, width, plain)
+    win.addnstr(geo['icon'], x, indicator.center(width), width,
+                attr(CYAN) | (curses.A_BOLD if row.get('playing') else curses.A_NORMAL))
     label = row['name'][:width].center(width)
     win.addnstr(geo['label'], x, label, width, curses.A_REVERSE if selected else curses.A_NORMAL)
 
@@ -362,13 +398,16 @@ def interactive(stdscr, plain, wheel_down):
         if geo['bar_h'] < 4:
             stdscr.addnstr(2, 0, 'Enlarge the window to show the mixer.', width - 1)
         else:
+            frame = int(time.monotonic() * 1000 / ANIMATION_MS)
             for column, row in enumerate(rows[first:first + visible]):
-                draw_column(stdscr, column * COLUMN, row, geo, first + column == index, plain)
+                draw_column(stdscr, column * COLUMN, row, geo, first + column == index,
+                            plain, frame)
         footer = error or 'left/right select  0-9 set  up/down or wheel 5%  m mute  o output  q quit'
         try:
             stdscr.addnstr(height - 1, 0, footer, width - 1, curses.A_DIM)
         except curses.error:
             pass
+        stdscr.timeout(frame_timeout(rows[first:first + visible]))
         key = stdscr.getch()
         if key in (ord('q'), 27):
             return

@@ -198,6 +198,31 @@ class VolmixTest(unittest.TestCase):
                          [mock.call(master, 100, None), mock.call(master, 200, None),
                           mock.call(app, 100, None)])
 
+    def test_playing_row_shows_animated_cava_indicator_in_icon_row(self):
+        row = {'name': 'Spotify', 'kind': 'app', 'playing': True}
+        first = volmix.middle_indicator(row, 0, 11)
+        second = volmix.middle_indicator(row, 3, 11)
+        self.assertEqual(len(first), 11)
+        self.assertEqual(len(second), 11)
+        self.assertNotEqual(first, second)
+        self.assertTrue(any(glyph in first for glyph in '▁▂▃▄▅▆▇█'))
+        self.assertNotEqual(volmix.middle_indicator({'name': 'Spotify'}, 0, 11), first)
+        self.assertEqual(volmix.middle_indicator({'name': 'Master'}, 0, 11), '🔊')
+
+    def test_plain_playing_indicator_uses_ascii_bars(self):
+        row = {'name': 'Spotify', 'kind': 'app', 'playing': True}
+        first = volmix.middle_indicator(row, 0, 11, plain=True)
+        second = volmix.middle_indicator(row, 3, 11, plain=True)
+        self.assertEqual(len(first), 11)
+        self.assertTrue(first.isascii())
+        self.assertNotEqual(first, second)
+        self.assertEqual(volmix.middle_indicator({'name': 'Spotify'}, 0, 11, plain=True), '~')
+
+    def test_animation_timeout_fast_only_while_playing(self):
+        self.assertEqual(volmix.frame_timeout([{'name': 'Master'}]), 1000)
+        self.assertEqual(volmix.frame_timeout([{'name': 'Spotify', 'playing': True}]), 125)
+        self.assertEqual(volmix.frame_timeout([]), 1000)
+
     def test_hover_tracking_enables_any_motion_reporting(self):
         with mock.patch.object(volmix.os, 'write') as write:
             volmix.set_hover(True)
