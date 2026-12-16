@@ -8018,6 +8018,30 @@
   "sources": [
    "e4595eeed60db7a597ebfcd9ceea43edb98ddd3dcda647cba782d0c3e50f645e"
   ]
+ },
+ {
+  "id": "local-opencode-free-flash-failover-routing",
+  "reference": "references/operational-drift.md#local-opencode-free-flash-failover-routing",
+  "status": "verified_fix",
+  "confidence": "confirmed",
+  "verification_scope": "code",
+  "symptoms": [
+   "Free DeepSeek Flash quota exhaustion does not switch a running top-level OpenCode session to paid Go.",
+   "5-min routing sync leaves opencode.json on free after fresh state write.",
+   "Quota table free row hides 24h pacing limit estimate."
+  ],
+  "applicability": "OpenCode 2.x service plugin routing between free Flash and paid Go, ai-pace sync and Quota table.",
+  "diagnostics": [
+   "Inspect emitted OpenCode events around quota failure: session.execution.failed and session.step.failed, usually without session.idle.",
+   "Check failover plugin subscription, setup and API failure logs, and cli starting entries.",
+   "Inspect sync_if_due fresh-state early return before route_opencode."
+  ],
+  "remedy": "Subscribe the failover plugin to session.execution.failed and session.idle, log setup/lookup/API failures and stderr, release dedupe on failed model switch; route from cached free_flash during fresh-state sync while still skipping refresh; show used/limit pacing tokens in the free table row.",
+  "verification": "The node plugin harness with fake HOME binaries covered setup, session.execution.failed handling, switch/prompt/route calls and lookup-failure logging; fresh-state sync and table pacing regressions passed; 61 focused tests passed; deployed plugin loaded active and live table showed 26.8M/26.8M within 120 columns.",
+  "limitations": "Post-deployment failover event delivery was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; --standalone sessions are uncovered. Targeted postmortem-memory check remained blocked by the pre-existing unrelated PipeWire reciprocal-link ledger error.",
+  "sources": [
+   "92eb687bbee8f249719871fbf6e1529801fd01a00e2643bcea1b7187742dfd30"
+  ]
  }
  ],
  "reports": [
@@ -16551,6 +16575,16 @@
    "reviewed_on": "2026-12-15",
    "decision": "No new learning: stale install and test host-state leak, both covered by existing verification rules.",
    "findings": []
+  },
+  {
+   "sha256": "92eb687bbee8f249719871fbf6e1529801fd01a00e2643bcea1b7187742dfd30",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-15-free-flash-failover-and-routing-lag.md"
+   ],
+   "reviewed_on": "2026-12-15",
+   "findings": [
+    "local-opencode-free-flash-failover-routing"
+   ]
   }
  ],
  "review": {

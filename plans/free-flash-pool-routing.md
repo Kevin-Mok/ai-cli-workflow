@@ -1073,3 +1073,14 @@ Executor appended 2026-12-15 on the real repo:
   `ai-pace --route-opencode` rc=0 and live `.model` paid Go;
   `AI_PACE_FREE_FLASH=off` editor paid Go; `grep -c 'org_'` = 0;
   `git diff --check` on listed files OK.
+
+Executor follow-up 2026-12-15 (quota failure miss, sync fresh-state lag, table pacing):
+
+- Living postmortem: `docs/postmortem/2026-12-15-free-flash-failover-and-routing-lag.md`.
+- RED then GREEN: plugin subscribed `session.execution.failed` + `session.idle`
+  and logs setup/lookup/API failures; fresh-state `sync_if_due` routes from cached
+  `free_flash` without refreshing; free table row shows `used/limit` under
+  `Pace tok/24h`. Focused suites: 61 tests OK.
+- Live deploy: targeted `chezmoi apply` for `ai-pace` and plugin; server loaded
+  plugin at 03:29:50Z, `/api/plugin` active; live `ai-pace --plain` shows
+  `26.8M/26.8M` and no rendered line >120 columns.

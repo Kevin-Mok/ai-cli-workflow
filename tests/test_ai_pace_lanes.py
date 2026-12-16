@@ -444,6 +444,105 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
                 now or self.now, cache_path=str(Path(tmp) / "free-flash.json"),
                 fetcher=lambda url: self.free_payload(), db_path=str(db_path))
 
+    def forecast_rows(self, recent_steps):
+        """Build DB rows: a past limit hit sets the 24h capacity estimate."""
+        now_ms = int(self.now * 1000)
+        hit_ms = now_ms - 48 * 3600_000
+        rows = []
+        for i in range(10):
+            rows.append((hit_ms - (i + 1) * 60_000,
+                         self.free_success(hit_ms - (i + 1) * 60_000, tokens=1000)))
+        rows.append((hit_ms, self.free_limit_error(hit_ms, 3600_000)))
+        for age_min, tokens in recent_steps:
+            created = now_ms - age_min * 60_000
+            rows.append((created, self.free_success(created, tokens=tokens)))
+        return rows
+
+    def test_free_24h_track_is_on_track_with_low_recent_burn(self):
+        mod = runpy.run_path(str(SCRIPT))
+        rows = self.forecast_rows([(5, 1000), (2, 1000)])
+        db_path = self.make_free_db(rows)
+        quota = mod["detect_free_quota"](self.now, db_path=str(db_path))
+        self.assertEqual(quota["track"], "ON_TRACK")
+        self.assertFalse(quota["buffer_reached"])
+        self.assertEqual(quota["limit_estimate"]["tokens_24h"], 10000)
+        self.assertEqual(quota["limit_estimate"]["steps_24h"], 10)
+        self.assertEqual(quota["buffer_tokens_30m"], 2000)
+        self.assertEqual(quota["buffer_steps_30m"], 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: self.free_payload(), db_path=str(db_path))
+        self.assertTrue(status["enabled"])
+        state = mod["build"](self.now, self.local, quota_with_cursor(), free_flash=status)
+        self.assertEqual(state["free_pool"]["status"], "FREE")
+        self.assertEqual(state["free_pool"]["track"], "ON_TRACK")
+        rendered = mod["render"](state, plain=True)
+        self.assertIn("24h track: on track", rendered)
+        table = "\n".join(self.quota_table(mod, state))
+        self.assertIn("$0 · on track", table)
+        self.assertIn("2k/10k", table)
+        self.assertIn("on track", mod["context_block"](state))
+        self.assertIn("OpenCode Free 24h track", mod["render"](state, plain=True, details=True))
+
+    def test_free_24h_buffer_switches_routing_to_paid_before_exhaustion(self):
+        mod = runpy.run_path(str(SCRIPT))
+        # Capacity 10 steps / 10k tokens; 9 steps in the last 10m leave one step,
+        # less than the 30m-turn buffer, so route to paid Go before hitting the limit.
+        rows = self.forecast_rows([(i + 1, 1000) for i in range(9)])
+        db_path = self.make_free_db(rows)
+        quota = mod["detect_free_quota"](self.now, db_path=str(db_path))
+        self.assertEqual(quota["track"], "BUFFER")
+        self.assertTrue(quota["buffer_reached"])
+        with tempfile.TemporaryDirectory() as tmp:
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: self.free_payload(), db_path=str(db_path))
+        self.assertFalse(status["enabled"])
+        self.assertEqual(status["source"], "buffer")
+        self.assertIn("buffer", status["reason"])
+        state = mod["build"](self.now, self.local, quota_with_cursor(), free_flash=status)
+        self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
+        self.assertEqual(mod["desired_opencode_knobs"](state)["model"], mod["GO_FLASH"])
+        self.assertEqual(state["free_pool"]["status"], "BUFFER")
+        self.assertEqual(state["free_pool"]["track"], "BUFFER")
+        rendered = mod["render"](state, plain=True)
+        self.assertIn("24h track: buffer reached", rendered)
+        self.assertIn("9k/10k", "\n".join(self.quota_table(mod, state)))
+        self.assertNotIn("Free Flash 1214 active", rendered)
+        ctx = mod["context_block"](state)
+        self.assertIn("Free Flash guard disabled", ctx)
+        self.assertIn("buffer", ctx)
+        route = mod["route_knobs"](status)
+        self.assertEqual(set(route.values()), {mod["GO_FLASH"]})
+
+    def test_free_24h_buffer_respects_step_limit_when_tokens_are_small(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        hit_ms = now_ms - 48 * 3600_000
+        rows = []
+        for i in range(10):
+            rows.append((hit_ms - (i + 1) * 60_000,
+                         self.free_success(hit_ms - (i + 1) * 60_000, tokens=1000)))
+        rows.append((hit_ms, self.free_limit_error(hit_ms, 3600_000)))
+        for i in range(9):
+            rows.append((now_ms - (i + 1) * 60_000,
+                         self.free_success(now_ms - (i + 1) * 60_000, tokens=1)))
+        quota = mod["detect_free_quota"](self.now, db_path=str(self.make_free_db(rows)))
+        self.assertTrue(quota["buffer_reached"])
+        self.assertEqual(quota["track"], "BUFFER")
+
+    def test_free_24h_track_unknown_without_limit_history(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        db_path = self.make_free_db([
+            (now_ms - 60_000, self.free_success(now_ms - 60_000, tokens=500)),
+        ])
+        quota = mod["detect_free_quota"](self.now, db_path=str(db_path))
+        self.assertEqual(quota["track"], "UNKNOWN")
+        self.assertFalse(quota["buffer_reached"])
+        self.assertIsNone(quota["limit_estimate"])
+
     def test_free_quota_exhaustion_falls_back_to_paid_go_until_retry(self):
         mod = runpy.run_path(str(SCRIPT))
         now_ms = int(self.now * 1000)
@@ -916,6 +1015,24 @@ class AiPaceRouteOpencodeTest(unittest.TestCase):
             rc = self.mod["main"]()
         self.assertEqual(rc, 0)
         self.assertIn("route failed", err.getvalue())
+
+    def test_sync_if_due_routes_even_when_state_is_fresh(self):
+        state_dir = self.home / ".cache/ai-pace"
+        state_dir.mkdir(parents=True)
+        state_file = state_dir / "routing-state.json"
+        state_file.write_text("{}\n")
+        fresh = self.now - 30
+        os.utime(state_file, (fresh, fresh))
+        proc = unittest.mock.Mock(returncode=0, stdout="", stderr="")
+        globals_ = self.mod["sync_if_due"].__globals__
+        refresh = unittest.mock.Mock(side_effect=AssertionError("refresh_quota called"))
+        with unittest.mock.patch.dict(os.environ, {"AI_PACE_FREE_FLASH": "off"}), \
+                unittest.mock.patch.object(self.mod["subprocess"], "run", return_value=proc), \
+                unittest.mock.patch.dict(globals_, {"refresh_quota": refresh}), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.mod["sync_if_due"](self.now)
+        self.assertEqual(self.models(), [self.GO] * 4)
+        refresh.assert_not_called()
 
     def test_auto_sync_leaves_route_knobs_to_router(self):
         state = self.mod["build"](self.now, datetime.fromtimestamp(self.now, timezone.utc),

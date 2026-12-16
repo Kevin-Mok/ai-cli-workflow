@@ -34,28 +34,41 @@ function pickFreeLimitFailure(items) {
 function run(command, args, timeoutMs = 60000) {
   return new Promise((resolve) => {
     let stdout = ""
+    let stderr = ""
     try {
-      const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"] })
+      const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] })
       const timer = setTimeout(() => child.kill("SIGTERM"), timeoutMs)
       child.stdout.on("data", (chunk) => { stdout += chunk })
-      child.on("error", () => { clearTimeout(timer); resolve({ ok: false, stdout }) })
-      child.on("close", (code) => { clearTimeout(timer); resolve({ ok: code === 0, stdout }) })
-    } catch {
-      resolve({ ok: false, stdout })
+      child.stderr.on("data", (chunk) => { stderr += chunk })
+      child.on("error", (error) => {
+        clearTimeout(timer)
+        resolve({ ok: false, stdout, stderr: error?.message || stderr })
+      })
+      child.on("close", (code) => {
+        clearTimeout(timer)
+        resolve({ ok: code === 0, stdout, stderr })
+      })
+    } catch (error) {
+      resolve({ ok: false, stdout, stderr: error?.message || "" })
     }
   })
 }
 
 // Returns parsed JSON ({} for an empty body) on success, null on failure.
-async function api(method, path, body) {
+async function api(method, path, body, log) {
   const args = ["api", method, path]
   if (body !== undefined) args.push("-d", JSON.stringify(body))
   const res = await run(OPENCODE, args)
-  if (!res.ok) return null
+  if (!res.ok) {
+    const detail = String(res.stderr || "").trim().split("\n").slice(-1)[0]
+    if (log) log(`${method} ${path} failed${detail ? `: ${detail}` : ""}`)
+    return null
+  }
   try {
     return JSON.parse(res.stdout || "{}") ?? {}
   } catch {
-    return {}
+    if (log) log(`${method} ${path} returned invalid JSON`)
+    return null
   }
 }
 
@@ -63,22 +76,31 @@ const handled = new Set()
 const lastContinue = new Map()
 
 async function failover(sessionID, log) {
-  const raw = await api("GET", `/api/session/${sessionID}`)
+  const raw = await api("GET", `/api/session/${sessionID}`, undefined, log)
+  if (!raw) {
+    log(`session lookup failed for ${sessionID}`)
+    return
+  }
   const session = raw?.data ?? raw
   if (!session || session.parentID) return // subagent child: parent continues and re-dispatches
   const modelID = session.model?.id ?? session.model?.modelID
   if (modelID && modelID !== FREE_ID) return // already off free Flash
-  const list = await api("GET", `/api/session/${sessionID}/message`)
+  const list = await api("GET", `/api/session/${sessionID}/message`, undefined, log)
+  if (!list) {
+    log(`message lookup failed for ${sessionID}`)
+    return
+  }
   const failure = pickFreeLimitFailure(list?.data ?? list)
   if (!failure || handled.has(failure.id)) return
   handled.add(failure.id)
   if (Date.now() - (lastContinue.get(sessionID) ?? 0) < COOLDOWN_MS) return
-  if (!(await api("POST", `/api/session/${sessionID}/model`, { model: GO_MODEL }))) {
+  if (!(await api("POST", `/api/session/${sessionID}/model`, { model: GO_MODEL }, log))) {
+    handled.delete(failure.id)
     log("switch to paid Go Flash failed")
     return
   }
   lastContinue.set(sessionID, Date.now())
-  if (!(await api("POST", `/api/session/${sessionID}/prompt`, { text: CONTINUE_TEXT }))) {
+  if (!(await api("POST", `/api/session/${sessionID}/prompt`, { text: CONTINUE_TEXT }, log))) {
     log("continue prompt failed")
   }
   // Last: route may hot-reload the service, which rebuilds this plugin.
@@ -89,12 +111,17 @@ export default {
   id: "free-flash-failover",
   _test: { isFreeLimitError, pickFreeLimitFailure },
   async setup(ctx) {
-    if (!ctx.event?.subscribe) return
-    const controller = new AbortController()
     const log = (message) => console.error("free-flash-failover:", message)
+    if (!ctx.event?.subscribe) {
+      log("event subscription unavailable; failover disabled")
+      return
+    }
+    const controller = new AbortController()
+    const types = ["session.execution.failed", "session.idle"]
+    log(`subscribed to ${types.join(", ")}`)
     void (async () => {
       for await (const event of ctx.event.subscribe({
-        types: ["session.idle"],
+        types,
         signal: controller.signal,
       })) {
         const sessionID = event?.data?.sessionID ?? event?.sessionID ?? event?.properties?.sessionID

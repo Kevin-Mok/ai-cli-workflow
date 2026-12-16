@@ -489,3 +489,16 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification: fresh launch after the last fix shows the last `statusline.cli` failure at log line 8624 (run `cb496a4a`) and zero after; session footer renders model, dir, branch, in/out tokens, ctx used, left percent and window size beside the built-in footer.
 - Limitations: five-hour and weekly usage limits live in an internal TUI store with no plugin accessor and are omitted; `tsc` cannot resolve packages shipped inside the OpenCode binary, so it is a syntax check only.
 - Source: [OpenCode statusline plugin setup spread](../../../../docs/postmortem/2026-12-14-opencode-statusline-plugin-setup-spread.md).
+
+
+## local-opencode-free-flash-failover-routing
+
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **code**.
+- Symptoms: free DeepSeek Flash quota exhaustion does not switch a running top-level OpenCode session to paid Go; 5-min routing sync leaves config on free after fresh render; Quota table hides free 24h pacing limit.
+- Applicability: OpenCode 2.x service plugin routing between free Flash and paid Go, `ai-pace` sync, and its Quota table.
+- Diagnostics: Inspect emitted OpenCode events around quota failure (`session.execution.failed`/`session.step.failed`, usually no `session.idle`); check plugin subscription/log lines and API calls; inspect `sync_if_due` fresh-state early return before routing.
+- Remedy: Subscribe failover plugin to both `session.execution.failed` and `session.idle`, log API/setup/lookup failures and stderr, release dedupe on failed model switch; route from cached `free_flash` during fresh-state sync while still skipping refresh; show used/limit pacing tokens in the free row.
+- Verification evidence: The node plugin harness with fake `HOME` binaries covered setup, `session.execution.failed` handling, switch/prompt/route calls, and lookup-failure logging; fresh-state sync and table pacing regressions passed; 61 focused tests passed; deployed plugin loaded active and live table showed `26.8M/26.8M` without exceeding 120 columns.
+- Limitations: The post-deployment failover event path was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; `--standalone` sessions are uncovered.
+- Source: [Free Flash failover and routing lag](../../../../docs/postmortem/2026-12-15-free-flash-failover-and-routing-lag.md).
