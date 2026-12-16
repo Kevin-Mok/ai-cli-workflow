@@ -8106,6 +8106,28 @@
   "sources": [
    "db8480e0c647dd9c9ef4d0167b23b12ba2660624ea9f1a7356f008ad610f13d6"
   ]
+ },
+ {
+  "id": "local-snap-cache-cleanup-path",
+  "reference": "references/operational-drift.md#local-snap-cache-cleanup-path",
+  "status": "verified_fix",
+  "confidence": "confirmed",
+  "verification_scope": "runtime",
+  "symptoms": [
+   "Snap desktop app startup feels slow with a multi-GB cache and an old cleanup script targeting a nonexistent non-snap database path."
+  ],
+  "applicability": "Snap-packaged desktop apps that keep login/preferences under ~/snap/<app>/<rev>/.config and disposable Chromium/app caches under ~/snap/<app>/common/.cache.",
+  "diagnostics": [
+   "Inspect live process arguments and snap common/current paths before trusting old cleanup paths.",
+   "Check cache subdirectory sizes and preserve config/prefs.",
+   "Measure startup logical/disk reads and CPU over a fixed window rather than relying only on window appearance."
+  ],
+  "remedy": "Replace the stale path with a stopped-process, size-gated launcher that removes only disposable cache directories and LevelDB metadata cache under snap common/.cache, preserves config/prefs and Storage, and route window-manager and shell launch paths through it.",
+  "verification": "Cleanup regression test covered over-threshold cleanup, small-cache preservation, running-session handoff/refusal, and clean-only; live cleanup reduced cache from 23G to 142M and 10s startup reads from about 512MB logical/162MB disk to about 89-144MB/0.3-16MB; deployed script and fish function matched source, i3 syntax check passed, and startup through the deployed launcher opened logged in.",
+  "limitations": "Scripted window-visible startup was about 0.7-1.0s before and after; the felt content-load delay was not isolated. Launch paths bypassing spotify-clean do not auto-clean.",
+  "sources": [
+   "c26f3fd2ef0b8511b0f77b3da561212b0fc7155e3e5393b7cd45513430885865"
+  ]
  }
  ],
  "reports": [
@@ -16679,7 +16701,17 @@
   "findings": [
    "local-cava-pywal-live-repaint-restart"
   ]
- }
+ },
+  {
+   "sha256": "c26f3fd2ef0b8511b0f77b3da561212b0fc7155e3e5393b7cd45513430885865",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-16-spotify-slow-startup.md"
+   ],
+   "reviewed_on": "2026-12-16",
+   "findings": [
+    "local-snap-cache-cleanup-path"
+   ]
+  }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",

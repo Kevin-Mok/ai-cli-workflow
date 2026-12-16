@@ -10,6 +10,11 @@ actual CLI, app, API, or generated artifact and expose an observable result.
 Automated tests, linters, type checks, builds, Git hygiene checks and source-text
 searches run before completion and any commit; do not use them to fill the handoff command list.
 
+## Spotify snap startup cache
+
+- **Action** — Close desktop Spotify. Run `du -sh ~/snap/spotify/common/.cache/spotify` and `~/scripts/spotify-clean --clean-only`, then start Spotify with `Mod4+s` or the fish `spotify` function. With Spotify running, run `~/scripts/spotify-clean --clean-only` again.
+- **Expected** — Cleanup removes oversized `Data`, Chromium cache, and `Users/*/primary.ldb` data while preserving snap config/prefs and `Storage`. The cleanup command refuses to clean while Spotify runs. Spotify opens logged in through the normal desktop launcher.
+
 ## Spotify through the Vole Chrome microphone
 
 - **Action** — On the ALC897 PC with the motherboard set to Pro Audio, start desktop Spotify after login. Select Spotify Virtual Mic in Discord and play a track. Listen through each jack and from a second Discord account, then pause.

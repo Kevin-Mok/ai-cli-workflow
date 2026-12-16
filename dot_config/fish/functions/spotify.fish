@@ -5,6 +5,6 @@ function spotify --description 'Restart Spotify desktop app (snap), never the br
         pgrep -f '/snap/spotify/' >/dev/null 2>&1; or break
         sleep 0.1
     end
-    nohup /snap/bin/spotify $argv >/dev/null 2>&1 &
+    nohup ~/scripts/spotify-clean $argv >/dev/null 2>&1 &
     disown
 end

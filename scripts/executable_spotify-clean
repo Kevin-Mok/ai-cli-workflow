@@ -1,3 +1,122 @@
-#!/bin/dash
+#!/usr/bin/env bash
 
-sqlite3 ~/.cache/spotify/mercury.db 'VACUUM;' && spotify
+set -eu
+
+usage() {
+  cat <<'EOF'
+Usage: spotify-clean [--clean | --clean-only | --help]
+
+Launch snap Spotify. When Spotify is stopped and its cache is oversized, remove
+disposable audio, Chromium, and metadata caches first. Login and preferences stay
+in the snap config directory and are not touched.
+
+  --clean       Force cleanup before launching (Spotify must be stopped).
+  --clean-only  Force cleanup without launching (Spotify must be stopped).
+  --help        Show this help.
+EOF
+}
+
+force_clean=0
+clean_only=0
+case "${1:-}" in
+  "")
+    ;;
+  --clean)
+    force_clean=1
+    ;;
+  --clean-only)
+    force_clean=1
+    clean_only=1
+    ;;
+  --help|-h)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
+
+cache_root="${SPOTIFY_CACHE_ROOT:-${HOME}/snap/spotify/common/.cache/spotify}"
+spotify_bin="${SPOTIFY_BIN:-/snap/bin/spotify}"
+threshold_mb="${SPOTIFY_CLEAN_THRESHOLD_MB:-2048}"
+primary_ldb_max_mb="${SPOTIFY_PRIMARY_LDB_MAX_MB:-128}"
+
+spotify_running() {
+  pgrep -f '^/snap/spotify/' >/dev/null 2>&1
+}
+
+dir_size_mb() {
+  local size
+  size="$(du -sm "$1" 2>/dev/null | awk '{print $1}')"
+  printf '%s\n' "${size:-0}"
+}
+
+cache_size_mb() {
+  if [ -d "${cache_root}" ]; then
+    dir_size_mb "${cache_root}"
+  else
+    printf '0\n'
+  fi
+}
+
+primary_ldb_size_mb() {
+  local total=0 dir size
+  for dir in "${cache_root}"/Users/*/primary.ldb; do
+    [ -d "${dir}" ] || continue
+    size="$(dir_size_mb "${dir}")"
+    total=$((total + size))
+  done
+  printf '%s\n' "${total}"
+}
+
+clean_disposable_cache() {
+  [ -d "${cache_root}" ] || return 0
+  local target dir
+  for target in \
+    "${cache_root}/Data" \
+    "${cache_root}/Browser/Cache" \
+    "${cache_root}/Default/Cache" \
+    "${cache_root}/Browser/Code Cache" \
+    "${cache_root}/Default/Code Cache" \
+    "${cache_root}/Browser/GPUCache" \
+    "${cache_root}/Default/GPUCache" \
+    "${cache_root}/GrShaderCache" \
+    "${cache_root}/ShaderCache" \
+    "${cache_root}/GraphiteDawnCache" \
+    "${cache_root}/Browser/DawnGraphiteCache" \
+    "${cache_root}/Default/DawnGraphiteCache" \
+    "${cache_root}/Browser/DawnWebGPUCache" \
+    "${cache_root}/Default/DawnWebGPUCache" \
+    "${cache_root}/component_crx_cache" \
+    "${cache_root}/BrowserMetrics"; do
+    [ -e "${target}" ] && rm -rf -- "${target}"
+  done
+  for dir in "${cache_root}"/Users/*/primary.ldb; do
+    [ -d "${dir}" ] && rm -rf -- "${dir}"
+  done
+}
+
+if spotify_running; then
+  if [ "${force_clean}" -eq 1 ]; then
+    echo "Spotify is running; close it before cleaning its cache." >&2
+    exit 1
+  fi
+else
+  if [ "${force_clean}" -eq 1 ]; then
+    clean_disposable_cache
+  else
+    cache_mb="$(cache_size_mb)"
+    ldb_mb="$(primary_ldb_size_mb)"
+    if [ "${cache_mb}" -ge "${threshold_mb}" ] || [ "${ldb_mb}" -ge "${primary_ldb_max_mb}" ]; then
+      clean_disposable_cache
+    fi
+  fi
+fi
+
+if [ "${clean_only}" -eq 1 ]; then
+  exit 0
+fi
+
+exec "${spotify_bin}"

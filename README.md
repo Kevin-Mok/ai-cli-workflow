@@ -769,6 +769,14 @@ select **Spotify Virtual Mic** in Chrome Discord Web. On the ALC897 desktop,
 WirePlumber 0.4 routes native Spotify to the cable automatically. The saved Pro Audio
 profile plays a stereo copy through the front and rear jacks.
 
+Snap Spotify cache lives under `~/snap/spotify/common/.cache/spotify`; login and
+preferences stay in the snap config directory. Press `Mod4+s` or run the fish
+`spotify` function to launch through `~/scripts/spotify-clean`. When Spotify is
+stopped, that script removes disposable audio, Chromium, and metadata caches if
+the cache reaches 2048MB or `Users/*/primary.ldb` reaches 128MB. Active sessions
+skip cleanup. Run `~/scripts/spotify-clean --clean-only` after closing Spotify to
+force cleanup without launching; `--clean` forces cleanup and launch.
+
 Treat this repository as the source of truth for most of the environment
 layer. Keep machine and identity values private. `refresh-config` preserves modified managed local files with chezmoi re-add before applying source changes; templates and ignored private settings are preserved.
 

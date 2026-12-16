@@ -537,3 +537,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: Repaint and raw-scheme regressions failed before their fixes and pass afterward; 17 cava tests pass, refresh-config deployed the script, cmp matched source, and a pty run of the deployed script changed SGR color codes after a simulated wallpaper palette rewrite.
 - Limitations: Code and pty verification prove repaint, watcher, and raw-scheme color changes; live terminal colors still require restarting existing cava processes and observing an actual wallpaper change.
 - Source: [cava pywal live redraw outage](../../../../docs/postmortem/2026-12-16-cava-pywal-live-redraw.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-snap-cache-cleanup-path
+
+- Status: **verified_fix**; root-cause confidence: **confirmed** for overlarge disposable cache and stale cleanup path; verification scope: **runtime** and **code**.
+- Symptoms: Snap desktop app startup feels slow with a multi-GB cache and an old cleanup script targeting a nonexistent non-snap database path.
+- Applicability: Snap-packaged desktop apps that keep login/preferences under `~/snap/<app>/<rev>/.config` and disposable Chromium/app caches under `~/snap/<app>/common/.cache`.
+- Diagnostic checks: Inspect live process arguments and snap common/current paths before trusting old cleanup paths; check cache subdirectory sizes and preserve config/prefs; measure startup logical/disk reads and CPU over a fixed window rather than relying only on window appearance.
+- Remedy: Replace the stale path with a stopped-process, size-gated launcher that removes only disposable cache directories and LevelDB metadata cache under snap `common/.cache`, preserves config/prefs and `Storage`, and route window-manager and shell launch paths through it.
+- Verification evidence: Cleanup regression test covered over-threshold cleanup, small-cache preservation, running-session handoff/refusal, and clean-only; live cleanup reduced cache from 23G to 142M and 10s startup reads from about 512MB logical/162MB disk to about 89-144MB/0.3-16MB; deployed script and fish function matched source, i3 syntax check passed, and startup through the deployed launcher opened logged in.
+- Limitations: Scripted window-visible startup was about 0.7-1.0s before and after; the felt content-load delay was not isolated. Launch paths bypassing `spotify-clean` do not auto-clean.
+- Source: [Spotify snap slow startup](../../../../docs/postmortem/2026-12-16-spotify-slow-startup.md); reviewed hash and aliases in [sources.json](../sources.json).
