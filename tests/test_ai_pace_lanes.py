@@ -56,6 +56,13 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.mod = runpy.run_path(str(SCRIPT))
         self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
         self.local = datetime.fromtimestamp(self.now, self.mod["TORONTO"])
+        db_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(db_tmp.cleanup)
+        patcher = unittest.mock.patch.dict(
+            os.environ,
+            {"AI_PACE_OPENCODE_DB": str(Path(db_tmp.name) / "missing.db")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_cursor_lane_not_reported(self):
         state = self.mod["build"](self.now, self.local, quota_with_cursor())
@@ -120,6 +127,13 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         self.mod = runpy.run_path(str(SCRIPT))
         self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
         self.local = datetime.fromtimestamp(self.now, self.mod["TORONTO"])
+        db_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(db_tmp.cleanup)
+        patcher = unittest.mock.patch.dict(
+            os.environ,
+            {"AI_PACE_OPENCODE_DB": str(Path(db_tmp.name) / "missing.db")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_codex_lane_shows_its_configured_model(self):
         with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as fh:
@@ -214,6 +228,71 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         bench = mod["build_kimi_bench"](
             self.now, self.local, quota or benchmark_quota(self.now), workload)
         return mod, bench
+
+    def test_go_pace_uses_actual_1214_spend_not_legacy_kimi_burn(self):
+        def resets(seconds):
+            return datetime.fromtimestamp(
+                self.now + seconds, timezone.utc).isoformat()
+
+        quota = {"providers": [{"provider": "opencode-go", "windows": [
+            {"id": "rolling", "percentRemaining": 89,
+             "resetsAt": resets(5 * 3600), "pace": {"burnMultiple": 4.0}},
+            {"id": "weekly", "percentRemaining": 50,
+             "resetsAt": resets(3 * 86400), "pace": {"burnMultiple": 2.0}},
+            {"id": "monthly", "percentRemaining": 56,
+             "resetsAt": resets(16 * 86400), "pace": {"burnMultiple": 4.0}},
+        ]}]}
+        rows = [
+            message_row(self.now, "opencode-go/kimi-k3.1-pro",
+                        input_tokens=4_000_000, age_hours=2),
+            message_row(self.now, "opencode-go/deepseek-v4.1-flash",
+                        input_tokens=10_000, age_hours=1),
+            message_row(self.now, "opencode/deepseek-v4.1-flash-free",
+                        input_tokens=50_000_000, age_hours=1),
+        ]
+        mod, state = self.load_with_rows(
+            rows, quota=quota, dashboard=True)
+        go = next(lane for lane in state["lanes"]
+                  if lane["provider"] == "opencode-go")
+        by_id = {w["id"]: w for w in go["windows"]}
+        self.assertEqual(by_id["rolling"]["remaining_pct"], 89.0)
+        self.assertEqual(by_id["weekly"]["remaining_pct"], 50.0)
+        self.assertEqual(by_id["monthly"]["remaining_pct"], 56.0)
+        for wid in ("rolling", "weekly", "monthly"):
+            self.assertLess(by_id[wid]["burn_multiple"], 0.85)
+        self.assertNotEqual(go["status"], "THROTTLE")
+        self.assertNotIn(by_id["rolling"]["status"], ("THROTTLE",))
+        output = mod["render"](state, plain=True)
+        row = next(line for line in output.splitlines()
+                   if line.startswith("  OpenCode Go"))
+        self.assertIn("5h 89%", row)
+        self.assertIn("7d 50%", row)
+        self.assertIn("30d 56%", row)
+        self.assertNotIn("Throttle", row)
+
+    def test_go_pace_throttles_when_actual_1214_spend_exceeds_pool(self):
+        def resets(seconds):
+            return datetime.fromtimestamp(
+                self.now + seconds, timezone.utc).isoformat()
+
+        quota = {"providers": [{"provider": "opencode-go", "windows": [
+            {"id": "rolling", "percentRemaining": 80,
+             "resetsAt": resets(5 * 3600), "pace": {"burnMultiple": 0.1}},
+            {"id": "weekly", "percentRemaining": 80,
+             "resetsAt": resets(5 * 86400), "pace": {"burnMultiple": 0.1}},
+            {"id": "monthly", "percentRemaining": 80,
+             "resetsAt": resets(16 * 86400), "pace": {"burnMultiple": 0.1}},
+        ]}]}
+        row = message_row(
+            self.now, "opencode-go/deepseek-v4.1-flash",
+            input_tokens=150_000_000, age_hours=1)
+        _, state = self.load_with_rows([row], quota=quota, dashboard=True)
+        go = next(lane for lane in state["lanes"]
+                  if lane["provider"] == "opencode-go")
+        self.assertEqual(go["status"], "THROTTLE")
+        self.assertGreater(
+            next(w for w in go["windows"] if w["id"] == "rolling")[
+                "burn_multiple"], 1.25)
 
     def test_free_flash_is_default_with_paid_fallback(self):
         mod = runpy.run_path(str(SCRIPT))

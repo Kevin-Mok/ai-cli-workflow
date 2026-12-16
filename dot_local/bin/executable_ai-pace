@@ -31,7 +31,7 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -83,6 +83,7 @@ build_kimi_bench = benchmark.build_kimi_bench
 render_kimi = benchmark.render_kimi
 build_usage_history = history.build_usage_history
 export_usage_history = history.export_usage_history
+load_go_flash_spend = history.load_go_flash_spend
 CAVEMAN_RULE = ("Output style: caveman. Load and follow the `caveman` skill for every "
                 "reply, including Plan mode; keep technical terms exact and commands "
                 "unchanged.")
@@ -181,8 +182,48 @@ def window_metric(win, label, pool, unit, now):
         "days_left": days_left, "sustain_pct_day": sustain,
         "sustain_abs_day": sustain_abs, "unit": unit,
         "burn_multiple": (win.get("pace") or {}).get("burnMultiple"),
+        "pool": pool, "resets_ts": ts,
         "status": None,
     }
+
+
+def _calendar_month_before(ts):
+    reset = datetime.fromtimestamp(ts, timezone.utc)
+    first = reset.replace(day=1)
+    previous = first - timedelta(days=1)
+    return first.replace(
+        year=previous.year, month=previous.month,
+        day=min(reset.day, previous.day)).timestamp()
+
+
+def go_flash_burn_multiple(metric, events, now):
+    """Estimate 1214-only burn multiple against its Go window pool."""
+    pool = metric.get("pool")
+    wid = metric.get("id")
+    if not pool:
+        return None
+    if wid == "rolling":
+        start = now - 5 * 3600.0
+        spent = sum(cost for ts, cost in events if start <= ts <= now)
+        return spent / pool
+    reset_ts = metric.get("resets_ts")
+    if not reset_ts or reset_ts <= now:
+        return None
+    if wid == "weekly":
+        duration = 7 * 86400.0
+        start = reset_ts - duration
+    elif wid == "monthly":
+        start = _calendar_month_before(reset_ts)
+        duration = reset_ts - start
+    else:
+        return None
+    if duration <= 0:
+        return None
+    elapsed = max(min(now - start, duration), 0.0)
+    spent = sum(cost for ts, cost in events if start <= ts <= now)
+    if elapsed <= 0:
+        return 0.0 if not spent else None
+    return spent / (pool * (elapsed / duration))
 
 
 def classify(m, exhausted):
@@ -626,6 +667,8 @@ def build(now, local, quota, free_flash=None):
         free_flash = {"enabled": True, "source": "default",
                       "reason": "free Flash enabled (direct build)"}
     free_enabled = bool(free_flash.get("enabled"))
+    go_usage = load_go_flash_spend(now)
+    go_flash_available = bool(go_usage.get("available"))
     lanes, by_provider = [], {}
     for pid, name, unit, spec in LANES:
         prov = next((p for p in quota.get("providers", []) if p.get("provider") == pid), None)
@@ -645,15 +688,27 @@ def build(now, local, quota, free_flash=None):
                     continue
                 if win.get("spentUsd") is not None:
                     m["spent"] = "$%.2f/$%.0f spent" % (win["spentUsd"], win.get("limitUsd") or 0)
+                if pid == "opencode-go" and go_flash_available:
+                    burn = go_flash_burn_multiple(
+                        m, go_usage.get("events", []), now)
+                    if burn is not None:
+                        m["burn_multiple"] = round(burn, 4)
+                        m["pace_source"] = "1214"
                 if m["resets_in"] == "\u2014" and win.get("id") == "extra_usage":
                     m["status"] = "INFO"
                 else:
-                    m["status"] = classify(m, win.get("id") in exhausted_ids)
+                    if pid == "opencode-go" and m.get("pace_source") == "1214":
+                        exhausted = m["remaining_pct"] <= 0
+                    else:
+                        exhausted = win.get("id") in exhausted_ids
+                    m["status"] = classify(m, exhausted)
                 lane["windows"].append(m)
             longs = [m for m in lane["windows"] if m["id"] not in SESSION_IDS and m["status"] != "INFO"]
             lane["status"] = max(longs or lane["windows"] or [{"status": "ON PACE"}],
                                  key=lambda m: SEVERITY.get(m["status"], 2))["status"]
-            lane["exhausted_before_reset"] = bool(exhausted_ids & {m["id"] for m in lane["windows"]})
+            lane["exhausted_before_reset"] = (
+                bool(exhausted_ids & {m["id"] for m in lane["windows"]})
+                and not (pid == "opencode-go" and go_flash_available))
         else:
             lane["status"] = "UNKNOWN"
         lanes.append(lane)

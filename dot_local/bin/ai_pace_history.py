@@ -203,6 +203,50 @@ def _without_timestamp(data):
     return clone
 
 
+def load_go_flash_spend(now, db_path=None):
+    """Read actual paid opencode-go DeepSeek Flash (1214) spend events."""
+    db_path = db_path or os.environ.get(
+        "AI_PACE_OPENCODE_DB",
+        os.path.join(os.path.expanduser("~"), ".local", "share", "opencode",
+                     "opencode.db"))
+    result = {"available": False, "events": [], "error": None}
+    if not db_path or not os.path.isfile(db_path):
+        result["error"] = "opencode.db not found"
+        return result
+    since_ms = int((now - 32 * 86400) * 1000)
+    db = None
+    try:
+        db = sqlite3.connect("file:%s?mode=ro" % db_path, uri=True, timeout=5)
+        rows = db.execute(
+            "select time_created, data from session_message "
+            "where time_created > ? and data like ? order by time_created",
+            (since_ms, "%deepseek-v4.1-flash%"))
+        for created_ms, raw in rows:
+            try:
+                obj = json.loads(raw)
+                if not isinstance(obj, dict):
+                    continue
+                if _model_key(obj) != benchmark.GO_FLASH:
+                    continue
+                tok_obj = obj.get("tokens")
+                if not isinstance(tok_obj, dict):
+                    continue
+                ts = int(created_ms or 0) / 1000.0
+                cost = benchmark.token_cost(
+                    _tokens(obj), benchmark.DEEPSEEK_FLASH_RATES)
+            except (TypeError, ValueError):
+                continue
+            if cost > 0:
+                result["events"].append((ts, cost))
+        result["available"] = True
+    except Exception as exc:  # noqa: BLE001 - dashboard degrades gracefully
+        result["error"] = str(exc)
+    finally:
+        if db is not None:
+            db.close()
+    return result
+
+
 def build_usage_history(now, db_path=None, quota=None, existing=None):
     """Build deterministic usage history data from SQLite + live quota state."""
     db_path = db_path or os.environ.get(
