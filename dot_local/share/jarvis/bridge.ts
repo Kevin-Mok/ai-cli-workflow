@@ -269,7 +269,7 @@ export function applyCommand(
       }
       const defaults = harness === "opencode"
         ? { model: def.model, effort: def.effort }
-        : { model: hc.defaults?.model ?? "sonnet", effort: hc.defaults?.effort ?? "medium" };
+        : { model: hc.defaults?.model ?? "haiku", effort: hc.defaults?.effort ?? "medium" };
       if (next.harness !== harness) next.session_id = null;
       next.harness = harness;
       next.model = defaults.model;

@@ -22,7 +22,7 @@ Decision (2026-12-16):
 - **Model defaults:**
   - Every chat, channel and thread defaults to the messenger: `opencode` + `opencode-go/deepseek-v4.1-flash` `low` ("ds 1214").
   - Anything else is a per-chat override:
-    - `/h claude` → `sonnet` `medium`
+    - `/h claude` → `haiku` `medium`
     - `/m opus` → opus, explicit only
   - `zai-coding-plan/glm-5.4`: explicit `/m` only, with `fm-model-router` caps.
   - Subagents: always `opencode-go/deepseek-v4.1-flash#low`. A claude orchestrator dispatches them through `opencode run`, not its Task tool.
@@ -34,7 +34,7 @@ Decision (2026-12-16):
 
     | Command | Alias | Arg |
     |---|---|---|
-    | `/harness` | `/h` | `opencode\|claude`. Picking a harness also sets its default model: claude → sonnet medium. |
+    | `/harness` | `/h` | `opencode\|claude`. Picking a harness also sets its default model: claude → haiku medium. |
     | `/model` | `/m` | autocomplete from the current harness's model list |
     | `/effort` | `/e` | `low\|medium\|high` |
     | `/default` | `/d` | back to ds messenger |

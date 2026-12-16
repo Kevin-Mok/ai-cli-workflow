@@ -245,10 +245,10 @@ describe("4. applyCommand", () => {
   });
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-  test("alias harness claude sets sonnet medium", () => {
+  test("alias harness claude sets haiku medium", () => {
     const r = applyCommand(defaultState(), "h", ["claude"]);
     expect(r.state.harness).toBe("claude");
-    expect(r.state.model).toBe("sonnet");
+    expect(r.state.model).toBe("haiku");
     expect(r.state.effort).toBe("medium");
   });
 

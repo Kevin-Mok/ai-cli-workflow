@@ -27,7 +27,7 @@ a CLI adapter rather than hard-coded logic.
   (claude), and `glm` -> `zai-coding-plan/glm-5.4`.
 - **Overrides are per chat.** Channels and threads can override harness, model,
   effort, and workdir with slash commands. Picking `claude` with no model sets
-  `sonnet` + `medium`. `glm` is explicit `/model` only.
+  `haiku` + `medium`. `glm` is explicit `/model` only.
 - **Per-channel bindings** are saved with `/bind`; thread state lives in
   `sessions.json`.
 
@@ -104,7 +104,7 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 
 | Command | Alias | Argument | Notes |
 |---|---|---|---|
-| `/harness` | `/h` | `opencode\|claude` | Setting claude with no model picks sonnet medium |
+| `/harness` | `/h` | `opencode\|claude` | Setting claude with no model picks haiku medium |
 | `/model` | `/m` | model id or alias | Autocomplete from the current harness's model list |
 | `/effort` | `/e` | `low\|medium\|high` | |
 | `/default` | `/d` | none | Reset chat to the 1214 messenger default |

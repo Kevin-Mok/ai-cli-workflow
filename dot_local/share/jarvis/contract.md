@@ -36,7 +36,7 @@ The "1214" messenger is the default for every chat:
 `{"harness": "opencode", "model": "opencode-go/deepseek-v4.1-flash", "effort": "low"}`.
 Model aliases (in `harnesses.json`): `1214` -> `opencode-go/deepseek-v4.1-flash`,
 `sonnet`, `opus`, `haiku` (claude), `glm` -> `zai-coding-plan/glm-5.4`.
-Picking harness `claude` with no model sets `sonnet` + `medium`.
+Picking harness `claude` with no model sets `haiku` + `medium`.
 
 ## Harness adapter contract
 

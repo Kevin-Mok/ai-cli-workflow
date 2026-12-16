@@ -15,7 +15,7 @@
       "safe_env":{},
       "approved_argv":["--permission-mode","bypassPermissions"],
       "session_argv":["--resume","{session}"],
-      "defaults":{"model":"sonnet","effort":"medium"},
+      "defaults":{"model":"haiku","effort":"medium"},
       "models":["sonnet","opus","haiku","fable"]
     }
   },
