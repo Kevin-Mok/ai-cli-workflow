@@ -60,3 +60,5 @@ Notes:
 - Rows 2, 7, 11, 13 and 41 apply to whichever chat or model is current when run.
 - Row 12–13 (Fable) is optional if the installed Claude CLI does not offer it.
 - Any model reply with extra text, a refusal, or a tool error is a failure.
+- A leading `jarvis` address is optional and stripped before handling; bare and
+  addressed messages behave identically.
