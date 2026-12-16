@@ -317,6 +317,10 @@ def free_pool_summary(free_flash, now):
     else:
         status = "DISABLED"
     until = quota.get("until")
+    until_iso = quota.get("until_iso")
+    if not until and quota.get("buffer_reached"):
+        until = quota.get("buffer_until")
+        until_iso = quota.get("buffer_until_iso")
     return {
         "status": status, "model": FREE_FLASH,
         "track": quota.get("track", "UNKNOWN"),
@@ -326,7 +330,7 @@ def free_pool_summary(free_flash, now):
         "buffer_tokens_30m": quota.get("buffer_tokens_30m", 0),
         "buffer_steps_30m": quota.get("buffer_steps_30m", 0),
         "buffer_reached": quota.get("buffer_reached", False),
-        "until_iso": quota.get("until_iso"),
+        "until_iso": until_iso,
         "resets_in": human_duration(until - now) if until else None,
         "steps_24h": quota.get("steps_24h", 0),
         "tokens_24h": quota.get("tokens_24h", 0),
@@ -396,6 +400,41 @@ def _row_tokens(obj):
     return int(sum(v for v in vals if isinstance(v, (int, float))))
 
 
+def _free_buffer_reset_until(now_ms, success_rows, limit_tokens, limit_steps):
+    """Earliest future ms when 24h usage no longer trips the 30m buffer.
+
+    Only existing rows matter: at each future event where either the 24h usage
+    window or 30m burn buffer loses a row, recompute both windows without
+    assuming new free usage arrives.
+    """
+    horizon_ms = 86400 * 1000
+    buffer_ms = 30 * 60 * 1000
+    rows = [(t, tok) for t, tok in success_rows if t > now_ms - horizon_ms]
+    events = set()
+    for t, _ in rows:
+        for expiry in (t + horizon_ms, t + buffer_ms):
+            if expiry > now_ms:
+                events.add(expiry)
+    for event_ms in sorted(events):
+        usage_tokens = usage_steps = 0
+        buffer_tokens = buffer_steps = 0
+        usage_lo = event_ms - horizon_ms
+        buffer_lo = event_ms - buffer_ms
+        for created_ms, tokens in rows:
+            if created_ms > usage_lo:
+                usage_tokens += tokens
+                usage_steps += 1
+            if created_ms > buffer_lo:
+                buffer_tokens += tokens
+                buffer_steps += 1
+        remaining_tokens = max(limit_tokens - usage_tokens, 0)
+        remaining_steps = max(limit_steps - usage_steps, 0)
+        if (remaining_tokens > buffer_tokens
+                and remaining_steps > buffer_steps):
+            return event_ms
+    return None
+
+
 def detect_free_quota(now, db_path=None):
     """Detect free Flash pool exhaustion and 24h usage from OpenCode session rows.
 
@@ -416,7 +455,8 @@ def detect_free_quota(now, db_path=None):
     empty_forecast = {
         "track": "UNKNOWN", "limit_estimate": None,
         "buffer_tokens_30m": 0, "buffer_steps_30m": 0,
-        "buffer_reached": False,
+        "buffer_reached": False, "buffer_until": None,
+        "buffer_until_iso": None,
     }
     if not db_path or not os.path.isfile(db_path):
         return dict(usage, exhausted=False, checked=False, **empty_forecast,
@@ -429,6 +469,7 @@ def detect_free_quota(now, db_path=None):
     last_success_ms = None
     limit_tokens = limit_steps = 0
     buffer_tokens = buffer_steps = 0
+    success_rows = []
     try:
         db = sqlite3.connect("file:%s?mode=ro" % db_path, uri=True, timeout=5)
         try:
@@ -473,6 +514,7 @@ def detect_free_quota(now, db_path=None):
                     continue
                 last_success_ms = created_ms
                 tokens = _row_tokens(obj)
+                success_rows.append((created_ms, tokens))
                 if created_ms > since_ms:
                     usage["steps_24h"] += 1
                     usage["tokens_24h"] += tokens
@@ -492,7 +534,8 @@ def detect_free_quota(now, db_path=None):
     forecast = {
         "track": "UNKNOWN", "limit_estimate": None,
         "buffer_tokens_30m": buffer_tokens, "buffer_steps_30m": buffer_steps,
-        "buffer_reached": False,
+        "buffer_reached": False, "buffer_until": None,
+        "buffer_until_iso": None,
     }
     if latest_error is not None and (limit_steps > 0 or limit_tokens > 0):
         forecast["limit_estimate"] = {
@@ -506,6 +549,12 @@ def detect_free_quota(now, db_path=None):
                                or remaining_steps <= buffer_steps),
         })
         forecast["track"] = "BUFFER" if forecast["buffer_reached"] else "ON_TRACK"
+        if forecast["buffer_reached"]:
+            reset_ms = _free_buffer_reset_until(
+                now_ms, success_rows, limit_tokens, limit_steps)
+            if reset_ms is not None:
+                forecast["buffer_until"] = reset_ms / 1000.0
+                forecast["buffer_until_iso"] = _iso_ts(reset_ms / 1000.0)
 
     if latest_error is None:
         return dict(usage, exhausted=False, checked=True, **forecast,
@@ -1139,9 +1188,9 @@ def render(state, plain=False, color=True, details=False, debug=False):
             free_best = "$0 \u00b7 on track"
         free_exhausted = not is_free
         best_lines = [free_best]
-        left_status = ("open" if is_free else
-                       "empty" if pool["status"] == "EXHAUSTED" else
-                       "buffer" if pool["status"] == "BUFFER" else "off")
+        left_status = ("24h open" if is_free else
+                       "24h 0%" if pool["status"] in ("EXHAUSTED", "BUFFER") else
+                       "off")
         left_lines = [left_status]
         pace_lines = ["no tokens"]
         free_row = {

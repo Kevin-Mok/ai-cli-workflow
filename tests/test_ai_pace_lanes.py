@@ -553,6 +553,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         rows = self.quota_table(mod, state)
         free_line = next(line for line in rows if "OpenCode Free" in line)
         self.assertIn("Use first", free_line)
+        self.assertIn("24h open", free_line)
         self.assertIn("Paid fallback", "\n".join(rows))
         self.assertIn("Free pool: open", mod["context_block"](state))
 
@@ -754,6 +755,59 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("buffer", ctx)
         route = mod["route_knobs"](status)
         self.assertEqual(set(route.values()), {mod["GO_FLASH"]})
+
+    def test_free_24h_buffer_shows_reset_time_in_pool_row(self):
+        mod = runpy.run_path(str(SCRIPT))
+        rows = self.forecast_rows([(i + 1, 1000) for i in range(9)])
+        db_path = self.make_free_db(rows)
+        quota = mod["detect_free_quota"](self.now, db_path=str(db_path))
+        self.assertEqual(quota["track"], "BUFFER")
+        self.assertAlmostEqual(quota["buffer_until"], self.now + 29 * 60, delta=1)
+        self.assertEqual(
+            quota["buffer_until_iso"], "2026-12-14T17:29:00+00:00")
+        with tempfile.TemporaryDirectory() as tmp:
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: self.free_payload(), db_path=str(db_path))
+        state = mod["build"](self.now, self.local, quota_with_cursor(),
+                             free_flash=status)
+        pool = state["free_pool"]
+        self.assertEqual(pool["resets_in"], "29m")
+        self.assertEqual(pool["until_iso"], "2026-12-14T17:29:00+00:00")
+        free_line = next(line for line in self.quota_table(mod, state)
+                         if "OpenCode Free" in line)
+        self.assertIn("in 29m", free_line)
+        self.assertIn("24h 0%", free_line)
+        self.assertNotIn("buffer", free_line)
+        details = mod["render"](state, plain=True, details=True)
+        self.assertIn("OpenCode Free pool", details)
+
+    def test_free_24h_buffer_reset_uses_oldest_24h_usage_expiry(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        hit_ms = now_ms - 48 * 3600_000
+        rows = []
+        for i in range(10):
+            created = hit_ms - (i + 1) * 60_000
+            rows.append((created, self.free_success(created, tokens=1000)))
+        rows.append((hit_ms, self.free_limit_error(hit_ms, 3600_000)))
+        for age_min in range(31, 41):
+            created = now_ms - age_min * 60_000
+            rows.append((created, self.free_success(created, tokens=1000)))
+        quota = mod["detect_free_quota"](
+            self.now, db_path=str(self.make_free_db(rows)))
+        self.assertTrue(quota["buffer_reached"])
+        self.assertEqual(quota["track"], "BUFFER")
+        self.assertNotIn("until", quota)
+        self.assertAlmostEqual(
+            quota["buffer_until"], self.now + 23 * 3600 + 20 * 60, delta=1)
+        state = mod["build"](
+            self.now, self.local, quota_with_cursor(),
+            free_flash={"enabled": False, "source": "buffer",
+                        "reason": "buffer", "quota": quota})
+        free_line = next(line for line in self.quota_table(mod, state)
+                         if "OpenCode Free" in line)
+        self.assertIn("in 23h 20m", free_line)
 
     def test_free_24h_buffer_respects_step_limit_when_tokens_are_small(self):
         mod = runpy.run_path(str(SCRIPT))
