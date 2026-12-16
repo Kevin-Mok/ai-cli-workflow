@@ -1160,8 +1160,12 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: Redshift appears first, followed by `🔔Notis`, volume percentage, and the date and time. Under workspace pressure the bar uses the notification emoji (`🔔` for Notis, `🔇` for Silent, `🔕` for DND), volume emoji and number, and `HH:MM`. Removing the extra workspace buttons restores the full labels. All forms retain their click actions.
 - Action: Right-click the volume block twice, then left-click twice on each bar.
   Expected: Right-click keeps audio muted; left-click keeps audio unmuted. Neither
-  changes the playback device. Middle-click still sets 15%, and scrolling still
-  changes volume by 3%.
+  changes the playback device. Middle-click toggles the jack output without
+  changing volume, and scrolling changes the same 5% master slider shown in
+  volmix.
+
+- Action: Note the volume block percentage, scroll the wheel up once on it, then open Super+V and compare Master.
+  Expected: Block and volmix Master both rise by 5%; 50% is unity and 100% is 2x software gain, and both stay in sync.
 - Action: Inspect the HDMI-0 right-screen bar after reloading i3.
   Expected: Font size is 35.6 points at 135 DPI (27 rendered pixels smaller than the original 50 points); other monitors retain their font sizes.
 - Action: After refreshing and reloading i3, inspect the DP-2 4K bar and run `i3-msg -t get_bar_config bar-2`.

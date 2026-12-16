@@ -9,6 +9,9 @@ speakers only or the front headphones only. The choice is saved in
 `~/.local/state/dual-jack-output`, and later helper runs restore it. To play
 both jacks again, delete that file and run `~/scripts/set-dual-jack-audio`.
 
+The bar volume block shows and adjusts the same hardware-sink master slider as
+`volmix`: 50% is unity, 100% is 2x software gain, and each scroll step moves 5%.
+
 **Super+V** runs `~/scripts/volmix`. Master is the physical output and affects
 everything. Desktop is the default output shown on the bar; Spotify bypasses
 it. Closed applications stay listed, and a volume set on one applies when it

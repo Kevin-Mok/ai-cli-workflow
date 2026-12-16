@@ -1411,7 +1411,8 @@ this.
   status-bar, notification, and compositing layer.
   The volume block left-click unmutes and right-click mutes; middle-click
   switches between rear speakers (🔊) and front headphones (🎧), and scrolling
-  adjusts volume by 3%. **Super+V** opens
+  adjusts the same master slider as volmix by 5% (50% is unity and 100% is 2x
+  software gain). **Super+V** opens
   [`volmix`](scripts/executable_volmix), a terminal mixer with master
   (hardware sink; 50% is unity and 100% is 2x software gain) and
   per-application sliders, recent apps first. Number keys jump to 10× the

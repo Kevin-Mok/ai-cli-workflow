@@ -32,9 +32,10 @@ SCONTROL=${SCONTROL:-""}
 
 # }}} default vars #
 
-AUDIO_DELTA=${AUDIO_DELTA:-3}
-# AUDIO_DELTA=${AUDIO_DELTA:-2}
-# AUDIO_DELTA=${AUDIO_DELTA:-1}
+# Match volmix: 5% slider steps mapped to 2x sink gain (50% is unity).
+AUDIO_DELTA=${AUDIO_DELTA:-5}
+HARDWARE_SINK="alsa_output.pci-0000_30_00.6.pro-output-0"
+SINK_MAX=200
 
 # LONG_FORMAT=${LONG_FORMAT:-'${SYMB} ${VOL}% [${INDEX}:${NAME}]'}
 LONG_FORMAT=${SHORT_FORMAT:-'${SINK_SYMB}${VOL}%'}
@@ -124,21 +125,48 @@ function set_default_playback_device_next {
     move_sinks_to_new_default $default_sink
 }
 
+function get_sink {
+    local sink
+    sink=$(pactl list short sinks 2>/dev/null | awk -v hw="$HARDWARE_SINK" '$2 == hw { print $2; exit }')
+    [[ -n "$sink" ]] || sink=$(pactl get-default-sink 2>/dev/null)
+    printf '%s' "$sink"
+}
+
+function sink_percent {
+    local raw
+    raw=$(pactl get-sink-volume "$1" 2>/dev/null | grep -oE '[0-9]+%' | head -n1)
+    printf '%s' "${raw%\%}"
+}
+
+function sink_muted {
+    pactl get-sink-mute "$1" 2>/dev/null | grep -q 'Mute: yes'
+}
+
+function change_sink_volume {
+    local current delta=${2:-$AUDIO_DELTA} target
+    current=$(sink_percent "$1")
+    target=$(( ${current:-0} + 2 * delta ))
+    (( target < 0 )) && target=0
+    (( target > SINK_MAX )) && target=$SINK_MAX
+    pactl set-sink-volume "$1" "${target}%"
+}
+
 # }}} functions #
 
 # triggers {{{ #
 
+SINK=$(get_sink)
 case "$BLOCK_BUTTON" in
-    1) amixer -q -D $MIXER sset $SCONTROL $CAPABILITY unmute ;;
-    # 2) amixer -q -D $MIXER sset $SCONTROL $CAPABILITY toggle ;;
+    1) [[ -n "$SINK" ]] && pactl set-sink-mute "$SINK" 0 ;;
+    # 2) pactl set-sink-mute "$SINK" toggle ;;
     2) if "$JACK_HELPER" --toggle-output >/dev/null 2>&1; then
            pkill -RTMIN+1 i3blocks
        else
            notify-send -a Audio '🔇 Audio' 'Could not switch output' 2>/dev/null
        fi ;;
-    3) amixer -q -D $MIXER sset $SCONTROL $CAPABILITY mute ;;
-    4) amixer -q -D $MIXER sset $SCONTROL $CAPABILITY $AUDIO_DELTA%+ ;;
-    5) amixer -q -D $MIXER sset $SCONTROL $CAPABILITY $AUDIO_DELTA%- ;;
+    3) [[ -n "$SINK" ]] && pactl set-sink-mute "$SINK" 1 ;;
+    4) [[ -n "$SINK" ]] && change_sink_volume "$SINK" "$AUDIO_DELTA" ;;
+    5) [[ -n "$SINK" ]] && change_sink_volume "$SINK" "-$AUDIO_DELTA" ;;
 esac
 
 # }}} triggers #
@@ -170,11 +198,15 @@ function print_format {
 
 function print_block {
     JACK_OUTPUT=$("$JACK_HELPER" --output 2>/dev/null)
-    # Use amixer to get volume and mute status
-    VOL_INFO=$(amixer -D $MIXER get $SCONTROL | grep -m1 -oE '[0-9]+%|\[on\]|\[off\]')
-    VOL=$(echo "$VOL_INFO" | grep -oE '[0-9]+%' | head -1)
-    VOL="${VOL%?}"
-    MUTED=$(echo "$VOL_INFO" | grep -oE '\[on\]|\[off\]')
+    # Use the same PipeWire sink and 0-200% to 0-100% mapping as volmix.
+    SINK=$(get_sink)
+    RAW_VOL=$(sink_percent "$SINK")
+    VOL=$(( (${RAW_VOL:-0} + 1) / 2 ))
+    (( VOL > 100 )) && VOL=100
+    MUTED='[off]'
+    if [[ -n "$SINK" ]] && ! sink_muted "$SINK"; then
+        MUTED='[on]'
+    fi
 
     # Default name for ALSA
     NAME=$(amixer -D $MIXER scontrols | sed -n "s/Simple mixer control '\([^']*\)',0/\1/p" | head -n1)
