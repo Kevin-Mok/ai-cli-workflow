@@ -43,7 +43,7 @@ covering each subcommand.
 - [x] Implement `probe.ts` and launcher subcommands; make tests GREEN.
 - [x] Update `docs/jarvis.md`, `docs/smoke-tests.md`, contract if needed.
 - [x] Run focused + broader tests, shellcheck; verify live CLI behavior.
-- [ ] Commit and push; run `rf` and live checks.
+- [x] Commit and push; run `rf` and live checks.
 
 ## Risks, edge cases, rollback
 
@@ -73,5 +73,13 @@ covering each subcommand.
   `cd dot_local/share/jarvis && bun test` -> 72 pass, 0 fail across 3 files;
   `shellcheck dot_local/bin/executable_jarvis` -> exit 0.
 - Docs updated: `docs/jarvis.md`, `docs/smoke-tests.md`,
-  `dot_local/share/jarvis/contract.md`. Live post-`rf` checks remain before
-  completion.
+  `dot_local/share/jarvis/contract.md`.
+- Delivery: feature commit pushed to `feat/jarvis-cli-ops` and merged to
+  `main` (`ae73e69`) without modifying pre-existing dirty main files except
+  preserving the dirty `docs/smoke-tests.md` hunks alongside this doc update.
+  `fish -c 'refresh-config'` completed with `REFRESH COMPLETE`.
+- Live checks: `jarvis --help` lists all six commands; `jarvis doctor --plain`
+  passed 18/18 checks (rc 0); `jarvis sessions --plain` and
+  `jarvis approvals --plain` matched state; `jarvis test opencode --plain`
+  (2 turns, resume, denial, rc 0) and `jarvis test claude --plain`
+  (2 turns, resume, denial, rc 0) passed.
