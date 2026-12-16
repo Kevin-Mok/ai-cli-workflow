@@ -8,6 +8,7 @@ import {
   dueReminders,
   loadReminders,
   parseReminderInput,
+  REMINDER_PING_USERS,
   reminderConfirmation,
   type ReminderStore,
 } from "./reminders";
@@ -905,9 +906,10 @@ async function main() {
       }
       const parsed = parseReminderInput(parseArgs, new Date());
       if ("error" in parsed) return { state, reply: parsed.error };
-      createReminder(reminders, chatId, parsed.text, parsed.dueAt, Date.now(), target);
+      const pingUsers = options.ping === "true" ? REMINDER_PING_USERS : undefined;
+      createReminder(reminders, chatId, parsed.text, parsed.dueAt, Date.now(), target, pingUsers);
       persistReminders();
-      return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt, target) };
+      return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt, target, pingUsers) };
     }
     if (canonical === "approve" || canonical === "deny") {
       const id = args[0] ?? "";
@@ -1047,6 +1049,10 @@ async function main() {
         const args: string[] = [];
         const namedOptions: Record<string, string> = {};
         for (const opt of cmdDef?.options ?? []) {
+          if (opt.type === "boolean") {
+            if (interaction.options.getBoolean?.(opt.name)) namedOptions[opt.name] = "true";
+            continue;
+          }
           const v =
             opt.type === "user"
               ? interaction.options.getUser?.(opt.name)?.id ?? null
@@ -1101,13 +1107,14 @@ async function main() {
             continue;
           }
           const isDM = Boolean(target.isDMBased?.());
-          const remindUser = r.target || owner;
-          const mentionTarget = !(isDM && remindUser === owner);
-          const parts = chunk(mentionTarget ? `<@${remindUser}> ${filtered}` : filtered);
+          const remindUsers = [...new Set([r.target || owner, ...(r.pingUsers ?? [])])];
+          const mentionTarget = !(isDM && remindUsers.length === 1 && remindUsers[0] === owner);
+          const prefix = remindUsers.map((u) => `<@${u}>`).join(" ");
+          const parts = chunk(mentionTarget ? `${prefix} ${filtered}` : filtered);
           for (const part of parts) {
             await target.send({
               content: part,
-              ...(mentionTarget ? { allowedMentions: { users: [remindUser] } } : {}),
+              ...(mentionTarget ? { allowedMentions: { users: remindUsers } } : {}),
             });
           }
           delete reminders[r.id];

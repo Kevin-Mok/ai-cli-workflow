@@ -72,6 +72,9 @@ describe("reminder store", () => {
     expect(reminderConfirmation("take pills", now.getTime() + 60000)).toContain("take pills");
     expect(reminderConfirmation("take pills", now.getTime() + 60000)).toContain(formatLocalTime(now.getTime() + 60000));
     expect(reminderConfirmation("take pills", now.getTime() + 60000, "123")).toContain("<@123>");
+    expect(reminderConfirmation("take pills", now.getTime() + 60000, "123", ["7", "8"])).toContain("<@7> <@8>");
+    const pinged = createReminder(store, "chan1", "ping", now.getTime() + 180000, now.getTime(), "42", ["7", "8"]);
+    expect(store[pinged]).toMatchObject({ pingUsers: ["7", "8"] });
     expect(dueReminders(store, now.getTime()).map((r) => r.id)).toEqual([]);
     expect(dueReminders(store, now.getTime() + 60000).map((r) => r.id)).toEqual([id]);
 

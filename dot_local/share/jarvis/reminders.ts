@@ -7,7 +7,10 @@ export interface Reminder {
   dueAt: number;
   created: number;
   target?: string;
+  pingUsers?: string[];
 }
+
+export const REMINDER_PING_USERS = ["142822767497052161", "319815191305125888"];
 
 export type ReminderStore = Record<string, Reminder>;
 
@@ -81,9 +84,10 @@ export function parseReminderInput(args: string[], now: Date = new Date()): Remi
   return { text, dueAt: parsed.dueAt };
 }
 
-export function reminderConfirmation(text: string, dueAt: number, target?: string): string {
-  const who = target ? ` · pings <@${target}>` : "";
-  return `⏰ Reminder set for ${formatLocalTime(dueAt)}${who}: ${text}`;
+export function reminderConfirmation(text: string, dueAt: number, target?: string, pingUsers: string[] = []): string {
+  const who = [...new Set([target, ...pingUsers].filter((u): u is string => Boolean(u)))].map((u) => `<@${u}>`).join(" ");
+  const pings = who ? ` · pings ${who}` : "";
+  return `⏰ Reminder set for ${formatLocalTime(dueAt)}${pings}: ${text}`;
 }
 
 export function createReminder(
@@ -93,12 +97,20 @@ export function createReminder(
   dueAt: number,
   created: number = Date.now(),
   target?: string,
+  pingUsers?: string[],
 ): string {
   let id = "";
   do {
     id = randomBytes(3).toString("hex");
   } while (store[id]);
-  store[id] = { chat, text, dueAt, created, ...(target ? { target } : {}) };
+  store[id] = {
+    chat,
+    text,
+    dueAt,
+    created,
+    ...(target ? { target } : {}),
+    ...(pingUsers?.length ? { pingUsers } : {}),
+  };
   return id;
 }
 

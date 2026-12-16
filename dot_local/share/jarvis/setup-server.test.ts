@@ -210,9 +210,10 @@ describe("applyLayout", () => {
     expect(names).toContain("h");
     expect(names.length).toBe(22);
     const remind = mock.commands.find((c: any) => c.name === "remind");
-    expect(remind.options.map((o: any) => o.name)).toEqual(["description", "when", "user"]);
+    expect(remind.options.map((o: any) => o.name)).toEqual(["description", "when", "user", "ping"]);
     expect(remind.options[2]).toMatchObject({ type: 6, required: false });
-    expect(mock.commands.find((c: any) => c.name === "r")?.options.length).toBe(3);
+    expect(remind.options[3]).toMatchObject({ type: 5, required: false });
+    expect(mock.commands.find((c: any) => c.name === "r")?.options.length).toBe(4);
     expect(mock.commands.every((c: any) => c.type === 1 && c.default_member_permissions === "8")).toBe(
       true,
     );
@@ -434,5 +435,13 @@ describe("buildCommands", () => {
     const [remind] = buildCommands(cmds, { adminOnly: false });
     expect(remind.options[0]).toMatchObject({ name: "description", type: 3, required: true });
     expect(remind.options[2]).toMatchObject({ name: "user", type: 6, required: false });
+  });
+
+  test("maps boolean options to Discord BOOLEAN type", () => {
+    const cmds: CommandDef[] = [
+      { name: "remind", description: "Set a reminder", options: [{ name: "ping", type: "boolean", description: "Ping" }] },
+    ];
+    const [remind] = buildCommands(cmds, { adminOnly: false });
+    expect(remind.options[0]).toMatchObject({ name: "ping", type: 5, required: false });
   });
 });
