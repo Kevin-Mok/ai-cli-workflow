@@ -109,6 +109,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         table = self.quota_table(self.mod, state)
         text = "\n".join(table)
         self.assertIn("5.0%/d", text)
+        for expected in ("7.5%/d", "50.0%/d", "6.7%/d"):
+            self.assertIn(expected, text)
         self.assertNotIn("sust ", text)
         self.assertNotIn("$/day", text)
         self.assertIn("track:", text)
