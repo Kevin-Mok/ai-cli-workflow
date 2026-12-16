@@ -181,6 +181,7 @@ Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Ad
 ## Execution & Token Efficiency Rules (DeepSeek V4.1 Flash)
 
 - Batch independent tool calls in one message.
+- Always abbreviate DeepSeek to `ds` in user-facing output, including `ai-pace` tables/context; keep exact real model IDs in machine/config/command values.
 - Offload file search and codebase discovery to the `explore` subagent; never grep broadly in the main context.
 - Read with `offset`/`limit` or `grep`; keep diffs and edits targeted.
 - Hard stop, no vision: tell the user to switch to `ocm` low, `glm-5.4`, or `gemini-3.8-flash`.

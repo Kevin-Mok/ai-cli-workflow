@@ -85,16 +85,6 @@
           "options": {
             "reasoningEffort": "low"
           }
-        },
-        "deepseek-v4-pro": {
-          "limit": {
-            "context": 64000,
-            "input": 52000,
-            "output": 12000
-          },
-          "options": {
-            "reasoningEffort": "low"
-          }
         }
       }
     },
