@@ -1415,7 +1415,7 @@ this.
   [`volmix`](scripts/executable_volmix), a terminal mixer with master, desktop
   and per-application sliders, recent apps first. Number keys jump to 10× the
   digit, Up/Down or the mouse wheel step volume by 5%, and hovering the mouse
-  over a row selects it without changing volume.
+  over a column selects it without changing volume.
   Active blocks use native color emoji (speaker/headphones/display, thermometer,
   music notes, calendar and notification bells), with matching laptop
   battery, signal and brightness icons. Values retain pywal `color7`; Redshift
