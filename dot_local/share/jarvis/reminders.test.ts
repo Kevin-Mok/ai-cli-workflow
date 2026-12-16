@@ -71,6 +71,7 @@ describe("reminder store", () => {
     expect(store[targeted]).toMatchObject({ chat: "chan1", text: "call", target: "42" });
     expect(reminderConfirmation("take pills", now.getTime() + 60000)).toContain("take pills");
     expect(reminderConfirmation("take pills", now.getTime() + 60000)).toContain(formatLocalTime(now.getTime() + 60000));
+    expect(reminderConfirmation("take pills", now.getTime() + 60000, "123")).toContain("<@123>");
     expect(dueReminders(store, now.getTime()).map((r) => r.id)).toEqual([]);
     expect(dueReminders(store, now.getTime() + 60000).map((r) => r.id)).toEqual([id]);
 

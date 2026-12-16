@@ -81,8 +81,9 @@ export function parseReminderInput(args: string[], now: Date = new Date()): Remi
   return { text, dueAt: parsed.dueAt };
 }
 
-export function reminderConfirmation(text: string, dueAt: number): string {
-  return `⏰ Reminder set for ${formatLocalTime(dueAt)}: ${text}`;
+export function reminderConfirmation(text: string, dueAt: number, target?: string): string {
+  const who = target ? ` · pings <@${target}>` : "";
+  return `⏰ Reminder set for ${formatLocalTime(dueAt)}${who}: ${text}`;
 }
 
 export function createReminder(

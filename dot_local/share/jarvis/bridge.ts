@@ -907,7 +907,7 @@ async function main() {
       if ("error" in parsed) return { state, reply: parsed.error };
       createReminder(reminders, chatId, parsed.text, parsed.dueAt, Date.now(), target);
       persistReminders();
-      return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt) };
+      return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt, target) };
     }
     if (canonical === "approve" || canonical === "deny") {
       const id = args[0] ?? "";
