@@ -1,0 +1,9 @@
+{
+  "default": {"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","effort":"low"},
+  "aliases": {"1214":"opencode-go/deepseek-v4.1-flash","glm":"zai-coding-plan/glm-5.4","sonnet":"sonnet","opus":"opus","haiku":"haiku"},
+  "harnesses": {
+    "opencode": {"argv":["opencode","run","{prompt}","-m","{model}#{effort}","--format","json","--auto"],"session_argv":["-s","{session}"],"defaults":{"model":"opencode-go/deepseek-v4.1-flash","effort":"low"},"modelsCmd":["opencode","models"]},
+    "claude": {"argv":["claude","-p","{prompt}","--model","{model}","--effort","{effort}","--output-format","json","--permission-mode","acceptEdits"],"session_argv":["--resume","{session}"],"defaults":{"model":"sonnet","effort":"medium"},"models":["sonnet","opus","haiku","fable"]}
+  },
+  "deferred": {"codex": "codex exec resume {session} {prompt} --json (not enabled)"}
+}
