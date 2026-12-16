@@ -1,0 +1,1 @@
+Local-only operator compatibility repair needed to launch the user-requested Ultra + Fast sprint. Codex catalog proves gpt-6.1-sol ultra support; Firstmate currently permits ultra only through unavailable Pi-native bridge. No push/PR/merge; yolo off. Scoped two-script fix and focused regression, use isolated script code root as local workaround.

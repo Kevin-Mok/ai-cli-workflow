@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "when": "Toronto weekday overnight peak window (Mon-Fri 01:00-04:59 America/Toronto): any crewmate or scout worktree task",
+      "use": { "harness": "opencode", "model": "opencode-go/deepseek-v4.1-flash" },
+      "why": "Z.ai 1x pricing window; deepseek-v4.1-flash for text/code/LaTeX; use opencode-go/gemini-4-argon for PNG vision"
+    },
+    {
+      "when": "Toronto off-peak only (Z.ai 0.5x): single slices with <=15 turns, <50k context, or PNG vision; isolated worktrees",
+      "use": { "harness": "opencode", "model": "zai-coding-plan/glm-5.4" },
+      "why": "2x effective Z.ai allowance off-peak only; reasoning effort pinned low; global <=15-turn and <50k-context cap; fall back to opencode-go/deepseek-v4.1-flash on non-zero exit, turn/context cap, or when Z.ai 5h/weekly bar exceeds ~70%"
+    }
+  ],
+  "default": [
+    { "harness": "opencode", "model": "opencode-go/deepseek-v4.1-flash" }
+  ]
+}

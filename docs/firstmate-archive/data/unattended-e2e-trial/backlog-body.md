@@ -1,0 +1,1 @@
+Real unattended Codex Firstmate supervisor-to-worker trial in disposable isolated lab. local-only, yolo off; operator role has no upstream publication consent. Base: default main from fetched origin/main. Preserve root untracked docs and drawing pause. Plan committed with implementation.

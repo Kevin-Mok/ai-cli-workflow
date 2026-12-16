@@ -1,0 +1,25 @@
+# Continuity gate | résumé recruiter night, Phase A only
+
+## What failed
+At 04:31 on Dec 10, 51% remained, the last planned PR landed and roughly five hours remained. Delivery became monitoring without a new useful job or fallback. The run ended at 49%. The following matcher audit finished 12 + 5 bounded cards by 21:49 with 97% left. Neither stopped on budget. A watcher tick is not proof of progress.
+
+## Responsibilities
+The desktop model catalog confirms gpt-6.3-astra Persistent is a reasoning effort for longer tasks, not a scheduler, budget meter, helper inventory or cutoff. Firstmate is the Persistent lead and chooses safe, approved next work. Workers use Medium by default and XHigh maximum, two helpers at most, independent scope and no nested agents. Register every exact helper owner before enabling helper work. Charlie checks hiring value and evidence, approves or reprioritizes successor proposals, and does not substitute monitoring for dispatch. The host owns turn admission, quota and stop; a model cannot grant itself scope or resurrect the run. The stale fleet watcher and old worker rows aren't authority for this project.
+
+## Launch and refill gates
+- Pin exact branch/checkout, receipts, meter window, model/effort and supervisor ownership. Arm a separate 10:00 a.m. Toronto cutoff and 10:01 verification, with handoff-only from 09:35 and report saved by 09:55. Before unattended admission, use the same scoped controller for two live bounded checkpoints, and prove an exact owned cutoff leaves an unrelated session alone. Include dry tests for stale quota, simultaneous claims, exhausted queue and helper ownership. Catalog support and old Sol queue tests are not proof of the new Persistent runtime.
+- Keep at least three independently useful ready cards in at least two categories, roughly an hour of work. Trigger refill at two unclaimed cards or under an hour; stage it while the current card runs. Firstmate records outcome, next highest-value proposal, independent fallback, maximum cost/time and reproducible acceptance. Charlie/host approve only pre-authorized templates with exact input and safety checks, bind a **new immutable generation**, and never modify an active manifest or replay a claim. If replacement cannot be supervised and cut off, activation is not proven.
+- On any merge, terminal card or dead checkpoint, log the owner and fresh budget. Choose useful next work within five minutes and verify actual turn start plus checkpoint within ten. If no start, classify: REFILL_REQUIRED, PACED_PAUSE, STALE_METER, OWNERSHIP_UNKNOWN, SCOPE_EXHAUSTED, HANDOFF_ONLY or STOPPED. Log rejected safe options and next attempt time, then escalate privately to Charlie if an actionable gap remains. Do not declare done just because a batch finished; never start duplicate work simply to show activity.
+
+## Vision expansion in priority order
+1. Finish the most credible eligible résumé. Where a role is held, test the exact missing qualification, not a flattering rewrite.
+2. Fill the uncovered variant or thinnest role family with exact cached material, then an approved bounded historical Zoho batch. A zero-yield source does not stop independent review.
+3. Validate a different holdout: exact identity, dated/cohort or experience negatives, unsupported claims and false holds. Add reusable tests from demonstrated failures.
+4. Try one new placement, section organization, selection or wording hypothesis on a different role; preserve prior winners. Promote a rule into the tracked guide only after replicated gains and no gate regressions; validate text, layout, evidence and reproducibility.
+5. If those are exhausted, benchmark real preparation/review time, eliminate duplicate proof, or design the next verified corpus checkpoint. If no useful in-scope work remains, record the reason; never spend for spend’s sake.
+
+## Budget at every checkpoint
+Target about 70% of launch-usable allowance by 10:00, not 70% remaining. At 96% with a 5-point full-plan cushion, about 33% remains at 10; recalculate at actual launch. If faster than planned, reduce concurrency, effort and batch size, in that order. If behind pace with genuine backlog and fresh quota, add one independent useful helper at Medium; only raise effort if the needed output justifies it and the ceiling still holds. If no trustworthy meter or confirmed turn ownership, fail closed; record pause/recovery separately from exhaustion. At 10:00 all exact owned work stops and stays stopped until Kevin authorizes the afternoon.
+
+## Current proof and blocker
+Seven offline policy checks passed, including the historical 51%-left terminal merge, early exhaustion at 97%, and exact cutoff leaving unrelated work alone in the simulated owner set. These tests do not dispatch real turns. Firstmate's follow-up stayed blocked on its stale fleet startup check; it did not validate live Persistent execution, and neither a new controller nor a run is armed. The actionable next step is isolated, exact-route preflight and a live two-card/stop proof, not a restart of the old fleet.

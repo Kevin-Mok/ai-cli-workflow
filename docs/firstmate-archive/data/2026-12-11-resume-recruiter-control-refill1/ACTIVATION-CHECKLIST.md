@@ -1,0 +1,2 @@
+# Prepared only, not running
+Only activate after prior proof of manifest exhaustion, complete attempt receipts, no unresolved owned turn, and exact idle route. Verify fresh quota and original reset, budget and clock gates. Exclude cards that became duplicative. Install and verify generation-specific independent systemd timers for 09:35 and 10:00 before launch. Update active run pointer and scheduled verifier after exact dispatch proof. Failure with unresolved ownership is not exhaustion. Do not replay old claims or touch other sessions.

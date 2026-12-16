@@ -1,0 +1,7 @@
+# Discord summary privacy verification
+
+Verify the actual submitted branch and its diff from private main. Use local synthetic fixtures and fake transports. An eligible, receipt-bound Kevin summary keeps its original signed text and reply boundaries. An explicitly generic unverified item can display one neutral sentence. It must never relay user-supplied content or continue an older raw chunk. Charlie's native steering stays silent. An explicit public Charlie summary uses the existing separately attributed route.
+
+Check a plain authenticated owner reply as a positive control before headers with multiple cookie values or multiline authorization data. Verify sender-first headings, original content offsets and simple masking, native Discord no-echo, owner and bot checks, a matching reply link, stable nonces and sent or uncertain journal replay. Normal short updates and authenticated replies must remain usable. The established overnight heading is required. Keep credential-bearing and internal content local. Do not access real credentials, real Discord ingress, change CI or deployments. Run the focused shell fixture suite and project-native documentation checks. Use local validation only.
+
+The coordinator separately rehearsed old, new and rollback through the staged immutable router and holds activation until the private PR and exact receipt match. Publish only the verified submitted head. If a fix changes the head, return it for independent privacy and exact-tree validation.

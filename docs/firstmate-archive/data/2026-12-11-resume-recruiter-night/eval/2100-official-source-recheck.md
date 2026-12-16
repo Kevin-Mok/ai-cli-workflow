@@ -1,0 +1,7 @@
+# 21:00 Toronto source check · scope was employer page only
+
+- **Agility PR Junior Software Developer, c8659284-b825-4008-8ddb-8b98d6368989.** Exact employer ATS https://ats.rippling.com/agilitypr/jobs/c8659284-b825-4008-8ddb-8b98d6368989 rendered current description. Remote environment, listed $65–75k; confirmed a separate hands-on Java and REST requirement rather than a TypeScript alternative. Keep as hard-requirement mismatch test, not a candidate to promote. No application page opened.
+- **Prolucid Junior Software Engineer/Developer, DBA98070BB.** Employer ATS indexed at https://apply.workable.com/prolucid-technologies/j/DBA98070BB; indexed listing describes 0–3 years, Mississauga hybrid, C$75–95k, Canadian work authorization and travel to Southern Ontario client sites. Direct page gave no readable text in the read-only check, so treat the prior exact saved description and this employer-index snapshot as offline review only until fresh availability is confirmed. JS/TS may be relevant; don't assume C#, C/C++ or industrial domain experience. This is an independent branch from the Java-required Agility control.
+- **Veeva Associate Software Engineer in Test.** Known exact Lever route was not accessible in this check. Keep availability unknown, not confirmed closed. Use the exact cached source as a control only if there is no better fresh source, never claim an unseen holdout after exposure.
+
+No new applications, mailbox activity, or change to the running card.

@@ -1,0 +1,2 @@
+# Historical corpus status
+One authorized, metadata-filtered LinkedIn batch for 31–60 days old read 7 originals and found 54 unique posting IDs absent from the recent 45-ID cache. All 54 are HOLD_SOURCE with no exact employer description verified. No tracking/application links opened; no mail state changed. The gap is official exact text, not lead count. Reuse a previously saved matching capture first; an expired exact source can be offline only. A missing description tests abstention; never infer from alert title or follow gated LinkedIn paths.

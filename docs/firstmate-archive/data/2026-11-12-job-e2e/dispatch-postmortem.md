@@ -1,0 +1,3 @@
+# Night local-base dispatch recovery
+
+The fresh spawn refused because pooled checkout fetch requires a published origin base and the local Night checkpoint was intentionally unpushed. This created only an owned setup shell, no task metadata/agent. Name reuse then safely refused. Inspected exact shell/worktree, clean13aae6f, no Codex child; preserved it by reversible window rename. Supported new spawn uses publishedPR5 base, worker carries local0229125 as an ordinary new commit, preserving original history. No origin/public push, reset, teardown or lost work. Source checkpoint remains read-only. Final launch receipt and processing verification belong in NIGHT_NOTE.md.

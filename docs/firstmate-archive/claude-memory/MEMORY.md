@@ -1,0 +1,1 @@
+- [Job search visible evidence](job-search-visible-evidence.md) — every résumé step needs redacted marked-up proof on the job PR

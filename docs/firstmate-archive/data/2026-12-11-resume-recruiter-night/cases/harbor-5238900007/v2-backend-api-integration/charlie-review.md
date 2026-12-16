@@ -1,0 +1,5 @@
+# Charlie review · Harbor / Backend API v2
+
+**Keep as a local backend comparison, not the Harbor winner.** Verified the exact PDF (SHA-256 4f7f6cf655a9d4104ab826c9bb944596fb3d2de7778886721408c6bff4feee29), 11 extracted bullets against their pinned entries in the approved bank, and the one-page Letter layout. The top block shows REST validation and XML exchange. The Twitch client shows failure handling and regression tests, which the role also calls for.
+
+**Next iteration:** Compare keeping REST/XML first versus leading with integration troubleshooting. Test swapping out the least relevant frontend membership-config bullet or redundant log-processing bullet for scoped, quantified Red Hat customer troubleshooting evidence, only if approved provenance and the one-page layout both hold. This posting values client engagement and support; the current v2 drops that experience entirely. Keep the distinct 2022–2024 internship attribution if used. Do not claim C#, Elite 3E, or legal-finance experience. Cached posting, not a live eligibility claim. Keep the stronger exact comparison; no publish, merge, or application.

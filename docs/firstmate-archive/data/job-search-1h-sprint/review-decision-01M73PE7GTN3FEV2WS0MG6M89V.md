@@ -1,0 +1,48 @@
+# Review gate decision
+
+Apply the current five findings through one Codex pipeline fix round while preserving the accepted offline workflow and every validation step.
+
+- Run:01M73PE7GTN3FEV2WS0MG6M89V; gate:review; key:nm-01M73PE7GTN3FEV2WS0MG6M89V-review.
+- Ask-user snapshot read verbatim: nm-01M73PE7GTN3FEV2WS0MG6M89V-findings.txt, R5 at src/cli.ts65.
+- R5 disposition: Fix. Accepted requirements contain no details/diagnostics feature. Removing an inert new flag preserves behavior and the minimum CLI; inventing a diagnostic subsystem would expand scope. Existing --plain/concise errors remain.
+- R1-R4 disposition: Fix via normal pipeline behavior regressions. Posting facts must invalidate eligibility, evidence changes must not erase prepared inputs/uncertain receipts, current rejection must prevent new writes during recovery, and CLI tests must run current built artifacts on a fresh checkout. These restore already accepted guarantees.
+- Exact action: worker responds to review with --action fix --findings R1,R2,R3,R4,R5 and the instructions preserved in the durable inbox. No hand edits, independent review gate, --yes, step skip, direct push, merge or Claude fallback.
+- Verification: pending pipeline fix/review/test outcome; prior156 local passes are historical relative to any upcoming pipeline fix head.
+
+## Fix-review continuation
+
+The first fixer made no code changes because pnpm and pipeline-worktree dependencies were unavailable. It returned repeated original findings plus R6/R7; this is not evidence of a failed applied patch. Exact current ask-user snapshot was read: R5,review-5,R7.
+
+- R5/review-5 remain Fix under the previous accepted minimal-CLI decision.
+- R7 is Fix as a bounded downstream data-integrity correction: the existing multi-process CLI/SQLite delivery flow must not acknowledge receipts missing from its fixture projection. Serialize the current local journal mutation and preserve existing schema/receipts/restart. This authorizes no new public feature, background service, distributed locking platform or throughput promise. A two-process actual behavior regression must establish the fix.
+- R6 preserves an already supported manual resume selection and consistent final operator state; it is within existing behavior.
+- Owner tool readiness changed: missing pnpm repaired through a scoped user-bin launcher, version9.15.4 and child Node22.15.0 proved under actual unchanged daemon PATH. Next fixer installs dependencies in its own pipeline worktree with the existing frozen lockfile and runs direct Node checks via pnpm exec node. No project source hand edits by supervisor/coordinator.
+- Response: Fix all12 current finding IDs in one supported review-gate round; full command/instructions are retained in the durable inbox. Same run, all steps, Codex only, no --yes/skip/abort/direct push/merge.
+
+## Second fix-review gate: R8
+
+Read the exact current R8 ask-user snapshot. Decision: Fix R8 with current R1,R2,review-1,review-2,R9. The accepted contract already requires exact posting-version binding and renewed approval when a hard-requirement input changes. Remote eligibility text is an existing intake fact lost in hydration; retaining it with the smallest additive canonical field is a downstream correctness repair, not a new source/classification/security guarantee. Do not infer clearance eligibility or fabricate legacy values. Preserve data and receipts.
+
+R9 must revalidate current state at claim/await boundaries before starting another write, without claiming cancellation/rollback of already-issued remote requests. These are independent persistence/admission omissions within existing guarantees; no new orchestration or background system is approved. Worker owns the exact six-ID pipeline Fix response and all succeeding gates. Final test/render/replay proof must bind the eventual validated head; earlier156 passes are not final-head evidence after f4fd9f98.
+
+
+## Sixth review decision: R13/R14
+
+Current gate atd0bc63fc hasR13(auto-fix) andR14(ask-user warning). Exact currentR14 snapshot read; open Review key confirmed. R13 restores accepted retry behavior for transient read-only requests before a new POST, using existing states and preserving remote-write uncertainty/permission barriers. This closes a concrete defect, not a new distributed reliability guarantee.
+
+R14 is an unambiguous simplification within the accepted offline planning milestone. Bounded independent caller mapping plus source inspection confirm runCodexResumeDispatch is used only by injected tests; current CLI/demo call planCodexResumeDispatch and mark execution blocked. Original tracked plan119/134/143 defers actual invocation pending capability isolation. Authorize removing unused execution/receipt implementation and execution-only tests/docs claims, retaining immutable planning, work/handoff bindings and current CLI/demo behavior. No private historical receipts may be removed or migrated. This is reversible code simplification, not authorization for live execution or removal of accepted user behavior. No captain escalation required under ask-user-authority criteria2/3.
+
+Response to be driven only by the worker:
+no-mistakes axi respond --step review --action fix --findings R13,R14 --instructions 'Fix R13 with defining regressions for transient GET network/server/unreadable failures in initial thread lookup and fit/PDF preflights. Reuse existing retry states; preserve POST uncertainty/readback barriers, known receipts and genuine permission blocks. For R14 remove only the unused injected execution API, runner/output/receipt types and exclusive persistence machinery plus execution-only tests/docs claims. Preserve immutable read-only plan validation, blocked execution marker, existing CLI/demo planning behavior, work queue/handoff bindings and applicable stale-input tests. Do not delete or migrate private historical receipt files, enable any runner, invoke a model or touch live services. Keep matching tracked plan/docs updates in the same pipeline change. Verify current callers before removal and retain unrelated fixes.'
+
+
+## Test decision: test-1 missing renderer scenario
+
+Review completed0findings at309af809. Native Test verdict inconclusive9/10; exact test-1 ask-user packet read, Test key confirmed open. The untested scenario is actual synthetic CMU PDF rendering/inspection, exact-byte same-thread fixture attachment and restart replay. Chrome/Poppler are available; original portfolio assets are confirmed readable. Test treated the checkout as outside its generic project-read boundary, not a proved OS denial.
+
+Pinned v1.84 source shows verification-plan content is prompt evidence, not an executed configured test command. Test supports a narrow --action fix --instructions response; fix turn allows focused automated checks but forbids broad suite/lint; reassessment must additionally drive actual product scenarios. Explicitly authorize only already-accepted read-only nonpersonal renderer dependencies at the exact portfolio root, synthetic fixture data and disposable pipeline outputs. No waiver/approve, host configuration/user candidate access, asset replacement, permission widening or global/service change. Stop if an actual access denial or portfolio write is required.
+
+Exact worker-owned response:
+no-mistakes axi respond --step test --action fix --findings test-1 --instructions 'Complete only missing Test scenario test-1; this is an existing dependency/verification gap, not a new feature. Existing accepted task authorization permits read-only access to /home/kevin/coding/portfolio-site solely for original app/styles/03-fonts.css, app/styles/13-resume-latex.css, public/fonts CMU assets and the renderer measurement/layout-check scripts and their necessary nonpersonal code dependencies. These original assets exist and are readable; this explicit dependency allowance does not authorize unrelated host files, real candidate inputs, configuration or services. Do not modify/install into/generate outputs in portfolio, invent replacement assets, expose private candidate data or change global sandbox/config. From the pipeline worktree use JOB_OPS_PORTFOLIO_ROOT=/home/kevin/coding/portfolio-site with the existing renderer. Run focused env-enabled verification: env JOB_OPS_PORTFOLIO_ROOT=/home/kevin/coding/portfolio-site pnpm exec vitest run tests/job-resume.test.ts tests/resume-profile.test.ts tests/job-workflow.test.ts. In the product evidence/reassessment turn also drive the actual offline CLI/demo with synthetic candidate/job fixtures to render and inspect exact CMU PDFs/PNGs, visually approve only inspected hash-bound outputs, attach those exact bytes in each original fixture thread and repeat from separate processes to prove stable threads/receipts/PDF hashes. Keep disposable inputs/outputs and any run changes inside pipeline worktree/evidence area; preserve source hashes/read-only portfolio and all prior fixes. Report all skips/exit statuses and zero production sends/model calls/applications. Do not substitute unit tests for product evidence, do not run a full repository suite/lint in this Test fix turn, and do not approve/waive inconclusive Test. If actual harness access denial or a write to the portfolio is required, stop at supported gate with exact evidence; do not copy private data, change permissions, restart/abort the run or loosen isolation.'
+
+Full env-enabled suite/build/syntax and real-candidate final-head proof remain separate pending requirements after supported custody return/sync, not waived by focused Test evidence. Decision policy: an unambiguous bounded dependency/testing correction to satisfy accepted behavior, no contract expansion; no captain intervention required.

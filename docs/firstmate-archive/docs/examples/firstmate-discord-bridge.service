@@ -1,0 +1,17 @@
+[Unit]
+Description=Firstmate private Discord and Codex chat bridge
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env python3 %h/.local/lib/firstmate/discord-bridge/fm-discord-bridge.py --config %h/.config/firstmate/discord-bridge.json --journal %h/.local/state/firstmate/discord-bridge/journal.json
+StateDirectory=firstmate/discord-bridge
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=default.target

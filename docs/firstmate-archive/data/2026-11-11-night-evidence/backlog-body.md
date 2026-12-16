@@ -1,0 +1,1 @@
+Required long-task evidence table only; no source changes or release gate. Explicit user Sol medium override. Single implementation writer remains preserved/idle; live/publish dependencies deferred. Read-only scout; no branch/commit/push/PR.

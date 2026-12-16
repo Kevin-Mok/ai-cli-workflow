@@ -1,0 +1,7 @@
+# Hosted CI disagreement at cutoff
+
+Preserve the failed push-job evidence and investigate through the existing pipeline after firstmate authorization.
+
+Symptom: exact head dcdfbf4 has one passing pull_request job (951 tests/build) and one failed push job (950/951). Failed CLI dry-run reports missing JobStore export from generated dist module. Evidence: hosted-failure.log and hosted-pass-full.log; links and job IDs in NIGHT_NOTE-cutoff.md. Impact: delivery is not all-hosted-green despite pipeline checks-passed return. Status unresolved; no workaround or fix applied. Root cause unknown; concurrent shared dist compilation is an unverified hypothesis supported only by multiple suite build hooks. Next: pipeline-owned defining reproducer, correction and reviewed postmortem; no blind rerun/waiver. Cutoff prevents starting another fix phase. Canonical learning update remains firstmate-owned.
+
+Lookup: query CLI generated dist JobStore export parallel build; exact installed helper rejected skill-documented --compact, supported search without it saved cutoff-memory-search.json. No prior remedy applied. Separate observational privacy invocation rejected --json without --show-values; documented pair returned pass0. These CLI-version/usage failures did not alter repository or approvals. Tracked postmortem/learning edits deferred because active pipeline owns branch and cutoff prohibits new implementation.

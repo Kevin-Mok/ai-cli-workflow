@@ -1,0 +1,10 @@
+# Candidate work for the next verified scheduling boundary
+
+Not an active manifest. The current runner must finish safely or prove it exhausted its admitted queue. Firstmate validates dedupe and exact source, then picks distinct work. No overlap, no new starts after 09:35 Toronto, no afternoon launch, and preserve the original budget floor. If fresh quota is slow, spend it on better evidence, not extra prose or synthetic busywork.
+
+- PheedLoop 49014: independently review the existing 12/12 v3 draft rather than regenerating it; complete exact-revision proof and act on Kevin’s feedback only if he leaves it. Apply neutral labels, numeric claim fidelity and privacy. Do not call it applicant-ready just because it was previewed.
+- Citi 261007699: use the recovered official source, verify practical React and public Helm/Kafka support; keep enterprise application experience separate. Make a distinct measured revision only if supported under the active evidence rubric. Never claim Java or scale.
+- Harbor 5238900007: compare a measurement-first sanitized revision to surviving local v1 if it serves an offline evaluation. Keep C#/.NET and finance tooling gaps visible.
+- Veeva Associate SWE in Test: hold out from learning if still unseen. Test whether independently sourced verification metrics distinguish the QA variant without inventing production load or regression savings. Exact slot and fit gate from eval/cached-case-index.json.
+- Agility PR Junior Software Developer and Prolucid Junior Software: candidate offline backend/platform tests only if untouched and exact requirements support two clearly different evidence examples. A closed or unsuitable job stays held and must not be pitched as live.
+- Improve the measured-bullet gate: validate complete coverage over an exact rendered document, build positive and negative regressions against bank rows, catch overclaiming fixture volumes as customer scale, and test the sanitized marked PNG workflow without publishing applicant originals. A missing bank number is a selection constraint, not a mandate to remeasure.
