@@ -49,7 +49,6 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(volmix.icon_for('Google Chrome'), '🌐')
         self.assertEqual(volmix.icon_for('opencode'), '💻')
         self.assertEqual(volmix.icon_for('Master'), '🔊')
-        self.assertEqual(volmix.icon_for('Desktop'), '🖥️')
         self.assertEqual(volmix.icon_for('Unknown app'), '🎶')
         self.assertEqual(volmix.icon_for('Spotify', plain=True), '~')
         self.assertTrue(volmix.icon_for('Unknown app', plain=True).isascii())
@@ -115,6 +114,24 @@ class VolmixTest(unittest.TestCase):
         bottom = geo['bar'] + geo['bar_h'] - 1
         self.assertEqual(volmix.mouse_volume(curses.BUTTON1_PRESSED, bottom, 50, geo, wheel_down), 7)
         self.assertIsNone(volmix.mouse_volume(curses.BUTTON1_PRESSED, 0, 50, geo, wheel_down))
+
+    def test_refresh_uses_single_master_for_default_sink(self):
+        sinks = [{'name': 'desk', 'mute': False,
+                  'volume': {'left': {'value_percent': '65%'}}},
+                 {'name': 'hw', 'mute': False,
+                  'volume': {'left': {'value_percent': '100%'}}}]
+
+        def run(*command):
+            if command[1:3] == ('-f', 'json') and command[-1] == 'sinks':
+                return __import__('json').dumps(sinks)
+            if command[1:3] == ('-f', 'json') and command[-1] == 'sink-inputs':
+                return '[]'
+            return 'desk\n'
+
+        with mock.patch.object(volmix, 'run', side_effect=run):
+            rows = volmix.refresh({})
+        self.assertEqual(rows, [{'name': 'Master', 'kind': 'sink', 'sink': 'desk',
+                                 'volume': 65, 'mute': False, 'default': True}])
 
     def test_hover_tracking_enables_any_motion_reporting(self):
         with mock.patch.object(volmix.os, 'write') as write:

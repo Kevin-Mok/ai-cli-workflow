@@ -9,7 +9,6 @@ import subprocess
 import sys
 import time
 
-HARDWARE_SINK = 'alsa_output.pci-0000_30_00.6.pro-output-0'
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'volmix.json'
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
@@ -102,12 +101,11 @@ def refresh(history):
     for name, volume, mute in update(history, apps, time.time()):
         apply({'kind': 'app', 'ids': apps[name]['ids']}, volume, mute)
     default = run('pactl', 'get-default-sink').strip()
-    wanted = [('Master', HARDWARE_SINK if HARDWARE_SINK in sinks else default)]
-    if default != wanted[0][1]:
-        wanted.append(('Desktop', default))
-    rows = [{'name': label, 'kind': 'sink', 'sink': sink, 'volume': level(sinks[sink]),
-             'mute': sinks[sink]['mute'], 'default': sink == default}
-            for label, sink in wanted if sink in sinks]
+    rows = []
+    if default in sinks:
+        rows.append({'name': 'Master', 'kind': 'sink', 'sink': default,
+                     'volume': level(sinks[default]), 'mute': sinks[default]['mute'],
+                     'default': True})
     return rows + app_rows(history, apps)
 
 
@@ -141,7 +139,6 @@ ICONS = (
     (('discord', 'slack', 'telegram', 'signal', 'teams'), '💬', '%'),
     (('mpv', 'vlc', 'obs'), '🎬', '&'),
     (('master',), '🔊', '#'),
-    (('desktop',), '🖥️', '='),
 )
 GREEN, YELLOW, RED, CYAN = 1, 2, 3, 4
 

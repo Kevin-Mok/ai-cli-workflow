@@ -1412,8 +1412,8 @@ this.
   The volume block left-click unmutes and right-click mutes; middle-click
   switches between rear speakers (🔊) and front headphones (🎧), and scrolling
   adjusts volume by 3%. **Super+V** opens
-  [`volmix`](scripts/executable_volmix), a terminal mixer with master, desktop
-  and per-application sliders, recent apps first. Number keys jump to 10× the
+  [`volmix`](scripts/executable_volmix), a terminal mixer with master
+  (default sink) and per-application sliders, recent apps first. Number keys jump to 10× the
   digit, Up/Down or the mouse wheel step volume by 5%, and hovering the mouse
   over a column selects it without changing volume.
   Active blocks use native color emoji (speaker/headphones/display, thermometer,
