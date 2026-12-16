@@ -21,7 +21,10 @@ BACKUP = "pre-commit.privacy-gate-previous"
 BUNDLE = "privacy-gate.d"
 BUNDLE_FILES = ("executable_privacy-gate", "privacy_gate.py", "executable_audit-public-history", "privacy_gate_approvals.json")
 # Keep executable scanner entry point and history CLI on the same implementation.
-loader = importlib.machinery.SourceFileLoader("public_history_scanner", str(HERE / "executable_audit-public-history"))
+scanner_path = HERE / "executable_audit-public-history"
+if not scanner_path.is_file():
+    scanner_path = HERE / "audit-public-history"
+loader = importlib.machinery.SourceFileLoader("public_history_scanner", str(scanner_path))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 scanner = importlib.util.module_from_spec(spec)
 loader.exec_module(scanner)
@@ -157,7 +160,57 @@ def literal_categories(content: bytes, location: str, rules):
     }
 
 
-def check(repo: Path, *, tree: str | None = None, rules_path: Path | None = None):
+def value_records(content: bytes, path: str, categories, literals, source: str):
+    """Disclose only explicitly requested, detected values as escaped JSON records."""
+    patterns = {
+        "provider_token": (scanner.PROVIDER_TOKEN_RE, 0),
+        "credential": (scanner.CREDENTIAL_RE, 1),
+        "email": (scanner.EMAIL_RE, 1),
+        "ip_address": (scanner.IPV4_RE, 0),
+        "runtime_identifier": (scanner.RUNTIME_IDENTIFIER_RE, 1),
+        "private_key": (PEM_BLOCK_RE, 0),
+    }
+    safe_context = {
+        "provider_token": scanner.is_safe_provider_token_match,
+        "credential": scanner.is_safe_credential_match,
+        "email": scanner.is_safe_email_match,
+        "ip_address": scanner.is_safe_ip_match,
+    }
+    hits = set()
+    location_type = "commit" if source == "identity" else "blob"
+    for category in categories:
+        if category in patterns:
+            pattern, group = patterns[category]
+            for match in pattern.finditer(content):
+                safe = safe_context.get(category)
+                if safe is not None:
+                    detected = not safe(match)
+                else:
+                    detected = category in scanner.scan_content(match.group(0), location_type)
+                if detected:
+                    hits.add((category, match.start(group), match.group(group)))
+        if category == "private_key":
+            for pattern in (scanner.SSH_KEY_RE, scanner.BASE64_RE):
+                for match in pattern.finditer(content):
+                    if category in scanner.scan_content(match.group(0), location_type):
+                        hits.add((category, match.start(), match.group(0)))
+        for value, rule_category, ignore_case, locations in literals:
+            if rule_category == category and location_type in locations:
+                for match in re.finditer(re.escape(value), content, re.I if ignore_case else 0):
+                    hits.add((category, match.start(), match.group(0)))
+        if category == "sensitive_path":
+            hits.add((category, 0, os.fsencode(path)))
+    for category, offset, value in sorted(hits, key=lambda item: (item[1], item[0], item[2])):
+        line = content.count(b"\n", 0, offset) + 1
+        start = content.rfind(b"\n", 0, offset) + 1
+        end = content.find(b"\n", offset)
+        context = content[start:end if end >= 0 else len(content)]
+        yield {"file": path, "line": line, "category": category,
+               "value": value.decode("utf-8", "backslashreplace"),
+               "context": context.decode("utf-8", "backslashreplace"), "source": source}
+
+
+def check(repo: Path, *, tree: str | None = None, rules_path: Path | None = None, matches=None):
     repo = Path(os.fsdecode(git(repo, "rev-parse", "--show-toplevel").rstrip(b"\n")))
     rules, _ = rules_for(repo, rules_path)
     findings = []
@@ -182,6 +235,13 @@ def check(repo: Path, *, tree: str | None = None, rules_path: Path | None = None
         if payload is not content:
             categories.update(scanner.scan_content(payload, "blob") - {"home_path"})
             categories.update(literal_categories(payload, "blob", rules["literals"]))
+        if matches is not None:
+            source = "tree" if tree else "index"
+            matches.extend(value_records(content, path, categories, rules["literals"], source))
+            if payload is not content:
+                matches.extend(value_records(payload, path, categories, rules["literals"], "lfs"))
+            path_categories = (scanner.scan_content(encoded_path, "blob") | literal_categories(encoded_path, "blob", rules["literals"])) & categories
+            matches.extend(value_records(encoded_path, path, path_categories, rules["literals"], "path"))
         findings.extend((category, reference(encoded_path)) for category in sorted(categories))
     for kind in ("AUTHOR", "COMMITTER"):
         ident = git(repo, "var", "GIT_" + kind + "_IDENT").strip()
@@ -192,6 +252,8 @@ def check(repo: Path, *, tree: str | None = None, rules_path: Path | None = None
         identity = name + b" <" + email + b">"
         categories = scanner.scan_content(identity, "commit") - {"email", "home_path"}
         categories.update(literal_categories(identity, "commit", rules["literals"]))
+        if matches is not None:
+            matches.extend(value_records(identity, "<git-" + kind.lower() + ">", categories, rules["literals"], "identity"))
         findings.extend((category, "identity-" + kind.lower()) for category in sorted(categories))
     return findings
 
@@ -238,6 +300,8 @@ def install(repo: Path):
         bundle.mkdir(mode=0o700)
     for name in BUNDLE_FILES:
         source = HERE / name
+        if not source.is_file() and name.startswith("executable_"):
+            source = HERE / name.removeprefix("executable_")
         target = bundle / name
         if source.resolve() != target.resolve():
             temporary = target.with_suffix(target.suffix + ".new")
@@ -352,21 +416,13 @@ def redact(content: bytes, literals) -> tuple[bytes, set[str]]:
         return pattern.sub(replace, text)
     text = sub(PEM_BLOCK_RE, "private_key", content)
     text = sub(scanner.SSH_KEY_RE, "private_key", text)
-    text = sub(scanner.PROVIDER_TOKEN_RE, "provider_token", text)
-    text = sub(scanner.CREDENTIAL_RE, "credential", text, 1, lambda m: scanner.is_safe_credential(m.group(1)))
+    text = sub(scanner.PROVIDER_TOKEN_RE, "provider_token", text, keep=scanner.is_safe_provider_token_match)
+    text = sub(scanner.CREDENTIAL_RE, "credential", text, 1, scanner.is_safe_credential_match)
     text = sub(scanner.RUNTIME_IDENTIFIER_RE, "runtime_identifier", text, 1,
                lambda m: m.group(1) == b"00000000-0000-0000-0000-000000000000")
-    text = sub(scanner.EMAIL_RE, "email", text, 0,
-               lambda m: m.group(1).rsplit(b"@", 1)[1].lower() in scanner.SAFE_EMAIL_DOMAINS)
+    text = sub(scanner.EMAIL_RE, "email", text, keep=scanner.is_safe_email_match)
     text = sub(scanner.HOME_RE, "home_path", text, 0, lambda m: m.group(1).lower() in scanner.SAFE_HOME_USERS)
-    def ip_safe(match):
-        import ipaddress
-        try:
-            address = ipaddress.ip_address(match.group(0).decode("ascii"))
-        except ValueError:
-            return True
-        return address.is_loopback or address.is_unspecified or any(address in n for n in scanner.DOCUMENTATION_NETWORKS)
-    text = sub(scanner.IPV4_RE, "ip_address", text, 0, ip_safe)
+    text = sub(scanner.IPV4_RE, "ip_address", text, keep=scanner.is_safe_ip_match)
     for value, _category, ignore_case, locations in literals:
         if "blob" in locations:
             text = sub(re.compile(re.escape(value), re.I if ignore_case else 0), "private_literal", text)
@@ -492,18 +548,51 @@ def sanitize(repo: Path, *, apply: bool, use_exclude: bool, rules_path: Path | N
     return 0 if not manual and (not apply or status == "clean") else 1
 
 
+def print_value_review(findings, matches, *, plain: bool, details: bool):
+    """Bound ASCII-escaped fields to terminal columns without dropping values."""
+    width = max(10, min(88, shutil.get_terminal_size(fallback=(80, 24)).columns))
+    def field(label, value):
+        prefix = "  " + label + ": "
+        text = json.dumps(value, ensure_ascii=True) if isinstance(value, str) else str(value)
+        room = max(1, width - len(prefix))
+        for start in range(0, len(text), room):
+            print((prefix if start == 0 else " " * len(prefix)) + text[start:start + room])
+    heading = f"Privacy {'BLOCKED' if findings else 'PASS'}: {len(findings)} flags, {len(matches)} matches"
+    decoration = "" if plain else "🔒 "
+    # Emoji occupies two terminal columns; keep the heading within the same bound.
+    room = width - (0 if plain else 3)
+    for start in range(0, len(heading), room):
+        print(decoration + heading[start:start + room])
+    for number, match in enumerate(matches, 1):
+        print()
+        field("Match", number)
+        field("Type", match["category"])
+        field("File", match["file"])
+        field("Line", match["line"])
+        field("Source", match["source"])
+        field("Value", match["value"])
+        if details:
+            field("Context", match["context"])
+
+
 def main() -> int:
-    parser = SafeParser(description="Local privacy gate: inspect exact staged bytes without printing private values.")
+    parser = SafeParser(description="Local privacy gate: inspect exact staged bytes; explicit --show-values enables private review.")
     parser.add_argument("command", nargs="?", choices=("check", "pre-push", "install", "status", "uninstall", "sanitize"), default="check")
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--tree", help="Exact immutable tree OID for commit-tree callers")
     parser.add_argument("--rules", type=Path, help="Private mode-0600 policy outside repository")
+    parser.add_argument("--show-values", action="store_true", help="check only: disclose exact matched values, paths and lines (human-readable; --json for full records)")
+    parser.add_argument("--json", action="store_true", help="with --show-values: one pretty-printed JSON document")
     parser.add_argument("--plain", action="store_true")
     parser.add_argument("--details", action="store_true", help="Show only safe categories and hashed location references")
     parser.add_argument("--apply", action="store_true", help="sanitize: make changes (default is dry-run)")
     parser.add_argument("--exclude", action="store_true", help="sanitize: write ignores to .git/info/exclude instead of .gitignore")
     parser.add_argument("--hook-args", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.json and not args.show_values:
+        parser.error("--json requires --show-values")
+    if args.show_values and args.command != "check":
+        parser.error("--show-values requires check")
     prefix = "" if args.plain else "🔒 "
     stop = threading.Event()
     started = time.monotonic()
@@ -529,7 +618,16 @@ def main() -> int:
             return 0 if current else 1
         else:
             records = sys.stdin.buffer.read() if args.command == "pre-push" else b""
-            findings = pre_push(args.repo, records, args.rules) if args.command == "pre-push" else check(args.repo, tree=args.tree, rules_path=args.rules)
+            matches = [] if args.show_values else None
+            findings = pre_push(args.repo, records, args.rules) if args.command == "pre-push" else check(args.repo, tree=args.tree, rules_path=args.rules, matches=matches)
+            if matches is not None:
+                if args.json:
+                    print(json.dumps({"status": "blocked" if findings else "pass",
+                                      "finding_count": len(findings), "matches": matches},
+                                     indent=2, ensure_ascii=True))
+                else:
+                    print_value_review(findings, matches, plain=args.plain, details=args.details)
+                return 1 if findings else 0
             if findings:
                 repair = "Repair pushed history locally and retry." if args.command == "pre-push" else "Repair locally, stage the safe version, and retry."
                 print(prefix + f"Privacy gate BLOCKED: {len(findings)} findings. {repair}")

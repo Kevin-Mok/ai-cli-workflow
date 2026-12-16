@@ -85,6 +85,96 @@ class PrivacyGateTests(unittest.TestCase):
         self.assertEqual(self.git("ls-files", "--stage", "-z").stdout, before_index)
         return result
 
+    def test_show_values_reads_index_with_exact_location_and_context(self):
+        value = "ghp_" + "aB7C9dE2" * 5
+        target = self.stage("candidate.txt", "safe heading\n" + value + "\n")
+        target.write_text("unstaged replacement\n")
+        result = self.gate("check", "--show-values", "--json", "--plain")
+        self.assertEqual(result.returncode, 1, "review must preserve refusal")
+        rows = json.loads(result.stdout)["matches"]
+        self.assertTrue(any(r["file"] == "candidate.txt" and r["line"] == 2
+                            and r["category"] == "provider_token" and r["value"] == value
+                            and r["context"] == value for r in rows), "indexed exact value/location absent")
+        self.no_leak(self.gate("check", "--details"), value)
+
+    def test_show_values_reports_each_occurrence_and_escapes_terminal_controls(self):
+        address = "fixture" + "@private.example"
+        self.stage("odd\x1b[31m.txt", address + "\n" + address + "\n")
+        result = self.gate("check", "--show-values", "--json")
+        self.assertEqual(result.returncode, 1)
+        rows = json.loads(result.stdout)["matches"]
+        self.assertEqual([r["line"] for r in rows if r["category"] == "email"], [1, 2])
+        self.assertNotIn(b"\x1b", result.stdout, "terminal control must be escaped")
+
+    def test_show_values_reads_frozen_tree_and_private_literals(self):
+        value = "Private Fixture Person"
+        rules = self.base / "rules.json"
+        rules.write_text(json.dumps({"forbidden_literals": [{"category": "personal_name", "value": value}], "forbidden_path_globs": []}))
+        rules.chmod(0o600)
+        self.git("config", "privacyGate.rules", str(rules))
+        self.stage("profile.txt", "heading\n" + value + "\n")
+        tree = self.git("write-tree").stdout.decode().strip()
+        self.stage("profile.txt", "safe newer index\n")
+        result = self.gate("check", "--tree", tree, "--show-values", "--json")
+        self.assertEqual(result.returncode, 1)
+        rows = json.loads(result.stdout)["matches"]
+        self.assertTrue(any(r["value"] == value and r["line"] == 2 and r["source"] == "tree" for r in rows))
+
+    def test_show_values_reads_lfs_payload(self):
+        value = "ghp_" + "aB7C9dE2" * 5
+        self.lfs_pointer(("heading\n" + value).encode())
+        result = self.gate("check", "--show-values", "--json")
+        self.assertEqual(result.returncode, 1)
+        rows = json.loads(result.stdout)["matches"]
+        self.assertTrue(any(r["value"] == value and r["line"] == 2 and r["source"] == "lfs" for r in rows))
+
+    def test_show_values_installed_chezmoi_layout(self):
+        installed = self.base / "installed"
+        installed.mkdir()
+        for name in ("executable_privacy-gate", "privacy_gate.py", "executable_audit-public-history", "privacy_gate_approvals.json"):
+            shutil.copyfile(ROOT / "scripts" / name, installed / name.removeprefix("executable_"))
+        value = "ghp_" + "aB7C9dE2" * 5
+        self.stage("candidate.txt", value)
+        result = self.invoke([sys.executable, str(installed / "privacy-gate"), "check", "--show-values", "--json"])
+        self.assertEqual(result.returncode, 1, "installed layout must load scanner")
+        rows = json.loads(result.stdout)["matches"]
+        self.assertTrue(any(r["value"] == value for r in rows))
+        result = self.invoke([sys.executable, str(installed / "privacy-gate"), "install"])
+        self.assertEqual(result.returncode, 0, "installed layout must preserve bundle installation")
+
+    def test_show_values_human_output_fits_narrow_terminal_without_losing_values(self):
+        value = "fixture" + "@private.example"
+        self.stage("long-directory-name/" * 4 + "candidate.txt", value + "\n" + value)
+        self.env["COLUMNS"] = "48"
+        result = self.gate("check", "--show-values", "--plain")
+        self.assertEqual(result.returncode, 1)
+        text = result.stdout.decode()
+        self.assertIn("Value:", text)
+        self.assertIn(value, text)
+        self.assertNotIn('"context":', text)
+        self.assertTrue(all(len(line) <= 48 for line in text.splitlines()), "human output exceeds terminal width")
+
+    def test_show_values_json_is_one_pretty_document(self):
+        self.stage("candidate.txt", "test-only api_key=test-only")
+        result = self.gate("check", "--show-values", "--json")
+        self.assertEqual(result.returncode, 1)
+        doc = json.loads(result.stdout)
+        self.assertEqual(doc["status"], "blocked")
+        self.assertEqual(doc["finding_count"], 1)
+        self.assertIn(b'\n  "matches": [', result.stdout)
+        self.assertEqual(doc["matches"][0]["value"], "test-only")
+
+    def test_show_values_json_safe_candidate(self):
+        self.stage("candidate.txt", "safe public text")
+        result = self.gate("check", "--show-values", "--json")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout)["matches"], [])
+
+    def test_show_values_is_check_only(self):
+        result = self.gate("install", "--show-values")
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((self.repo / ".git/hooks/pre-commit").exists())
+
     def test_gate_entry_point_exists(self):
         self.assertTrue(GATE.is_file(), "privacy gate entry point is absent")
 

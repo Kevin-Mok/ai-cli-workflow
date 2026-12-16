@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import base64
 from collections import Counter
 import fnmatch
@@ -12,6 +13,7 @@ import ipaddress
 import json
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -44,12 +46,40 @@ SAFE_EMAIL_DOMAINS = {
     b"example.com",
     b"example.invalid",
 }
+SAFE_EMAIL_SUFFIXES = (b".test", b".invalid")
+SAFE_PUBLIC_GIT_HOSTS = {b"github.com", b"gitlab.com", b"bitbucket.org", b"codeberg.org", b"git.sr.ht"}
 SAFE_HOME_USERS = {b"example", b"user"}
 DOCUMENTATION_NETWORKS = (
     ipaddress.ip_network("192.0.2.0/24"),
     ipaddress.ip_network("198.51.100.0/24"),
     ipaddress.ip_network("203.0.113.0/24"),
 )
+
+# Fingerprints identify reviewed synthetic values without storing them in source.
+# They are value-only exceptions: private paths and explicit private-literal rules
+# are still evaluated independently by scan_content.
+_REVIEWED_SYNTHETIC_CREDENTIAL_SHA256 = frozenset({
+    "9a331ba5cffa25ace4b9ffa628b071ac3c0abe0bef7c5c52489e29783877898b",
+    "48a56bc59195d1be1418d04ec319f0196596cfd8a6fc2356155f3079fd2dab4f",
+    "46bb8a35a637e90155226f76ecf2d32619cd4fa84e5553100cf787c51a9f56fd",
+    "b91f66fa76232858c51c833219b7ec000bcda014b6f75860e4efc3f48a4f94a3",
+    "60b3d90d8a002f23fd7a59bcebeb68e7707c4116239e3ef138f46161284ead2e",
+})
+_REVIEWED_SYNTHETIC_TOKEN_SHA256 = frozenset({
+    "f02c5b3205057f0c26b870c1aa2615816b60eeced23e3fd5b41b9cadb02c565f",
+    "032425fdc9a05ccb4ae3120e49addddcb7c848a61dfbffc2e586640c1f2f3e63",
+})
+# Exact publicly documented vendor bot identities observed in structured
+# attribution trailers. Hashes avoid turning a pattern such as *@vendor into an
+# allowlist.
+_PUBLIC_BOT_EMAIL_SHA256 = frozenset({
+    "00cec6555e8e69c0488b05d048c8f507e18a944ce93208001fe5c522b857f6a8",
+    "bf1230075cbcf2828418f50c1fca3a5dd327f7999983024a6fe548f7dc94a31c",
+    "cd29c5ac348a026a3ec5286890908fffb5bf6ab77f20672171be323a70c95026",
+    "c4c9cc242c936acbd2b31fee72627ac05d0a1622eda8b1447fede08c3092c06d",
+    "a5b35192c74fb9ce9d7bcb88519053f6949596284f7afddd88cc4197f7f92b7c",
+    "b6b620a2d451185b00cf8bd27919b8828f9b0306af6085504c09237a8b9f42b1",
+})
 
 
 
@@ -152,6 +182,267 @@ def read_objects(repo: Path, object_ids: Iterable[str]) -> Iterable[tuple[str, b
             raise AuditError(f"Git object reader failed with exit status {process.returncode}")
 
 
+def _sha256(value: bytes, *, casefold: bool = False) -> str:
+    return hashlib.sha256(value.lower() if casefold else value).hexdigest()
+
+
+def _line_context(content: bytes, match: re.Match[bytes]) -> tuple[bytes, int, int]:
+    start = content.rfind(b"\n", 0, match.start()) + 1
+    end = content.find(b"\n", match.end())
+    if end < 0:
+        end = len(content)
+    return content[start:end], start, end
+
+
+def is_safe_credential_match(match: re.Match[bytes]) -> bool:
+    content = match.string
+    value = match.group(1)
+    if is_safe_credential(value):
+        return True
+    if _sha256(value) in _REVIEWED_SYNTHETIC_CREDENTIAL_SHA256:
+        return True
+    # The exact Python fixture extracts a generated readiness password from a
+    # log inside until(lambda: next(generator, None), "server readiness").
+    # Parse source and accept only that AST shape; arbitrary function calls
+    # under credential-like keys remain blocked.
+    try:
+        source = content.decode("utf-8")
+        tree = ast.parse(source)
+    except (UnicodeDecodeError, SyntaxError):
+        return False
+    match_line = content.count(b"\n", 0, match.start()) + 1
+    match_column = match.start(1) - (content.rfind(b"\n", 0, match.start(1)) + 1)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            assigned_password = any(isinstance(target, ast.Name) and target.id == "password" for target in targets)
+            value_node = node.value
+            if assigned_password and isinstance(value_node, ast.Call):
+                direct_next = (
+                    isinstance(value_node.func, ast.Name)
+                    and value_node.func.id == "next"
+                    and len(value_node.args) == 2
+                    and isinstance(value_node.args[0], ast.GeneratorExp)
+                    and isinstance(value_node.args[1], ast.Constant)
+                    and value_node.args[1].value is None
+                )
+                if direct_next and (node.lineno, node.col_offset) <= (match_line, match_column) <= (
+                    node.end_lineno, node.end_col_offset
+                ):
+                    return True
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != "until":
+            continue
+        if len(node.args) != 2 or not isinstance(node.args[0], ast.Lambda):
+            continue
+        label = node.args[1]
+        if not isinstance(label, ast.Constant) or label.value != "server readiness":
+            continue
+        next_call = node.args[0].body
+        if not isinstance(next_call, ast.Call) or not isinstance(next_call.func, ast.Name) or next_call.func.id != "next":
+            continue
+        if len(next_call.args) != 2 or not isinstance(next_call.args[0], ast.GeneratorExp):
+            continue
+        default = next_call.args[1]
+        if not isinstance(default, ast.Constant) or default.value is not None:
+            continue
+        if (node.lineno, node.col_offset) <= (match_line, match_column) <= (node.end_lineno, node.end_col_offset):
+            return True
+    return False
+
+
+def is_safe_provider_token_match(match: re.Match[bytes]) -> bool:
+    return _sha256(match.group(0)) in _REVIEWED_SYNTHETIC_TOKEN_SHA256
+
+
+def is_safe_email_match(match: re.Match[bytes]) -> bool:
+    content = match.string
+    email = match.group(1)
+    lowered = email.lower()
+    domain = lowered.rsplit(b"@", 1)[1]
+    line, line_start, _ = _line_context(content, match)
+    match_start = match.start(1) - line_start
+    match_end = match.end(1) - line_start
+
+    # Bash URL normalization can embed a public SSH remote inside a URL
+    # parameter expansion. Validate that narrow syntax before the generic URL
+    # userinfo guard below.
+    for expansion in re.finditer(
+        rb"\$\{[A-Za-z_][A-Za-z0-9_]*#(?:ssh://)?(?:git|hg)@([^/:\s}]+)(?::|/)[^}]*\}",
+        line,
+        re.I,
+    ):
+        start, _ = expansion.span()
+        host_start, host_end = expansion.span(1)
+        if (
+            start < match_end
+            and match_start < host_end
+            and match_start <= host_start < host_end <= match_end
+            and expansion.group(1).lower() in SAFE_PUBLIC_GIT_HOSTS
+        ):
+            return True
+
+    # Recognize only literal placeholders on reserved fixture or public Git
+    # hosts. Other userinfo remains a finding even at a reserved hostname.
+    fixture_userinfo = {
+        b"user": {None, b"pass", b"password", b"secret", b"placeholder", b"example", b"unused"},
+        b"placeholder": {b"password", b"placeholder", b"example", b"unused"},
+        b"example": {b"password", b"placeholder", b"example", b"unused"},
+        b"pool-user": {b"pool-password"},
+    }
+    for authority in re.finditer(
+        rb"(?i)https?://(?P<user>[^/:\s@\"']+)(?::(?P<password>[^/@\s\"']+))?@(?P<host>[^/:\s@\"']+)", line
+    ):
+        start, end = authority.span()
+        if start <= match_start and match_end <= end:
+            user = authority.group("user").lower()
+            password = authority.group("password")
+            host = authority.group("host").lower()
+            fixture_host = (
+                host in SAFE_PUBLIC_GIT_HOSTS or host in SAFE_EMAIL_DOMAINS
+                or host.endswith((b".test", b".invalid", b".example"))
+            )
+            placeholder = password.lower() if password is not None else None
+            return fixture_host and placeholder in fixture_userinfo.get(user, ())
+
+    # Any unrecognized URL authority containing userinfo remains blocked,
+    # including username-only URLs at otherwise reserved fixture hosts.
+    for authority in re.finditer(rb"(?i)https?://[^/\s@]+@[^/\s]+", line):
+        start, end = authority.span()
+        if start <= match_start and match_end <= end:
+            return False
+
+    if domain in SAFE_EMAIL_DOMAINS or domain.endswith(SAFE_EMAIL_SUFFIXES):
+        return True
+    if _sha256(email, casefold=True) in _PUBLIC_BOT_EMAIL_SHA256:
+        return True
+
+    # Bash URL normalization can embed a public SSH remote in a parameter
+    # expansion (for example, ${remote#git@github.com:}). Match span must
+    # contain the public host and overlap that exact expansion.
+    for expansion in re.finditer(
+        rb"\$\{[A-Za-z_][A-Za-z0-9_]*#(?:ssh://)?(?:git|hg)@([^/:\s}]+)(?::|/)[^}]*\}",
+        line,
+        re.I,
+    ):
+        start, _ = expansion.span()
+        host_start, host_end = expansion.span(1)
+        if (
+            start < match_end
+            and match_start < host_end
+            and match_start <= host_start < host_end
+            and match_end <= host_end
+            and expansion.group(1).lower() in SAFE_PUBLIC_GIT_HOSTS
+        ):
+            return True
+
+    # Git scp-style and SSH URL transports use a public host as the domain.
+    for transport in re.finditer(
+        rb"(?i)(?:^|[\s=\(\[\{\"'])((?:ssh://)?(?:git|hg)@([^/\s:\"']+)(?::|/)[^\s\"']*)",
+        line,
+    ):
+        start, _ = transport.span(1)
+        host_end = transport.span(2)[1]
+        host = transport.group(2).lower()
+        if start <= match_start and match_end <= host_end and host in SAFE_PUBLIC_GIT_HOSTS:
+            return True
+
+    # Ruby instance-variable calls are safe only when the exact matched token
+    # is in Ruby interpolation, or the candidate starts at the instance var.
+    for ivar in re.finditer(
+        rb"@[a-z_][a-z0-9_]*\.(?:empty|length|size|each|map|join|include|first|last)(?:\.inspect)?\b", line, re.I
+    ):
+        if not (match_start <= ivar.start() < match_end and ivar.end() <= match_end + 1):
+            continue
+        interpolation = re.search(rb"#\{\s*" + ivar.re.pattern + rb"\s*\}", line, re.I)
+        if interpolation and interpolation.start() <= match_start and match_end <= interpolation.end():
+            return True
+        if match_start == ivar.start() and not line[max(0, ivar.start() - 1):ivar.start()].isalnum():
+            return True
+
+    # The email regex can consume the opening quote as its one-character local
+    # part before a standalone @Doc.md import. Require the same delimiter on
+    # both sides, so a real local part (including punctuation) never passes.
+    local = email.split(b"@", 1)[0]
+    if local in {b"'", b"\"", b"`"}:
+        delimiter = local
+        quoted_import = re.fullmatch(rb"[\"'`]@[A-Za-z0-9_.-]+\.md", email)
+        closing = line[match_end:match_end + 1]
+        escaped_shell_quote = delimiter == b"'" and line[match_end:match_end + 2] == b"\\'"
+        newline_shell_quote = delimiter == b"'" and line[match_end:match_end + 3] == b"\\n'"
+        if quoted_import and (closing == delimiter or escaped_shell_quote or newline_shell_quote):
+            return True
+    return False
+
+
+def _is_literal_version_loop_header(header: bytes) -> bool:
+    """Allow only literal version-like shell words in a version loop header."""
+    normalized = re.sub(rb"\\\n[ \t]*", b" ", header)
+    try:
+        words = shlex.split(normalized.decode("utf-8"), posix=True)
+    except (UnicodeDecodeError, ValueError):
+        return False
+    if len(words) < 4 or words[:3] != ["for", "version", "in"]:
+        return False
+    allowed = False
+    for word in words[3:]:
+        if word == "":
+            continue
+        # No expansion, command syntax, network syntax, assignment, or shell
+        # operator is valid in this deliberately small test-data grammar.
+        if any(char in word for char in "$`()<>|&;:/\\=@"):
+            return False
+        if word == "unknown":
+            continue
+        if not re.fullmatch(r"(?:[A-Za-z][A-Za-z0-9_-]* )?[A-Za-z0-9._+-]+", word):
+            return False
+        allowed = True
+    return allowed
+
+
+def is_safe_ip_match(match: re.Match[bytes]) -> bool:
+    content = match.string
+    try:
+        address = ipaddress.ip_address(match.group(0).decode("ascii"))
+    except ValueError:
+        return True
+    if address.is_loopback or address.is_unspecified or any(
+        address in network for network in DOCUMENTATION_NETWORKS
+    ):
+        return True
+
+    line, line_start, _ = _line_context(content, match)
+    offset = match.start() - line_start
+    # Linux kernel release fixtures contain an IP-shaped numeric version only
+    # when the version text immediately follows the explicit marker.
+    if (
+        re.search(rb"(?i)\bLinux version\s+$", line[:offset])
+        and re.match(rb"(?:[-+._\w]|$)", line[offset + len(match.group(0)):])
+    ):
+        return True
+
+    # Only numeric values in the continued shell loop header are versions;
+    # values after the `do` delimiter (the loop body) stay subject to IP checks.
+    before = content[:match.start()]
+    loop_start = before.rfind(b"for version in")
+    if loop_start >= 0:
+        tail = content[loop_start:]
+        delimiter = re.search(rb";\s*do\b|\n\s*do\b", tail)
+        if delimiter and match.start() < loop_start + delimiter.start():
+            header = tail[:delimiter.start()]
+            tokens = re.findall(rb"[0-9]+(?:\.[0-9]+){2,}(?:[-+][A-Za-z0-9.-]+)?", header)
+            if _is_literal_version_loop_header(header) and match.group(0) in tokens:
+                return True
+
+    # Exact comparison-row grammar: two semantic versions and a known outcome.
+    if re.fullmatch(
+        rb"\s*['\"]?[0-9]+(?:\.[0-9]+){2,}['\"]?\s+['\"]?[0-9]+(?:\.[0-9]+){2,}['\"]?\s+(?:newer|silent)\s*",
+        line,
+        re.I,
+    ):
+        return True
+    return False
+
+
 def is_safe_credential(value: bytes) -> bool:
     lowered = value.lower()
     return lowered in {b"example", b"placeholder", b"redacted", b"changeme", b"dummy", b"test-fixture"} or (
@@ -177,8 +468,10 @@ def scan_content(
         for value in RUNTIME_IDENTIFIER_RE.findall(content)
     ):
         categories.add("runtime_identifier")
-    if PROVIDER_TOKEN_RE.search(content):
-        categories.add("provider_token")
+    for match in PROVIDER_TOKEN_RE.finditer(content):
+        if not is_safe_provider_token_match(match):
+            categories.add("provider_token")
+            break
     if PEM_PRIVATE_KEY_RE.search(content) or SSH_KEY_RE.search(content):
         categories.add("private_key")
     for candidate in BASE64_RE.findall(content):
@@ -190,28 +483,19 @@ def scan_content(
             categories.add("private_key")
             break
     for match in CREDENTIAL_RE.finditer(content):
-        if not is_safe_credential(match.group(1)):
+        if not is_safe_credential_match(match):
             categories.add("credential")
             break
-    for email in EMAIL_RE.findall(content):
-        domain = email.rsplit(b"@", 1)[1].lower()
-        if domain not in SAFE_EMAIL_DOMAINS:
+    for match in EMAIL_RE.finditer(content):
+        if not is_safe_email_match(match):
             categories.add("email")
             break
     for user in HOME_RE.findall(content):
         if user.lower() not in SAFE_HOME_USERS:
             categories.add("home_path")
             break
-    for candidate in IPV4_RE.findall(content):
-        try:
-            address = ipaddress.ip_address(candidate.decode("ascii"))
-        except ValueError:
-            continue
-        if (
-            not address.is_loopback
-            and not address.is_unspecified
-            and not any(address in network for network in DOCUMENTATION_NETWORKS)
-        ):
+    for match in IPV4_RE.finditer(content):
+        if not is_safe_ip_match(match):
             categories.add("ip_address")
             break
     lowered_content: bytes | None = None

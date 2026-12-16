@@ -242,6 +242,46 @@
       "reason": "Reviewed public interface icon: decimal SVG coordinates, not a network address. Exact bytes only; any edit requires fresh review."
     },
     {
+      "path_ref": "b33563055168",
+      "content_sha256": "706c83df961304d90fb1805da0f387e38925dce7f68293bd7e0c9aae2bca9322",
+      "categories": [
+        "email"
+      ],
+      "reason": "Reviewed public portfolio contact or existing public README email. Resume contact matches the already-public HEAD contact; exact staged bytes only. No credential, token or private-rule exemption."
+    },
+    {
+      "path_ref": "9492bdd2013e",
+      "content_sha256": "bb8c3da72a77016550e267c252150d66e2671f29bb888a312568a5fd6e3d0dc0",
+      "categories": [
+        "email"
+      ],
+      "reason": "Reviewed public portfolio contact or existing public README email. Resume contact matches the already-public HEAD contact; exact staged bytes only. No credential, token or private-rule exemption."
+    },
+    {
+      "path_ref": "fbfc400e8013",
+      "content_sha256": "93a9bb3225f1d3f243421951c8dfbfcbde50dec76f74dfd913e5db497e97be84",
+      "categories": [
+        "email"
+      ],
+      "reason": "Reviewed public portfolio contact or existing public README email. Resume contact matches the already-public HEAD contact; exact staged bytes only. No credential, token or private-rule exemption."
+    },
+    {
+      "path_ref": "f67e602353f0",
+      "content_sha256": "b111230a686cc3cc0cd0eb663b9f40c2fd6afefbb916d9ee4a5fbd41c53bf444",
+      "categories": [
+        "email"
+      ],
+      "reason": "Reviewed public portfolio contact or existing public README email. Resume contact matches the already-public HEAD contact; exact staged bytes only. No credential, token or private-rule exemption."
+    },
+    {
+      "path_ref": "7cb19a991619",
+      "content_sha256": "634129c456ebe33c382c84120c28a567d375c5c98743bc42b9c6f3e5556af442",
+      "categories": [
+        "email"
+      ],
+      "reason": "Reviewed public portfolio contact or existing public README email. Resume contact matches the already-public HEAD contact; exact staged bytes only. No credential, token or private-rule exemption."
+    },
+    {
       "path_ref": "0546aa57784e",
       "content_sha256": "b0002e4fb25a4a121f669eb56f9ae53725fee10b9d341a3330c353d72013c29b",
       "categories": [
@@ -610,6 +650,32 @@
         "provider_token"
       ],
       "reason": "Kevin approved these exact existing Firstmate baseline findings on 2026-11-12 for initial private publication to Kevin-Mok/firstmate. Exact path, content hash and categories only; changed values require new review."
+    },
+    {
+      "path_ref": "cdd930b181a3",
+      "content_sha256": "5438e9deeabebf17f3a12db16b8e199541bad848e2d514c54500e0a03e5fbf4f",
+      "categories": [
+        "credential"
+      ],
+      "reason": "Reviewed upstream source: credential matches are variable references or environment-key mapping, not stored credentials."
+    },
+    {
+      "path_ref": "969555c9ca40",
+      "content_sha256": "90f003f89ec112c8dec6607825029885995f2ace65d6920acea627f57499d063",
+      "categories": [
+        "credential"
+      ],
+      "reason": "Reviewed synthetic privacy/redaction fixtures or environment lookups; no live credential. Any byte edit requires review."
+    },
+    {
+      "path_ref": "12e7ad6f8561",
+      "content_sha256": "8fb820511538a28c719704cff9346b780603b6acc1d3949f6d7d10ca83dc4848",
+      "categories": [
+        "credential",
+        "email",
+        "ip_address"
+      ],
+      "reason": "Reviewed synthetic privacy/redaction fixtures or environment lookups; no live credential. Any byte edit requires review."
     }
   ]
 }
