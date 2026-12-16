@@ -548,3 +548,15 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: Cleanup regression test covered over-threshold cleanup, small-cache preservation, running-session handoff/refusal, and clean-only; live cleanup reduced cache from 23G to 142M and 10s startup reads from about 512MB logical/162MB disk to about 89-144MB/0.3-16MB; deployed script and fish function matched source, i3 syntax check passed, and startup through the deployed launcher opened logged in.
 - Limitations: Scripted window-visible startup was about 0.7-1.0s before and after; the felt content-load delay was not isolated. Launch paths bypassing `spotify-clean` do not auto-clean.
 - Source: [Spotify snap slow startup](../../../../docs/postmortem/2026-12-16-spotify-slow-startup.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-scoped-install-executable-mode
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: installed helper exists but cannot execute after scoped deployment; permission denied or fish Unknown command file is not executable.
+- Applicability: manually installing a tracked `executable_` script whose Git mode may be non-executable.
+- Diagnostic checks: compare source and live `stat` modes, `git ls-files -s` mode, and exact install flags.
+- Remedy: mark tracked source executable, add a test guarding source mode, and scoped-install with explicit executable mode before checking live `stat` and `cmp`.
+- Verification evidence: regression test failed on `664` source mode then passed after `chmod +x`; source and live modes `775`; bytes matched; bash syntax passed.
+- Limitations: full `ubuntu-start` execution was not rerun because it launches desktop applications; only mode and syntax were verified live.
+- Sources:
+  - [2026-12-16-ubuntu-start-installed-mode.md](/home/example/linux-config/docs/postmortem/2026-12-16-ubuntu-start-installed-mode.md) (SHA-256 `efdd30938a9e`; 1 alias(es), all retained in [sources.json](../sources.json)).

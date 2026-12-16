@@ -7,6 +7,11 @@ script_path="${repo_root}/scripts/executable_ubuntu-start"
 picom_config_path="${repo_root}/dot_config/picom/picom.conf"
 xmodmap_path="${repo_root}/dot_Xmodmap"
 
+if [ ! -x "$script_path" ]; then
+  printf 'expected %s to be executable\n' "$script_path" >&2
+  exit 1
+fi
+
 line_number() {
   local needle="$1"
   local path="$2"

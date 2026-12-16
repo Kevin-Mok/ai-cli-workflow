@@ -8148,6 +8148,26 @@
    "sources": [
     "1ae35c17342aebce760469927662c8171e4be76975f5e1a05b35f428fd18d827"
    ]
+  },
+  {
+   "id": "local-scoped-install-executable-mode",
+   "reference": "references/operational-drift.md#local-scoped-install-executable-mode",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Installed helper exists but cannot execute after scoped deployment: permission denied or fish Unknown command file is not executable."
+   ],
+   "applicability": "Manually installing a tracked executable_-prefixed script whose Git mode may be non-executable.",
+   "diagnostics": [
+    "Compare source and live stat modes, git ls-files -s mode, and exact install command flags."
+   ],
+   "remedy": "Mark tracked source executable, add a test guarding source mode, and scoped-install with explicit executable mode before checking live stat and cmp.",
+   "verification": "Regression test failed on 664 source mode then passed after chmod +x; source and live modes 775; bytes matched; bash syntax passed.",
+   "limitations": "Full ubuntu-start execution was not rerun because it launches desktop applications; only mode and syntax were verified live.",
+   "sources": [
+    "efdd30938a9e456698500eaeeaf1458a51c60a260d4e8758b93a10ff0485cfaf"
+   ]
   }
  ],
  "reports": [
@@ -16740,6 +16760,16 @@
    "reviewed_on": "2026-12-16",
    "findings": [
     "local-llm-author-invented-claim-qualifiers"
+   ]
+  },
+  {
+   "sha256": "efdd30938a9e456698500eaeeaf1458a51c60a260d4e8758b93a10ff0485cfaf",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-16-ubuntu-start-installed-mode.md"
+   ],
+   "reviewed_on": "2026-12-16",
+   "findings": [
+    "local-scoped-install-executable-mode"
    ]
   }
  ],
