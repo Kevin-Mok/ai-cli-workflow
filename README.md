@@ -1114,8 +1114,8 @@ this.
   with `retryAfterMs`). The free tier has no published rate cap, but it does
   enforce a daily free usage limit surfaced only by that error and retry
   window; the catalog lists a limited-time promo with 200k context / 32k
-  output. `ai-pace` shows those limits, a 24h free-track status from prior
-  limit-hit capacity and recent burn, and reserves an estimated 30-minute
+  output. `ai-pace` folds those limits and a 24h free-track status from prior
+  limit-hit capacity and recent burn into the main quota table, and reserves an estimated 30-minute
   turn buffer before routing to paid Go so a prompt can finish.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the

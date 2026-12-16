@@ -25,6 +25,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -58,7 +59,6 @@ CODEX_CONFIG = os.path.join(HOME, ".codex", "config.toml")
 CODEX_CONFIG_SRC = os.path.join(LC, "dot_codex", "config.toml")
 
 GO_FLASH = "opencode-go/deepseek-v4.1-flash"
-GO_PRO = "opencode-go/deepseek-v4-pro"
 FREE_FLASH = "opencode/deepseek-v4.1-flash-free"
 FREE_FLASH_MODEL_ID = "deepseek-v4.1-flash-free"
 FREE_FLASH_CATALOG_URL = "https://opencode.ai/zen/v1/models"
@@ -827,6 +827,11 @@ def build(now, local, quota, free_flash=None):
     }
 
 
+def abbrev_ds(text):
+    """Abbreviate DeepSeek to ds in human-facing output only."""
+    return re.sub(r"deepseek", "ds", text, flags=re.IGNORECASE)
+
+
 def context_block(state):
     r = state["roles"]
     go = state["opencode_go"]
@@ -874,7 +879,7 @@ def context_block(state):
                 line += " \u2014 " + w["sub"]
             lines.append(line)
     lines.append("<!-- ai-pace:end -->")
-    return "\n".join(lines)
+    return abbrev_ds("\n".join(lines))
 
 
 def for_harness(state, harness):
@@ -958,10 +963,24 @@ def pace_text(burn):
     if burn is None:
         return "\u2014"
     if burn < 0.85:
-        return "slow"
+        return "slow %.1fx" % burn
     if burn <= 1.25:
-        return "on pace"
+        return "on pace %.1fx" % burn
     return ("%.1fx fast" % burn) if burn < 10 else ("%.0fx fast" % burn)
+
+
+def pace_advice(burn):
+    if burn is None:
+        return None
+    if burn < 0.85:
+        if burn <= 0:
+            return "full headroom"
+        room = 1.0 / burn
+        room_text = ("%.1fx" % room) if room < 10 else ("%.0fx" % room)
+        return "push " + room_text
+    if burn <= 1.25:
+        return "hold"
+    return "ease off"
 
 
 def pace_color(burn):
@@ -1000,7 +1019,7 @@ def lane_use_now(lane, state):
     elif pid == "zai":
         model = ZAI
     elif pid == "opencode-go":
-        model = GO_PRO if lane["status"] == "SURPLUS" else GO_FLASH
+        model = GO_FLASH
     elif pid == "codex":
         model = state["codex"]["model"] or "codex"
     else:
@@ -1048,9 +1067,18 @@ def render(state, plain=False, color=True, details=False, debug=False):
                 out.append("     " + paint("\u2192 " + sub, "dim"))
         out.append("")
 
-    out.append(paint("%s Quota & routing" % icon("\U0001f4ca", "#"), "bold"))
-    heads = ["Lane", "Best for", "Use now", "Left", "Resets", "Pace tok/24h", "Status"]
-    align = [False, False, False, True, True, False, False]
+    stamp = (icon("\U0001f551", "") + " " + state["toronto"]).strip()
+    out.append(paint("%s Quota & routing  \u00b7  %s" % (
+        icon("\U0001f4ca", "#"), stamp), "bold"))
+    heads = [["Lane"], ["Best for"], ["Use now"], ["Left"], ["Resets"],
+             ["Pace", "tok/24h"], ["Status"]]
+
+    def tagged(glyph, text):
+        return text if plain else glyph + " " + text
+
+    def asc(val):
+        return val.replace("\u2014", "-") if plain else val
+
     rows = []
     for lane in state["lanes"]:
         if not lane["available"]:
@@ -1060,16 +1088,40 @@ def render(state, plain=False, color=True, details=False, debug=False):
             continue
         burn = lane_pace(lane)
         low = min(budget, key=lambda m: m["remaining_pct"])
+        best_lines = [("Paid fallback" if lane["provider"] == "opencode-go"
+                       and state.get("free_pool", {}).get("status") == "FREE"
+                       else BEST_FOR.get(lane["provider"], "\u2014"))]
+        if lane["provider"] == "zai":
+            best_lines.append(tagged(
+                "\u2600\ufe0f" if state["zai_window"].startswith("peak")
+                else "\U0001f319", zai))
+        left_lines = ["%s %.0f%%" % (m["label"], m["remaining_pct"])
+                      for m in budget]
+        advice = pace_advice(burn)
+        if burn is not None and burn < 0.85:
+            pace_line = advice
+        else:
+            pace_line = pace_text(burn)
+            if advice:
+                pace_line += " \u00b7 " + advice
+        pace_lines = [pace_line]
+        if lane["provider"] == "opencode-go":
+            if go.get("daily_burn_pct") is not None:
+                pace_lines.append(tagged(
+                    "\U0001f525", "%.1f%%/d" % go["daily_burn_pct"]))
+            if (debug and go.get("daily_burn_pct") is not None
+                    and go["daily_burn_pct"] > 3.3):
+                pace_lines.append("rolling 24h model spend")
+        resets = low["resets_in"] if low["resets_in"] != "\u2014" else "\u2014"
         rows.append({
-            "lane": lane, "best": ("Paid fallback" if lane["provider"] == "opencode-go"
-                                   and state.get("free_pool", {}).get("status") == "FREE"
-                                   else BEST_FOR.get(lane["provider"], "\u2014")),
-            "use": lane_use_now(lane, state),
-            "left": " \u00b7 ".join("%s %.0f%%" % (m["label"], m["remaining_pct"])
-                                  for m in budget),
-            "left_min": low["remaining_pct"],
-            "resets": low["resets_in"] if low["resets_in"] != "\u2014" else "\u2014",
-            "pace": pace_text(burn), "pace_burn": burn, "status": lane["status"],
+            "lane": lane,
+            "best": best_lines,
+            "use": [lane_use_now(lane, state)],
+            "left": left_lines,
+            "resets": [resets],
+            "pace": pace_lines,
+            "pace_burn": burn, "left_min": low["remaining_pct"],
+            "status": lane["status"],
             "throttle": lane["status"] == "THROTTLE",
         })
     pool = state.get("free_pool")
@@ -1084,17 +1136,29 @@ def render(state, plain=False, color=True, details=False, debug=False):
         elif is_free and track == "BUFFER":
             free_best = "$0 \u00b7 buffer"
         free_exhausted = not is_free
+        best_lines = [free_best, "1214 Flash"]
+        if ff_summary:
+            best_lines.extend(part.strip() for part in ff_summary.split(";")
+                              if part.strip())
+        left_status = ("open" if is_free else
+                       "empty" if pool["status"] == "EXHAUSTED" else
+                       "buffer" if pool["status"] == "BUFFER" else "off")
+        left_lines = [left_status]
+        if pool.get("hits_24h"):
+            left_lines.append("%d hits/24h" % pool["hits_24h"])
+        pace_lines = [free_table_pace(pool)]
+        track_short = {"ON_TRACK": "on track", "BUFFER": "buffer reached",
+                       "UNKNOWN": "unknown"}.get(track, track)
+        pace_lines.append("track: %s" % track_short)
         free_row = {
             "lane": {"name": "OpenCode Free", "provider": "opencode-free"},
-            "best": free_best,
-            "use": FREE_FLASH.split("/", 1)[1] if is_free else "—",
-            "left": ("open" if is_free else
-                     "empty" if pool["status"] == "EXHAUSTED" else
-                     "buffer" if pool["status"] == "BUFFER" else "off"),
-            "left_min": 100 if is_free else 0,
-            "resets": pool["resets_in"] or "—",
-            "pace": free_table_pace(pool),
-            "pace_burn": None,
+            "best": best_lines,
+            "use": ["v4.1-flash-free" if is_free else "\u2014"],
+            "left": left_lines,
+            "resets": [("in " + pool["resets_in"]) if pool.get("resets_in")
+                       else "\u2014"],
+            "pace": pace_lines,
+            "pace_burn": None, "left_min": 100 if is_free else 0,
             "status": ("EXHAUSTED" if pool["status"] == "BUFFER"
                        else pool["status"]),
             "throttle": False,
@@ -1117,91 +1181,70 @@ def render(state, plain=False, color=True, details=False, debug=False):
     for r in all_rows:
         if isinstance(r, tuple):
             continue
-        cells.append([r["lane"]["name"], r["best"], r["use"], r["left"],
-                      r["resets"], r["pace"], STATUS_TEXT.get(r["status"], r["status"])])
-    widths = [max(dwidth(row[i]) for row in [heads] + cells) for i in range(len(heads))]
-    out.append(paint("  " + "  ".join(pad(h, widths[i], align[i]) for i, h in enumerate(heads)).rstrip(), "dim"))
-    out.append(paint("  " + "  ".join(box * widths[i] for i in range(len(heads))), "dim"))
+        st = r["status"]
+        glyph = "" if plain else STATUS_GLYPH.get(st, "") + " "
+        cells.append([
+            [abbrev_ds(asc(line)) for line in (r["lane"]["name"],)],
+            [abbrev_ds(asc(line)) for line in r["best"]],
+            [abbrev_ds(asc(line)) for line in r["use"]],
+            [abbrev_ds(asc(line)) for line in r["left"]],
+            [abbrev_ds(asc(line)) for line in r["resets"]],
+            [abbrev_ds(asc(line)) for line in r["pace"]],
+            [abbrev_ds(glyph + STATUS_TEXT.get(st, st))],
+        ])
+    widths = []
+    for i in range(len(heads)):
+        candidates = list(heads[i])
+        for row in cells:
+            candidates.extend(row[i])
+        widths.append(max(dwidth(line) for line in candidates))
+    head_height = max(len(h) for h in heads)
+    for line_idx in range(head_height):
+        line = "  " + "  ".join(
+            pad(heads[i][line_idx] if line_idx < len(heads[i]) else "",
+                widths[i], False)
+            for i in range(len(heads)))
+        out.append(paint(line.rstrip(), "dim"))
+    out.append(paint("  " + "  ".join(box * widths[i]
+                                      for i in range(len(heads))), "dim"))
     divider_width = sum(widths) + 2 * (len(widths) - 1)
+    row_cells = iter(cells)
     for r in all_rows:
         if isinstance(r, tuple):
             section = r[1]
-            label = " %s Back off %s %s " % (
+            div_label = " %s Back off %s %s " % (
                 icon("\U0001f525", "!"), box, section)
-            remaining = max(divider_width - dwidth(label), 0)
+            remaining = max(divider_width - dwidth(div_label), 0)
             left_dash = remaining // 2
             right_dash = remaining - left_dash
-            out.append("  " + paint(box * left_dash + label + box * right_dash, "red"))
+            out.append("  " + paint(box * left_dash + div_label +
+                                    box * right_dash, "red"))
             continue
+        specs = next(row_cells)
         st = r["status"]
-        glyph = "" if plain else STATUS_GLYPH.get(st, "") + " "
-        def asc(val):
-            return val.replace("\u2014", "-") if plain else val
-        vals = [asc(r["lane"]["name"]), asc(r["best"]), asc(r["use"]), r["left"],
-                asc(r["resets"]), asc(r["pace"]),
-                glyph + STATUS_TEXT.get(st, st)]
-        out_line_cells = [pad(vals[i], widths[i], align[i]) for i in range(len(heads))]
-        if not plain and color:
-            left_min = r["left_min"]
-            left_style = ("green" if left_min >= 50 else
-                          "yellow" if left_min >= 20 else "red")
-            pad_len = widths[3] - dwidth(vals[3])
-            out_line_cells[3] = paint(vals[3], left_style) + " " * pad_len
-            pc = pace_color(r["pace_burn"])
-            if pc:
-                pad_len = widths[5] - dwidth(vals[5])
-                out_line_cells[5] = paint(vals[5], pc) + " " * pad_len
-            sc = STATUS_COLOR.get(st)
-            if sc:
-                pad_len = widths[6] - dwidth(vals[6])
-                out_line_cells[6] = paint(vals[6], sc) + " " * pad_len
-        out.append(("  " + "  ".join(out_line_cells)).rstrip())
-
-    ctx_rows = []
-    ctx_rows.append(("Updated", state["toronto"]))
-    ctx_rows.append(("Z.ai window", zai))
-    go_parts = []
-    if go.get("daily_burn_pct") is not None:
-        go_parts.append("cycle burn %.1f%%/day" % go["daily_burn_pct"])
-    if go.get("sustainable_pct_day") is not None:
-        go_parts.append("sustainable %.2f%%/day ($%.2f/day)" % (
-            go["sustainable_pct_day"], go["sustainable_usd_day"]))
-    if debug and go.get("daily_burn_pct") is not None and go["daily_burn_pct"] > 3.3:
-        go_parts.append("paid-model alarms use rolling 24h model spend")
-    ctx_rows.append(("OpenCode Go", "; ".join(go_parts) or "\u2014"))
-    ff_parts = ["1214 Flash"]
-    if ff_summary:
-        ff_parts.append(ff_summary)
-    ctx_rows.append(("Free Flash", "; ".join(ff_parts)))
-    if pool:
-        pool_bits = [("open" if pool["status"] == "FREE" else
-                      "empty" if pool["status"] == "EXHAUSTED" else
-                      "buffer reached" if pool["status"] == "BUFFER" else "disabled")]
-        if pool.get("resets_in"):
-            pool_bits.append("resets in %s" % pool["resets_in"])
-        pool_bits.append("%s tok/24h" % _fmt_tokens_short(pool.get("tokens_24h", 0)))
-        if pool.get("hits_24h"):
-            pool_bits.append("%d limit hits/24h" % pool["hits_24h"])
-        ctx_rows.append(("Free pool", " \u00b7 ".join(pool_bits)))
-        track = pool.get("track", "UNKNOWN")
-        track_text = "24h track: %s" % TRACK_LABELS.get(track, track)
-        est = pool.get("limit_estimate")
-        if track in ("ON_TRACK", "BUFFER") and isinstance(est, dict):
-            track_text += " \u00b7 %s/%s tok used" % (
-                _fmt_tokens_short(pool.get("tokens_24h")),
-                _fmt_tokens_short(est.get("tokens_24h")))
-        ctx_rows.append(("Free 24h track", track_text))
-    ctx_heads = ["Item", "Value"]
-    ctx_widths = [max(dwidth(r[i]) for r in [tuple(ctx_heads)] + ctx_rows) for i in range(2)]
-    out.append("")
-    out.append(paint("%s Context" % icon("\u2139\ufe0f", "i"), "bold"))
-    out.append(paint("  " + "  ".join(pad(h, ctx_widths[i], False) for i, h in enumerate(ctx_heads)).rstrip(), "dim"))
-    out.append(paint("  " + "  ".join(box * ctx_widths[i] for i in range(2)), "dim"))
-    for key, value in ctx_rows:
-        def asc_ctx(val):
-            return val.replace("\u2014", "-") if plain else val
-        out.append(("  " + pad(asc_ctx(key), ctx_widths[0], False) + "  " +
-                    asc_ctx(value)).rstrip())
+        left_style = ("green" if r["left_min"] >= 50 else
+                      "yellow" if r["left_min"] >= 20 else "red")
+        pc = pace_color(r["pace_burn"])
+        sc = STATUS_COLOR.get(st)
+        row_height = max(len(cell) for cell in specs)
+        for li in range(row_height):
+            line_cells = []
+            for i in range(len(heads)):
+                text = specs[i][li] if li < len(specs[i]) else ""
+                pad_len = widths[i] - dwidth(text)
+                style = None
+                if not plain and color and text:
+                    if i == 3:
+                        style = left_style
+                    elif i == 5:
+                        style = pc
+                    elif i == 6:
+                        style = sc
+                if style:
+                    line_cells.append(paint(text, style) + " " * pad_len)
+                else:
+                    line_cells.append(text + " " * pad_len)
+            out.append(("  " + "  ".join(line_cells)).rstrip())
 
     if details:
         out.append("")
@@ -1230,7 +1273,7 @@ def render(state, plain=False, color=True, details=False, debug=False):
     if kimi_lines:
         out.append("")
         out.extend(kimi_lines)
-    return "\n".join(out)
+    return abbrev_ds("\n".join(out))
 
 
 # ---------- apply / auto sync ----------
@@ -1465,7 +1508,8 @@ def route_opencode(now, free_flash=None, reload=True):
     if applied:
         note = "" if reloaded or not reload else "; reload failed, run: opencode service restart"
         why = (free_flash.get("quota") or {}).get("reason") or free_flash.get("reason", "route")
-        print("ai-pace: OpenCode -> %s (%s)%s" % (knobs["model"], why, note), file=sys.stderr)
+        print(abbrev_ds("ai-pace: OpenCode -> %s (%s)%s" % (knobs["model"], why, note)),
+              file=sys.stderr)
     return {"model": knobs["model"], "changed": bool(applied), "reloaded": reloaded}
 
 
@@ -1496,10 +1540,10 @@ def apply_all(state, yes=False):
     desired = desired_opencode_knobs(state)
     print(ctx)
     print("\nProposed linux-config/live edits:")
-    print("  - %s: model=%s small/general/explore=%s reasoningEffort=%s" % (
-        OPENCODE_LIVE, desired["model"], desired["small_model"], desired["reasoningEffort"]))
-    print("  - %s: model=%s small/general/explore=%s reasoningEffort=%s" % (
-        OPENCODE_SRC, desired["model"], desired["small_model"], desired["reasoningEffort"]))
+    print(abbrev_ds("  - %s: model=%s small/general/explore=%s reasoningEffort=%s" % (
+        OPENCODE_LIVE, desired["model"], desired["small_model"], desired["reasoningEffort"])))
+    print(abbrev_ds("  - %s: model=%s small/general/explore=%s reasoningEffort=%s" % (
+        OPENCODE_SRC, desired["model"], desired["small_model"], desired["reasoningEffort"])))
     print("  - %s: caveman + routing context block" % CLAUDE_MD)
     print("  - %s: context block" % CONTEXT_FILE)
     if not yes:
@@ -1543,8 +1587,9 @@ def show_history():
             rec = json.loads(line)
         except Exception:
             continue
-        print("%s  %-16s %s  %s" % (rec.get("ts"), rec.get("knob"), rec.get("path"),
-                                    json.dumps(rec.get("detail"))))
+        print(abbrev_ds("%s  %-16s %s  %s" % (
+            rec.get("ts"), rec.get("knob"), rec.get("path"),
+            json.dumps(rec.get("detail")))))
     return 0
 
 
@@ -1665,7 +1710,8 @@ def main():
         return 0
     if args.model_bench:
         color = not args.plain and os.environ.get("NO_COLOR") is None and sys.stdout.isatty()
-        print("\n".join(render_kimi(state, detailed=True, plain=args.plain, color=color)))
+        print(abbrev_ds("\n".join(render_kimi(
+            state, detailed=True, plain=args.plain, color=color))))
         return 0
     if args.json:
         print(json.dumps(state, indent=2))

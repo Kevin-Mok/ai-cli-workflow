@@ -64,6 +64,12 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def quota_table(self, mod, state):
+        text = mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
+        lines = [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
+        sep = next(i for i, line in enumerate(lines) if line.strip().startswith("-----"))
+        return lines[sep + 1:]
+
     def test_cursor_lane_not_reported(self):
         state = self.mod["build"](self.now, self.local, quota_with_cursor())
         providers = [lane["provider"] for lane in state["lanes"]]
@@ -92,14 +98,31 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         output = self.mod["render"](state, plain=True)
         self.assertNotIn("Informational", output)
         self.assertNotIn("ai-pace  \u00b7", output)
+        self.assertNotIn("Context", output)
+        self.assertNotIn("Item", output)
         self.assertIn("# Quota & routing", output)
         self.assertIn(state["toronto"], output)
-        self.assertIn("Z.ai window", output)
         self.assertIn("off-peak 0.5x", output)
-        self.assertIn("Context", output)
         for column in ("Lane", "Best for", "Use now", "Left", "Resets",
-                       "Pace tok/24h", "Status", "Item", "Value"):
+                       "Pace", "tok/24h", "Status"):
             self.assertIn(column, output)
+        table = self.quota_table(self.mod, state)
+        text = "\n".join(table)
+        self.assertIn("5.0%/d", text)
+        self.assertNotIn("sust ", text)
+        self.assertNotIn("$/day", text)
+        self.assertIn("track:", text)
+        self.assertNotIn("  Item", output)
+        # Column headers are left aligned in their own columns and wrap.
+        lines = output.splitlines()
+        header = next(line for line in lines if "Lane" in line and "Best for" in line)
+        self.assertTrue(header.startswith("  Lane"))
+        pace_start = header.index("Pace")
+        tok_line = next(line for line in lines if "tok/24h" in line)
+        self.assertEqual(tok_line[pace_start:pace_start + 7], "tok/24h")
+        colored = self.mod["render"](state, plain=False, color=False)
+        for line in colored.splitlines():
+            self.assertLessEqual(self.mod["dwidth"](line), 120, line)
 
     def test_cutoff_warning_is_a_direct_action(self):
         now = datetime(2026, 12, 14, 19, 35, tzinfo=timezone.utc).timestamp()
@@ -108,7 +131,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         output = self.mod["render"](state, plain=True)
         alt = state["recommendations"]["feature_slice"]["model"]
         self.assertIn("Save Opus for 20:30 Firstmate", output)
-        self.assertIn("→ use %s (5h resets in 2h 24m)" % alt, output)
+        self.assertIn("→ use %s (5h resets in 2h 24m)" % alt.replace(
+            "deepseek", "ds"), output)
         self.assertNotIn("in in ", output)
         self.assertEqual(self.mod["dwidth"]("⚠️"), 2)
         self.assertEqual(self.mod["dwidth"]("🔥"), 2)
@@ -126,14 +150,20 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         state = self.mod["build"](self.now, self.local, benchmark_quota(self.now, five_hour=0, monthly=59))
         for debug in (False, True):
             output = self.mod["render"](state, plain=True, debug=debug)
-            table = output.split("# Quota & routing", 1)[1].split("\ni Context", 1)[0]
-            go = [line for line in table.splitlines()
-                  if line.startswith("  OpenCode Go")]
-            self.assertEqual(len(go), 1, output)
-            self.assertIn("5h 0%", go[0])
-            self.assertIn("7d 100%", go[0])
-            self.assertIn("30d 59%", go[0])
-            self.assertIn("in 5h", go[0])
+            table = output.split("# Quota & routing", 1)[1].split("\n\n", 1)[0]
+            lines = table.splitlines()
+            idx = next(i for i, line in enumerate(lines)
+                       if line.startswith("  OpenCode Go"))
+            block = [lines[idx]]
+            for line in lines[idx + 1:]:
+                if line.startswith("  ") and not line.startswith("    ") and line.strip():
+                    break
+                block.append(line)
+            go = "\n".join(block)
+            self.assertIn("5h 0%", go)
+            self.assertIn("7d 100%", go)
+            self.assertIn("30d 59%", go)
+            self.assertIn("in 5h", go)
             self.assertEqual([line for line in output.splitlines() if len(line) > 120], [])
 
 
@@ -176,7 +206,8 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         self.assertNotIn("claude/", table)
         self.assertIn(self.mod["ZAI"].split("/", 1)[1], table)
         self.assertNotIn("zai-coding-plan/", table)
-        self.assertIn(self.mod["GO_FLASH"].split("/", 1)[1], table)
+        self.assertIn(self.mod["GO_FLASH"].split("/", 1)[1].replace(
+            "deepseek", "ds"), table)
         self.assertNotIn("opencode-go/", table)
         self.assertNotIn(" -p", table)
         self.assertNotIn(" high ", table)
@@ -278,12 +309,42 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertNotEqual(go["status"], "THROTTLE")
         self.assertNotIn(by_id["rolling"]["status"], ("THROTTLE",))
         output = mod["render"](state, plain=True)
-        row = next(line for line in output.splitlines()
+        lines = output.splitlines()
+        idx = next(i for i, line in enumerate(lines)
                    if line.startswith("  OpenCode Go"))
+        block = [lines[idx]]
+        for line in lines[idx + 1:]:
+            if line.strip() and not line.startswith(" " * 17) and not line.startswith("  OpenCode Go"):
+                break
+            block.append(line)
+        row = "\n".join(block)
         self.assertIn("5h 89%", row)
         self.assertIn("7d 50%", row)
         self.assertIn("30d 56%", row)
         self.assertNotIn("Throttle", row)
+
+    def test_pace_shows_numeric_hammer_headroom(self):
+        mod = runpy.run_path(str(SCRIPT))
+        self.assertEqual(mod["pace_text"](None), "\u2014")
+        self.assertEqual(mod["pace_text"](0.5), "slow 0.5x")
+        self.assertEqual(mod["pace_advice"](0.5), "push 2.0x")
+        self.assertEqual(mod["pace_advice"](0.2), "push 5.0x")
+        self.assertEqual(mod["pace_advice"](0), "full headroom")
+        self.assertEqual(mod["pace_text"](1.0), "on pace 1.0x")
+        self.assertEqual(mod["pace_advice"](1.0), "hold")
+        self.assertEqual(mod["pace_text"](2.0), "2.0x fast")
+        self.assertEqual(mod["pace_advice"](2.0), "ease off")
+        state = mod["build"](self.now, self.local, throttled_quota(self.now))
+        output = mod["render"](state, plain=True)
+        self.assertIn("push 2.0x", output)
+        self.assertNotIn("slow 0.5x", output)
+        self.assertIn("2.0x fast \u00b7 ease off", output)
+        self.assertIn("3.5x fast \u00b7 ease off", output)
+        go_lines = [line for line in output.splitlines()
+                    if "5.0%/d" in line]
+        self.assertEqual(len(go_lines), 1, output)
+        self.assertNotIn("sust ", output)
+        self.assertNotIn("$1.50/", output)
 
     def test_go_pace_throttles_when_actual_1214_spend_exceeds_pool(self):
         def resets(seconds):
@@ -327,9 +388,23 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
             "models", {}).get("deepseek-v4.1-flash", {})
         self.assertEqual(adapter_flash.get("options", {}).get("reasoningEffort"), "low")
         ctx = mod["context_block"](state)
-        self.assertIn("Interactive daily driver: %s" % mod["FREE_FLASH"], ctx)
-        self.assertIn("paid fallback: %s" % mod["GO_FLASH"], ctx)
-        self.assertIn("use ocf (free Flash) -> ocd (paid DeepSeek Flash)", ctx)
+        self.assertIn("Interactive daily driver: %s" % mod["FREE_FLASH"].replace(
+            "deepseek", "ds"), ctx)
+        self.assertIn("paid fallback: %s" % mod["GO_FLASH"].replace(
+            "deepseek", "ds"), ctx)
+        self.assertIn("use ocf (free Flash) -> ocd (paid ds Flash)", ctx)
+
+    def test_display_abbreviates_deepseek_to_ds(self):
+        mod = runpy.run_path(str(SCRIPT))
+        state = mod["build"](self.now, self.local, quota_with_cursor())
+        output = mod["render"](state, plain=True, details=True)
+        self.assertNotIn("deepseek", output.lower())
+        self.assertIn("ds-v4.1-flash", output)
+        ctx = mod["context_block"](state)
+        self.assertNotIn("deepseek", ctx.lower())
+        self.assertIn("paid ds Flash", ctx)
+        self.assertIn("opencode/ds-v4.1-flash-free", ctx)
+        self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
 
     def test_free_flash_guard_disabled_reverts_everything_to_paid(self):
         mod = runpy.run_path(str(SCRIPT))
@@ -349,7 +424,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(adapter["model"], mod["GO_FLASH"])
         ctx = mod["context_block"](state)
         self.assertIn("Free Flash guard disabled", ctx)
-        self.assertIn(mod["GO_FLASH"], ctx)
+        self.assertIn(mod["GO_FLASH"].replace("deepseek", "ds"), ctx)
 
     def test_free_flash_guard_env_overrides(self):
         mod = runpy.run_path(str(SCRIPT))
@@ -446,16 +521,17 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
 
     def quota_table(self, mod, state):
         text = mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
-        text = text.split("\n", 1)[1] if "\n" in text else text
-        return [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
+        lines = [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
+        sep = next(i for i, line in enumerate(lines) if line.strip().startswith("-----"))
+        return lines[sep + 1:]
 
     def test_free_pool_lane_renders_first_and_go_is_fallback(self):
         mod = runpy.run_path(str(SCRIPT))
         state = mod["build"](self.now, self.local, quota_with_cursor())
         self.assertEqual(state["free_pool"]["status"], "FREE")
         rows = self.quota_table(mod, state)
-        self.assertIn("OpenCode Free", rows[2])
-        self.assertIn("Use first", rows[2])
+        free_line = next(line for line in rows if "OpenCode Free" in line)
+        self.assertIn("Use first", free_line)
         self.assertIn("Paid fallback", "\n".join(rows))
         self.assertIn("Free pool: open", mod["context_block"](state))
 
@@ -595,7 +671,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(state["free_pool"]["status"], "FREE")
         self.assertEqual(state["free_pool"]["track"], "ON_TRACK")
         rendered = mod["render"](state, plain=True)
-        self.assertIn("24h track: on track", rendered)
+        self.assertIn("track: on track", rendered)
         table = "\n".join(self.quota_table(mod, state))
         self.assertIn("$0 · on track", table)
         self.assertIn("2k/10k", table)
@@ -624,7 +700,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(state["free_pool"]["status"], "BUFFER")
         self.assertEqual(state["free_pool"]["track"], "BUFFER")
         rendered = mod["render"](state, plain=True)
-        self.assertIn("24h track: buffer reached", rendered)
+        self.assertIn("track: buffer reached", rendered)
         table = "\n".join(self.quota_table(mod, state))
         self.assertIn("9k/10k", table)
         top, bottom = table.split("Back off", 1)
@@ -841,6 +917,23 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(cfg["small_model"], "opencode/deepseek-v4.1-flash-free")
         self.assertEqual(cfg["agents"]["general"]["model"], "opencode/deepseek-v4.1-flash-free")
         self.assertEqual(cfg["agents"]["explore"]["model"], "opencode/deepseek-v4.1-flash-free")
+        self.assertNotIn("deepseek-v4-pro",
+                         cfg["provider"]["opencode-go"]["models"])
+
+    def test_go_surplus_still_recommends_1214(self):
+        mod = runpy.run_path(str(SCRIPT))
+        state = mod["build"](self.now, self.local, quota_with_cursor())
+        lane = {"provider": "opencode-go", "status": "SURPLUS"}
+        self.assertEqual(mod["lane_use_now"](lane, state),
+                         mod["GO_FLASH"].split("/", 1)[1])
+        self.assertNotIn("GO_PRO", mod)
+
+    def test_fish_ocp_uses_paid_1214(self):
+        cfg_path = Path(__file__).resolve().parents[1] / "dot_config/fish/config.fish.tmpl"
+        text = cfg_path.read_text()
+        self.assertNotIn("deepseek-v4-pro", text)
+        self.assertIn("abbr -a ocp", text)
+        self.assertIn("opencode-go/deepseek-v4.1-flash", text)
 
     def test_minimax_rate_and_cap_table_renders_for_both_plans(self):
         mod, bench = self.load_with_rows([])
@@ -943,7 +1036,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertNotIn("OpenCode Go burning", output)
         self.assertNotIn("cap ($", output)
         self.assertNotIn("Informational", output)
-        self.assertIn("burn 100.0%/day", output)
+        self.assertIn("100.0%/d", output)
         self.assertNotIn("rolling 24h model spend", output)
         self.assertIn(
             "rolling 24h model spend",
@@ -1127,7 +1220,8 @@ class AiPaceRouteOpencodeTest(unittest.TestCase):
         self.assertEqual((back["changed"], back["model"]), (True, self.FREE))
         self.assertEqual(run.call_count, 2)
         self.assertEqual(run.call_args[0][0][-3:], ["api", "POST", "/api/location/reload"])
-        self.assertIn("OpenCode -> %s" % self.GO, err.getvalue())
+        self.assertIn("OpenCode -> %s" % self.GO.replace("deepseek", "ds"),
+                      err.getvalue())
 
     def test_route_flag_exits_zero_even_on_error(self):
         def boom(*args, **kwargs):

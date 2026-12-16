@@ -15,6 +15,16 @@ Apply it by default; do not ship flat plain-text dumps from a new tool.
 - Give structure: a timestamp/context header, grouped sections, aligned label and
   value columns, readable durations (`4h 27m`, `3d 05h`) and plain-language
   status words. Align by display width so wide emojis do not break columns.
+- Make the default human view self-contained and good UX with emojis where
+  helpful: fold context facts, limits, pace, and track status into the primary
+  table or section. Do not add a redundant second `Context`/`Item | Value`
+  table, notices block, or duplicate summary when the same facts can live in
+  the main table.
+- Left-align column headers and cells (numbers too, unless a column is truly
+  numeric and alignment aids scanning). Wrap or split long headers and cells
+  onto multiple lines instead of widening past the terminal; keep every default
+  output line within 120 display columns (ideally <=116) and test with wide
+  emoji counted by display width.
 - Add `--plain` (ASCII, no color, no emoji). Respect `NO_COLOR` for ANSI color
   while keeping emojis. Only colorize when stdout is a terminal.
 - Keep machine output (`--json`, CSV, paths, status tokens) untouched and silent
@@ -47,6 +57,10 @@ After:
 
 ## Anti-patterns
 
+- A redundant second `Context`/`Item | Value` table or headerless duplicate
+  info block repeating the primary table.
+- Long single-line tables that overflow 120 columns instead of wrapping cells.
+- Right-aligned column headers or emoji counted as one display column.
 - Emoji on machine output or inside JSON keys.
 - Misaligned columns from counting emoji as one character.
 - Warnings that name a lane without the action to take.
