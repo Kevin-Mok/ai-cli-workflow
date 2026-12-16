@@ -1,0 +1,210 @@
+# Jarvis
+
+Jarvis is a harness-agnostic Discord bridge. It connects one Discord bot to
+agent CLI orchestrators, so you can chat with Claude, OpenCode, or any future
+harness from Discord channels and threads. This guide covers install, server
+setup, commands, files, approvals, rollback, and verification.
+
+## What Jarvis is
+
+Jarvis replaces the Claude-only `fm-firstmate-channels` plugin with a small,
+standalone bridge that lives in `linux-config`. It drops the Firstmate
+dependency, cuts the ~77k-token startup bloat, and treats every orchestrator as
+a CLI adapter rather than hard-coded logic.
+
+**Architecture:**
+
+- **One bridge process, one Discord gateway connection.** The bridge is
+  `bridge.ts`, run by `jarvis start` as the `jarvis-bridge.service` user unit.
+- **Harness adapters.** `harnesses.json` holds one entry per orchestrator:
+  an argv template plus JSON paths for reply text and session id. The adapter
+  contract is prompt + session id + model + workdir in, reply text + session
+  id out. Adapters run with `cwd = workdir`, no shell (argv array), stdin
+  closed; non-zero exit or a 600 s timeout becomes an error reply.
+- **The 1214 messenger is the default for every chat:**
+  `{"harness": "opencode", "model": "opencode-go/deepseek-v4.1-flash", "effort": "low"}`.
+  Model aliases live in `harnesses.json`: `1214`, `sonnet`, `opus`, `haiku`
+  (claude), and `glm` -> `zai-coding-plan/glm-5.4`.
+- **Overrides are per chat.** Channels and threads can override harness, model,
+  effort, and workdir with slash commands. Picking `claude` with no model sets
+  `sonnet` + `medium`. `glm` is explicit `/model` only.
+- **Per-channel bindings** are saved with `/bind`; thread state lives in
+  `sessions.json`.
+
+## Install
+
+1. Run `refresh-config` (`rf`) in `linux-config` to apply the chezmoi files
+   (`dot_local/share/jarvis` -> `~/.local/share/jarvis`,
+   `dot_local/bin/executable_jarvis`, systemd unit).
+2. Run `jarvis setup`.
+
+`jarvis setup` is idempotent and never deletes. There are exactly two manual
+steps, both about 30 seconds, one time:
+
+1. In the Discord app, create an empty server: **+ -> Create My Own -> name it**.
+   Discord has deprecated guild creation by apps.
+2. Click the invite link that `jarvis setup` prints. It already carries the
+   `bot` + `applications.commands` scopes and Administrator permission.
+
+Everything else is automated by `jarvis setup [--guild <id>] [--dry-run]`:
+
+- Finds the guild: with no `--guild`, it waits for the bot to join and picks the
+  one unconfigured guild.
+- Sets server notifications to mentions-only (the only default Discord lets a
+  bot set; per-device mute/notifications stay manual).
+- Creates categories, channels, forum tags, permissions, and read-only
+  overwrites.
+- Creates one webhook per signal and inbox channel and writes the URLs to
+  `~/.config/jarvis/webhooks.env` (0600).
+- Registers slash commands and aliases as guild-scoped commands, so they appear
+  instantly.
+- Writes `channels.json` and merges the TALK/CONTROL channel ids into
+  `access.json` (taking a backup first).
+- Copies the bot token once from `~/.claude/channels/discord/.env` to
+  `~/.config/jarvis/.env` (0600).
+- Seeds the owner id from `~/.claude/channels/discord/access.json`
+  `allowFrom[0]` when `access.json` has no owner.
+
+## Channel layout
+
+| Category | Channel | Purpose |
+|---|---|---|
+| TALK | `#jarvis` | Neutral home workdir (`~/.local/state/jarvis/home`) |
+| TALK | `#lc` | `~/linux-config` |
+| TALK | `#<project>` | One per repo, bound to its workdir |
+| TALK | `#tasks` | Forum; tags `queued`/`running`/`needs-approval`/`done`, one post = one session |
+| CONTROL | `#approvals` | Approval challenges; one of the two ping channels |
+| CONTROL | `#bts` | v2: subagent dispatch summaries via per-agent webhooks |
+| SIGNALS | `#pr-ready` | Read-only webhook, muted, $0; the other ping channel |
+| SIGNALS | `#ci` | Read-only webhook, muted |
+| SIGNALS | `#night-runs` | Read-only webhook, muted |
+| SIGNALS | `#quota` | ai-pace webhook, alert at 70% |
+| SIGNALS | `#health` | Webhook for failed user units |
+| SIGNALS | `#incidents` | Webhook for new postmortems |
+| INBOX | `#capture` | Appends to second-brain, reacts ✅, no LLM |
+| INBOX | `#digest` | Digest inbox |
+
+All TALK channels use the 1214 messenger default and differ only in workdir.
+`#bts` is a v2 feature. There is no job-search or resume channel by design:
+resume content and PII never go to Discord.
+
+## Slash commands
+
+Definitions live in `dot_local/share/jarvis/commands.json`. Every command is
+registered under its canonical name and each alias, because Discord has no
+native aliases; the bridge maps alias -> canonical. Interactions are
+acknowledged within 3 seconds and never spawn an agent inline. Every
+interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
+
+| Command | Alias | Argument | Notes |
+|---|---|---|---|
+| `/harness` | `/h` | `opencode\|claude` | Setting claude with no model picks sonnet medium |
+| `/model` | `/m` | model id or alias | Autocomplete from the current harness's model list |
+| `/effort` | `/e` | `low\|medium\|high` | |
+| `/default` | `/d` | none | Reset chat to the 1214 messenger default |
+| `/new` | `/n` | none | Start a fresh session |
+| `/cd` | `/c` | directory | Autocomplete `~/coding/*`, `~/linux-config` (25 choices, filtered) |
+| `/status` | `/s` | none | Ephemeral chat state |
+| `/bind` | `/b` | none | Save current state as this channel's default |
+| `/approve` | `/a` | approval id | Approve/Deny buttons also work |
+| `/deny` | `/x` | approval id | |
+
+**DM fallbacks:** in DMs use `!` text commands with the same names or short
+aliases, for example `!h claude`, `!m opus`, `!e high`, `!s`, `!d`.
+
+## `jarvis` CLI
+
+| Subcommand | What it does |
+|---|---|
+| `jarvis start` | Starts the bridge service; installs `node_modules` if missing; refuses if `fm-firstmate-channels` is running |
+| `jarvis stop` | Stops the bridge service |
+| `jarvis restart` | Restarts the bridge service |
+| `jarvis status` | Shows bridge and old-plugin service status |
+| `jarvis setup [--guild <id>] [--dry-run]` | Idempotent Discord server and config setup |
+| `jarvis post <key> [--ping]` | Posts stdin to a webhook channel by channel key (e.g. `quota`), after the privacy filter |
+| `jarvis bridge` | Runs the bridge foreground process (used by the service) |
+
+## Files
+
+All config lives under `JARVIS_CONFIG_DIR` (default `~/.config/jarvis`) and
+state under `JARVIS_STATE_DIR` (default `~/.local/state/jarvis`). Tests set both
+to temp directories.
+
+| Path | Mode | Owner | Content |
+|---|---|---|---|
+| `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...`, copied once from `~/.claude/channels/discord/.env` |
+| `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...]}` |
+| `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
+| `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
+| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
+| `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
+| `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` |
+| `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
+
+Channel keys: `jarvis lc tasks approvals bts pr-ready ci night-runs quota
+health incidents capture digest`. A webhook env name is `JARVIS_WEBHOOK_` plus
+the key upper-cased with `-` -> `_` (e.g. `pr-ready` -> `JARVIS_WEBHOOK_PR_READY`).
+
+## Approvals
+
+Runs start with a safe permission profile (claude `--permission-mode` /
+`--allowedTools`, opencode `permission` config). A blocked action ends the turn
+with an `APPROVE <id>` challenge posted in `#approvals`. The challenge carries
+Approve/Deny buttons; they are owner-only and single-use. Typing
+`APPROVE <id>` or using `/approve <id>` / `/deny <id>` also works. Approving
+re-runs that turn once with an expanded profile. Approval records live in
+`approvals.json`.
+
+## Privacy filter
+
+`privacy-filter.py` reads text on stdin. Exit 0 prints sanitized text to stdout;
+any non-zero exit or timeout means **do not post**. Every outbound Discord text
+— bridge replies and `jarvis post` — passes through it. The filter fails closed.
+
+## Adding a harness
+
+Add one entry to `harnesses.json` (argv template plus JSON paths for reply and
+session). No bridge code changes are needed. General contract:
+
+- Input: prompt, session id (nullable), model, effort, workdir.
+- Output: reply text, session id.
+- Run with `cwd = workdir`, no shell, stdin closed; non-zero exit or timeout is
+  an error reply.
+
+## Deferred
+
+- Codex harness (`codex exec resume {session} {prompt} --json`) is on the
+  backburner.
+- `#bts` subagent dispatch summaries are planned for v2.
+- Job-search/resume channels are excluded by design.
+
+## Rollback
+
+```sh
+jarvis stop && fm-firstmate-channels start
+```
+
+Never run both at once: `jarvis-bridge` and the old `fm-firstmate-channels`
+plugin share one bot token and would both answer, causing double replies. The
+`jarvis` launcher refuses to start while the old plugin is running. Do not name
+the new systemd unit `firstmate-discord-bridge.service`; that unit stays
+disabled.
+
+## Verification checklist
+
+After `rf` and setup, confirm:
+
+- [ ] `cd ~/linux-config/.worktrees/jarvis/dot_local/share/jarvis && bun test` passes.
+- [ ] `bash tests/scripts/executable_jarvis_test.sh` passes.
+- [ ] `jarvis setup --guild <id> --dry-run`, then a real run, then a rerun
+      reports "created 0".
+- [ ] `jarvis start`; a message in `#jarvis` gets a ds reply.
+- [ ] `/h claude` gets a Sonnet reply.
+- [ ] `/s` shows the override; `/d` reverts to ds.
+- [ ] Both `/harness` and `/h` appear in the Discord command picker.
+- [ ] A second message resumes the same session.
+- [ ] `jarvis post quota < /dev/null` posts fine; a fake token posts nothing.
+- [ ] Rollback works: `jarvis stop && fm-firstmate-channels start`.
+
+See also `plans/jarvis-discord-bridge.md` for the full design and
+`prompts/firstmate-harness-agnostic-bridge-review.md` for the brief review.
