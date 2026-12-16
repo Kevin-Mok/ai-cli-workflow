@@ -1,12 +1,12 @@
 // Codex-style statusline for the OpenCode footers.
 // Session footer: model/variant, dir, branch, token totals, context used,
 // context remaining, context window size. Home footer: model/dir/branch.
-// Both footers: Z.ai Coding Plan usage (5h / weekly), served by the server
-// part over RPC so no credential ever reaches the TUI.
+// Both footers: the selected provider's usage (5h / weekly), served by the
+// server part over RPC so no credential ever reaches the TUI.
 // Every accessor is guarded: a missing field hides a segment, never the footer.
 import { Plugin } from "@opencode/plugin/tui"
 import type { JSX } from "solid-js"
-import { createMemo, createSignal, For } from "solid-js"
+import { createEffect, createMemo, createSignal, For } from "solid-js"
 import { StatuslineRpc, type UsageSnapshot } from "./rpc"
 
 /** Percentage at which a usage window turns red. */
@@ -125,34 +125,48 @@ export default Plugin.define({
       return segs
     })
 
-    // Coding Plan quota. Errors just hide the segments. A failed pull keeps the
-    // last good snapshot and retries with backoff, because the first call can
-    // race the server plugin reloading (for example right after `chezmoi apply`)
-    // and the `refreshed` event only arrives once a fetch has succeeded.
+    // Provider quota, refetched whenever the selected model's provider changes
+    // so switching models swaps the segments. Errors just hide them. A failed
+    // pull keeps the last good snapshot and retries with backoff, because the
+    // first call can race the server plugin reloading (for example right after
+    // `chezmoi apply`) and `refreshed` only arrives once a fetch succeeded.
+    // A provider with no quota source is not retried; its retry loop is dropped.
+    const providerID = createMemo(() => safe(() => context.ui.model.current()?.providerID))
     const quota = context.client.rpc(StatuslineRpc)
     const [snapshot, setSnapshot] = createSignal<UsageSnapshot | undefined>(undefined)
     const PULL_RETRY_MIN_MS = 5_000
     const PULL_RETRY_MAX_MS = 60_000
-    const pull = async (maxAgeMs: number): Promise<void> => {
+    let retryDelay = PULL_RETRY_MIN_MS
+    const pull = async (id: string, maxAgeMs: number): Promise<void> => {
+      // A late answer for a provider the user already left is dropped.
+      const stale = () => providerID() !== id
       try {
-        setSnapshot((await quota.get({ maxAgeMs })) as unknown as UsageSnapshot)
+        const next = (await quota.get({ providerID: id, maxAgeMs })) as unknown as UsageSnapshot
+        if (stale() || next.providerID !== id) return
+        retryDelay = PULL_RETRY_MIN_MS
+        setSnapshot(next)
       } catch (error) {
+        if (stale() || String(JSON.stringify(error ?? "")).includes("no_credentials")) return
         console.error("[statusline] quota pull failed, retrying:", error)
         await new Promise((resolve) => setTimeout(resolve, retryDelay))
         retryDelay = Math.min(retryDelay * 2, PULL_RETRY_MAX_MS)
-        void pull(maxAgeMs)
+        void pull(id, maxAgeMs)
       }
     }
-    let retryDelay = PULL_RETRY_MIN_MS
-    void pull(60_000)
-    // The server pushes after each refresh.
+    createEffect(() => {
+      const id = providerID()
+      setSnapshot(undefined)
+      if (id) void pull(id, 60_000)
+    })
+    // The server pushes after each refresh; only the selected provider's counts.
     const unsubscribe = quota.events.on("refreshed", (event) => {
-      setSnapshot(event.data as unknown as UsageSnapshot)
+      const next = event.data as unknown as UsageSnapshot
+      if (next.providerID === providerID()) setSnapshot(next)
     })
 
     const quotaSegments = createMemo<Seg[], Seg[]>(() => {
       const current = snapshot()
-      if (!current) return []
+      if (!current || current.providerID !== providerID()) return []
       const segs: Seg[] = []
       const color = (pct: number) => (pct >= QUOTA_WARN_PERCENT ? (theme.semantic?.error ?? colors.quota) : colors.quota)
       if (current.fiveHour) segs.push({ label: "5h", value: `${current.fiveHour.percentage}%`, color: color(current.fiveHour.percentage) })
@@ -185,7 +199,10 @@ export default Plugin.define({
 
     return () => {
       unsubscribe()
-      for (const slot of slots) slot.remove()
+      for (const slot of slots) {
+        const remove = (slot as { remove?: () => void }).remove
+        if (typeof remove === "function") remove.call(slot)
+      }
     }
   },
 })
