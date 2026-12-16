@@ -20,9 +20,31 @@ Commands:
   status                 Show active state and configured guild id
   setup [args...]        Run the interactive server setup
   post <key> [--ping]    Post stdin to a Discord webhook channel
+  doctor [--plain]       Check bridge config, service, adapters, webhooks, journal
+  test [opencode|claude] [--plain]
+                         Run a live adapter round-trip probe without Discord
+  logs [-f] [--plain]    Show (or follow) jarvis-bridge.service journal logs
+  sessions [--reset <chat>] [--plain]
+                         List saved sessions or reset one chat
+  approvals [--plain]    List approval requests and their status
+  ping <key> [--plain]   Send a test line to a webhook channel
   help                   Show this help
+
+--plain prints ASCII without color or emoji. NO_COLOR disables ANSI color.
 EOF
 }
+
+PLAIN="${JARVIS_PLAIN:-false}"
+
+plain_mode() {
+  [[ "$PLAIN" == "true" || "$PLAIN" == "1" ]]
+}
+
+use_color() {
+  ! plain_mode && [[ -t 1 ]] && [[ -z "${NO_COLOR:-}" ]]
+}
+
+
 
 legacy_running() {
   local proc_root="${JARVIS_PROC_ROOT:-/proc}" pid cwd cmdline
@@ -164,6 +186,344 @@ cmd_post() {
   printf '%s' "$body" | curl -fsS -H 'Content-Type: application/json' --data-binary @- "$url"
 }
 
+cmd_doctor() {
+  local arg failures=0 total=0
+  for arg in "$@"; do
+    case "$arg" in
+      --plain) PLAIN="true" ;;
+      *) echo "error: unknown option: $arg (usage: jarvis doctor [--plain])" >&2; exit 2 ;;
+    esac
+  done
+
+  report() {
+    local ok="$1" name="$2" detail="$3" label
+    total=$((total + 1))
+    if [[ "$ok" == "true" ]]; then
+      label="OK"
+    else
+      label="FAIL"
+      failures=$((failures + 1))
+    fi
+    if plain_mode; then
+      printf '%-6s %-15s %s\n' "$label" "$name" "$detail"
+    elif use_color; then
+      if [[ "$ok" == "true" ]]; then
+        printf '\033[32m✅ %-4s\033[0m %-15s %s\n' "$label" "$name" "$detail"
+      else
+        printf '\033[31m❌ %-4s\033[0m %-15s %s\n' "$label" "$name" "$detail"
+      fi
+    elif [[ "$ok" == "true" ]]; then
+      printf '✅ %-4s %-15s %s\n' "$label" "$name" "$detail"
+    else
+      printf '❌ %-4s %-15s %s\n' "$label" "$name" "$detail"
+    fi
+  }
+
+  if plain_mode; then
+    printf 'HEALTH CHECKS\n'
+  else
+    printf '🩺 Jarvis health checks\n'
+  fi
+  printf '%-6s %-15s %s\n' STATUS CHECK DETAIL
+
+  local token_file="$CONFIG_DIR/.env" token_ok="true" token_detail="" token_mode=""
+  if [[ ! -f "$token_file" ]]; then
+    token_ok="false"; token_detail="missing $token_file"
+  elif ! grep -q '^DISCORD_BOT_TOKEN=' "$token_file"; then
+    token_ok="false"; token_detail="DISCORD_BOT_TOKEN missing"
+  else
+    token_mode="$(stat -c '%a' "$token_file" 2>/dev/null || echo unknown)"
+    if [[ "$token_mode" != "600" ]]; then
+      token_ok="false"; token_detail="mode $token_mode, expected 0600"
+    else
+      token_detail="present, mode 0600"
+    fi
+  fi
+  report "$token_ok" "token" "$token_detail"
+
+  local owner=""
+  owner="$(jq -r '.owner // empty' "$CONFIG_DIR/access.json" 2>/dev/null || true)"
+  if [[ -n "$owner" ]]; then
+    report true "access owner" "owner configured"
+  else
+    report false "access owner" "missing owner in $CONFIG_DIR/access.json"
+  fi
+
+  local guild=""
+  if [[ -f "$STATE_DIR/guild-id" ]]; then
+    guild="$(tr -d '[:space:]' < "$STATE_DIR/guild-id" 2>/dev/null || true)"
+  fi
+  if [[ -n "$guild" ]]; then
+    report true "guild" "guild id $guild"
+  else
+    report false "guild" "missing $STATE_DIR/guild-id"
+  fi
+
+  local service_state=""
+  service_state="$(systemctl --user is-active "$UNIT" 2>/dev/null || true)"
+  if [[ "$service_state" == "active" ]]; then
+    report true "service" "$UNIT active"
+  else
+    report false "service" "$UNIT ${service_state:-inactive}; run 'jarvis start'"
+  fi
+
+  if legacy_running; then
+    report false "legacy plugin" "running; stop fm-firstmate-channels"
+  else
+    report true "legacy plugin" "not running"
+  fi
+
+  local bin bin_path
+  for bin in bun opencode claude; do
+    bin_path="$(command -v "$bin" 2>/dev/null || true)"
+    if [[ -n "$bin_path" && -x "$bin_path" ]]; then
+      report true "$bin" "$bin_path"
+    else
+      report false "$bin" "not executable on PATH"
+    fi
+  done
+
+  local filter="$JARVIS_HOME/privacy-filter.py"
+  if [[ ! -f "$filter" ]]; then
+    report false "privacy filter" "missing $filter"
+  elif ! command -v python3 >/dev/null 2>&1; then
+    report false "privacy filter" "python3 missing from PATH"
+  elif printf 'DISCORD_BOT_TOKEN=fake-token-for-probe\n' | python3 "$filter" >/dev/null 2>&1; then
+    report false "privacy filter" "did not block a fake bot token"
+  else
+    report true "privacy filter" "blocks fake bot token"
+  fi
+
+  local found_webhook="false" line name value key
+  if [[ -f "$WEBHOOKS_FILE" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
+      name="${line%%=*}"
+      value="${line#*=}"
+      name="${name#export }"
+      [[ "$name" == JARVIS_WEBHOOK_* ]] || continue
+      value="${value#\"}"; value="${value%\"}"
+      key="${name#JARVIS_WEBHOOK_}"
+      key="$(printf '%s' "$key" | tr '[:upper:]_' '[:lower:]-')"
+      found_webhook="true"
+      if curl -fsS --max-time 10 -o /dev/null "$value" >/dev/null 2>&1; then
+        report true "webhook $key" "GET ok"
+      else
+        report false "webhook $key" "GET failed"
+      fi
+    done < "$WEBHOOKS_FILE"
+  fi
+  if [[ "$found_webhook" != "true" ]]; then
+    report false "webhooks" "none configured in $WEBHOOKS_FILE"
+  fi
+
+  local journal_out=""
+  journal_out="$(journalctl --user -u "$UNIT" -n 200 --no-pager 2>/dev/null || true)"
+  if grep -Fq 'jarvis bridge online' <<<"$journal_out"; then
+    report true "journal" "recent 'jarvis bridge online' found"
+  else
+    report false "journal" "no recent 'jarvis bridge online' in last 200 lines"
+  fi
+
+  if plain_mode; then
+    if [[ $failures -gt 0 ]]; then
+      printf 'FAIL: %d of %d check(s) failed\n' "$failures" "$total"
+    else
+      printf 'OK: all %d check(s) passed\n' "$total"
+    fi
+  else
+    printf '🔎 %d passed, %d failed\n' "$((total - failures))" "$failures"
+  fi
+  if [[ $failures -gt 0 ]]; then exit 1; fi
+}
+
+cmd_test() {
+  local arg harness_count=0 args=()
+  for arg in "$@"; do
+    case "$arg" in
+      --plain) args+=("$arg") ;;
+      opencode|claude)
+        harness_count=$((harness_count + 1))
+        if [[ $harness_count -gt 1 ]]; then
+          echo "error: usage: jarvis test [opencode|claude] [--plain]" >&2
+          exit 2
+        fi
+        args+=("$arg")
+        ;;
+      -*) echo "error: unknown option: $arg" >&2; exit 2 ;;
+      *) echo "error: unknown harness: $arg (expected: opencode or claude)" >&2; exit 2 ;;
+    esac
+  done
+  if [[ ${#args[@]} -eq 0 ]]; then
+    exec bun "$JARVIS_HOME/probe.ts"
+  fi
+  exec bun "$JARVIS_HOME/probe.ts" "${args[@]}"
+}
+
+cmd_logs() {
+  local follow="false" arg args=()
+  for arg in "$@"; do
+    case "$arg" in
+      -f|--follow) follow="true" ;;
+      --plain) PLAIN="true" ;;
+      *) echo "error: unknown option: $arg (usage: jarvis logs [-f] [--plain])" >&2; exit 2 ;;
+    esac
+  done
+  if ! plain_mode; then
+    printf '📜 Jarvis bridge logs (%s)\n' "$UNIT"
+  fi
+  args=(--user -u "$UNIT" --no-pager)
+  if [[ "$follow" == "true" ]]; then args+=(-f); fi
+  exec journalctl "${args[@]}"
+}
+
+cmd_sessions() {
+  local reset_chat="" have_reset="false" arg
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --plain) PLAIN="true"; shift ;;
+      --reset)
+        if [[ $# -lt 2 ]]; then
+          echo "error: usage: jarvis sessions [--reset <chat>] [--plain]" >&2
+          exit 2
+        fi
+        reset_chat="$2"; have_reset="true"; shift 2
+        ;;
+      --reset=*)
+        reset_chat="${1#--reset=}"
+        if [[ -z "$reset_chat" ]]; then
+          echo "error: usage: jarvis sessions [--reset <chat>] [--plain]" >&2
+          exit 2
+        fi
+        have_reset="true"; shift
+        ;;
+      *) echo "error: unknown option: $1 (usage: jarvis sessions [--reset <chat>] [--plain])" >&2; exit 2 ;;
+    esac
+  done
+
+  local sessions_file="$STATE_DIR/sessions.json"
+  if [[ "$have_reset" == "true" ]]; then
+    if [[ ! -f "$sessions_file" ]] || ! jq -e --arg chat "$reset_chat" 'has($chat)' "$sessions_file" >/dev/null 2>&1; then
+      echo "error: no session for chat '$reset_chat' (nothing to reset)" >&2
+      exit 1
+    fi
+    mkdir -p "$STATE_DIR"
+    local tmp
+    tmp="$(mktemp "$STATE_DIR/sessions.json.tmp.XXXXXX")"
+    jq --arg chat "$reset_chat" 'del(.[$chat])' "$sessions_file" > "$tmp"
+    chmod 600 "$tmp"
+    mv "$tmp" "$sessions_file"
+    if plain_mode; then
+      printf 'OK removed session for chat %s\n' "$reset_chat"
+      if [[ "$(systemctl --user is-active "$UNIT" 2>/dev/null || true)" == "active" ]]; then
+        printf 'WARNING: %s is active; run jarvis restart to apply\n' "$UNIT"
+      fi
+    else
+      printf '🗂 Jarvis sessions\n'
+      printf '✅ Removed session for chat %s\n' "$reset_chat"
+      if [[ "$(systemctl --user is-active "$UNIT" 2>/dev/null || true)" == "active" ]]; then
+        printf '⚠️  %s is active; run jarvis restart to apply\n' "$UNIT"
+      fi
+    fi
+    return 0
+  fi
+
+  local entries=""
+  if [[ -f "$sessions_file" ]]; then
+    entries="$(jq -r 'to_entries[] | [.key, (.value.harness // ""), (.value.model // ""), (.value.effort // ""), (.value.session_id // ""), (.value.workdir // "")] | @tsv' "$sessions_file" 2>/dev/null || true)"
+  fi
+  if [[ -z "$entries" ]]; then
+    if plain_mode; then
+      printf 'No sessions recorded.\n'
+    else
+      printf '🗂 Jarvis sessions\n'
+      printf 'No sessions recorded.\n'
+    fi
+    return 0
+  fi
+
+  if ! plain_mode; then printf '🗂 Jarvis sessions\n'; fi
+  printf '%-18s  %-8s  %-32s  %-6s  %-20s  %-24s\n' CHAT HARNESS MODEL EFFORT SESSION WORKDIR
+  local chat harness model effort session workdir
+  while IFS=$'\t' read -r chat harness model effort session workdir; do
+    printf '%-18s  %-8s  %-32s  %-6s  %-20s  %-24s\n' \
+      "${chat:0:18}" "${harness:0:8}" "${model:0:32}" "${effort:0:6}" "${session:0:20}" "${workdir:0:24}"
+  done <<<"$entries"
+}
+
+cmd_approvals() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      --plain) PLAIN="true" ;;
+      *) echo "error: unknown option: $arg (usage: jarvis approvals [--plain])" >&2; exit 2 ;;
+    esac
+  done
+  local approvals_file="$STATE_DIR/approvals.json" entries=""
+  if [[ -f "$approvals_file" ]]; then
+    entries="$(jq -r 'to_entries[] | [
+      .key,
+      (if (.value.used // false) then "used"
+       elif ((now * 1000) - ((.value.created // 0) | tonumber) > 86400000) then "expired"
+       else "pending" end),
+      (.value.chat // ""),
+      (((.value.created // 0) | tonumber) / 1000 | strftime("%Y-%m-%dT%H:%M:%SZ")),
+      ((.value.prompt // "") | gsub("[\\n\\r\\t]+"; " "))
+    ] | @tsv' "$approvals_file" 2>/dev/null || true)"
+  fi
+  if [[ -z "$entries" ]]; then
+    if plain_mode; then
+      printf 'No approvals recorded.\n'
+    else
+      printf '🗳️  Jarvis approvals\n'
+      printf 'No approvals recorded.\n'
+    fi
+    return 0
+  fi
+  if ! plain_mode; then printf '🗳️  Jarvis approvals\n'; fi
+  printf '%-16s  %-8s  %-18s  %-20s  %-40s\n' ID STATUS CHAT CREATED PROMPT
+  local id status chat created prompt
+  while IFS=$'\t' read -r id status chat created prompt; do
+    printf '%-16s  %-8s  %-18s  %-20s  %-40s\n' \
+      "${id:0:16}" "${status:0:8}" "${chat:0:18}" "${created:0:20}" "${prompt:0:40}"
+  done <<<"$entries"
+}
+
+cmd_ping() {
+  local key="" arg
+  for arg in "$@"; do
+    case "$arg" in
+      --plain) PLAIN="true" ;;
+      -*) echo "error: unknown option: $arg (usage: jarvis ping <key> [--plain])" >&2; exit 2 ;;
+      *)
+        if [[ -n "$key" ]]; then
+          echo "error: usage: jarvis ping <key> [--plain]" >&2
+          exit 2
+        fi
+        key="$arg"
+        ;;
+    esac
+  done
+  if [[ -z "$key" ]]; then
+    echo "error: usage: jarvis ping <key> [--plain]" >&2
+    exit 2
+  fi
+  if plain_mode; then
+    printf 'PING %s\n' "$key"
+  else
+    printf '🏓 Jarvis ping test: %s\n' "$key"
+  fi
+  local post_rc=0
+  printf 'jarvis ping test %s\n' "$key" | cmd_post "$key" || post_rc=$?
+  if [[ $post_rc -ne 0 ]]; then exit "$post_rc"; fi
+  if plain_mode; then
+    printf 'OK sent test ping to %s\n' "$key"
+  else
+    printf '✅ Sent test ping to %s\n' "$key"
+  fi
+}
+
 cmd="${1:-help}"
 if [[ $# -gt 0 ]]; then shift; fi
 
@@ -175,6 +535,12 @@ case "$cmd" in
   status) cmd_status ;;
   setup) ensure_token; exec bun "$JARVIS_HOME/setup-server.ts" "$@" ;;
   post) cmd_post "$@" ;;
+  doctor) cmd_doctor "$@" ;;
+  test) cmd_test "$@" ;;
+  logs) cmd_logs "$@" ;;
+  sessions) cmd_sessions "$@" ;;
+  approvals) cmd_approvals "$@" ;;
+  ping) cmd_ping "$@" ;;
   help|-h|--help) usage ;;
   *) echo "error: unknown command: $cmd" >&2; usage >&2; exit 2 ;;
 esac
