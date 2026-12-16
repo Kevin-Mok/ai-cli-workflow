@@ -23,7 +23,7 @@ Install a Codex-style statusline in OpenCode through a chezmoi-managed TUI plugi
 ## Assumptions And Decisions
 
 - No worktree.
-- Append slots keep built-in footer content.
+- Append slots keep built-in footer content when space allows; the statusline box spans the full footer width so narrow terminals wrap cleanly instead of collapsing into a narrow column.
 - Token totals are summed over every assistant message (`type === "assistant"`, with `tokens`); stored messages carry no `role` field and no session aggregate is used. `in` = input + cache read + cache write, `out` = output + reasoning.
 - Context used = tokens of last assistant message, matching the built-in context line.
 - Quota API is not plugin-accessible in the TUI, so the server part fetches it (`src/index.ts`) and the TUI pulls percentages over RPC (`statusline/get`), keyed by `providerID`. Keys stay server-side.
@@ -46,6 +46,7 @@ Install a Codex-style statusline in OpenCode through a chezmoi-managed TUI plugi
 - [x] Apply live with targeted `chezmoi apply`; `diff -rq` repo vs live `src/` IDENTICAL.
 - [x] Guard slot cleanup (`slot.remove` is not a function in 2.5.1); re-applied, IDENTICAL.
 - [ ] Restart OpenCode; confirm `statusline/get http.status=200` and `5h 0% │ wk 45%` on `opencode-go/deepseek-v4.1-flash`, then swap on model change (see `.harness/opencode-statusline-usage/checks.md` DC1-DC4, DC6).
+- [x] Wrap statusline render in `<box width="100%" flexShrink={0}>`; verify narrow-terminal wrapping and apply live with targeted `chezmoi apply` (2026-12-15).
 
 ## RED/GREEN/Regression Checks
 
@@ -71,6 +72,13 @@ Install a Codex-style statusline in OpenCode through a chezmoi-managed TUI plugi
 - Session footer: `~/linux-config │ main │ in 2,424,514 out 30,033 │ ctx 28.1k │ left 42% │ of 48k`; model `zai-coding-plan/glm-5.4 (low)`.
 - Home footer: `opencode-go/minimax-m4 (low) │ ~/linux-config │ main`.
 - Postmortem: `docs/postmortem/2026-12-14-opencode-statusline-plugin-setup-spread.md`.
+
+## Verification Evidence (2026-12-15 narrow footer fix)
+
+- Standalone OpenCode tmux harness at widths 40/60/80/120: statusline occupies the available footer width and wraps onto sensible continuation lines instead of a narrow vertical column; at width 120 inline hints remain where space allows.
+- Repo/live `src/tui.tsx` match via targeted `chezmoi apply` and `diff -q` (`LIVE_MATCH`).
+- `python3 -m unittest tests.test_opencode_statusline_quota`: `Ran 7 tests`, OK.
+- Smoke test updated to record the full-width narrow-terminal expectation.
 
 ## Rollback
 

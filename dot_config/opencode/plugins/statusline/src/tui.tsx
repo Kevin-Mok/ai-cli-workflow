@@ -180,9 +180,11 @@ export default Plugin.define({
         return [...baseSegments(), ...extra, ...quotaSegments()]
       })
       return (
-        <text fg={theme.text.muted}>
-          <For each={segs()}>{(s, i) => (i() > 0 ? ` │ ` : "") + (s.label ? `${s.label} ` : "") + s.value}</For>
-        </text>
+        <box width="100%" flexShrink={0}>
+          <text fg={theme.text.muted}>
+            <For each={segs()}>{(s, i) => (i() > 0 ? ` │ ` : "") + (s.label ? `${s.label} ` : "") + s.value}</For>
+          </text>
+        </box>
       )
     }
 
