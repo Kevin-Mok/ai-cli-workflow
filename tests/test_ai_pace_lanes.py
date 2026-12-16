@@ -1354,5 +1354,150 @@ class AiPaceRouteOpencodeTest(unittest.TestCase):
         self.assertEqual(self.models(), [self.FREE] * 4)
 
 
+class AiPaceWatchTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = unittest.mock.patch.dict(
+            os.environ,
+            {"HOME": tmp.name,
+             "AI_PACE_OPENCODE_DB": str(Path(tmp.name) / "missing.db")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.mod = runpy.run_path(str(SCRIPT))
+
+    class FakeOut(io.StringIO):
+        def __init__(self, tty=True):
+            super().__init__()
+            self.tty = tty
+            self.flushed = 0
+
+        def isatty(self):
+            return self.tty
+
+        def flush(self):
+            self.flushed += 1
+            super().flush()
+
+    def test_watch_refreshes_clears_and_restores_alternate_screen(self):
+        out = self.FakeOut(tty=True)
+        frames = iter(["first frame", "second frame"])
+        sleeps = []
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise KeyboardInterrupt
+
+        rc = self.mod["watch_dashboard"](
+            lambda: next(frames), 5.0, out=out, sleep=sleep, is_tty=True)
+        text = out.getvalue()
+        self.assertEqual(rc, 130)
+        self.assertEqual(sleeps, [5.0, 5.0])
+        self.assertEqual(text.count("\x1b[?1049h"), 1)
+        self.assertEqual(text.count("\x1b[H\x1b[2J"), 2)
+        self.assertLess(text.index("first frame"), text.index("second frame"))
+        self.assertIn("refresh every 5s", text)
+        self.assertIn("Ctrl-C", text)
+        self.assertTrue(text.endswith("\x1b[?1049l"))
+        self.assertGreater(out.flushed, 0)
+
+    def test_watch_retries_refresh_errors_until_next_frame(self):
+        out = self.FakeOut(tty=False)
+        calls = []
+        sleeps = []
+
+        def render():
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("quota probe exploded")
+            return "recovered frame"
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise KeyboardInterrupt
+
+        rc = self.mod["watch_dashboard"](
+            render, 2.5, plain=True, out=out, sleep=sleep, is_tty=False)
+        text = out.getvalue()
+        self.assertEqual(rc, 130)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(sleeps, [2.5, 2.5])
+        self.assertIn("! Refresh failed: quota probe exploded", text)
+        self.assertIn("recovered frame", text)
+        self.assertIn("refresh every 2.5s - Ctrl-C", text)
+        self.assertNotIn("\x1b[", text)
+
+    def test_dashboard_auto_watches_on_tty_with_five_second_default(self):
+        out = self.FakeOut(tty=True)
+        watched = {}
+
+        def fake_watch(render_once, interval, **kwargs):
+            watched["interval"] = interval
+            watched["plain"] = kwargs.get("plain")
+            return 0
+
+        with unittest.mock.patch.object(self.mod["sys"], "argv", ["ai-pace", "--plain"]), \
+                unittest.mock.patch.object(self.mod["sys"], "stdout", out), \
+                unittest.mock.patch.dict(self.mod["main"].__globals__,
+                                          {"watch_dashboard": fake_watch}):
+            rc = self.mod["main"]()
+        self.assertEqual(rc, 0)
+        self.assertEqual(watched, {"interval": 5.0, "plain": True})
+
+    def test_watch_flag_uses_custom_interval_even_without_tty(self):
+        out = self.FakeOut(tty=False)
+        watched = {}
+
+        def fake_watch(render_once, interval, **kwargs):
+            watched["interval"] = interval
+            watched["is_tty"] = kwargs.get("is_tty")
+            return 0
+
+        with unittest.mock.patch.object(
+                self.mod["sys"], "argv", ["ai-pace", "--watch", "7.5"]), \
+                unittest.mock.patch.object(self.mod["sys"], "stdout", out), \
+                unittest.mock.patch.dict(self.mod["main"].__globals__,
+                                          {"watch_dashboard": fake_watch}):
+            rc = self.mod["main"]()
+        self.assertEqual(rc, 0)
+        self.assertEqual(watched["interval"], 7.5)
+        self.assertFalse(watched["is_tty"])
+
+    def test_once_prints_one_dashboard_snapshot_without_watching(self):
+        out = self.FakeOut(tty=True)
+        state = self.mod["build"](
+            self.mod["datetime"](2026, 12, 14, 17, 0, tzinfo=self.mod["timezone"].utc).timestamp(),
+            self.mod["datetime"](2026, 12, 14, 12, 0, tzinfo=self.mod["TORONTO"]),
+            quota_with_cursor())
+        watched = unittest.mock.Mock(side_effect=AssertionError("watch called"))
+        with unittest.mock.patch.object(
+                self.mod["sys"], "argv", ["ai-pace", "--plain", "--once"]), \
+                unittest.mock.patch.object(self.mod["sys"], "stdout", out), \
+                unittest.mock.patch.dict(self.mod["main"].__globals__, {
+                    "refresh_quota": lambda now: state,
+                    "write_state": lambda st: None,
+                    "apply_context_file": lambda st: None,
+                    "watch_dashboard": watched,
+                }):
+            rc = self.mod["main"]()
+        self.assertEqual(rc, 0)
+        watched.assert_not_called()
+        self.assertIn("# Quota & routing", out.getvalue())
+
+    def test_once_and_invalid_watch_intervals_are_rejected(self):
+        for argv in (["ai-pace", "--watch", "--once"],
+                     ["ai-pace", "--watch", "0"],
+                     ["ai-pace", "--watch", "-1"]):
+            stderr = io.StringIO()
+            with unittest.mock.patch.object(self.mod["sys"], "argv", argv), \
+                    contextlib.redirect_stderr(stderr), \
+                    self.assertRaises(SystemExit) as raised:
+                self.mod["main"]()
+            self.assertEqual(raised.exception.code, 2, argv)
+            self.assertTrue(stderr.getvalue(), argv)
+
+
 if __name__ == "__main__":
     unittest.main()

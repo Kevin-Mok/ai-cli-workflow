@@ -453,3 +453,11 @@ This document records delivery milestones and verification for completed reposit
 - Delivery: focused commit on `main`, then push to `origin/main`; resulting hash and actual push status reported in chat.
 - Remaining: unrelated pre-existing dirty and untracked work stays excluded; full `test_trigger_eval.py` retains two pre-existing active-pointer baseline failures.
 - Rollback: restore prior `trigger-eval` output, remove the new tests/docs feedback lines and revert this milestone.
+
+## ai-pace watch mode — feat(ai-pace): auto-refresh dashboard like watch
+
+- Complete: interactive `ai-pace`/`ai` dashboard now auto-refreshes every 5 seconds on a TTY until Ctrl-C, using the alternate screen with a refresh/Ctrl-C footer. Added `--watch [SECONDS]` for explicit/custom intervals (including non-TTY) and `--once` for one-shot snapshots; non-TTY dashboard output and machine/action flags remain one-shot, and transient watch errors retry instead of exiting.
+- Scope: `dot_local/bin/executable_ai-pace`, `tests/test_ai_pace_lanes.py`, README ai-pace paragraph, `docs/smoke-tests.md` ai-pace checks, this status entry, and `plans/ai-pace-auto-watch.md`; unrelated dirty managed files preserved.
+- Verified: focused watch tests 6/6 and `tests.test_ai_pace_lanes` 71/72 (one pre-existing missing `private_opencode.json` error) passed; `py_compile` and `git diff --check` clean; live/source SHA-256 match after scoped chezmoi apply; PTY `ai-pace --plain` refreshed twice, restored alternate screen, and Ctrl-C exited 130; `--once` and piped runs produced one frame; invalid `--watch` combinations exited 2.
+- Manual check: run `ai` in a terminal, wait 5 seconds for the timestamp/rates to refresh, then press Ctrl-C to restore the previous screen.
+- Rollback: remove watch helpers/args and docs lines, restore the prior `dot_local/bin/executable_ai-pace`, apply the scoped chezmoi target, and rerun focused tests.

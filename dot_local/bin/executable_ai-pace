@@ -11,6 +11,8 @@ Human output (no flags) is a merged quota + routing table. Machine interfaces:
   ai-pace --command <role>   launch command/flag string for role
   ai-pace --model-bench      MiniMax M4 + Kimi Go $10 vs Go Plus $40 benchmark
   ai-pace --kimi-bench       compatibility alias for --model-bench
+  ai-pace --watch [SECONDS]  live-refresh dashboard (default 5s; auto on TTY)
+  ai-pace --once             print one dashboard snapshot without watching
   ai-pace --details          include all windows and absolute reset times
   ai-pace --plain            ASCII output, no glyphs/color (also NO_COLOR)
   ai-pace --debug            add the paid-model debug block
@@ -123,6 +125,7 @@ BEST_FOR = {
     "opencode-go": "Editor / overflow", "codex": "Backup",
 }
 THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2}
+DEFAULT_WATCH_SECONDS = 5.0
 
 
 def codex_model():
@@ -1319,6 +1322,52 @@ def render(state, plain=False, color=True, details=False, debug=False):
     return abbrev_ds("\n".join(out))
 
 
+def positive_watch_seconds(value):
+    try:
+        seconds = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be a number")
+    if seconds <= 0:
+        raise argparse.ArgumentTypeError("must be greater than 0")
+    return seconds
+
+
+def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sleep,
+                    is_tty=None):
+    out = sys.stdout if out is None else out
+    if is_tty is None:
+        try:
+            is_tty = out.isatty()
+        except Exception:  # noqa: BLE001
+            is_tty = False
+    glyph = "!" if plain else "\u26a0\ufe0f"
+    footer = ("[refresh every %gs - Ctrl-C to quit]" % interval if plain else
+              "\U0001f504 refresh every %gs \u00b7 Ctrl-C to quit" % interval)
+    entered = False
+    try:
+        while True:
+            if is_tty:
+                if not entered:
+                    out.write("\x1b[?1049h")
+                    entered = True
+                out.write("\x1b[H\x1b[2J")
+            try:
+                frame = render_once()
+            except Exception as exc:  # noqa: BLE001 - keep watching through transient failures
+                out.write("%s Refresh failed: %s\n" % (glyph, exc))
+            else:
+                out.write(frame.rstrip("\n") + "\n")
+            out.write(footer + "\n")
+            out.flush()
+            sleep(interval)
+    except KeyboardInterrupt:
+        return 130
+    finally:
+        if entered:
+            out.write("\x1b[?1049l")
+            out.flush()
+
+
 # ---------- apply / auto sync ----------
 
 def atomic_write(path, text):
@@ -1682,6 +1731,11 @@ def main():
     ap.add_argument("--for", dest="harness")
     ap.add_argument("--model", dest="model_role")
     ap.add_argument("--command", dest="command_role")
+    ap.add_argument("--watch", nargs="?", const=DEFAULT_WATCH_SECONDS,
+                    type=positive_watch_seconds, metavar="SECONDS",
+                    help="auto-refresh dashboard (default 5 seconds; automatic on a TTY)")
+    ap.add_argument("--once", action="store_true",
+                    help="print one dashboard snapshot without watching")
     ap.add_argument("--details", action="store_true")
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--plain", action="store_true")
@@ -1693,6 +1747,16 @@ def main():
     ap.add_argument("--export-history", nargs="?", dest="export_history",
                     const=os.path.join(LC, "data", "usage-history.json"))
     args = ap.parse_args()
+
+    if args.watch is not None and args.once:
+        ap.error("--watch and --once cannot be combined")
+    action_flags = (args.json, args.quiet, args.model_bench, args.sync_if_due,
+                    args.route_opencode, args.context, args.harness,
+                    args.model_role, args.command_role, args.apply, args.history,
+                    args.revert, args.export_history)
+    dashboard = not any(action_flags)
+    if args.watch is not None and not dashboard:
+        ap.error("--watch only applies to the dashboard")
 
     now = datetime.now(timezone.utc).timestamp()
     if args.at:
@@ -1723,6 +1787,32 @@ def main():
         except Exception as exc:  # noqa: BLE001
             print("ai-pace: sync failed: %s" % exc, file=sys.stderr)
             return 1
+
+    tty = sys.stdout.isatty()
+    watch_interval = args.watch
+    if watch_interval is None and dashboard and not args.once and tty and not args.at:
+        watch_interval = DEFAULT_WATCH_SECONDS
+    if dashboard and watch_interval is not None:
+        def watch_frame():
+            frame_now = now if args.at else datetime.now(timezone.utc).timestamp()
+            frame_local = (local if args.at else
+                           datetime.fromtimestamp(frame_now, TORONTO))
+            if args.at:
+                proc = subprocess.run(["quota-axi", "--json"],
+                                      capture_output=True, text=True, timeout=60)
+                quota = json.loads(proc.stdout)
+                state = build(frame_now, frame_local, quota,
+                              free_flash=free_flash_guard(frame_now, read_only=True))
+            else:
+                state = refresh_quota(frame_now)
+                write_state(state)
+                apply_context_file(state)
+            color = (not args.plain and os.environ.get("NO_COLOR") is None
+                     and sys.stdout.isatty())
+            return render(state, plain=args.plain, color=color,
+                          details=args.details, debug=args.debug)
+        return watch_dashboard(watch_frame, watch_interval, plain=args.plain,
+                               out=sys.stdout, is_tty=tty)
 
     if args.at:
         try:
