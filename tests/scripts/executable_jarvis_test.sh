@@ -43,6 +43,12 @@ cat > "${bin_dir}/pgrep" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "${FAKE_PGREP_LOG}"
+if [[ -n "${FAKE_PGREP_PID:-}" ]]; then
+  if [[ -z "${FAKE_PGREP_CMDLINE:-}" ]] || [[ "${FAKE_PGREP_CMDLINE}" =~ ${!#} ]]; then
+    printf '%s\n' "${FAKE_PGREP_PID}"
+    exit 0
+  fi
+fi
 exit "${FAKE_PGREP_RC:-1}"
 EOF
 
@@ -68,6 +74,7 @@ run_jarvis() {
   FAKE_SYSTEMCTL_LOG="${fixture}/systemctl.log" \
   FAKE_BUN_LOG="${fixture}/bun.log" \
   FAKE_PGREP_LOG="${fixture}/pgrep.log" \
+  JARVIS_PROC_ROOT="${JARVIS_PROC_ROOT:-${fixture}/proc}" \
   PATH="${bin_dir}:$PATH" \
   "$script_path" "$@"
 }
@@ -153,9 +160,15 @@ else
   fail "post --ping prefixes owner mention (rc=$rc)"
 fi
 
-# 5. bridge exits 3 when legacy plugin is running, and never calls bun
+# 5. bridge exits 3 when legacy plugin runs with cmdline "bun server.ts"
+#    (detected via cwd ending in /plugins/fm-discord), and never calls bun
 reset_logs
-if FAKE_PGREP_RC=0 run_jarvis bridge > "${fixture}/out" 2> "${fixture}/err"; then
+proc_dir="${fixture}/proc"
+legacy_cwd="${fixture}/plugins/fm-discord"
+mkdir -p "${proc_dir}/4242" "$legacy_cwd"
+ln -s "$legacy_cwd" "${proc_dir}/4242/cwd"
+printf 'bun\0server.ts\0' > "${proc_dir}/4242/cmdline"
+if FAKE_PGREP_PID=4242 FAKE_PGREP_CMDLINE='bun server.ts' run_jarvis bridge > "${fixture}/out" 2> "${fixture}/err"; then
   rc=0
 else
   rc=$?
@@ -164,6 +177,40 @@ if [[ $rc -eq 3 ]] && [[ ! -e "${fixture}/bun.log" ]]; then
   pass "bridge refuses while legacy plugin runs (exit 3)"
 else
   fail "bridge refuses while legacy plugin runs (rc=$rc)"
+fi
+
+# 5b. a bun server.ts with an unrelated cwd does not block the bridge
+reset_logs
+other_cwd="${fixture}/work/other-project"
+mkdir -p "${proc_dir}/4243" "$other_cwd"
+ln -s "$other_cwd" "${proc_dir}/4243/cwd"
+printf 'bun\0server.ts\0' > "${proc_dir}/4243/cmdline"
+if FAKE_PGREP_PID=4243 FAKE_PGREP_CMDLINE='bun server.ts' run_jarvis bridge > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && [[ -e "${fixture}/bun.log" ]]; then
+  pass "unrelated bun server.ts does not block bridge"
+else
+  fail "unrelated bun server.ts does not block bridge (rc=$rc)"
+fi
+
+# 5c. a cmdline mentioning fm-discord also blocks the bridge
+reset_logs
+mkdir -p "${proc_dir}/4244"
+ln -s "$other_cwd" "${proc_dir}/4244/cwd"
+printf 'bun\0server.ts\0--plugin=fm-discord\0' > "${proc_dir}/4244/cmdline"
+if FAKE_PGREP_PID=4244 FAKE_PGREP_CMDLINE='bun server.ts --plugin=fm-discord' \
+  run_jarvis bridge > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 3 ]] && [[ ! -e "${fixture}/bun.log" ]]; then
+  pass "bridge refuses when cmdline contains fm-discord (exit 3)"
+else
+  fail "bridge refuses when cmdline contains fm-discord (rc=$rc)"
 fi
 
 # 6. token copy creates a 0600 .env containing only the token line

@@ -25,8 +25,19 @@ EOF
 }
 
 legacy_running() {
-  pgrep -f 'plugins/fm-discord.*server.ts' >/dev/null 2>&1 ||
-    pgrep -f 'fm-discord/server.ts' >/dev/null 2>&1
+  local proc_root="${JARVIS_PROC_ROOT:-/proc}" pid cwd cmdline
+  while IFS= read -r pid; do
+    [[ -n "$pid" ]] || continue
+    cwd="$(readlink "$proc_root/$pid/cwd" 2>/dev/null || true)"
+    if [[ "$cwd" == */plugins/fm-discord ]]; then
+      return 0
+    fi
+    cmdline="$(tr '\0' ' ' < "$proc_root/$pid/cmdline" 2>/dev/null || true)"
+    if [[ "$cmdline" == *fm-discord* ]]; then
+      return 0
+    fi
+  done < <(pgrep -f 'bun.*server\.ts' 2>/dev/null || true)
+  return 1
 }
 
 refuse_if_legacy() {
