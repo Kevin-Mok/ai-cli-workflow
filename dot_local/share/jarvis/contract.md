@@ -14,6 +14,7 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
+| `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created"}}` |
 | `~/.local/state/jarvis/home/` | dir | launcher | neutral default workdir with a tiny `AGENTS.md` + `CLAUDE.md` |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | configured guild snowflake |
 

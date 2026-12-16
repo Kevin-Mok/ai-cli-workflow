@@ -207,7 +207,10 @@ describe("applyLayout", () => {
     const names = mock.commands.map((c: any) => c.name);
     expect(names).toContain("harness");
     expect(names).toContain("h");
-    expect(names.length).toBe(20);
+    expect(names.length).toBe(22);
+    const remind = mock.commands.find((c: any) => c.name === "remind");
+    expect(remind.options.map((o: any) => o.name)).toEqual(["description", "when"]);
+    expect(mock.commands.find((c: any) => c.name === "r")?.options.length).toBe(2);
     expect(mock.commands.every((c: any) => c.type === 1 && c.default_member_permissions === "8")).toBe(
       true,
     );

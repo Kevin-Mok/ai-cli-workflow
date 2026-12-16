@@ -3,6 +3,14 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import {
+  createReminder,
+  dueReminders,
+  loadReminders,
+  parseReminderInput,
+  reminderConfirmation,
+  type ReminderStore,
+} from "./reminders";
 
 // ---------- paths / config ----------
 
@@ -632,9 +640,11 @@ async function main() {
   const channelsPath = join(cfgDir, "channels.json");
   const sessionsPath = join(stDir, "sessions.json");
   const approvalsPath = join(stDir, "approvals.json");
+  const remindersPath = join(stDir, "reminders.json");
   const channels: Record<string, any> = loadJson(channelsPath, {});
   const sessions: Record<string, any> = loadJson(sessionsPath, {});
   const approvals: Record<string, Approval> = loadJson(approvalsPath, {});
+  const reminders: ReminderStore = loadReminders(remindersPath);
   const harnesses = loadHarnesses();
   const h = harnesses;
   const opencodeModels = await loadModels(h.harnesses?.opencode?.modelsCmd);
@@ -672,6 +682,10 @@ async function main() {
 
   function persistApprovals() {
     writeJson0600(approvalsPath, approvals);
+  }
+
+  function persistReminders() {
+    writeJson0600(remindersPath, reminders);
   }
 
   function stateFor(chatId: string, parentId?: string | null): ChatState {
@@ -826,6 +840,14 @@ async function main() {
     userId: string,
   ) {
     const canonical = commandAliases()[name] ?? name;
+    if (canonical === "remind") {
+      const state = stateFor(chatId, parentId);
+      const parsed = parseReminderInput(args, new Date());
+      if ("error" in parsed) return { state, reply: parsed.error };
+      createReminder(reminders, chatId, parsed.text, parsed.dueAt);
+      persistReminders();
+      return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt) };
+    }
     if (canonical === "approve" || canonical === "deny") {
       const id = args[0] ?? "";
       if (!id) return { state: stateFor(chatId, parentId), reply: `usage: ${canonical} <id>` };
@@ -938,10 +960,9 @@ async function main() {
         const canonical = commandAliases()[interaction.commandName] ?? interaction.commandName;
         const cmdDef = loadJson<any>(join(SCRIPT_DIR, "commands.json"), { commands: [] }).commands
           ?.find((c: any) => c.name === canonical);
-        const optName = cmdDef?.options?.[0]?.name;
         const args: string[] = [];
-        if (optName) {
-          const v = interaction.options.getString(optName);
+        for (const opt of cmdDef?.options ?? []) {
+          const v = interaction.options.getString(opt.name);
           if (v != null) args.push(v);
         }
         const channel: any = interaction.channel;
@@ -970,8 +991,51 @@ async function main() {
     }
   });
 
+  let remindersBusy = false;
+  async function deliverDueReminders() {
+    if (remindersBusy) return;
+    remindersBusy = true;
+    try {
+      for (const r of dueReminders(reminders, Date.now())) {
+        try {
+          let target: any = client.channels.cache.get(r.chat);
+          if (!target) {
+            try { target = await client.channels.fetch(r.chat); } catch { target = null; }
+          }
+          if (!target) throw new Error(`chat ${r.chat} not found`);
+          const filtered = await filterOutbound(`⏰ Reminder: ${r.text}`, filterPath);
+          if (filtered === null) {
+            console.error(`reminder ${r.id} blocked by privacy filter`);
+            delete reminders[r.id];
+            persistReminders();
+            continue;
+          }
+          const isDM = Boolean(target.isDMBased?.());
+          const parts = chunk(isDM ? filtered : `<@${owner}> ${filtered}`);
+          for (const part of parts) {
+            await target.send({
+              content: part,
+              ...(isDM ? {} : { allowedMentions: { users: [owner] } }),
+            });
+          }
+          delete reminders[r.id];
+          persistReminders();
+        } catch (err) {
+          console.error(`reminder ${r.id} delivery failed:`, err);
+        }
+      }
+    } finally {
+      remindersBusy = false;
+    }
+  }
+
   await client.login(token);
   console.log("jarvis bridge online");
+  void deliverDueReminders();
+  const reminderTimer = setInterval(() => {
+    deliverDueReminders().catch((err) => console.error("reminder tick error:", err));
+  }, 15_000);
+  reminderTimer.unref?.();
 }
 
 if (import.meta.main) {

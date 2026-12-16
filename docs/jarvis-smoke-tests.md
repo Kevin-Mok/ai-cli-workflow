@@ -47,6 +47,8 @@ terminal commands run as `kevin` with no sudo.
 | 39 | Reuse approved id | `APPROVE <id>` | `invalid or already used approval: <id>` |
 | 40 | Privacy filter blocks fake key (terminal) | `printf 'sk-ant-api03-%s\n' "$(printf 'A%.0s' {1..40})" \| python3 ~/.local/share/jarvis/privacy-filter.py` | stderr `blocked: API key`; exit status 3; no token on stdout |
 | 41 | Provider failure is explicit | select a model with absent or invalid credentials, then send `Smoke test. Reply with exactly: JARVIS_OK` | `agent failed (exit <code>)...` or `agent timed out after 600s`; bridge stays online |
+| 42 | Timer reminder | `!remind smoke timer 1m` | `⏰ Reminder set for <YYYY-MM-DD HH:MM>: smoke timer`; within about 75 s the same chat gets `<@owner> ⏰ Reminder: smoke timer` |
+| 43 | Clock reminder | `/remind smoke clock 17.30` | confirmation shows today at `17:30` (or tomorrow if already past); due reminder arrives at that local time |
 
 Notes:
 

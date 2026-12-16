@@ -2295,6 +2295,8 @@ Do not use real credentials for this check.
 
 ## Jarvis Discord bridge operator CLI
 
+- Action: Run `/remind smoke timer 1m` (and `!remind smoke timer 1m` in a DM), then check `~/.local/state/jarvis/reminders.json` and the chat after the delay.
+  Expected: Confirmation names the due local date/time; `reminders.json` is mode 0600; the due reminder posts to the same chat with the owner mention (guild) and is removed from the file.
 - Action: Run `jarvis --help`, `jarvis doctor --plain`, and `jarvis doctor` in a terminal after `rf`.
   Expected: Help lists `doctor`, `test`, `logs`, `sessions`, `approvals`, and `ping`. Healthy doctor checks report every item `OK` with GET-only webhook checks and exit 0; default output has emoji and ANSI color only on a TTY (disabled by `NO_COLOR`), and all lines stay within 120 columns.
 - Action: Run `jarvis sessions --plain`, `jarvis approvals --plain`, and `jarvis logs --plain`; then reset one throwaway chat with `jarvis sessions --reset <chat> --plain` only if a disposable session exists.
