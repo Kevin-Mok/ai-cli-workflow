@@ -1155,7 +1155,11 @@ this.
   first for normal shells and Codex. Ctrl+Shift+Up/Down and Ctrl++/Ctrl+-
   adjust the focused Kitty window's font by one point; Ctrl+= also increases it.
   The i3 gaps shortcut is Ctrl+Super++ (Ctrl+Shift+0 still removes gaps).
-  Each Kitty window has an i3 titlebar;
+  Each Kitty window has an i3 titlebar with a 17-point title font (42px tall
+  at the current 135 DPI). Alt+period/Alt+comma adjust the live global i3
+  titlebar font by 1 point (about 2px), and Alt+Shift+T resets it to 17 points
+  through `~/scripts/i3-titlebar-font`; the same script accepts an explicit
+  point size.
   Codex shows its activity indicator and a live “what are we doing?” summary
   (3–5 words, at most 36 characters), such as “Categorize card transactions”.
   Agents check their own native task name at each turn, resume, compaction

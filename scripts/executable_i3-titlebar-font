@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+# Live-adjust the global i3 titlebar font while preserving the rest of the config.
+# Usage: i3-titlebar-font [--plain] [--config PATH] [--no-reload] [--no-notify] up|down|reset|<points>
+set -euo pipefail
+
+default_size="17"
+step="1"
+min_size="8"
+max_size="30"
+plain=0
+[[ "${CLI_PLAIN:-0}" == "1" ]] && plain=1
+config_override=""
+reload_enabled=1
+notify_enabled=1
+
+usage() {
+    if ((plain)); then
+        cat <<'EOF'
+i3-titlebar-font: adjust the global i3 titlebar font (~2px per 1pt step at 135 DPI)
+
+Usage: i3-titlebar-font [--plain] [--config PATH] [--no-reload] [--no-notify] up|down|reset|<points>
+
+  up       increase by 1 point
+  down     decrease by 1 point
+  reset    return to the tracked default (17 points)
+  <points> set an explicit point size (8-30)
+
+Options:
+  --plain       ASCII output
+  --config PATH use PATH instead of the live i3 config
+  --no-reload   edit and validate without reloading i3
+  --no-notify   print status only (no desktop notification)
+EOF
+    else
+        cat <<'EOF'
+🪟 i3-titlebar-font: adjust the global i3 titlebar font (~2px per 1pt step at 135 DPI)
+
+Usage: i3-titlebar-font [--plain] [--config PATH] [--no-reload] [--no-notify] up|down|reset|<points>
+
+  ⬆️ up       increase by 1 point
+  ⬇️ down     decrease by 1 point
+  ♻️ reset    return to the tracked default (17 points)
+  🔢 <points> set an explicit point size (8-30)
+
+Options:
+  --plain       ASCII output
+  --config PATH use PATH instead of the live i3 config
+  --no-reload   edit and validate without reloading i3
+  --no-notify   print status only (no desktop notification)
+EOF
+    fi
+}
+
+notify() {
+    local title="$1" body="$2"
+    printf '%s\n' "$title" >&2
+    ((notify_enabled)) || return 0
+    command -v notify-send >/dev/null 2>&1 || return 0
+    notify-send -a i3 -t 2500 -h string:x-dunst-stack-tag:i3-titlebar-font "$title" "$body" || true
+}
+
+fail() {
+    local message="$1" body="${2:-}" code="${3:-1}" prefix
+    if ((plain)); then prefix="ERROR"; else prefix="❌"; fi
+    notify "${prefix} Titlebar font: ${message}" "$body"
+    exit "$code"
+}
+
+args=()
+while (($#)); do
+    case "$1" in
+        --plain) plain=1; shift ;;
+        --config)
+            [[ $# -ge 2 ]] || fail "--config needs a path" "" 2
+            config_override="$2"; shift 2 ;;
+        --no-reload) reload_enabled=0; shift ;;
+        --no-notify) notify_enabled=0; shift ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift
+            while (($#)); do args+=("$1"); shift; done ;;
+        -*) fail "unknown option '$1'" "Use --help for usage" 2 ;;
+        *) args+=("$1"); shift ;;
+    esac
+done
+((${#args[@]} == 1)) || fail "expected one action (up, down, reset, or points)" "Use --help for usage" 2
+action="${args[0]}"
+
+config="${config_override:-${I3_TITLEBAR_CONFIG:-}}"
+if [[ -z "$config" ]] && ((reload_enabled)); then
+    config="$(i3-msg -t get_version 2>/dev/null | python3 -I -c '
+import json, sys
+try:
+    print(json.load(sys.stdin).get("loaded_config_file_name", ""))
+except Exception:
+    pass
+' 2>/dev/null || true)"
+fi
+config="${config:-${XDG_CONFIG_HOME:-$HOME/.config}/i3/config}"
+[[ -f "$config" ]] || fail "config not found: $config" "Run refresh-config or pass --config" 1
+
+err_file="$(mktemp)"
+backup=""
+candidate=""
+cleanup() {
+    rm -f -- "$err_file"
+    [[ -n "$candidate" && -e "$candidate" ]] && rm -f -- "$candidate"
+    [[ -n "$backup" && -e "$backup" ]] && rm -f -- "$backup"
+    return 0
+}
+trap cleanup EXIT
+
+set +e
+prep="$(python3 -I - "$config" "$action" "$default_size" "$step" "$min_size" "$max_size" 2>"$err_file" <<'PY'
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+config, action, default, step, lo, hi = sys.argv[1:7]
+try:
+    with open(config, "r", encoding="utf-8", newline="") as handle:
+        text = handle.read()
+except OSError as error:
+    print(f"cannot read {config}: {error}", file=sys.stderr)
+    raise SystemExit(1)
+
+lines = text.splitlines(keepends=True)
+matches = [i for i, line in enumerate(lines) if re.match(r"^font[ \t]+pango:", line)]
+if len(matches) != 1:
+    print(
+        f"expected one top-level 'font pango:' line in {config}, found {len(matches)}",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+
+index = matches[0]
+body = lines[index].rstrip("\r\n")
+ending = lines[index][len(body):]
+match = re.match(r"^(font[ \t]+pango:.*[ \t])(\d+(?:\.\d+)?)([ \t]*)$", body)
+if not match:
+    print(
+        f"cannot parse point size from titlebar font line: {body!r}",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+
+current = float(match.group(2))
+if action == "up":
+    target = current + float(step)
+elif action == "down":
+    target = current - float(step)
+elif action == "reset":
+    target = float(default)
+elif re.fullmatch(r"\d+(?:\.\d+)?", action):
+    target = float(action)
+else:
+    print(
+        f"invalid action {action!r}; use up, down, reset, or a point size",
+        file=sys.stderr,
+    )
+    raise SystemExit(2)
+target = min(max(target, float(lo)), float(hi))
+formatted = f"{target:g}"
+
+if target == current:
+    print(f"{match.group(2)}\t{formatted}\t-")
+    raise SystemExit(0)
+
+lines[index] = match.group(1) + formatted + match.group(3) + ending
+directory = os.path.dirname(os.path.abspath(config))
+fd, candidate = tempfile.mkstemp(prefix=".i3-titlebar-font.", suffix=".tmp", dir=directory)
+try:
+    with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+        handle.write("".join(lines))
+    shutil.copymode(config, candidate)
+except Exception:
+    try:
+        os.unlink(candidate)
+    except OSError:
+        pass
+    raise
+print(f"{match.group(2)}\t{formatted}\t{candidate}")
+PY
+)"
+status=$?
+set -e
+if ((status != 0)); then
+    fail "$(cat "$err_file")" "" "$status"
+fi
+
+IFS=$'\t' read -r old_size new_size candidate <<<"$prep"
+if [[ "$candidate" == "-" ]]; then
+    if ((plain)); then
+        notify "i3 titlebar font already ${new_size}pt" "1 step = 1pt (~2px at 135 DPI) · Alt+period/Alt+comma adjust · Alt+Shift+T resets"
+    else
+        notify "🪟 i3 titlebar font already ${new_size}pt" "1 step = 1pt (~2px at 135 DPI) · Alt+. / Alt+, adjust · Alt+Shift+T resets"
+    fi
+    exit 0
+fi
+
+if command -v i3 >/dev/null 2>&1; then
+    if ! i3 -C -c "$candidate" >/dev/null 2>&1; then
+        fail "candidate config failed i3 validation" "Config left unchanged: $config" 1
+    fi
+fi
+
+backup="$(mktemp)"
+cp -p -- "$config" "$backup"
+mv -f -- "$candidate" "$config"
+candidate=""
+
+if ((reload_enabled)); then
+    reload_output="$(i3-msg reload 2>&1)" || reload_output=""
+    if ! python3 -I -c '
+import json, sys
+try:
+    data = json.loads(sys.stdin.read())
+    ok = any(item.get("success") for item in data) if isinstance(data, list) else bool(data.get("success"))
+except Exception:
+    ok = False
+raise SystemExit(0 if ok else 1)
+' <<<"$reload_output"; then
+        mv -f -- "$backup" "$config"
+        backup=""
+        i3-msg reload >/dev/null 2>&1 || true
+        fail "i3 reload failed; restored previous config" "$config" 1
+    fi
+fi
+
+if ((plain)); then
+    notify "i3 titlebar font ${new_size}pt (was ${old_size}pt)" "1 step = 1pt (~2px at 135 DPI) · Alt+period/Alt+comma adjust · Alt+Shift+T resets"
+else
+    notify "🪟 i3 titlebar font ${new_size}pt (was ${old_size}pt)" "1 step = 1pt (~2px at 135 DPI) · Alt+. / Alt+, adjust · Alt+Shift+T resets"
+fi
