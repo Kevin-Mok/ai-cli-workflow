@@ -156,12 +156,11 @@ export async function applyLayout(
 
     for (const ch of category.channels) {
       const type = CHANNEL_TYPES[ch.type];
-      const existing = existingChannels.find(
-        (c) =>
-          c.type === type &&
-          c.name === ch.name &&
-          (!catId || !c.parent_id || c.parent_id === catId),
-      );
+      const matches = existingChannels.filter((c) => c.type === type && c.name === ch.name);
+      const existing =
+        matches.find((c) => c.parent_id === catId) ??
+        matches.find((c) => !c.parent_id) ??
+        matches[0];
 
       let channelId: string;
       let action: "created" | "kept";
@@ -222,6 +221,50 @@ export async function applyLayout(
     }
   }
 
+  // 3b. Discord sidebar order: categories first-to-last, channels within each.
+  if (!ctx.dryRun) {
+    const positions: Array<{ id: string; position: number }> = [];
+    const moves: Array<{ id: string; parent_id: string | null }> = [];
+    const managedCatIds = new Set(
+      layout.categories.map((category) => categoryIds.get(category.name)).filter(Boolean),
+    );
+    const unmanagedCats = existingChannels.filter(
+      (c) => c.type === 4 && !managedCatIds.has(c.id),
+    );
+    layout.categories.forEach((category, categoryIndex) => {
+      const catId = categoryIds.get(category.name);
+      const isLastCategory = categoryIndex === layout.categories.length - 1;
+      const categoryPosition = isLastCategory
+        ? categoryIndex + unmanagedCats.length
+        : categoryIndex;
+      if (catId) positions.push({ id: catId, position: categoryPosition });
+      category.channels.forEach((ch, channelIndex) => {
+        const channelId = channelIds.get(ch.key);
+        if (!channelId) return;
+        positions.push({ id: channelId, position: channelIndex });
+        const current = existingChannels.find((c) => c.id === channelId);
+        if (current && (current.parent_id ?? null) !== (catId || null)) {
+          moves.push({ id: channelId, parent_id: catId || null });
+        }
+      });
+    });
+    // Keep unmanaged categories (e.g. Discord defaults) just before the last category.
+    unmanagedCats.forEach((c, i) => {
+      positions.push({ id: c.id, position: layout.categories.length - 1 + i });
+    });
+    // Discord's bulk position endpoint rejects parent changes, so move first.
+    for (const move of moves) {
+      await api.patch(`/channels/${move.id}`, { parent_id: move.parent_id });
+    }
+    const needsReorder = positions.some((desired) => {
+      const current = existingChannels.find((c) => c.id === desired.id);
+      return !current || current.position !== desired.position;
+    });
+    if (positions.length && (needsReorder || moves.length)) {
+      await api.patch(`/guilds/${guildId}/channels`, positions);
+    }
+  }
+
   // 4. Guild slash commands: one bulk overwrite.
   if (!ctx.dryRun) {
     await api.put(
@@ -279,7 +322,7 @@ export async function applyLayout(
   }
   const accessChannels = [...(existingAccess.channels ?? [])];
   for (const category of layout.categories) {
-    if (category.name !== "TALK" && category.name !== "CONTROL") continue;
+    if (!["TALK", "CONTROL", "LATER"].includes(category.name)) continue;
     for (const ch of category.channels) {
       const id = channelIds.get(ch.key);
       if (id && !accessChannels.includes(id)) accessChannels.push(id);

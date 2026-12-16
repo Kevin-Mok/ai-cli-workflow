@@ -54,15 +54,15 @@
           "topic": "Approve or deny pending actions",
           "readOnly": false,
           "webhook": false
-        },
-        {
-          "key": "bts",
-          "name": "bts",
-          "type": "text",
-          "topic": "v2: subagent dispatch summaries",
-          "readOnly": false,
-          "webhook": false
         }
+      ]
+    },
+    {
+      "name": "INBOX",
+      "webhook": true,
+      "channels": [
+        { "key": "capture", "name": "capture", "type": "text", "topic": "Append to second-brain", "readOnly": false, "webhook": true },
+        { "key": "digest", "name": "digest", "type": "text", "topic": "Digest inbox", "readOnly": false, "webhook": true }
       ]
     },
     {
@@ -72,18 +72,23 @@
       "channels": [
         { "key": "pr-ready", "name": "pr-ready", "type": "text", "topic": "PR ready for review", "readOnly": true, "webhook": true },
         { "key": "ci", "name": "ci", "type": "text", "topic": "CI results", "readOnly": true, "webhook": true },
-        { "key": "night-runs", "name": "night-runs", "type": "text", "topic": "Nightly run summaries", "readOnly": true, "webhook": true },
         { "key": "quota", "name": "quota", "type": "text", "topic": "AI quota alerts", "readOnly": true, "webhook": true },
         { "key": "health", "name": "health", "type": "text", "topic": "Failed user units", "readOnly": true, "webhook": true },
+        { "key": "night-runs", "name": "night-runs", "type": "text", "topic": "Nightly run summaries", "readOnly": true, "webhook": true },
         { "key": "incidents", "name": "incidents", "type": "text", "topic": "New postmortems", "readOnly": true, "webhook": true }
       ]
     },
     {
-      "name": "INBOX",
-      "webhook": true,
+      "name": "LATER",
       "channels": [
-        { "key": "capture", "name": "capture", "type": "text", "topic": "Append to second-brain", "readOnly": false, "webhook": true },
-        { "key": "digest", "name": "digest", "type": "text", "topic": "Digest inbox", "readOnly": false, "webhook": true }
+        {
+          "key": "bts",
+          "name": "bts",
+          "type": "text",
+          "topic": "v2: subagent dispatch summaries",
+          "readOnly": false,
+          "webhook": false
+        }
       ]
     }
   ]

@@ -59,6 +59,25 @@ class MockDiscord {
         this.guildPatch = body;
         return {};
       }
+      if (/^\/guilds\/\w+\/channels$/.test(p)) {
+        if (!Array.isArray(body)) throw new Error("channel positions body must be an array");
+        for (const entry of body) {
+          if ("parent_id" in entry) {
+            throw new Error("Only one channel can have a parent_id modified at a time");
+          }
+          const ch = this.channels.find((c) => c.id === entry.id);
+          if (!ch) throw new Error(`unknown channel ${entry.id}`);
+          ch.position = entry.position;
+        }
+        return {};
+      }
+      const channelMatch = p.match(/^\/channels\/(\w+)$/);
+      if (channelMatch) {
+        const ch = this.channels.find((c) => c.id === channelMatch[1]);
+        if (!ch) throw new Error(`unknown channel ${channelMatch[1]}`);
+        if ("parent_id" in body) ch.parent_id = body.parent_id;
+        return {};
+      }
       throw new Error(`unexpected PATCH ${p}`);
     },
     put: async (p: string, body: any) => {
@@ -144,6 +163,7 @@ describe("applyLayout", () => {
     expect(mock.channels.filter((c) => c.type === 4).map((c) => c.name).sort()).toEqual([
       "CONTROL",
       "INBOX",
+      "LATER",
       "SIGNALS",
       "TALK",
     ]);
@@ -226,7 +246,7 @@ describe("applyLayout", () => {
       .filter(
         (c) =>
           c.type !== 4 &&
-          ["TALK", "CONTROL"].includes(
+          ["TALK", "CONTROL", "LATER"].includes(
             mock.channels.find((p) => p.id === c.parent_id)?.name ?? "",
           ),
       )
@@ -247,9 +267,69 @@ describe("applyLayout", () => {
     expect(second.every((r) => r.action === "kept")).toBe(true);
     expect(second.map((r) => r.id).sort()).toEqual(first.map((r) => r.id).sort());
     expect(mock.mutations.filter((m) => m.startsWith("POST"))).toEqual([]);
-    expect(mock.channels.length).toBe(17);
+    expect(mock.channels.length).toBe(18);
     expect([...mock.webhooks.values()].reduce((n, l) => n + l.length, 0)).toBe(8);
     expect(mock.mutations.filter((m) => m.startsWith("PUT")).length).toBe(1);
+  });
+
+  test("reorders existing categories and channels to layout order, moving bts last", async () => {
+    const env = await tempEnv();
+    const { layout, commands } = await loadFixtures();
+    await fs.writeFile(env.legacyAccessPath, JSON.stringify({ allowFrom: ["owner-legacy"] }));
+    const mock = new MockDiscord();
+    const ctx = makeCtx(env);
+    await applyLayout(mock.api, "guild1", layout, commands, ctx);
+
+    // Simulate the old server: no LATER category, bts/jarvis in CONTROL, wrong order.
+    const byName = (name: string) => mock.channels.find((c) => c.name === name);
+    const cat = (name: string) => mock.channels.find((c) => c.type === 4 && c.name === name);
+    const oldControl = cat("CONTROL");
+    mock.channels = mock.channels.filter((c) => c.name !== "LATER");
+    const extra = { id: "ch-extra", name: "DEFAULT", type: 4, position: 0 };
+    mock.channels.push(extra);
+    byName("bts").parent_id = oldControl.id;
+    byName("bts").position = 100;
+    byName("jarvis").position = 50;
+    byName("jarvis").parent_id = oldControl.id;
+    oldControl.position = 99;
+    cat("TALK").position = 10;
+
+    mock.mutations = [];
+    await applyLayout(mock.api, "guild1", layout, commands, ctx);
+    const later = cat("LATER");
+
+    const catOrder = mock.channels
+      .filter((c) => c.type === 4)
+      .sort((a, b) => a.position - b.position)
+      .map((c) => c.name);
+    expect(catOrder).toEqual(["TALK", "CONTROL", "INBOX", "SIGNALS", "DEFAULT", "LATER"]);
+
+    const orders = Object.fromEntries(
+      layout.categories.map((category) => [
+        category.name,
+        mock.channels
+          .filter((c) => c.type !== 4 && c.parent_id === cat(category.name).id)
+          .sort((a, b) => a.position - b.position)
+          .map((c) => c.name),
+      ]),
+    );
+    expect(orders).toEqual({
+      TALK: ["jarvis", "lc", "tasks"],
+      CONTROL: ["approvals"],
+      INBOX: ["capture", "digest"],
+      SIGNALS: ["pr-ready", "ci", "quota", "health", "night-runs", "incidents"],
+      LATER: ["bts"],
+    });
+    expect(byName("bts").parent_id).toBe(later.id);
+    expect(byName("jarvis").parent_id).toBe(cat("TALK").id);
+    expect(mock.mutations.filter((m) => m.startsWith("POST"))).toEqual([
+      "POST /guilds/guild1/channels",
+    ]);
+    expect(mock.channels.filter((c) => c.name === "jarvis").length).toBe(1);
+    expect(mock.channels.filter((c) => c.name === "bts").length).toBe(1);
+    expect(
+      mock.mutations.filter((m) => m === "PATCH /guilds/guild1/channels").length,
+    ).toBeGreaterThan(0);
   });
 
   test("reuses existing 'Jarvis Signals' webhook owned by the bot", async () => {

@@ -54,6 +54,10 @@ Everything else is automated by `jarvis setup [--guild <id>] [--dry-run]`:
   bot set; per-device mute/notifications stay manual).
 - Creates categories, channels, forum tags, permissions, and read-only
   overwrites.
+- Reorders categories and channels to match `server-layout.json` on every run,
+  moving existing channels between categories without recreating them.
+  Extra categories (such as Discord defaults) stay just before the last
+  category, so `#jarvis` is first and `#bts` is last.
 - Creates one webhook per signal and inbox channel and writes the URLs to
   `~/.config/jarvis/webhooks.env` (0600).
 - Registers slash commands and aliases as guild-scoped commands, so they appear
@@ -67,6 +71,8 @@ Everything else is automated by `jarvis setup [--guild <id>] [--dry-run]`:
 
 ## Channel layout
 
+Ordered most important/used to least: `#jarvis` first, `#bts` last.
+
 | Category | Channel | Purpose |
 |---|---|---|
 | TALK | `#jarvis` | Neutral home workdir (`~/.local/state/jarvis/home`) |
@@ -74,15 +80,15 @@ Everything else is automated by `jarvis setup [--guild <id>] [--dry-run]`:
 | TALK | `#<project>` | One per repo, bound to its workdir |
 | TALK | `#tasks` | Forum; tags `queued`/`running`/`needs-approval`/`done`, one post = one session |
 | CONTROL | `#approvals` | Approval challenges; one of the two ping channels |
-| CONTROL | `#bts` | v2: subagent dispatch summaries via per-agent webhooks |
-| SIGNALS | `#pr-ready` | Read-only webhook, muted, $0; the other ping channel |
-| SIGNALS | `#ci` | Read-only webhook, muted |
-| SIGNALS | `#night-runs` | Read-only webhook, muted |
-| SIGNALS | `#quota` | ai-pace webhook, alert at 70% |
-| SIGNALS | `#health` | Webhook for failed user units |
-| SIGNALS | `#incidents` | Webhook for new postmortems |
 | INBOX | `#capture` | Appends to second-brain, reacts ✅, no LLM |
 | INBOX | `#digest` | Digest inbox |
+| SIGNALS | `#pr-ready` | Read-only webhook, muted, $0; the other ping channel |
+| SIGNALS | `#ci` | Read-only webhook, muted |
+| SIGNALS | `#quota` | ai-pace webhook, alert at 70% |
+| SIGNALS | `#health` | Webhook for failed user units |
+| SIGNALS | `#night-runs` | Read-only webhook, muted |
+| SIGNALS | `#incidents` | Webhook for new postmortems |
+| LATER | `#bts` | v2: subagent dispatch summaries via per-agent webhooks |
 
 All TALK channels use the 1214 messenger default and differ only in workdir.
 `#bts` is a v2 feature. There is no job-search or resume channel by design:
