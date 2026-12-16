@@ -54,6 +54,13 @@ searches run before completion and any commit; do not use them to fill the hando
 - Action: Run `systemctl --user list-timers fm-discord-healthcheck.timer` and `/usr/bin/python3 /home/kevin/coding/firstmate/bin/fm-discord-healthcheck.py --test-alert`; also run the healthcheck normally with the bridge healthy.
   Expected: Timer next elapse is 16:00 America/Toronto daily; test alert arrives as one private owner DM through bot REST; healthy check exits 0 silently and writes `state/discord-health.json` with `ok: true`.
 
+## Jarvis Discord bridge
+
+- Action: Follow [Jarvis Discord bridge smoke tests](jarvis-smoke-tests.md): run the terminal preflight, then copy-paste the one-line commands in channel order starting with a dedicated thread under `#jarvis`.
+  Expected: The bridge is active, command replies match the documented strings, and each selected OpenCode and Claude model returns its `JARVIS_OK <CASE>` marker; session recall, owner refusal, approvals, and privacy blocking behave as listed.
+- Action: Check the full model matrix including default `1214`, `glm`, explicit OpenCode IDs, and Claude `sonnet`, `opus`, `haiku`, and `fable` where available.
+  Expected: Each supplied model shows its exact `/status` model and effort, returns the matching marker without adding text, and provider failures appear as explicit `agent failed` or timeout replies.
+
 ## Instruction-size benchmark
 
 - Action: Run `./scripts/trim-benchmark --check --plain` from this checkout.
