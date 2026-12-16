@@ -906,7 +906,7 @@ async function main() {
       }
       const parsed = parseReminderInput(parseArgs, new Date());
       if ("error" in parsed) return { state, reply: parsed.error };
-      const pingUsers = options.ping === "true" ? REMINDER_PING_USERS : undefined;
+      const pingUsers = options.both === "true" ? REMINDER_PING_USERS : undefined;
       createReminder(reminders, chatId, parsed.text, parsed.dueAt, Date.now(), target, pingUsers);
       persistReminders();
       return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt, target, pingUsers) };

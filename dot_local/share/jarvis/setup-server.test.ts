@@ -210,7 +210,7 @@ describe("applyLayout", () => {
     expect(names).toContain("h");
     expect(names.length).toBe(22);
     const remind = mock.commands.find((c: any) => c.name === "remind");
-    expect(remind.options.map((o: any) => o.name)).toEqual(["description", "when", "user", "ping"]);
+    expect(remind.options.map((o: any) => o.name)).toEqual(["description", "when", "user", "both"]);
     expect(remind.options[2]).toMatchObject({ type: 6, required: false });
     expect(remind.options[3]).toMatchObject({ type: 5, required: false });
     expect(mock.commands.find((c: any) => c.name === "r")?.options.length).toBe(4);
@@ -439,9 +439,9 @@ describe("buildCommands", () => {
 
   test("maps boolean options to Discord BOOLEAN type", () => {
     const cmds: CommandDef[] = [
-      { name: "remind", description: "Set a reminder", options: [{ name: "ping", type: "boolean", description: "Ping" }] },
+      { name: "remind", description: "Set a reminder", options: [{ name: "both", type: "boolean", description: "Both" }] },
     ];
     const [remind] = buildCommands(cmds, { adminOnly: false });
-    expect(remind.options[0]).toMatchObject({ name: "ping", type: 5, required: false });
+    expect(remind.options[0]).toMatchObject({ name: "both", type: 5, required: false });
   });
 });

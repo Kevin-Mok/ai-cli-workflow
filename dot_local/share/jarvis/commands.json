@@ -20,6 +20,6 @@
       { "name": "description", "type": "string", "required": true, "description": "What to remind you about" },
       { "name": "when", "type": "string", "required": true, "description": "12h, 15m, 2d, or military time like 17:30 / 17.30" },
       { "name": "user", "type": "user", "required": false, "description": "User to remind (defaults to you)" },
-      { "name": "ping", "type": "boolean", "required": false, "description": "Also ping the configured reminder users" } ] }
+      { "name": "both", "type": "boolean", "required": false, "description": "Also ping the configured reminder users" } ] }
   ]
 }
