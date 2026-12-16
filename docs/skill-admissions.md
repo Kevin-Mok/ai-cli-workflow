@@ -27,6 +27,13 @@ existing:ai-workflow-doctor, existing:context-handoff.
 
 about 900B=200tok; value3, uniqueness2, score66.7. Closest: using-superpowers, dispatching-parallel-agents. Gate run was blocked by pre-existing failures (`sync-vetted-skills --check` 16 stale, `test_skill_admissions` 1/7 fail, `trigger-eval --check` 54/61); verdict recorded by hand.
 
+## Web-AI prompt docs rule — PASS (2026-12-16)
+
+One-line routing change: web AI prompts go under `docs/`; other prompts stay
+under `prompts/`. Cost about 120B (~30 recurring tokens); value 2, uniqueness 1,
+score high. Closest: existing:docs surface and prompt handoff rules. Gate run
+manually; existing calibration tests remain pre-existing blocked.
+
 ## Discord bridge probe rule — PASS (2026-12-16)
 
 User requires live `jarvis test claude` and `jarvis test opencode` after Discord
