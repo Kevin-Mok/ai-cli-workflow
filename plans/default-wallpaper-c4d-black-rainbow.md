@@ -29,7 +29,7 @@ Make i3 desktop launch and manual `ubs` apply
 - [x] Update `ubuntu-start` wallpaper path; observe GREEN.
 - [x] Update README, smoke test, and task status.
 - [x] Verify syntax, tests, live install/refresh behavior as scoped.
-- [ ] Commit and push session-owned change.
+- [x] Commit and push session-owned change.
 
 ## Verification
 
@@ -56,3 +56,4 @@ Make i3 desktop launch and manual `ubs` apply
   `cmp` match. Live `apply-pywal-theme` exited 0 and
   `~/.cache/wal/colors.json` wallpaper equals
   `/home/kevin/Pictures/Backgrounds/dim/editing/c4d-black-rainbow.jpg`.
+- Delivery: commit `d7d54a4` passed privacy gate and pushed to `origin/main`.
