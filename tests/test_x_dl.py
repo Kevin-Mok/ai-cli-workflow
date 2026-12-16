@@ -13,7 +13,8 @@ SUFFIX = "%(playlist_index&-{}|)s.%(ext)s"
 class XDlTest(unittest.TestCase):
     def run_x_dl(self, *args, mounted=True):
         with tempfile.TemporaryDirectory() as tmp:
-            stubs = {"yt-dlp": "printf '%s\\n' \"$@\"", "mountpoint": f"exit {0 if mounted else 1}"}
+            stubs = {"yt-dlp": "printf '%s\\n' \"$@\"", "mountpoint": f"exit {0 if mounted else 1}",
+                     "video-srt": "exit 0"}
             for name, body in stubs.items():
                 stub = Path(tmp) / name
                 stub.write_text(f"#!/bin/sh\n{body}\n")
@@ -30,6 +31,12 @@ class XDlTest(unittest.TestCase):
     def test_defaults(self):
         self.assertEqual(self.yt_args(URL),
                          ("/mnt/usb-8tb/twitter", "%(uploader_id)s-%(id)s.%(ext)s", URL))
+
+    def test_immediately_generates_srt_after_move(self):
+        result = self.run_x_dl(URL)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = result.stdout.splitlines()
+        self.assertEqual(argv[argv.index("--exec") + 1], "after_move:video-srt {}")
 
     def test_name_and_dir_in_any_order(self):
         for args in (["-n", "clip", "-d", "/x", URL], [URL, "--name", "clip", "-o", "/x"]):

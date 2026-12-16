@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Download the video(s) of one X/Twitter post at yt-dlp's best quality.
+# Download the video(s) of one X/Twitter post at yt-dlp's best quality, then
+# immediately generate a local Whisper SRT beside each saved file.
 set -euo pipefail
 
 dir=/mnt/usb-8tb/twitter
@@ -10,7 +11,8 @@ usage='usage: x-dl [-n NAME] [-d DIR] [-p] [-h] POST_URL
   -n, --name NAME  filename without extension (default: uploader-id)
   -d, --dir DIR    output folder, also -o (default: /mnt/usb-8tb/twitter)
   -p, --plain      no emoji
-  -h, --help       show this help'
+  -h, --help       show this help
+Automatically transcribes each saved video to SRT via video-srt.'
 
 die() { echo "$bad$*" >&2; exit 1; }
 
@@ -29,6 +31,7 @@ done
 
 (( ${#urls[@]} == 1 )) || die "$usage"
 url=${urls[0]}
+command -v video-srt >/dev/null || die "video-srt not on PATH"
 [[ $url =~ ^https?://((www|mobile)\.)?(x|twitter)\.com/[A-Za-z0-9_]+/status/[0-9]+ ]] \
   || die "not an X/Twitter post URL: $url"
 # An unmounted drive would silently fill the root disk.
@@ -40,4 +43,5 @@ template='%(uploader_id)s-%(id)s.%(ext)s'
 [[ -z $name ]] || template="${name//%/%%}%(playlist_index&-{}|)s.%(ext)s"
 
 yt-dlp --merge-output-format mp4 -P "$dir" -o "$template" \
-  --print after_move:"${ok}Saved: %(filepath)s" --no-simulate --progress -- "$url"
+  --print after_move:"${ok}Saved: %(filepath)s" \
+  --exec "after_move:video-srt {}" --no-simulate --progress -- "$url"
