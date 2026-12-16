@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { applyLayout, type Api, type CommandDef, type Layout, type SetupCtx } from "./setup-server";
+import {
+  applyLayout,
+  pickNewGuild,
+  type Api,
+  type CommandDef,
+  type Layout,
+  type SetupCtx,
+} from "./setup-server";
 
 class MockDiscord {
   channels: any[] = [];
@@ -94,6 +101,31 @@ function makeCtx(env: Awaited<ReturnType<typeof tempEnv>>, dryRun = false): Setu
     legacyAccessPath: env.legacyAccessPath,
   };
 }
+
+describe("pickNewGuild", () => {
+  test("existing guild only -> null", () => {
+    expect(pickNewGuild(["g1"], [{ id: "g1", name: "saved" }])).toBeNull();
+  });
+
+  test("one new guild -> that id", () => {
+    expect(
+      pickNewGuild(["g1"], [
+        { id: "g1", name: "saved" },
+        { id: "g2", name: "new" },
+      ]),
+    ).toEqual({ id: "g2" });
+  });
+
+  test("two new guilds -> ambiguous", () => {
+    expect(
+      pickNewGuild(["g1"], [
+        { id: "g1", name: "saved" },
+        { id: "g2", name: "new-a" },
+        { id: "g3", name: "new-b" },
+      ]),
+    ).toBe("ambiguous");
+  });
+});
 
 describe("applyLayout", () => {
   test("first run creates everything; second run keeps all", async () => {

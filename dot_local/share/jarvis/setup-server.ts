@@ -315,6 +315,17 @@ function printTable(rows: SummaryRow[]): void {
   for (const r of rows) console.log(fmt(headers.map((h) => String((r as any)[h]))));
 }
 
+export function pickNewGuild(
+  baselineIds: string[],
+  current: { id: string; name: string }[],
+): { id: string } | null | "ambiguous" {
+  const baseline = new Set(baselineIds);
+  const added = current.filter((g) => !baseline.has(g.id));
+  if (added.length === 0) return null;
+  if (added.length === 1) return { id: added[0].id };
+  return "ambiguous";
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   let guildId: string | undefined;
@@ -350,22 +361,30 @@ async function main(): Promise<void> {
     console.log(
       `https://discord.com/oauth2/authorize?client_id=${ctx.appId}&scope=bot%20applications.commands&permissions=8`,
     );
-    const savedRaw = await fs.readFile(path.join(stateDir, "guild-id"), "utf8").catch(() => "");
-    const saved = savedRaw.trim();
+    const baselineGuilds: { id: string; name: string }[] =
+      (await api.get("/users/@me/guilds")) ?? [];
+    const baselineIds = baselineGuilds.map((g) => String(g.id));
+    const listed = baselineGuilds.length
+      ? baselineGuilds.map((g) => `${g.name}:${g.id}`).join(", ")
+      : "(none)";
+    console.log(`bot is already in: ${listed} (pass --guild <id> to reuse one)`);
     const deadline = Date.now() + 10 * 60 * 1000;
     for (;;) {
-      const guilds: any[] = (await api.get("/users/@me/guilds")) ?? [];
-      const candidates = guilds.filter((g) => g.id !== saved);
-      if (candidates.length === 1) {
-        guildId = candidates[0].id;
+      const guilds: { id: string; name: string }[] = (await api.get("/users/@me/guilds")) ?? [];
+      const pick = pickNewGuild(baselineIds, guilds);
+      if (pick && pick !== "ambiguous") {
+        guildId = pick.id;
         break;
       }
       if (Date.now() >= deadline) {
-        throw new Error(
-          candidates.length === 0
-            ? "No new guild found within 10 minutes."
-            : `Ambiguous guild choice (${candidates.map((g) => `${g.name}:${g.id}`).join(", ")}); pass --guild <id>.`,
-        );
+        if (pick === "ambiguous") {
+          const baseline = new Set(baselineIds);
+          const added = guilds.filter((g) => !baseline.has(g.id));
+          throw new Error(
+            `Ambiguous guild choice (${added.map((g) => `${g.name}:${g.id}`).join(", ")}); pass --guild <id>.`,
+          );
+        }
+        throw new Error("No new guild found within 10 minutes.");
       }
       await new Promise((r) => setTimeout(r, 5000));
     }
