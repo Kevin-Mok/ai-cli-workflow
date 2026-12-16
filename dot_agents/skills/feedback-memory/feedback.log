@@ -68,4 +68,5 @@
 2026-12-14 - For proof commands, use a fenced code block and put the command and its expected/actual output in clearly separate blocks or sections with blank whitespace between them; never jam commands and output together without visual separation.
 2026-12-14 - Proof replies must render as distinct language-tagged Markdown fenced code blocks for each command and each expected output, with blank lines and visible labels; never bare text, same-color run-together lines or unfenced commands.
 2026-12-15 - Standing authorization: always push every commit (no separate ask) and may always push uncommitted work through the scoped, privacy-gated commit flow.
+2026-12-16 - After updating `lc` (linux-config), always run `refresh-config` (`rf`) to apply live changes.
 2026-12-16 - wsg wants short status updates; keep status updates brief.
