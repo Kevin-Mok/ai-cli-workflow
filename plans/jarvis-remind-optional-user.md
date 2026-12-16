@@ -45,3 +45,15 @@ user option is omitted, the reminder targets the invoking owner as before.
 - Existing reminders without `target` default to owner on delivery.
 - Discord slash command registration refreshes on bridge start for guilds with
   capability policies or via `jarvis setup` for others.
+
+## Follow-up: `both` option
+
+- Boolean `/remind both:true` also pings the two users in
+  `REMINDER_PING_USERS` (`reminders.ts`), alongside the target user.
+- Stored as `pingUsers` on the reminder; confirmation lists all pinged users.
+- Commits: `feat(jarvis): add ping option to remind`, then
+  `feat(jarvis): rename remind ping option to both`.
+- Verification: `cd dot_local/share/jarvis && bun test` -> 92 pass, 0 fail,
+  358 expect calls across 4 files.
+- Live Discord round-trip not run; bridge restarted and command sync logged
+  for both guilds.
