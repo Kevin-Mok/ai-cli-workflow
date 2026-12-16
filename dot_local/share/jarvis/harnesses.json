@@ -11,7 +11,7 @@
       "modelsCmd":["opencode","models"]
     },
     "claude": {
-      "argv":["claude","-p","{prompt}","--model","{model}","--effort","{effort}","--output-format","json","--permission-mode","acceptEdits"],
+      "argv":["claude","-p","{prompt}","--model","{model}","--effort","{effort}","--output-format","json","--permission-mode","default","--setting-sources",""],
       "safe_env":{},
       "approved_argv":["--permission-mode","bypassPermissions"],
       "session_argv":["--resume","{session}"],

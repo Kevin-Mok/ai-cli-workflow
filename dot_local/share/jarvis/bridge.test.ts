@@ -65,9 +65,9 @@ describe("1. buildArgv", () => {
     expect(buildEnv(H.harnesses.opencode, { approved: true })).toEqual({});
   });
 
-  test("claude approved replaces acceptEdits with bypassPermissions", () => {
+  test("claude approved replaces default mode with bypassPermissions", () => {
     const safe = buildArgv(H.harnesses.claude, { prompt: "p", model: "opus", effort: "medium" });
-    expect(safe[safe.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
+    expect(safe[safe.indexOf("--permission-mode") + 1]).toBe("default");
     const approved = buildArgv(H.harnesses.claude, { prompt: "p", model: "opus", effort: "medium", approved: true });
     expect(approved.filter((x) => x === "--permission-mode").length).toBe(1);
     expect(approved[approved.indexOf("--permission-mode") + 1]).toBe("bypassPermissions");
@@ -120,7 +120,7 @@ describe("2. parseOutput", () => {
     ].join("\n");
     const out = parseOutput("opencode", lines);
     expect(out.session_id).toBe("ses_a");
-    expect(out.text).toBe("Hello world!");
+    expect(out.text).toBe("Hello \n\nworld\n\n!");
     expect(out.denied).toEqual([]);
   });
 
@@ -573,4 +573,27 @@ describe("12. models and process output", () => {
     expect(res.stdout.length).toBe(300000);
     expect(res.stderr.length).toBe(300000);
   });
+});
+
+// Shapes captured from real CLI runs (2026-12-16).
+test("parseOutput claude reads the result event from an event array", async () => {
+  const { parseOutput } = await import("./bridge");
+  const out = JSON.stringify([
+    { type: "system", subtype: "init", session_id: "s1" },
+    { type: "result", result: "hi", session_id: "s1", permission_denials: [{ tool_name: "Bash", tool_input: { command: "touch A" } }] },
+  ]);
+  expect(parseOutput("claude", out)).toEqual({ text: "hi", session_id: "s1", denied: ["Bash: touch A"] });
+});
+
+test("claude safe profile ignores user allow rules and accepts no edits", async () => {
+  const { buildArgv, loadHarnesses } = await import("./bridge");
+  const argv = buildArgv(loadHarnesses().harnesses.claude, { prompt: "x" });
+  expect(argv[argv.indexOf("--permission-mode") + 1]).toBe("default");
+  expect(argv[argv.indexOf("--setting-sources") + 1]).toBe("");
+});
+
+test("parseOutput opencode separates multiple text parts", async () => {
+  const { parseOutput } = await import("./bridge");
+  const line = (t: string) => JSON.stringify({ type: "text", sessionID: "s", part: { type: "text", text: t } });
+  expect(parseOutput("opencode", `${line("one")}\n${line("two")}`).text).toBe("one\n\ntwo");
 });

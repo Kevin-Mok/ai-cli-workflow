@@ -113,7 +113,7 @@ Discord has deprecated guild creation by apps, so that one step is manual. `jarv
 
 Untouched: Firstmate code, `fm-firstmate-channels` (kept for rollback), and the pre-existing dirty lc files on `main`.
 
-## Execution: xqc-swarm, Opus coordinates, "1214" workers
+## Execution: xqc-swarm, Sonnet 5.5 medium coordinates (Opus until 2026-12-16), "1214" workers
 "1214" = `opencode-go/deepseek-v4.1-flash#low` (OpenCode Go DeepSeek V4.1 Flash, effort low). `harnesses.json` also maps the model alias `1214`, so `/m 1214` works.
 
 0. **Prep (me):**
@@ -173,15 +173,15 @@ Untouched: Firstmate code, `fm-firstmate-channels` (kept for rollback), and the 
 - [x] Save memories + append feedback.log (1214 alias, plans-as-docs).
 - [x] Create `.worktrees/jarvis` on `feat/jarvis` off HEAD `392d0bc`.
 - [x] Write this ExecPlan.
-- [ ] Scaffold commit: package.json, bun.lock, contract.md, commands.json.
-- [ ] Probe 1214 worker command.
-- [ ] Launch shards A–D.
-- [ ] Verify + merge A.
-- [ ] Verify + merge B.
-- [ ] Verify + merge C.
-- [ ] Verify + merge D.
-- [ ] Remove + prune swarm worktrees.
-- [ ] Firstmate privacy audit + fork + push.
+- [x] Scaffold commit: package.json, bun.lock, contract.md, commands.json.
+- [x] Probe 1214 worker command.
+- [x] Launch shards A–D.
+- [x] Verify + merge A.
+- [x] Verify + merge B.
+- [x] Verify + merge C.
+- [x] Verify + merge D.
+- [x] Remove + prune swarm worktrees.
+- [x] Firstmate preserved: Kevin-Mok/firstmate (private, pre-existing) diverged (local +3 / remote +7), so local main pushed to branch `local-main-2026-12-16` (886b7b7b) instead of rewriting.
 - [ ] Ask Kevin before pushing `feat/jarvis`; merge to main; `rf`.
 - [ ] Live Discord checks (Verification section).
 
@@ -193,6 +193,17 @@ Untouched: Firstmate code, `fm-firstmate-channels` (kept for rollback), and the 
 
 ## Verification Evidence
 _(fill per merge: command, expected, observed, exit)_
+- D merged 6518627: file + grep checks, exit 0.
+- B merged 4523b71: `bun test` 7 pass. Retry fixed guild auto-detect (could have modified an unrelated server).
+- C merged 3e3004c: launcher test PASS, shellcheck clean. Retry fixed legacy detection; live `jarvis bridge` against the running plugin refused with exit 3.
+- Probe: `opencode run --standalone` + `OPENCODE_CONFIG_CONTENT` ask rules, without `--auto`, auto-rejects shell/edit and emits `tool_use` status `error`.
+- Scaffold commit 4ad3eb4; privacy gate PASS.
+- `opencode run -m 'opencode-go/deepseek-v4.1-flash#low' "Reply with exactly: ok"` → `ok`, exit 0.
 
 ## Review Notes
 - Rollback: `jarvis stop && fm-firstmate-channels start`. The old plugin and launcher stay untouched.
+
+- A (bridge) first pass rejected despite 31 green tests: fail-open owner check, opencode `--auto`, approvals never created, `~` workdirs silently ignored, opencode models not loaded, commands blocked behind the queue, pipe deadlock risk. One retry sent.
+- Approval rerun runs the whole turn with full permissions, not just the listed actions. Tradeoff accepted for v1; the challenge message says so.
+- Live adapter test (both harnesses, no Discord) found what 59 unit tests missed: claude emits a JSON event array here (reply and session were empty), and `acceptEdits` plus user allow rules was not a safe profile. Coordinator fixed both test-first: 62 pass; two-turn resume works on both; `touch` denied on both and no file created.
+- Not tested: anything over real Discord (gateway, slash commands, buttons, setup).

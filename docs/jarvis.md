@@ -147,13 +147,22 @@ the key upper-cased with `-` -> `_` (e.g. `pr-ready` -> `JARVIS_WEBHOOK_PR_READY
 
 ## Approvals
 
-Runs start with a safe permission profile (claude `--permission-mode` /
-`--allowedTools`, opencode `permission` config). A blocked action ends the turn
-with an `APPROVE <id>` challenge posted in `#approvals`. The challenge carries
-Approve/Deny buttons; they are owner-only and single-use. Typing
-`APPROVE <id>` or using `/approve <id>` / `/deny <id>` also works. Approving
-re-runs that turn once with an expanded profile. Approval records live in
-`approvals.json`.
+Runs start with a safe permission profile:
+
+- claude: `--permission-mode default --setting-sources ""`. User, project and
+  local settings are not loaded, so their allow rules cannot widen the profile.
+  Reads work; edits and non-read-only shell commands are denied.
+- opencode: `run --standalone` with `OPENCODE_CONFIG_CONTENT` setting `bash`
+  and `edit` to `ask`, which a headless run auto-rejects. Other tools keep
+  your opencode defaults.
+
+A blocked action ends the turn with an `APPROVE <id>` challenge in
+`#approvals`, with owner-only, single-use Approve/Deny buttons. Typing
+`APPROVE <id>` or using `/approve <id>` / `/deny <id>` also works.
+
+**Approving re-runs the whole turn with full permissions** (claude
+`bypassPermissions`, opencode `--auto`), not only the listed actions.
+Approval records live in `approvals.json`.
 
 ## Privacy filter
 

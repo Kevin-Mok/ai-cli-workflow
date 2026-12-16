@@ -326,3 +326,5 @@
 - 2026-12-14: New or changed human-facing CLI output must follow references/cli-and-shell.md (emoji hierarchy, aligned columns, `--plain`, `NO_COLOR`, concise actionable warnings). The ai-pace first pass shipped a flat no-emoji table and the user rejected it; use the cli-output skill before writing render code.
 
 - 2026-12-14: Human-facing ai-pace output needs merged quota+routing table, separate Left/Resets columns (`in 2d 2h` spacing), plain Pace words (slow/on pace/3x fast) not burn multiples, usable lanes above a labeled throttled divider, and caveman terse replies across all harnesses including Plan mode.
+
+- 2026-12-16 - Jarvis swarm: a worker brief that specified `opencode run --auto` for a chat-driven agent silently removed the permission gate, and green unit tests did not show it. Write the safety profile and fail-closed owner check into the brief's done-check, and probe headless permission behaviour before writing it.

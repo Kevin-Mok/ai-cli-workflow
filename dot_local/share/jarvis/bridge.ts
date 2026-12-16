@@ -135,7 +135,9 @@ export function parseOutput(
 ): { text: string; session_id: string | null; denied: string[] } {
   if (harnessName === "claude") {
     try {
-      const obj = JSON.parse(stdout.trim());
+      const json = JSON.parse(stdout.trim());
+      // Verbose configs make claude print every event as an array; the answer is the "result" one.
+      const obj = Array.isArray(json) ? json.findLast((e: any) => e?.type === "result") : json;
       const denied: string[] = [];
       for (const d of Array.isArray(obj?.permission_denials) ? obj.permission_denials : []) {
         denied.push(describeDenied(d?.tool_name, d?.tool_input));
@@ -182,7 +184,7 @@ export function parseOutput(
       denied.push(describeDenied(ev.part.tool, ev.part.state.input));
     }
   }
-  return { text: texts.join(""), session_id, denied };
+  return { text: texts.join("\n\n"), session_id, denied };
 }
 
 // ---------- 3. resolveChat ----------
