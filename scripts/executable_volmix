@@ -13,7 +13,9 @@ HARDWARE_SINK = 'alsa_output.pci-0000_30_00.6.pro-output-0'
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'volmix.json'
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
-COLUMN = 10
+GRADIENT_STEPS = 32
+GRADIENT_BASE = 10
+GRADIENT = False
 MOTION = getattr(curses, 'REPORT_MOUSE_POSITION', 0x10000000)
 MOUSE_MOTION_ON = b'\x1b[?1003h'
 MOUSE_MOTION_OFF = b'\x1b[?1003l'
@@ -176,17 +178,17 @@ def set_hover(enabled):
     os.write(sys.stdout.fileno(), MOUSE_MOTION_ON if enabled else MOUSE_MOTION_OFF)
 
 
-def mouse_column(x, first, visible, count):
-    """Return the row under mouse column x, or None outside visible columns."""
-    column = x // COLUMN if x >= 0 else -1
-    position = first + column
-    if 0 <= column < visible and position < count:
+def mouse_row(y, first, geo, count):
+    """Return the row under mouse row y, or None outside visible rows."""
+    offset = y - geo['top']
+    position = first + offset
+    if 0 <= offset < geo['rows'] and position < count:
         return position
     return None
 
 
-def mouse_volume(buttons, y, current, geo, wheel_down):
-    """Apply wheel or click volume changes; hover motion only selects."""
+def mouse_volume(buttons, x, current, geo, wheel_down):
+    """Apply wheel or bar-click changes; hover motion only selects."""
     if buttons & curses.BUTTON4_PRESSED:
         return current + STEP
     if buttons & wheel_down:
@@ -194,9 +196,8 @@ def mouse_volume(buttons, y, current, geo, wheel_down):
     if buttons & MOTION:
         return None
     if buttons & (curses.BUTTON1_PRESSED | curses.BUTTON1_CLICKED):
-        bottom = geo['bar'] + geo['bar_h'] - 1
-        if geo['bar'] <= y <= bottom:
-            return round((bottom - y + 1) * 100 / geo['bar_h'])
+        if geo['bar_x'] <= x < geo['bar_x'] + geo['bar_w']:
+            return min(100, round((x - geo['bar_x'] + 1) * 100 / geo['bar_w']))
     return None
 
 
@@ -206,41 +207,78 @@ def scroll_to(first, selected, visible, count):
     return max(0, min(first, max(0, count - visible)))
 
 
-def geometry(height):
-    """Row numbers for one column: header, bar, percent, icon, label."""
-    bar_h = height - 6
-    return {'bar': 2, 'bar_h': bar_h, 'pct': 2 + bar_h, 'icon': 3 + bar_h, 'label': 4 + bar_h}
+def geometry(width, height):
+    """Screen layout: title, blank header, horizontal bar rows, footer."""
+    name_w = max(10, min(24, width // 4))
+    bar_x = name_w + 3
+    bar_w = max(8, width - bar_x - 7)
+    return {'width': width, 'top': 2, 'rows': max(1, height - 3), 'name_w': name_w,
+            'bar_x': bar_x, 'bar_w': bar_w, 'pct_x': bar_x + bar_w + 1}
 
 
-def bar_colour(index, bar_h):
-    """Lower cells green, the upper band yellow, the top red, like alsamixer."""
-    share = (index + 1) / bar_h
-    return GREEN if share <= 0.7 else YELLOW if share <= 0.9 else RED
+GRADIENT_STOPS = (
+    (0.0, (60, 200, 120)),
+    (0.6, (120, 220, 80)),
+    (0.8, (245, 200, 60)),
+    (1.0, (255, 80, 80)),
+)
 
 
-def draw_column(win, x, row, geo, selected, plain):
-    width = COLUMN - 1
-    centre = x + width // 2
-    bar_h = geo['bar_h']
-    filled = filled_cells(row['volume'], bar_h)
+def gradient_rgb(fraction):
+    """Interpolate the btop-style green-to-yellow-to-red meter gradient."""
+    fraction = min(1.0, max(0.0, fraction))
+    for (start, low), (end, high) in zip(GRADIENT_STOPS, GRADIENT_STOPS[1:]):
+        if fraction <= end:
+            share = (fraction - start) / (end - start)
+            return tuple(round(a + (b - a) * share) for a, b in zip(low, high))
+    return GRADIENT_STOPS[-1][1]
+
+
+def palette_index(rgb):
+    red, green, blue = (round(channel * 5 / 255) for channel in rgb)
+    return 16 + 36 * red + 6 * green + blue
+
+
+def bar_cells(volume, width, plain=False):
+    """Return (glyph, filled) cells for a horizontal meter."""
+    filled = filled_cells(volume, width)
+    filled_glyph, empty_glyph = ('#', '-') if plain else ('█', '█')
+    return [(filled_glyph if index < filled else empty_glyph, index < filled)
+            for index in range(width)]
+
+
+def bar_text(volume, width, plain=False):
+    return ''.join(glyph for glyph, _ in bar_cells(volume, width, plain))
+
+
+def volume_style(fraction, attr):
+    fraction = min(1.0, max(0.0, fraction))
+    if GRADIENT:
+        return attr(GRADIENT_BASE + round(fraction * (GRADIENT_STEPS - 1)))
+    pair = GREEN if fraction <= 0.7 else YELLOW if fraction <= 0.9 else RED
+    return attr(pair)
+
+
+def draw_row(win, y, row, geo, selected, plain):
     attr = lambda pair: curses.color_pair(pair) if curses.has_colors() else 0
-    for index in range(bar_h):
-        y = geo['bar'] + bar_h - 1 - index
-        if index < filled:
-            glyph, style = ('#' if plain else '█'), attr(bar_colour(index, bar_h))
+    width = geo['name_w']
+    win.addnstr(y, 0, icon_for(row['name'], plain), 1, attr(CYAN))
+    name_style = curses.A_REVERSE | curses.A_BOLD if selected else curses.A_NORMAL
+    win.addnstr(y, 2, row['name'][:width].ljust(width), width, name_style)
+    cells = bar_cells(row['volume'], geo['bar_w'], plain)
+    for offset, (glyph, filled) in enumerate(cells):
+        if filled:
+            style = volume_style((offset + 0.5) / geo['bar_w'], attr)
             if row['mute']:
-                style = curses.A_DIM
+                style |= curses.A_DIM
         else:
-            glyph, style = ('|' if plain else '│'), curses.A_DIM
-        win.addnstr(y, centre - 1, glyph * 3, 3, style)
-    muted = row['mute']
-    style = attr(RED) if muted else attr(GREEN)
+            style = curses.A_DIM
+        win.addnstr(y, geo['bar_x'] + offset, glyph, 1, style)
+    filled = filled_cells(row['volume'], geo['bar_w'])
+    style = attr(RED) if row['mute'] else volume_style((filled - 0.5) / geo['bar_w'], attr)
     if selected:
         style |= curses.A_BOLD
-    win.addnstr(geo['pct'], x, percent_label(row).center(width), width, style)
-    win.addnstr(geo['icon'], x, icon_for(row['name'], plain).center(width), width, attr(CYAN))
-    label = row['name'][:width].center(width)
-    win.addnstr(geo['label'], x, label, width, curses.A_REVERSE if selected else curses.A_NORMAL)
+    win.addnstr(y, geo['pct_x'], percent_label(row), min(6, geo['width'] - geo['pct_x']), style)
 
 
 def summary(row, plain):
@@ -249,8 +287,10 @@ def summary(row, plain):
 
 
 def screen(stdscr, plain):
+    global GRADIENT
     curses.curs_set(0)
     curses.set_escdelay(25)
+    GRADIENT = False
     if curses.has_colors():
         curses.start_color()
         curses.use_default_colors()
@@ -258,6 +298,15 @@ def screen(stdscr, plain):
         curses.init_pair(YELLOW, curses.COLOR_YELLOW, -1)
         curses.init_pair(RED, curses.COLOR_RED, -1)
         curses.init_pair(CYAN, curses.COLOR_CYAN, -1)
+        if curses.COLORS >= 256:
+            try:
+                for step in range(GRADIENT_STEPS):
+                    pair = GRADIENT_BASE + step
+                    rgb = gradient_rgb(step / (GRADIENT_STEPS - 1))
+                    curses.init_pair(pair, palette_index(rgb), -1)
+                GRADIENT = True
+            except curses.error:
+                GRADIENT = False
     wheel_down = getattr(curses, 'BUTTON5_PRESSED', 0x200000)
     curses.mousemask(curses.BUTTON1_CLICKED | curses.BUTTON1_PRESSED | curses.BUTTON4_PRESSED |
                      wheel_down | MOTION)
@@ -284,17 +333,18 @@ def interactive(stdscr, plain, wheel_down):
         names = [row['name'] for row in rows]
         index = names.index(selected) if selected in names else 0
         height, width = stdscr.getmaxyx()
-        geo = geometry(height)
-        visible = max(1, width // COLUMN)
+        geo = geometry(width, height)
+        visible = geo['rows']
         first = scroll_to(first, index, visible, len(rows))
         stdscr.erase()
         title = ('' if plain else '🎚️  ') + 'Volume mixer' + (f'  |  output: {output}' if output else '')
         stdscr.addnstr(0, 0, title, width - 1, curses.A_BOLD)
-        if geo['bar_h'] < 4:
+        if width < 30 or height < 5:
             stdscr.addnstr(2, 0, 'Enlarge the window to show the mixer.', width - 1)
         else:
-            for column, row in enumerate(rows[first:first + visible]):
-                draw_column(stdscr, column * COLUMN, row, geo, first + column == index, plain)
+            for offset, row in enumerate(rows[first:first + visible]):
+                draw_row(stdscr, geo['top'] + offset, row, geo,
+                         first + offset == index, plain)
         footer = error or 'left/right select  0-9 set  up/down or wheel 5%  m mute  o output  q quit'
         try:
             stdscr.addnstr(height - 1, 0, footer, width - 1, curses.A_DIM)
@@ -323,11 +373,11 @@ def interactive(stdscr, plain, wheel_down):
                 _, x, y, _, buttons = curses.getmouse()
             except curses.error:
                 continue
-            position = mouse_column(x, first, visible, len(rows))
-            if position is not None and geo['bar_h'] >= 4:
+            position = mouse_row(y, first, geo, len(rows))
+            if position is not None:
                 row = rows[position]
                 selected = row['name']
-                volume = mouse_volume(buttons, y, row['volume'], geo, wheel_down)
+                volume = mouse_volume(buttons, x, row['volume'], geo, wheel_down)
         if volume is not None or mute is not None:
             try:
                 change(history, row, volume, mute)

@@ -73,29 +73,52 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(volmix.percent_label({'volume': 50, 'mute': True}), '50% M')
         self.assertEqual(volmix.percent_label({'volume': 0, 'mute': False}), '0%')
 
-    def test_geometry_leaves_bar_rows_below_header(self):
-        geometry = volmix.geometry(20)
-        self.assertEqual(geometry['bar_h'], 14)
-        self.assertEqual(geometry['bar'], 2)
-        self.assertEqual(geometry['label'], 18)
-        self.assertLess(geometry['label'], 19)
+    def test_geometry_gives_rows_and_horizontal_bar_columns(self):
+        geo = volmix.geometry(100, 20)
+        self.assertEqual(geo['top'], 2)
+        self.assertEqual(geo['rows'], 17)
+        self.assertEqual(geo['bar_x'], geo['name_w'] + 3)
+        self.assertGreaterEqual(geo['bar_w'], 20)
+        self.assertEqual(geo['pct_x'], geo['bar_x'] + geo['bar_w'] + 1)
+        self.assertLessEqual(geo['pct_x'] + 6, 100)
 
-    def test_mouse_column_maps_visible_columns_only(self):
-        self.assertEqual(volmix.mouse_column(25, 2, 4, 10), 4)
-        self.assertIsNone(volmix.mouse_column(99, 2, 4, 10))
-        self.assertIsNone(volmix.mouse_column(-1, 0, 4, 10))
-        self.assertIsNone(volmix.mouse_column(15, 7, 4, 8))
+    def test_bar_text_is_btop_style_horizontal_blocks(self):
+        self.assertEqual(volmix.bar_text(50, 10, plain=True), '#####-----')
+        self.assertEqual(volmix.bar_text(-5, 10, plain=True), '----------')
+        self.assertEqual(volmix.bar_text(100, 10, plain=True), '##########')
+        self.assertEqual(volmix.bar_text(50, 4), '████')
+        self.assertEqual(sum(filled for _, filled in volmix.bar_cells(50, 10)), 5)
+
+    def test_gradient_runs_green_to_yellow_to_red(self):
+        low, mid, high = (volmix.gradient_rgb(f) for f in (0.0, 0.8, 1.0))
+        self.assertGreater(low[1], low[0])
+        self.assertGreater(mid[0], low[0])
+        self.assertGreater(mid[1], mid[2])
+        self.assertGreater(high[0], high[1])
+        self.assertEqual(volmix.gradient_rgb(-1), volmix.gradient_rgb(0))
+        self.assertEqual(volmix.gradient_rgb(2), volmix.gradient_rgb(1))
+
+    def test_mouse_row_maps_visible_rows_only(self):
+        geo = volmix.geometry(100, 20)
+        self.assertEqual(volmix.mouse_row(geo['top'], 2, geo, 10), 2)
+        self.assertEqual(volmix.mouse_row(geo['top'] + 2, 2, geo, 10), 4)
+        self.assertIsNone(volmix.mouse_row(0, 2, geo, 10))
+        self.assertIsNone(volmix.mouse_row(geo['top'] + geo['rows'], 2, geo, 10))
+        self.assertIsNone(volmix.mouse_row(geo['top'], 9, geo, 9))
 
     def test_mouse_hover_does_not_change_volume(self):
-        geo = volmix.geometry(20)
+        geo = {'bar_x': 20, 'bar_w': 50}
         wheel_down = 0x200000
         self.assertEqual(volmix.MOTION, curses.REPORT_MOUSE_POSITION)
-        self.assertIsNone(volmix.mouse_volume(volmix.MOTION, geo['bar'], 50, geo, wheel_down))
-        self.assertIsNone(volmix.mouse_volume(volmix.MOTION | curses.BUTTON1_PRESSED, geo['bar'], 50, geo, wheel_down))
-        self.assertEqual(volmix.mouse_volume(curses.BUTTON4_PRESSED, geo['bar'], 50, geo, wheel_down), 55)
-        self.assertEqual(volmix.mouse_volume(wheel_down, geo['bar'], 50, geo, wheel_down), 45)
-        self.assertEqual(volmix.mouse_volume(curses.BUTTON1_PRESSED, geo['bar'], 50, geo, wheel_down), 100)
-        self.assertIsNone(volmix.mouse_volume(curses.BUTTON1_PRESSED, 0, 50, geo, wheel_down))
+        self.assertIsNone(volmix.mouse_volume(volmix.MOTION, 44, 50, geo, wheel_down))
+        self.assertIsNone(volmix.mouse_volume(volmix.MOTION | curses.BUTTON1_PRESSED, 44, 50, geo, wheel_down))
+        self.assertEqual(volmix.mouse_volume(curses.BUTTON4_PRESSED, 44, 50, geo, wheel_down), 55)
+        self.assertEqual(volmix.mouse_volume(wheel_down, 44, 50, geo, wheel_down), 45)
+        self.assertEqual(volmix.mouse_volume(curses.BUTTON1_PRESSED, 20, 50, geo, wheel_down), 2)
+        self.assertEqual(volmix.mouse_volume(curses.BUTTON1_PRESSED, 44, 50, geo, wheel_down), 50)
+        self.assertEqual(volmix.mouse_volume(curses.BUTTON1_PRESSED, 69, 50, geo, wheel_down), 100)
+        self.assertIsNone(volmix.mouse_volume(curses.BUTTON1_PRESSED, 19, 50, geo, wheel_down))
+        self.assertIsNone(volmix.mouse_volume(curses.BUTTON1_PRESSED, 70, 50, geo, wheel_down))
 
     def test_hover_tracking_enables_any_motion_reporting(self):
         with mock.patch.object(volmix.os, 'write') as write:
