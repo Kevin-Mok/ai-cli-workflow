@@ -1,4 +1,4 @@
-import { Client, GatewayIntentBits, Partials } from "discord.js";
+import { Client, GatewayIntentBits, Partials, REST } from "discord.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -124,6 +124,10 @@ export function canRunCommand(capabilities: Set<Capability>, commandName: string
   if (canonical === "remind") return capabilities.has("remind");
   if (canonical === "approve" || canonical === "deny") return capabilities.has("approvals");
   return capabilities.has("commands");
+}
+
+export function commandsForCapabilities(commands: any[], capabilities: Set<Capability>): any[] {
+  return commands.filter((cmd) => canRunCommand(capabilities, String(cmd?.name ?? "")));
 }
 
 export function expandHome(p: string): string {
@@ -1096,6 +1100,29 @@ async function main() {
 
   await client.login(token);
   console.log("jarvis bridge online");
+
+  const guildPolicies = access?.policies?.guilds;
+  if (guildPolicies && typeof guildPolicies === "object") {
+    const appId = client.application?.id ?? client.user?.id;
+    const commandsDoc = loadJson<any>(join(SCRIPT_DIR, "commands.json"), { commands: [] });
+    const rest = new REST({ version: "10" }).setToken(token);
+    if (appId) {
+      for (const [guildId, entry] of Object.entries(guildPolicies)) {
+        if (!/^\d+$/.test(guildId)) continue;
+        try {
+          const caps = policyCapabilities(entry);
+          const allowed = commandsForCapabilities(commandsDoc.commands ?? [], caps);
+          const adminOnly = caps.size === ALL_CAPABILITIES.length;
+          const body = (await import("./setup-server")).buildCommands(allowed, { adminOnly });
+          await rest.put(`/applications/${appId}/guilds/${guildId}/commands`, { body });
+          console.log(`synced ${body.length} commands to guild ${guildId}`);
+        } catch (err) {
+          console.error(`command sync failed for guild ${guildId}:`, err);
+        }
+      }
+    }
+  }
+
   void deliverDueReminders();
   const reminderTimer = setInterval(() => {
     deliverDueReminders().catch((err) => console.error("reminder tick error:", err));

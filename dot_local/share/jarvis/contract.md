@@ -45,8 +45,10 @@ then default all capabilities when no policy matches (backwards-compatible).
 Unknown capability names are ignored; an explicit empty or invalid capability
 list denies everything. Threads inherit the parent channel policy. A
 reminders-only guild uses `["remind"]`: `!r`/`!remind` work, while plain
-messages, other commands, and approvals are ignored or refused. Slash commands
-must still be registered in that guild to appear in Discord.
+messages, other commands, and approvals are ignored or refused. On startup the
+bridge syncs slash commands for guilds listed under `policies.guilds`, filtered
+by that guild's capabilities; restricted guilds omit admin-only command
+visibility so the owner can see them.
 
 ## Channel keys
 

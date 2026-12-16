@@ -74,3 +74,12 @@ guilds without hardcoding guild IDs in the bridge.
 - `jarvis test opencode --plain` -> PASS, resumed yes, edit allowed, sudo
   denied.
 - Journal shows `jarvis bridge online` after restart.
+- Follow-up: policy guilds now sync slash commands on bridge startup, filtered
+  by capabilities; restricted guilds omit admin-only visibility. Added
+  `buildCommands(..., { adminOnly:false })` test and 89->90 tests pass.
+- Live Discord API check: hevin guild commands show `remind` and `r` only,
+  without `default_member_permissions: "8"`; PC guild keeps its full set.
+- Bridge startup journal: `synced 22 commands to guild
+  1582831201968980202` and `synced 2 commands to guild 430798446723727367`.
+- Re-ran `jarvis doctor --plain` (18/18) and both live probes (PASS) after the
+  command-sync change.

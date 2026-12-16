@@ -146,9 +146,11 @@ same chat (mentioning the owner in guild channels) through the privacy filter.
 Channel policies override guild policies, threads inherit the parent channel
 policy, and guilds without a policy keep all capabilities. Unknown capability
 names are ignored; an empty capability list denies everything. In a
-reminders-only guild the owner can use `!r`/`!remind` (and `/remind` if the
-command is registered there); plain messages and other commands get no agent
-turn, approval, or PC control. The PC `Jarvis` guild
+reminders-only guild the owner can use `!r`/`!remind` and `/remind`; on start
+the bridge syncs each policy guild's slash commands from its capabilities
+(reminders-only guilds get only `remind`/`r`, without admin-only visibility).
+Plain messages and other commands get no agent turn, approval, or PC control.
+The PC `Jarvis` guild
 (`1582831201968980202`) keeps full control with all four capabilities.
 
 

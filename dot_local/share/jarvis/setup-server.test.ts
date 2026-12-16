@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   applyLayout,
+  buildCommands,
   pickNewGuild,
   type Api,
   type CommandDef,
@@ -402,5 +403,18 @@ describe("applyLayout", () => {
     expect([...mock.webhooks.values()].length).toBe(0);
     expect(await fs.readdir(env.configDir)).toEqual([]);
     expect(await fs.readdir(env.stateDir)).toEqual([]);
+  });
+});
+
+describe("buildCommands", () => {
+  test("adminOnly false omits default_member_permissions", () => {
+    const cmds: CommandDef[] = [
+      { name: "remind", aliases: ["r"], description: "Set a reminder", options: [] },
+    ];
+    const open = buildCommands(cmds, { adminOnly: false });
+    expect(open.map((c) => c.name)).toEqual(["remind", "r"]);
+    expect(open.every((c) => !("default_member_permissions" in c))).toBe(true);
+    const admin = buildCommands(cmds);
+    expect(admin.every((c) => c.default_member_permissions === "8")).toBe(true);
   });
 });

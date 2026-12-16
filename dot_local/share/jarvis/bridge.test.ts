@@ -28,6 +28,7 @@ import {
   stripOptionalAddress,
   capabilitiesFor,
   canRunCommand,
+  commandsForCapabilities,
   ALL_CAPABILITIES,
   APPROVAL_TTL_MS,
 } from "./bridge";
@@ -699,5 +700,19 @@ describe("14. guild capability policies", () => {
   test("unknown capability names are ignored while known ones remain", () => {
     const access = { policies: { guilds: { g: { capabilities: ["remind", "teleport"] } } } };
     expect([...capabilitiesFor(access, "g", "c")]).toEqual(["remind"]);
+  });
+
+  test("guild command registration filters commands by capabilities", () => {
+    const commands = [
+      { name: "harness", aliases: ["h"], description: "h" },
+      { name: "status", aliases: ["s"], description: "s" },
+      { name: "approve", aliases: ["a"], description: "a" },
+      { name: "remind", aliases: ["r"], description: "r" },
+    ];
+    const hevin = commandsForCapabilities(commands, capabilitiesFor(accessWithPolicy, HEVIN, "c"));
+    expect(hevin.map((c) => c.name)).toEqual(["remind"]);
+    expect(hevin[0].aliases).toEqual(["r"]);
+    const pc = commandsForCapabilities(commands, capabilitiesFor(accessWithPolicy, PC, "c"));
+    expect(pc.map((c) => c.name)).toEqual(["harness", "status", "approve", "remind"]);
   });
 });

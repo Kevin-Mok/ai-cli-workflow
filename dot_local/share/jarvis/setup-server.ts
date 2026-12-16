@@ -99,7 +99,11 @@ function mapOption(opt: NonNullable<CommandDef["options"]>[number]): Record<stri
   return mapped;
 }
 
-export function buildCommands(commands: CommandDef[]): Record<string, any>[] {
+export function buildCommands(
+  commands: CommandDef[],
+  options: { adminOnly?: boolean } = {},
+): Record<string, any>[] {
+  const adminOnly = options.adminOnly ?? true;
   const out: Record<string, any>[] = [];
   for (const cmd of commands) {
     for (const name of [cmd.name, ...(cmd.aliases ?? [])]) {
@@ -107,7 +111,7 @@ export function buildCommands(commands: CommandDef[]): Record<string, any>[] {
         name,
         description: cmd.description,
         type: 1, // CHAT_INPUT
-        default_member_permissions: "8",
+        ...(adminOnly ? { default_member_permissions: "8" } : {}),
       };
       if (cmd.options?.length) body.options = cmd.options.map(mapOption);
       out.push(body);
