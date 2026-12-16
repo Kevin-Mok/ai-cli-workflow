@@ -51,14 +51,20 @@ def group(streams):
 def update(history, apps, now):
     """Record what is open; return (name, volume, mute) changes queued while an app was closed."""
     pending = []
+    for name, entry in history.items():
+        if name not in apps:
+            entry.pop('playing', None)
     for name, app in apps.items():
         entry = history.setdefault(name, {'last': now})
         if entry.pop('pending', False):
             app['volume'], app['mute'] = entry['volume'], entry['mute']
             pending.append((name, app['volume'], app['mute']))
         entry.update(volume=app['volume'], mute=app['mute'])
-        if app['playing']:
+        was_playing = entry.pop('playing', False)
+        if app['playing'] and not was_playing:
             entry['last'] = now
+        if app['playing']:
+            entry['playing'] = True
     return pending
 
 
@@ -67,8 +73,8 @@ def app_rows(history, apps):
              'ids': apps.get(name, {}).get('ids', []),
              'playing': apps.get(name, {}).get('playing', False), 'last': entry['last']}
             for name, entry in history.items()]
-    # Playing apps sort by name so rows do not jump on every refresh.
-    return sorted(rows, key=lambda r: (not r['playing'], 0 if r['playing'] else -r['last'], r['name'].lower()))
+    # Playing apps first by newest playback start; inactive apps by recency.
+    return sorted(rows, key=lambda r: (-1 if r['playing'] else 0, -r['last'], r['name'].lower()))
 
 
 def load_history():

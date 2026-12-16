@@ -33,6 +33,32 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual([row['name'] for row in rows], ['live', 'new', 'old'])
         self.assertEqual([bool(row['ids']) for row in rows], [True, False, False])
 
+    def test_playing_apps_sort_newest_playing_first_master_stays_left(self):
+        history = {}
+        volmix.update(history, volmix.group([stream(1, 'alpha')]), now=10)
+        apps = volmix.group([stream(1, 'alpha'), stream(2, 'beta')])
+        volmix.update(history, apps, now=20)
+        self.assertEqual([row['name'] for row in volmix.app_rows(history, apps)],
+                         ['beta', 'alpha'])
+        self.assertEqual(volmix.update(history, apps, now=30), [])
+        self.assertEqual(volmix.app_rows(history, apps)[0]['name'], 'beta')
+
+    def test_refresh_places_master_first_before_playing_apps(self):
+        sinks = [{'name': volmix.HARDWARE_SINK, 'mute': False,
+                  'volume': {'side': {'value_percent': '100%'}}}]
+        streams = [stream(1, 'zeta', corked=True), stream(2, 'alpha', corked=False)]
+
+        def run(*command):
+            if command[1:3] == ('-f', 'json') and command[-1] == 'sinks':
+                return __import__('json').dumps(sinks)
+            if command[1:3] == ('-f', 'json') and command[-1] == 'sink-inputs':
+                return __import__('json').dumps(streams)
+            return volmix.HARDWARE_SINK + '\n'
+
+        with mock.patch.object(volmix, 'run', side_effect=run):
+            names = [row['name'] for row in volmix.refresh({})]
+        self.assertEqual(names[:2], ['Master', 'alpha'])
+
     def test_volume_set_on_closed_app_applies_when_it_returns(self):
         history = {'vlc': {'last': 1, 'volume': 30, 'mute': True, 'pending': True}}
         apps = volmix.group([stream(7, 'vlc', 100)])

@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""Cava-compatible terminal spectrum visualizer for PipeWire/PulseAudio.
+
+Replaces the distro cava 0.7.4 binary, which segfaults on this host, with a
+small curses visualizer fed by parec from the default sink monitor.
+"""
+import argparse
+import curses
+import math
+import os
+from pathlib import Path
+import select
+import subprocess
+import sys
+import time
+
+import numpy as np
+
+VERSION = '1.0.0'
+RATE = 44100
+FFT_SIZE = 4096
+CONFIG = Path.home() / '.config/cava/config'
+FREQ_MIN = 20.0
+FREQ_MAX = 16000.0
+GRADIENT_STEPS = 32
+GRADIENT_BASE = 20
+STOPS = (
+    (0.0, (60, 200, 120)),
+    (0.6, (120, 220, 80)),
+    (0.8, (245, 200, 60)),
+    (1.0, (255, 80, 80)),
+)
+GREEN, YELLOW, RED = 1, 2, 3
+
+
+def run(*command):
+    return subprocess.run(command, check=True, capture_output=True, text=True,
+                          errors='replace', timeout=3).stdout
+
+
+def monitor_for_sink(sink):
+    sink = sink.strip()
+    return sink if sink.endswith('.monitor') else f'{sink}.monitor'
+
+
+def discover_source():
+    try:
+        sink = run('pactl', 'get-default-sink').strip()
+    except (OSError, subprocess.SubprocessError):
+        sink = ''
+    if not sink:
+        raise RuntimeError('no default sink; pass --source <monitor>')
+    return monitor_for_sink(sink)
+
+
+def parec_command(source, rate=RATE):
+    return ['parec', '--raw', '--format=float32le', f'--rate={int(rate)}',
+            '--channels=1', f'--device={source}']
+
+
+def parse_config(path):
+    options = {}
+    section = ''
+    try:
+        lines = Path(path).read_text().splitlines()
+    except OSError:
+        return options
+    for raw in lines:
+        line = raw.split(';', 1)[0].split('#', 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith('[') and line.endswith(']'):
+            section = line[1:-1].strip().lower()
+            continue
+        if '=' not in line:
+            continue
+        key, value = (part.strip() for part in line.split('=', 1))
+        key, value = key.lower(), value.strip()
+        if section == 'general':
+            if key == 'bars' and value.isdigit():
+                options['bars'] = int(value)
+            elif key == 'framerate' and value.isdigit():
+                options['framerate'] = int(value)
+            elif key == 'sensitivity' and value.isdigit():
+                options['sensitivity'] = max(1, int(value)) / 100
+        elif section == 'input' and key == 'source' and value:
+            options['source'] = value
+    return options
+
+
+def band_edges(bars, rate=RATE):
+    return np.geomspace(FREQ_MIN, min(FREQ_MAX, rate / 2), bars + 1)
+
+
+_WINDOWS = {}
+
+
+def spectrum_levels(samples, bars, rate=RATE, sensitivity=1.0):
+    """Return one 0..1 level per log-spaced frequency band."""
+    samples = np.asarray(samples, dtype=np.float32).reshape(-1)
+    if samples.size == 0 or bars <= 0:
+        return [0.0] * max(0, bars)
+    data = np.zeros(FFT_SIZE, dtype=np.float32)
+    tail = samples[-FFT_SIZE:]
+    data[-len(tail):] = tail
+    key = (FFT_SIZE, rate, bars)
+    cached = _WINDOWS.get(key)
+    if cached is None:
+        window = np.hanning(FFT_SIZE).astype(np.float32)
+        freqs = np.fft.rfftfreq(FFT_SIZE, 1.0 / rate)
+        edges = band_edges(bars, rate)
+        bands = []
+        for low, high in zip(edges, edges[1:]):
+            indexes = np.where((freqs >= low) & (freqs < high))[0]
+            if indexes.size == 0:
+                indexes = np.array([int(np.argmin(np.abs(freqs - (low + high) / 2)))])
+            bands.append(indexes)
+        cached = window, bands, float(np.sum(window) / 2) or 1.0
+        _WINDOWS[key] = cached
+    window, bands, norm = cached
+    magnitudes = np.abs(np.fft.rfft(data * window)) / norm
+    floor_db = -70.0 * max(0.1, sensitivity)
+    levels = []
+    for indexes in bands:
+        magnitude = float(np.max(magnitudes[indexes]))
+        db = 20.0 * math.log10(max(magnitude, 1e-9))
+        levels.append(max(0.0, min(1.0, (db - floor_db) / (0.0 - floor_db))))
+    return levels
+
+
+def smooth_levels(previous, current, fall=0.82):
+    if len(previous) != len(current):
+        return list(current)
+    return [max(now, old * fall) for old, now in zip(previous, current)]
+
+
+def render_bar(level, rows, plain=False):
+    """Return bottom-up cell glyphs for one vertical bar."""
+    level = max(0.0, min(1.0, level))
+    if rows <= 0:
+        return ''
+    if plain:
+        filled = int(math.ceil(level * rows)) if level > 0 else 0
+        filled = min(rows, filled)
+        return '#' * filled + ' ' * (rows - filled)
+    units = level * rows * 8
+    full = int(units // 8)
+    rest = int(units % 8)
+    if full >= rows:
+        return '█' * rows
+    cells = ['█'] * full
+    if rest:
+        cells.append('▁▂▃▄▅▆▇'[rest - 1])
+    else:
+        cells.append(' ')
+    cells.extend([' '] * (rows - len(cells)))
+    return ''.join(cells[:rows])
+
+
+def gradient_rgb(fraction):
+    fraction = max(0.0, min(1.0, fraction))
+    for (start, low), (end, high) in zip(STOPS, STOPS[1:]):
+        if fraction <= end:
+            share = (fraction - start) / (end - start)
+            return tuple(round(a + (b - a) * share) for a, b in zip(low, high))
+    return STOPS[-1][1]
+
+
+def palette_index(rgb):
+    red, green, blue = (round(channel * 5 / 255) for channel in rgb)
+    return 16 + 36 * red + 6 * green + blue
+
+
+def setup_colors(plain):
+    gradient = False
+    if plain or not curses.has_colors():
+        return False
+    curses.start_color()
+    curses.use_default_colors()
+    curses.init_pair(GREEN, curses.COLOR_GREEN, -1)
+    curses.init_pair(YELLOW, curses.COLOR_YELLOW, -1)
+    curses.init_pair(RED, curses.COLOR_RED, -1)
+    if curses.COLORS >= 256:
+        try:
+            for step in range(GRADIENT_STEPS):
+                rgb = gradient_rgb(step / (GRADIENT_STEPS - 1))
+                curses.init_pair(GRADIENT_BASE + step, palette_index(rgb), -1)
+            gradient = True
+        except curses.error:
+            gradient = False
+    return gradient
+
+
+def cell_style(index, rows, gradient, plain):
+    if plain or not curses.has_colors():
+        return 0
+    fraction = (index + 0.5) / max(1, rows)
+    if gradient:
+        return curses.color_pair(GRADIENT_BASE + round(fraction * (GRADIENT_STEPS - 1)))
+    pair = GREEN if fraction <= 0.6 else YELLOW if fraction <= 0.8 else RED
+    return curses.color_pair(pair)
+
+
+def auto_bars(width):
+    return max(1, width // 3)
+
+
+def draw(stdscr, levels, plain, gradient, message=None):
+    height, width = stdscr.getmaxyx()
+    stdscr.erase()
+    if message:
+        stdscr.addnstr(max(0, height // 2), 1, message, max(1, width - 1), curses.A_BOLD)
+        try:
+            stdscr.addnstr(height - 1, 0, 'q quit  up/down sensitivity  left/right bars',
+                           max(1, width - 1), curses.A_DIM)
+        except curses.error:
+            pass
+        stdscr.refresh()
+        return
+    if height < 3 or width < 4:
+        stdscr.addnstr(0, 0, 'Enlarge the window.', max(1, width - 1))
+        stdscr.refresh()
+        return
+    rows = max(1, height - 1)
+    bars = max(1, len(levels))
+    span = bars * 3 - 1
+    start = max(0, (width - span) // 2)
+    for bar, level in enumerate(levels):
+        x = start + bar * 3
+        if x >= width - 1:
+            break
+        cells = render_bar(level, rows, plain)
+        for index, glyph in enumerate(cells):
+            if glyph == ' ':
+                continue
+            y = height - 2 - index
+            style = cell_style(index, rows, gradient, plain)
+            try:
+                stdscr.addnstr(y, x, glyph * 2, 2, style)
+            except curses.error:
+                pass
+    try:
+        stdscr.addnstr(height - 1, 0, 'q quit', max(1, width - 1), curses.A_DIM)
+    except curses.error:
+        pass
+    stdscr.refresh()
+
+
+def choose_bars(width, override):
+    return override if override else auto_bars(width)
+
+
+def interactive(stdscr, source, options, process):
+    curses.curs_set(0)
+    curses.set_escdelay(25)
+    plain = options['plain']
+    gradient = setup_colors(plain)
+    stdscr.timeout(0)
+    rate = RATE
+    framerate = options['framerate']
+    sensitivity = options['sensitivity']
+    bars_override = options['bars']
+    fd = process.stdout.fileno()
+    os.set_blocking(fd, False)
+    raw = b''
+    buffer = np.zeros(0, dtype=np.float32)
+    levels = []
+    message = None
+    try:
+        while True:
+            frame_start = time.monotonic()
+            height, width = stdscr.getmaxyx()
+            bars = choose_bars(width, bars_override)
+            if process.poll() is not None:
+                error = process.stderr.read().strip().splitlines()
+                message = f'❌ Audio capture ended: {error[-1] if error else "parec stopped"}'
+            else:
+                try:
+                    ready, _, _ = select.select([fd], [], [], 0)
+                    if ready:
+                        chunk = os.read(fd, 65536)
+                        if chunk:
+                            raw += chunk
+                            usable = len(raw) - len(raw) % 4
+                            if usable:
+                                buffer = np.concatenate(
+                                    [buffer, np.frombuffer(raw[:usable], dtype='<f4')]
+                                )[-FFT_SIZE:]
+                                raw = raw[usable:]
+                except BlockingIOError:
+                    pass
+                except OSError as failure:
+                    message = f'❌ Audio capture failed: {failure}'
+            if len(levels) != bars:
+                levels = [0.0] * bars
+            if not message:
+                target = spectrum_levels(buffer, bars, rate, sensitivity)
+                levels = smooth_levels(levels, target, 0.82)
+            draw(stdscr, levels, plain, gradient, message)
+            key = stdscr.getch()
+            if key in (ord('q'), 27):
+                return
+            if key in (curses.KEY_UP, ord('+')):
+                sensitivity = min(10.0, sensitivity * 1.1)
+            elif key in (curses.KEY_DOWN, ord('-')):
+                sensitivity = max(0.1, sensitivity / 1.1)
+            elif key == curses.KEY_LEFT:
+                bars_override = max(1, bars - 1)
+            elif key == curses.KEY_RIGHT:
+                bars_override = min(200, bars + 1)
+            elif key == ord('r'):
+                reloaded = parse_config(options['config'])
+                framerate = max(1, min(120, int(reloaded.get('framerate', 60))))
+                sensitivity = max(0.1, min(10.0, float(reloaded.get('sensitivity', 1.0))))
+                bars_override = max(0, min(200, int(reloaded.get('bars', 0))))
+            elif key == curses.KEY_RESIZE:
+                continue
+            delay = frame_start + 1.0 / max(1, framerate) - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description='🎵 Cava-compatible terminal audio visualizer.')
+    parser.add_argument('-p', '--config', type=Path, default=CONFIG, help='cava-style config path')
+    parser.add_argument('-s', '--source', help='PulseAudio/PipeWire monitor source (default: sink monitor)')
+    parser.add_argument('-b', '--bars', type=int, help='number of spectrum bars (default: fit terminal)')
+    parser.add_argument('-f', '--framerate', type=int, help='frames per second (default: 60)')
+    parser.add_argument('-S', '--sensitivity', type=float, help='sensitivity multiplier (default: 1.0)')
+    parser.add_argument('--plain', action='store_true', help='ASCII output')
+    parser.add_argument('-v', '--version', action='version', version=f'cava {VERSION} (system remake)')
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    options = {'bars': 0, 'framerate': 60, 'sensitivity': 1.0, 'plain': False,
+               'config': str(args.config)}
+    options.update(parse_config(args.config))
+    if args.source:
+        options['source'] = args.source
+    if args.bars is not None:
+        options['bars'] = args.bars
+    if args.framerate is not None:
+        options['framerate'] = args.framerate
+    if args.sensitivity is not None:
+        options['sensitivity'] = args.sensitivity
+    options['plain'] = args.plain or options.get('plain', False)
+    options['bars'] = max(0, min(200, int(options['bars'])))
+    options['framerate'] = max(1, min(120, int(options['framerate'])))
+    options['sensitivity'] = max(0.1, min(10.0, float(options['sensitivity'])))
+    try:
+        source = options.get('source') or discover_source()
+    except RuntimeError as failure:
+        print(f'❌ cava: {failure}', file=sys.stderr)
+        return 1
+    if not sys.stdout.isatty():
+        print('❌ cava: interactive terminal required (use `cava` in a terminal)', file=sys.stderr)
+        return 1
+    try:
+        process = subprocess.Popen(parec_command(source), stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, text=False)
+    except OSError as failure:
+        print(f'❌ cava: cannot start parec ({failure}); install pulseaudio-utils', file=sys.stderr)
+        return 1
+    try:
+        curses.wrapper(interactive, source, options, process)
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=1)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

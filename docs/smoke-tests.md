@@ -1173,6 +1173,10 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 
 - Action: Note the volume block percentage, scroll the wheel up once on it, then open Super+V and compare Master.
   Expected: Block and volmix Master both rise by 5%; 50% is unity and 100% is 2x software gain, and both stay in sync.
+- Action: Open `volmix` while two apps are playing, then start playback in a third app.
+  Expected: Master is the leftmost column. The recently started app moves to the first app column on the right, other playing apps follow newest-first, and inactive apps come after by recency without rows jumping while playback continues.
+- Action: Start audio playback, then run `cava` (alias `cv`) in a terminal.
+  Expected: The local `~/.local/bin/cava` shows a live green-to-yellow-to-red spectrum fed by the default sink monitor. `cava --version` reports the system remake, `--plain` renders ASCII bars, Up/Down changes sensitivity, Left/Right changes bar count, and `q` exits cleanly without a segfault.
 - Action: Inspect the HDMI-0 right-screen bar after reloading i3.
   Expected: Font size is 35.6 points at 135 DPI (27 rendered pixels smaller than the original 50 points); other monitors retain their font sizes.
 - Action: After refreshing and reloading i3, inspect the DP-2 4K bar and run `i3-msg -t get_bar_config bar-2`.

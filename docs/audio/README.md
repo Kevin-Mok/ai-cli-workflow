@@ -22,6 +22,24 @@ mouse wheel change volume by 5%, hovering over a column selects it without
 changing volume, and clicking a bar sets its volume by vertical position. The
 mixer has no daemon, so history and queued volumes update only while it is open.
 
+App columns on the right sort currently playing apps first, newest playback
+first, then inactive apps by recency; Master stays pinned on the left.
+
+## Cava replacement
+
+The distro `/usr/bin/cava` 0.7.4 segfaults on this PipeWire/PulseAudio host.
+`~/.local/bin/cava` from this repo shadows it and provides `cv`/`cava` as a
+Python curses spectrum visualizer. It captures the default sink monitor with
+`parec` (override with `--source <monitor>`), computes log-spaced FFT bands
+with numpy, and draws a green-to-yellow-to-red bar graph with eighth-block
+partial tops.
+
+Use `--plain` for ASCII, `-b/--bars`, `-f/--framerate`, and `-S/--sensitivity`
+to override settings, or `-p/--config` to read the basic `bars`, `framerate`,
+`sensitivity`, and `input` `source` options from a cava-style INI file. In the
+TUI, `q`/Esc quits, Up/Down changes sensitivity, Left/Right changes bar count,
+and `r` reloads the config.
+
 ## Saved boot mapping
 
 `alc897-dual-jack.fw` is the working HDA retask firmware snapshot for codec `0x10ec0897`, subsystem `0x14629c95`. It was already installed at `/lib/firmware/hda-jack-retask.fw`; `/etc/modprobe.d/hda-jack-retask.conf` already loads it with:
