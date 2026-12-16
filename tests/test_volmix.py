@@ -115,23 +115,46 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(volmix.mouse_volume(curses.BUTTON1_PRESSED, bottom, 50, geo, wheel_down), 7)
         self.assertIsNone(volmix.mouse_volume(curses.BUTTON1_PRESSED, 0, 50, geo, wheel_down))
 
-    def test_refresh_uses_single_master_for_default_sink(self):
+    def refresh_rows(self, default, hw=True):
         sinks = [{'name': 'desk', 'mute': False,
-                  'volume': {'left': {'value_percent': '65%'}}},
-                 {'name': 'hw', 'mute': False,
-                  'volume': {'left': {'value_percent': '100%'}}}]
+                  'volume': {'left': {'value_percent': '65%'}}}]
+        if hw:
+            sinks.append({'name': volmix.HARDWARE_SINK, 'mute': False,
+                          'volume': {'aux0': {'value_percent': '100%'}}})
 
         def run(*command):
             if command[1:3] == ('-f', 'json') and command[-1] == 'sinks':
                 return __import__('json').dumps(sinks)
             if command[1:3] == ('-f', 'json') and command[-1] == 'sink-inputs':
                 return '[]'
-            return 'desk\n'
+            return default + '\n'
 
         with mock.patch.object(volmix, 'run', side_effect=run):
-            rows = volmix.refresh({})
+            return volmix.refresh({})
+
+    def test_refresh_uses_single_master_on_hardware_sink(self):
+        rows = self.refresh_rows('desk')
+        self.assertEqual(rows, [{'name': 'Master', 'kind': 'sink',
+                                 'sink': volmix.HARDWARE_SINK, 'volume': 100,
+                                 'mute': False, 'default': False}])
+
+    def test_refresh_falls_back_to_default_sink_when_hardware_missing(self):
+        rows = self.refresh_rows('desk', hw=False)
         self.assertEqual(rows, [{'name': 'Master', 'kind': 'sink', 'sink': 'desk',
                                  'volume': 65, 'mute': False, 'default': True}])
+
+    def test_master_boosts_to_double_volume_but_apps_stay_at_100(self):
+        master = {'name': 'Master', 'kind': 'sink', 'sink': volmix.HARDWARE_SINK,
+                  'volume': 100, 'mute': False, 'default': False}
+        app = {'name': 'Spotify', 'kind': 'app', 'ids': [1], 'volume': 100, 'mute': False}
+        self.assertEqual(volmix.max_volume(master), 200)
+        self.assertEqual(volmix.max_volume(app), 100)
+        history = {'Spotify': {'last': 1, 'volume': 100, 'mute': False}}
+        with mock.patch.object(volmix, 'apply') as apply:
+            volmix.change(history, master, volume=250)
+            volmix.change(history, app, volume=150)
+        self.assertEqual(apply.call_args_list,
+                         [mock.call(master, 200, None), mock.call(app, 100, None)])
 
     def test_hover_tracking_enables_any_motion_reporting(self):
         with mock.patch.object(volmix.os, 'write') as write:

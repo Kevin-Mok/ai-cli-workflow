@@ -9,9 +9,11 @@ import subprocess
 import sys
 import time
 
+HARDWARE_SINK = 'alsa_output.pci-0000_30_00.6.pro-output-0'
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'volmix.json'
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
+MASTER_MAX = 200
 COLUMN = 12
 GRADIENT_STEPS = 32
 GRADIENT_BASE = 10
@@ -101,17 +103,22 @@ def refresh(history):
     for name, volume, mute in update(history, apps, time.time()):
         apply({'kind': 'app', 'ids': apps[name]['ids']}, volume, mute)
     default = run('pactl', 'get-default-sink').strip()
+    master = HARDWARE_SINK if HARDWARE_SINK in sinks else default
     rows = []
-    if default in sinks:
-        rows.append({'name': 'Master', 'kind': 'sink', 'sink': default,
-                     'volume': level(sinks[default]), 'mute': sinks[default]['mute'],
-                     'default': True})
+    if master in sinks:
+        rows.append({'name': 'Master', 'kind': 'sink', 'sink': master,
+                     'volume': level(sinks[master]), 'mute': sinks[master]['mute'],
+                     'default': master == default})
     return rows + app_rows(history, apps)
+
+
+def max_volume(row):
+    return MASTER_MAX if row['kind'] == 'sink' else 100
 
 
 def change(history, row, volume=None, mute=None):
     if volume is not None:
-        volume = max(0, min(100, volume))
+        volume = max(0, min(max_volume(row), volume))
         row['volume'] = volume
     if mute is not None:
         row['mute'] = mute
