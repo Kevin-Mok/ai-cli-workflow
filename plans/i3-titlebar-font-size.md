@@ -60,6 +60,23 @@ Initial state captured: pre-existing dirty work preserved; live font is
 is running on `DISPLAY=:1` with `loaded_config_file_name` pointing at the live
 file. Xft.dpi is 135.
 
+## 2026-12-16 follow-up: about 3px more
+
+- User requested roughly 3px more titlebar height after the 17pt/42px
+  default. A Pango/i3 Xvfb probe showed 17→42px, 18→44px, 18.1–18.7→46px,
+  19→48px, and 19.5–20→48px; 45px is not an achievable rounded height.
+- Set the tracked/live default and script reset target to 18.5 points (46px,
+  +4px; nearest achievable size to +3px). One-point steps remain 1pt, yielding
+  44/48px around the default, and bar fonts remain unchanged.
+- Updated `dot_config/i3/config.tmpl`, live `~/.config/i3/config`,
+  `scripts/executable_i3-titlebar-font`, README, smoke tests, and tests.
+- Focused tests pass: `python3 -m unittest tests.test_i3_titlebar_font` 5/5
+  (combined with spinner suite: 12/12). `i3 -C -c ~/.config/i3/config` exits 0
+  with the same pre-existing wheel command deprecation lines.
+- Live IPC confirms new/re-laid-out windows use 46px decorations; older windows
+  retained 42px until relaid out. `refresh-config` completed with
+  `✅ REFRESH COMPLETE`, and live/template font lines are both 18.5.
+
 ## Review notes
 
 - `python3 -m unittest tests/test_i3_titlebar_font.py` passes 5/5; script deploys

@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Build the bundled Hack Square Spinner Bold font for the OpenCode title spinner."""
+import argparse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_OUTPUT = ROOT / "dot_local/share/fonts/HackSquareSpinner-Bold.ttf"
+CODEPOINTS = [0xFFF00, 0xFFF01, 0xFFF02, 0xFFF03]
+
+UPM = 2048
+ADVANCE = 1233
+ASCENT = 1901
+DESCENT = -483
+X0, X1 = 6, 1227
+Y0, Y1 = -78, 1142
+STROKE = 132
+INNER = 470
+MARGIN_X = 110
+MARGIN_Y = 110
+
+
+def rect(pen, xa, ya, xb, yb):
+    pen.moveTo((xa, ya))
+    pen.lineTo((xa, yb))
+    pen.lineTo((xb, yb))
+    pen.lineTo((xb, ya))
+    pen.closePath()
+
+
+def make_glyph(TTGlyphPen, cx, cy):
+    pen = TTGlyphPen(None)
+    rect(pen, X0, Y1 - STROKE, X1, Y1)
+    rect(pen, X0, Y0, X1, Y0 + STROKE)
+    rect(pen, X0, Y0, X0 + STROKE, Y1)
+    rect(pen, X1 - STROKE, Y0, X1, Y1)
+    rect(pen, cx, cy, cx + INNER, cy + INNER)
+    return pen.glyph()
+
+
+def build(output):
+    try:
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+    except ImportError as error:
+        raise SystemExit(
+            "fontTools is required to rebuild the spinner font "
+            "(install python3-fonttools)"
+        ) from error
+
+    ix0 = X0 + STROKE + MARGIN_X
+    ix1 = X1 - STROKE - INNER - MARGIN_X
+    iy0 = Y0 + STROKE + MARGIN_Y
+    iy1 = Y1 - STROKE - INNER - MARGIN_Y
+    # Clockwise starting at the upper-left corner: UL, UR, LR, LL.
+    corners = [(ix0, iy1), (ix1, iy1), (ix1, iy0), (ix0, iy0)]
+
+    glyphs = {".notdef": TTGlyphPen(None).glyph()}
+    metrics = {".notdef": (ADVANCE, 0)}
+    cmap = {}
+    for index, (codepoint, (cx, cy)) in enumerate(zip(CODEPOINTS, corners), 1):
+        name = f"spinner{index}"
+        glyphs[name] = make_glyph(TTGlyphPen, cx, cy)
+        metrics[name] = (ADVANCE, X0)
+        cmap[codepoint] = name
+
+    builder = FontBuilder(UPM, isTTF=True)
+    builder.setupGlyphOrder(list(glyphs))
+    builder.setupCharacterMap(cmap)
+    builder.setupGlyf(glyphs)
+    builder.setupHorizontalMetrics(metrics)
+    builder.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
+    builder.setupNameTable(
+        {
+            "familyName": "Hack Square Spinner",
+            "styleName": "Bold",
+            "uniqueFontIdentifier": "HackSquareSpinner-Bold",
+            "fullName": "Hack Square Spinner Bold",
+            "psName": "HackSquareSpinner-Bold",
+            "version": "Version 1.000",
+        }
+    )
+    builder.setupOS2(
+        sTypoAscender=ASCENT,
+        sTypoDescender=DESCENT,
+        sTypoLineGap=0,
+        usWinAscent=ASCENT,
+        usWinDescent=-DESCENT,
+        sxHeight=1130,
+        sCapHeight=1493,
+    )
+    builder.setupPost()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    builder.save(output)
+    return output
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=DEFAULT_OUTPUT,
+        help=f"font output path (default: {DEFAULT_OUTPUT})",
+    )
+    args = parser.parse_args()
+    output = build(args.output)
+    print(output)
+
+
+if __name__ == "__main__":
+    main()

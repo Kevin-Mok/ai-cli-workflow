@@ -60,7 +60,7 @@ class TitlebarFontTest(unittest.TestCase):
         self.assertEqual(self.run_script("down").returncode, 0)
         self.assertEqual(self.top_font_line(), "font pango:$sb_font 11")
         self.assertEqual(self.run_script("reset").returncode, 0)
-        self.assertEqual(self.top_font_line(), "font pango:$sb_font 17")
+        self.assertEqual(self.top_font_line(), "font pango:$sb_font 18.5")
         self.assertEqual(self.run_script("15.5").returncode, 0)
         self.assertEqual(self.top_font_line(), "font pango:$sb_font 15.5")
         text = self.config.read_text()
@@ -96,15 +96,21 @@ class TitlebarFontTest(unittest.TestCase):
 
     def test_template_and_docs_use_larger_default_and_shortcuts(self):
         template = TEMPLATE.read_text()
-        self.assertIn("font pango:$sb_font 17", template)
+        self.assertIn("font pango:$sb_font 18.5", template)
         for binding in (
             "bindsym $mod+period exec --no-startup-id /home/kevin/scripts/i3-titlebar-font up",
             "bindsym $mod+comma exec --no-startup-id /home/kevin/scripts/i3-titlebar-font down",
             "bindsym $mod+Shift+t exec --no-startup-id /home/kevin/scripts/i3-titlebar-font reset",
         ):
             self.assertIn(binding, template)
-        self.assertIn("i3-titlebar-font", README.read_text())
-        self.assertIn("Alt+period", SMOKE.read_text())
+        readme = README.read_text()
+        self.assertIn("i3-titlebar-font", readme)
+        self.assertIn("18.5-point", readme)
+        self.assertIn("46px", readme)
+        smoke = SMOKE.read_text()
+        self.assertIn("Alt+period", smoke)
+        self.assertIn("18.5 points", smoke)
+        self.assertIn("46px", smoke)
 
 
 if __name__ == "__main__":

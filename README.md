@@ -1155,9 +1155,9 @@ this.
   first for normal shells and Codex. Ctrl+Shift+Up/Down and Ctrl++/Ctrl+-
   adjust the focused Kitty window's font by one point; Ctrl+= also increases it.
   The i3 gaps shortcut is Ctrl+Super++ (Ctrl+Shift+0 still removes gaps).
-  Each Kitty window has an i3 titlebar with a 17-point title font (42px tall
+  Each Kitty window has an i3 titlebar with an 18.5-point title font (46px tall
   at the current 135 DPI). Alt+period/Alt+comma adjust the live global i3
-  titlebar font by 1 point (about 2px), and Alt+Shift+T resets it to 17 points
+  titlebar font by 1 point (about 2px), and Alt+Shift+T resets it to 18.5 points
   through `~/scripts/i3-titlebar-font`; the same script accepts an explicit
   point size.
   Codex shows its activity indicator and a live “what are we doing?” summary
@@ -1198,13 +1198,16 @@ this.
   `cli.json` setting, and restart the OpenCode TUI after adding or
   changing the file.
 - [`dot_config/opencode/plugins/title-spinner/`](dot_config/opencode/plugins/title-spinner/)
-  keeps the built-in `OC | <session title>` Kitty/terminal title and adds a
-  clockwise white-dot-in-a-square spinner (`U+25F0`–`U+25F3` rotating
-  quadrants) after the `OC | ` prefix while the active session is running or
-  has pending work. Rotating quadrants replace OpenCode's own
-  `U+1FBE6`/`U+1FBE7` frames because Hack Nerd Font Mono lacks those code
-  points and the fallback renders as a small black box in the Kitty tab strip
-  and i3 titlebar.
+  keeps the built-in `OC | <session title>` Kitty/terminal title and adds an
+  outlined-square spinner with a filled inner square moving clockwise
+  (`U+FFF00`–`U+FFF03`) after the `OC | ` prefix while the active session is
+  running or has pending work. The bundled
+  [`HackSquareSpinner-Bold.ttf`](dot_local/share/fonts/HackSquareSpinner-Bold.ttf)
+  font supplies those frames because Hack Nerd Font Mono lacks OpenCode's
+  `U+1FBE6`/`U+1FBE7` frames and has no outlined square with a moving filled
+  inner square; regenerate it with
+  `scripts/executable_build-title-spinner-font`. If the font is newly
+  installed, run `fc-cache -f ~/.local/share/fonts` so fontconfig sees it.
   Idle restores the normal title, including `OpenCode` on home and untitled
   sessions; restart the OpenCode TUI after applying changes.
 - [`scripts/executable_apply-pywal-theme`](scripts/executable_apply-pywal-theme)

@@ -208,8 +208,8 @@ no_focus [window_role="alert"]
 #  container display [[[ # 
 
 # Font for window titles
-# 17pt gives a 42px titlebar at Xft.dpi=135 (+12px over the old 11pt).
-font pango:$sb_font 17
+# 18.5pt gives a 46px titlebar at Xft.dpi=135 (+16px over the old 11pt).
+font pango:$sb_font 18.5
 
 bindsym $mod+s layout stacking
 # change container layout (stacked, tabbed, toggle split)
@@ -592,7 +592,7 @@ bindsym $mod+Shift+c reload
 bindsym $mod+o exec --no-startup-id /home/kevin/scripts/kitty-opacity up
 bindsym $mod+Shift+o exec --no-startup-id /home/kevin/scripts/kitty-opacity down
 bindsym $mod+p exec --no-startup-id /home/kevin/scripts/kitty-opacity reset
-# live-test i3 titlebar font in 1pt (~2px at 135 DPI) steps (reset returns to default 17pt)
+# live-test i3 titlebar font in 1pt (~2px at 135 DPI) steps (reset returns to default 18.5pt)
 bindsym $mod+period exec --no-startup-id /home/kevin/scripts/i3-titlebar-font up
 bindsym $mod+comma exec --no-startup-id /home/kevin/scripts/i3-titlebar-font down
 bindsym $mod+Shift+t exec --no-startup-id /home/kevin/scripts/i3-titlebar-font reset

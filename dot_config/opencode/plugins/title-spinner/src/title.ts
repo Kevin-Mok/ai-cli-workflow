@@ -3,13 +3,14 @@
 export const SPINNER_INTERVAL_MS = 100
 // OpenCode's block-soft-slide uses U+1FBE6/U+1FBE7, which Hack Nerd Font Mono
 // lacks; the fallback glyph renders as a tiny box in Kitty titles and the i3
-// titlebar. Rotating square quadrants (U+25F0..U+25F3) render in Hack as a
-// white dot circling a square, clockwise, at full size.
+// titlebar. Hack has no outlined square with a moving filled inner square, so
+// the bundled Hack Square Spinner font supplies frames U+FFF00..U+FFF03:
+// the filled square moves clockwise inside an outlined square.
 export const SPINNER_FRAMES: readonly string[] = [
-  "\u25f0",
-  "\u25f3",
-  "\u25f2",
-  "\u25f1",
+  "\u{fff00}",
+  "\u{fff01}",
+  "\u{fff02}",
+  "\u{fff03}",
 ]
 
 const DEFAULT_TITLE = "OpenCode"

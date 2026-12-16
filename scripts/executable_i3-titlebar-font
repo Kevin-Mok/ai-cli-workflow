@@ -3,7 +3,7 @@
 # Usage: i3-titlebar-font [--plain] [--config PATH] [--no-reload] [--no-notify] up|down|reset|<points>
 set -euo pipefail
 
-default_size="17"
+default_size="18.5"
 step="1"
 min_size="8"
 max_size="30"
@@ -22,7 +22,7 @@ Usage: i3-titlebar-font [--plain] [--config PATH] [--no-reload] [--no-notify] up
 
   up       increase by 1 point
   down     decrease by 1 point
-  reset    return to the tracked default (17 points)
+  reset    return to the tracked default (18.5 points)
   <points> set an explicit point size (8-30)
 
 Options:
@@ -39,7 +39,7 @@ Usage: i3-titlebar-font [--plain] [--config PATH] [--no-reload] [--no-notify] up
 
   ⬆️ up       increase by 1 point
   ⬇️ down     decrease by 1 point
-  ♻️ reset    return to the tracked default (17 points)
+  ♻️ reset    return to the tracked default (18.5 points)
   🔢 <points> set an explicit point size (8-30)
 
 Options:
