@@ -328,6 +328,8 @@ else
 fi
 if [[ $rc -eq 0 ]] && grep -Fq '🩺' "${fixture}/out" &&
   grep -Fq '🔎' "${fixture}/out" &&
+  grep -Eq '^   STATUS CHECK +DETAIL$' "${fixture}/out" &&
+  grep -Eq '^✅ OK +token +present, mode 0600$' "${fixture}/out" &&
   ! LC_ALL=C grep -q $'\033' "${fixture}/out"; then
   pass "doctor default output uses emoji and no ANSI when piped"
 else

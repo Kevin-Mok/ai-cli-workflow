@@ -208,23 +208,24 @@ cmd_doctor() {
       printf '%-6s %-15s %s\n' "$label" "$name" "$detail"
     elif use_color; then
       if [[ "$ok" == "true" ]]; then
-        printf '\033[32m✅ %-4s\033[0m %-15s %s\n' "$label" "$name" "$detail"
+        printf '\033[32m✅ %-6s\033[0m %-15s %s\n' "$label" "$name" "$detail"
       else
-        printf '\033[31m❌ %-4s\033[0m %-15s %s\n' "$label" "$name" "$detail"
+        printf '\033[31m❌ %-6s\033[0m %-15s %s\n' "$label" "$name" "$detail"
       fi
     elif [[ "$ok" == "true" ]]; then
-      printf '✅ %-4s %-15s %s\n' "$label" "$name" "$detail"
+      printf '✅ %-6s %-15s %s\n' "$label" "$name" "$detail"
     else
-      printf '❌ %-4s %-15s %s\n' "$label" "$name" "$detail"
+      printf '❌ %-6s %-15s %s\n' "$label" "$name" "$detail"
     fi
   }
 
   if plain_mode; then
     printf 'HEALTH CHECKS\n'
+    printf '%-6s %-15s %s\n' STATUS CHECK DETAIL
   else
     printf '🩺 Jarvis health checks\n'
+    printf '   %-6s %-15s %s\n' STATUS CHECK DETAIL
   fi
-  printf '%-6s %-15s %s\n' STATUS CHECK DETAIL
 
   local token_file="$CONFIG_DIR/.env" token_ok="true" token_detail="" token_mode=""
   if [[ ! -f "$token_file" ]]; then
