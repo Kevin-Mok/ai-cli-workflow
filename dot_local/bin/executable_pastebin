@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Upload a text or Markdown file to a free pastebin and print its URL.
+
+Overview: `pastebin FILE` sends FILE to dpaste.com with Markdown highlighting
+for `.md` files and prints the resulting share URL. `pastebin -` reads stdin.
+If dpaste fails, the upload falls back to paste.c-net.org. Use `--plain` (or
+CLI_PLAIN=1) for URL-only ASCII output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import sys
+import urllib.error
+import urllib.request
+import uuid
+
+DPASTE_URL = "https://dpaste.com/api/v2/"
+CNET_URL = "https://paste.c-net.org/"
+DEFAULT_EXPIRY_DAYS = 30
+
+
+def is_plain(argv: list[str] | None = None) -> bool:
+    args = sys.argv[1:] if argv is None else argv
+    return "--plain" in args or os.environ.get("CLI_PLAIN") == "1"
+
+
+def infer_syntax(path: str) -> str:
+    suffix = Path(path).suffix.lower()
+    return {
+        ".md": "md",
+        ".markdown": "md",
+        ".py": "python",
+        ".json": "json",
+        ".sh": "bash",
+        ".fish": "fish",
+        ".yml": "yaml",
+        ".yaml": "yaml",
+        ".toml": "toml",
+        ".html": "html",
+        ".css": "css",
+        ".js": "js",
+        ".xml": "xml",
+        ".diff": "diff",
+        ".patch": "diff",
+    }.get(suffix, "text")
+
+
+def build_dpaste_body(content: str, syntax: str, expiry_days: int) -> tuple[bytes, str]:
+    boundary = "----pastebin-" + uuid.uuid4().hex
+    parts: list[bytes] = []
+    for name, value in (
+        ("content", content),
+        ("syntax", syntax),
+        ("expiry_days", str(expiry_days)),
+    ):
+        parts.append(
+            ("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n" % (boundary, name)).encode()
+        )
+        parts.append(value.encode("utf-8"))
+        parts.append(b"\r\n")
+    parts.append(("--%s--\r\n" % boundary).encode())
+    return b"".join(parts), boundary
+
+
+def _post(url: str, data: bytes, headers: dict[str, str], timeout: float) -> tuple[int, str]:
+    request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.getcode(), response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        return exc.code, body
+
+
+def upload_dpaste(content: str, syntax: str, expiry_days: int, timeout: float = 30.0) -> str:
+    body, boundary = build_dpaste_body(content, syntax, expiry_days)
+    status, text = _post(
+        DPASTE_URL,
+        body,
+        {
+            "Content-Type": "multipart/form-data; boundary=%s" % boundary,
+            "User-Agent": "pastebin-cli/1.0",
+        },
+        timeout,
+    )
+    if status not in (200, 201):
+        raise RuntimeError("dpaste returned HTTP %s: %s" % (status, text[:200].strip()))
+    url = text.strip().splitlines()[-1].strip() if text.strip() else ""
+    if not url.startswith("https://"):
+        raise RuntimeError("dpaste returned an unexpected response: %s" % text[:200].strip())
+    return url
+
+
+def upload_cnet(content: str, timeout: float = 30.0) -> str:
+    status, text = _post(
+        CNET_URL,
+        content.encode("utf-8"),
+        {"Content-Type": "text/plain; charset=utf-8", "User-Agent": "pastebin-cli/1.0"},
+        timeout,
+    )
+    url = text.strip()
+    if status != 200 or not url.startswith("https://"):
+        raise RuntimeError("paste.c-net.org returned HTTP %s: %s" % (status, text[:200].strip()))
+    return url
+
+
+def upload(content: str, syntax: str, expiry_days: int, timeout: float = 30.0) -> tuple[str, str]:
+    try:
+        return upload_dpaste(content, syntax, expiry_days, timeout), "dpaste.com"
+    except Exception as dpaste_error:  # noqa: BLE001 - try the fallback service
+        try:
+            return upload_cnet(content, timeout), "paste.c-net.org"
+        except Exception as cnet_error:  # noqa: BLE001 - report both failures
+            raise RuntimeError("dpaste: %s; paste.c-net.org: %s" % (dpaste_error, cnet_error))
+
+
+def build_parser(plain: bool) -> argparse.ArgumentParser:
+    description = (
+        "Upload a text file to a free pastebin and print the URL."
+        if plain
+        else "🗒️ Upload a text file to a free pastebin and print the URL."
+    )
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("file", nargs="?", default="-", help="text file to upload, or - for stdin")
+    parser.add_argument("--syntax", help="dpaste syntax name (default: inferred from extension)")
+    parser.add_argument(
+        "--expiry-days",
+        type=int,
+        default=DEFAULT_EXPIRY_DAYS,
+        help="dpaste retention in days, 1-365 (default: %(default)s)",
+    )
+    parser.add_argument("--plain", action="store_true", help="print only the URL, ASCII output")
+    parser.add_argument("--timeout", type=float, default=30.0, help="network timeout in seconds")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    plain = is_plain(argv)
+    parser = build_parser(plain)
+    args = parser.parse_args(argv)
+    plain = args.plain or os.environ.get("CLI_PLAIN") == "1"
+    if not 1 <= args.expiry_days <= 365:
+        parser.error("--expiry-days must be between 1 and 365")
+    try:
+        if args.file == "-":
+            content = sys.stdin.read()
+            default_syntax = "text"
+        else:
+            path = Path(args.file)
+            if not path.is_file():
+                raise FileNotFoundError("not a regular file: %s" % args.file)
+            content = path.read_text(encoding="utf-8")
+            default_syntax = infer_syntax(str(path))
+    except (OSError, UnicodeError) as exc:
+        message = "Cannot read input: %s" % exc
+        print(message if plain else "❌ " + message, file=sys.stderr)
+        return 1
+    if not content.strip():
+        message = "Refusing to upload empty input"
+        print(message if plain else "⚠️ " + message, file=sys.stderr)
+        return 2
+    try:
+        url, service = upload(content, args.syntax or default_syntax, args.expiry_days, args.timeout)
+    except Exception as exc:  # noqa: BLE001 - user-facing failure
+        message = "Pastebin upload failed: %s" % exc
+        print(message if plain else "❌ " + message, file=sys.stderr)
+        return 1
+    if plain:
+        print(url)
+    else:
+        print("✅ Uploaded to %s: %s" % (service, url))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,6 +1,3 @@
-function pastebin
-    # cat $argv[1] | curl -F 'sprunge=<-' http://sprunge.us
-    # set -x HASTE_SERVER https://pste.gq
-    # cat $argv[1] | haste --raw
-    cat $argv[1] | haste
+function pastebin --description 'Upload a text file to a free pastebin and print the URL'
+    command pastebin $argv
 end
