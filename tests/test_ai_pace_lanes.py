@@ -194,6 +194,42 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         self.assertIn("gpt-test-codex", output)
         self.assertIn("Backup", output)
 
+    def test_expiring_use_now_lane_renders_first(self):
+        now = self.now
+        quota = {"providers": [
+            {"provider": "claude", "windows": [
+                {"id": "five_hour", "percentRemaining": 90,
+                 "resetsAt": datetime.fromtimestamp(
+                     now + 2 * 3600, timezone.utc).isoformat(),
+                 "pace": {"burnMultiple": 0.2}},
+                {"id": "seven_day", "percentRemaining": 60,
+                 "resetsAt": datetime.fromtimestamp(
+                     now + 1.1 * 86400, timezone.utc).isoformat(),
+                 "pace": {"burnMultiple": 1.5}}]},
+            {"provider": "opencode-go", "windows": [
+                {"id": "weekly", "percentRemaining": 80,
+                 "resetsAt": datetime.fromtimestamp(
+                     now + 4 * 86400, timezone.utc).isoformat(),
+                 "pace": {"burnMultiple": 0.2}},
+                {"id": "monthly", "percentRemaining": 70,
+                 "resetsAt": datetime.fromtimestamp(
+                     now + 20 * 86400, timezone.utc).isoformat(),
+                 "pace": {"burnMultiple": 0.2}}]},
+        ]}
+        state = self.mod["build"](now, self.local, quota)
+        output = self.mod["render"](state, plain=True)
+        table = output.split("# Quota & routing", 1)[1].split("\n\n", 1)[0]
+        lines = table.splitlines()
+        claude_idx = next(i for i, line in enumerate(lines)
+                          if line.startswith("  Claude Pro"))
+        go_idx = next(i for i, line in enumerate(lines)
+                      if line.startswith("  OpenCode Go"))
+        claude_block = "\n".join(lines[claude_idx:go_idx]
+                                 if claude_idx < go_idx else
+                                 lines[claude_idx:claude_idx + 2])
+        self.assertIn("Use now", claude_block)
+        self.assertLess(claude_idx, go_idx)
+
     def test_throttled_lanes_keep_daily_driver_order(self):
         state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
         output = self.mod["render"](state, plain=True)

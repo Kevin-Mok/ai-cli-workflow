@@ -1215,7 +1215,8 @@ def render(state, plain=False, color=True, details=False, debug=False):
             "throttle": False,
         }
     usable = sorted([r for r in rows if not r["throttle"]],
-                    key=lambda r: (r["pace_burn"] is None, r["pace_burn"] or 0))
+                    key=lambda r: (r["status"] != "USE NOW (EXPIRING)",
+                                   r["pace_burn"] is None, r["pace_burn"] or 0))
     throttled = sorted([r for r in rows if r["throttle"]],
                        key=lambda r: (THROTTLE_ORDER.get(r["lane"]["provider"],
                                                          len(THROTTLE_ORDER)),
