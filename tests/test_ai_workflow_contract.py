@@ -284,6 +284,19 @@ class AIWorkflowContractTest(unittest.TestCase):
             lessons,
         )
 
+    def test_feedback_log_records_wsg_short_status_preference(self) -> None:
+        feedback = read_repo_file(
+            "dot_agents/skills/feedback-memory/feedback.log"
+        ).splitlines()
+        entry = (
+            "2026-12-16 - wsg wants short status updates; "
+            "keep status updates brief."
+        )
+        self.assertIn(entry, feedback)
+        matches = [line for line in feedback if "wsg wants short status updates" in line]
+        self.assertEqual(matches, [entry])
+        self.assertRegex(entry, r"^\d{4}-\d{2}-\d{2} - .+$")
+
     def test_feedback_memory_consolidation_prefers_merge_and_is_gated(self) -> None:
         text = read_repo_file("dot_agents/skills/feedback-memory/SKILL.md")
         text += "\n" + read_repo_file("dot_agents/skills/feedback-memory/references/consolidation.md")
