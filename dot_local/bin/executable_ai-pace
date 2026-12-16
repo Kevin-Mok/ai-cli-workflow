@@ -231,6 +231,105 @@ def go_flash_burn_multiple(metric, events, now):
     return spent / (pool * (elapsed / duration))
 
 
+CLAUDE_TOKEN_RATES = {
+    "opus": (15.0, 1.5, 18.75, 75.0),
+    "sonnet": (3.0, 0.3, 3.75, 15.0),
+    "haiku": (1.0, 0.1, 1.25, 5.0),
+}
+
+
+def _claude_token_cost(model, usage):
+    model = (model or "").lower()
+    if "opus" in model:
+        family = "opus"
+    elif "haiku" in model:
+        family = "haiku"
+    else:
+        family = "sonnet"
+    inp, cache_read, cache_write, out = CLAUDE_TOKEN_RATES[family]
+    return (usage.get("input_tokens", 0) * inp
+            + usage.get("cache_read_input_tokens", 0) * cache_read
+            + usage.get("cache_creation_input_tokens", 0) * cache_write
+            + usage.get("output_tokens", 0) * out) / 1e6
+
+
+def load_claude_usage(now):
+    """Load local Claude Code assistant token usage, weighted by model rates."""
+    root = os.environ.get(
+        "AI_PACE_CLAUDE_PROJECTS", os.path.join(HOME, ".claude", "projects"))
+    if not os.path.isdir(root):
+        return {"available": False, "events": []}
+    seen = set()
+    events = []
+    for dirpath, _dirs, files in os.walk(root):
+        for name in files:
+            if not name.endswith(".jsonl"):
+                continue
+            path = os.path.join(dirpath, name)
+            try:
+                fh = open(path)
+            except OSError:
+                continue
+            with fh:
+                for line in fh:
+                    try:
+                        obj = json.loads(line)
+                    except ValueError:
+                        continue
+                    if obj.get("type") != "assistant":
+                        continue
+                    msg = obj.get("message")
+                    if not isinstance(msg, dict) or not msg.get("usage"):
+                        continue
+                    model = msg.get("model") or ""
+                    if model == "<synthetic>":
+                        continue
+                    ts = parse_ts(obj.get("timestamp"))
+                    if ts is None:
+                        continue
+                    msg_id = msg.get("id") or (path, obj.get("uuid"))
+                    if msg_id in seen:
+                        continue
+                    seen.add(msg_id)
+                    events.append((ts, _claude_token_cost(model, msg["usage"])))
+    events.sort()
+    return {"available": True, "events": events}
+
+
+def claude_local_pace(metric, events, now):
+    """Project local Claude usage burn against the window reset."""
+    reset_ts = metric.get("resets_ts")
+    rem = metric.get("remaining_pct")
+    sustain = metric.get("sustain_pct_day")
+    if not reset_ts or reset_ts <= now or rem is None or not sustain:
+        return None
+    wid = metric.get("id")
+    if wid == "five_hour":
+        duration = 5 * 3600.0
+    elif wid == "seven_day":
+        duration = 7 * 86400.0
+    else:
+        return None
+    start = reset_ts - duration
+    elapsed = max(min(now - start, duration), 0.0)
+    used = 100.0 - rem
+    if elapsed <= 0 or used <= 0:
+        return None
+    spent = sum(cost for ts, cost in events if start <= ts <= now)
+    if spent <= 0:
+        return None
+    recent_days = min(1.0, elapsed / 86400.0)
+    recent_start = now - recent_days * 86400.0
+    recent = sum(cost for ts, cost in events
+                 if recent_start <= ts <= now and ts >= start)
+    rate_pct_day = (recent / spent) * used / recent_days
+    days_left = metric.get("days_left")
+    return {
+        "burn_multiple": rate_pct_day / sustain,
+        "projected_remaining_pct": rem - rate_pct_day * (days_left or 0.0),
+    }
+
+
 def classify(m, exhausted):
     rem, burn = m["remaining_pct"], m["burn_multiple"]
     if exhausted:
@@ -713,6 +812,7 @@ def build(now, local, quota, free_flash=None):
     free_enabled = bool(free_flash.get("enabled"))
     go_usage = load_go_flash_spend(now)
     go_flash_available = bool(go_usage.get("available"))
+    claude_usage = None
     lanes, by_provider = [], {}
     for pid, name, unit, spec in LANES:
         prov = next((p for p in quota.get("providers", []) if p.get("provider") == pid), None)
@@ -738,6 +838,18 @@ def build(now, local, quota, free_flash=None):
                     if burn is not None:
                         m["burn_multiple"] = round(burn, 4)
                         m["pace_source"] = "1214"
+                if pid == "claude" and m["burn_multiple"] is None:
+                    if claude_usage is None:
+                        claude_usage = load_claude_usage(now)
+                    if claude_usage.get("available"):
+                        pace = claude_local_pace(
+                            m, claude_usage.get("events", []), now)
+                        if pace is not None:
+                            m["burn_multiple"] = round(
+                                pace["burn_multiple"], 4)
+                            m["projected_remaining_pct"] = round(
+                                pace["projected_remaining_pct"], 1)
+                            m["pace_source"] = "local-claude"
                 if m["resets_in"] == "\u2014" and win.get("id") == "extra_usage":
                     m["status"] = "INFO"
                 else:

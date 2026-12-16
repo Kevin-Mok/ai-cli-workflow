@@ -284,6 +284,117 @@ def message_row(now, model, input_tokens=0, output_tokens=0, age_hours=1,
     return int((now - age_hours * 3600) * 1000), json.dumps(data)
 
 
+class AiPaceClaudeLocalPaceTest(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 16, 17, 0, tzinfo=timezone.utc).timestamp()
+        self.local = datetime.fromtimestamp(self.now, timezone.utc)
+
+    def write_transcript(self, root, rows):
+        path = Path(root) / "project" / "session.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w") as fh:
+            for row in rows:
+                fh.write(json.dumps(row) + "\n")
+
+    def assistant_row(self, ts, msg_id, model="claude-sonnet-5-5", inp=0,
+                      out=0, cache_read=0, cache_write=0):
+        return {
+            "type": "assistant",
+            "timestamp": datetime.fromtimestamp(ts, timezone.utc).isoformat(),
+            "message": {
+                "id": msg_id, "model": model,
+                "usage": {
+                    "input_tokens": inp, "output_tokens": out,
+                    "cache_read_input_tokens": cache_read,
+                    "cache_creation_input_tokens": cache_write,
+                },
+            },
+        }
+
+    def claude_quota(self, rem=50, reset_days=4, burn=None):
+        return {"providers": [{"provider": "claude", "windows": [
+            {"id": "seven_day", "percentRemaining": rem,
+             "resetsAt": datetime.fromtimestamp(
+                 self.now + reset_days * 86400, timezone.utc).isoformat(),
+             "pace": {"burnMultiple": burn}}]}]}
+
+    def test_load_claude_usage_dedupes_and_weights_models(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write_transcript(tmp, [
+                self.assistant_row(self.now - 120, "dup", inp=1000, out=100),
+                self.assistant_row(self.now - 60, "dup", inp=1000, out=100),
+                self.assistant_row(self.now - 30, "opus", model="claude-opus-5-5",
+                                   inp=1000, out=100),
+                {"type": "assistant", "timestamp":
+                 datetime.fromtimestamp(self.now - 10, timezone.utc).isoformat(),
+                 "message": {"id": "syn", "model": "<synthetic>",
+                             "usage": {"input_tokens": 9999}}},
+            ])
+            with unittest.mock.patch.dict(
+                    os.environ, {"AI_PACE_CLAUDE_PROJECTS": tmp}):
+                mod = runpy.run_path(str(SCRIPT))
+                usage = mod["load_claude_usage"](self.now)
+        self.assertTrue(usage["available"])
+        events = usage["events"]
+        self.assertEqual(len(events), 2)
+        self.assertAlmostEqual(events[0][1], 3.0 / 1e6 * 1000 + 15.0 / 1e6 * 100)
+        self.assertAlmostEqual(events[1][1], 15.0 / 1e6 * 1000 + 75.0 / 1e6 * 100)
+
+    def test_stale_claude_pace_uses_local_usage_projection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write_transcript(tmp, [
+                self.assistant_row(self.now - 2 * 86400, "old", inp=2000),
+                self.assistant_row(self.now - 3600, "recent", inp=8000),
+            ])
+            with tempfile.TemporaryDirectory() as db_tmp:
+                with unittest.mock.patch.dict(os.environ, {
+                        "AI_PACE_CLAUDE_PROJECTS": tmp,
+                        "AI_PACE_OPENCODE_DB": str(Path(db_tmp) / "missing.db")}):
+                    mod = runpy.run_path(str(SCRIPT))
+                    state = mod["build"](
+                        self.now, self.local, self.claude_quota(burn=None))
+                    output = mod["render"](state, plain=True)
+        claude = next(lane for lane in state["lanes"]
+                      if lane["provider"] == "claude")
+        window = claude["windows"][0]
+        self.assertEqual(window["pace_source"], "local-claude")
+        self.assertAlmostEqual(window["burn_multiple"], 3.2, places=2)
+        self.assertAlmostEqual(window["projected_remaining_pct"], -110.0, places=1)
+        self.assertEqual(claude["status"], "THROTTLE")
+        self.assertIn("3.2x fast", output)
+
+    def test_fresh_claude_pace_overrides_local_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write_transcript(tmp, [
+                self.assistant_row(self.now - 2 * 86400, "old", inp=2000),
+                self.assistant_row(self.now - 3600, "recent", inp=8000),
+            ])
+            with tempfile.TemporaryDirectory() as db_tmp:
+                with unittest.mock.patch.dict(os.environ, {
+                        "AI_PACE_CLAUDE_PROJECTS": tmp,
+                        "AI_PACE_OPENCODE_DB": str(Path(db_tmp) / "missing.db")}):
+                    mod = runpy.run_path(str(SCRIPT))
+                    state = mod["build"](
+                        self.now, self.local, self.claude_quota(burn=0.42))
+        window = next(lane for lane in state["lanes"]
+                      if lane["provider"] == "claude")["windows"][0]
+        self.assertEqual(window["burn_multiple"], 0.42)
+        self.assertNotEqual(window.get("pace_source"), "local-claude")
+
+    def test_missing_claude_transcripts_leave_pace_unknown(self):
+        with tempfile.TemporaryDirectory() as db_tmp:
+            with unittest.mock.patch.dict(os.environ, {
+                    "AI_PACE_CLAUDE_PROJECTS": str(
+                        Path(db_tmp) / "missing-claude"),
+                    "AI_PACE_OPENCODE_DB": str(Path(db_tmp) / "missing.db")}):
+                mod = runpy.run_path(str(SCRIPT))
+                state = mod["build"](
+                    self.now, self.local, self.claude_quota(burn=None))
+        window = next(lane for lane in state["lanes"]
+                      if lane["provider"] == "claude")["windows"][0]
+        self.assertIsNone(window["burn_multiple"])
+
+
 class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
