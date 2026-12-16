@@ -26,3 +26,11 @@ existing:ai-workflow-doctor, existing:context-handoff.
 ## Execution-efficiency rule — PASS (2026-12-15)
 
 about 900B=200tok; value3, uniqueness2, score66.7. Closest: using-superpowers, dispatching-parallel-agents. Gate run was blocked by pre-existing failures (`sync-vetted-skills --check` 16 stale, `test_skill_admissions` 1/7 fail, `trigger-eval --check` 54/61); verdict recorded by hand.
+
+## Discord bridge probe rule — PASS (2026-12-16)
+
+User requires live `jarvis test claude` and `jarvis test opencode` after Discord
+bridge changes, using Claude `haiku` medium and OpenCode `1214`. Cost about
+200B (~50 recurring tokens); value 3, uniqueness 2, score high. Closest:
+existing:smoke-test-capture and docs/jarvis.md smoke checks. Gate run manually;
+existing calibration tests remain pre-existing blocked.

@@ -105,6 +105,9 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - When a fix for a reported issue is ready, deliver it as one runnable script
   the captain can execute with a single command, with a postmortem report
   beside it; state the exact one-line invocation in chat.
+- When changing the Discord/Jarvis bridge, run live connectivity probes
+  `jarvis test claude` and `jarvis test opencode`; use Claude `haiku` medium
+  and OpenCode `1214` (`opencode-go/deepseek-v4.1-flash#low`).
 
 ## Documentation And Repo Surfaces
 
