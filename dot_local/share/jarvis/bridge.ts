@@ -67,6 +67,12 @@ export function isOwner(userId: string | null | undefined, owner: string | null 
   return !!owner && userId === owner;
 }
 
+export function stripOptionalAddress(content: string): string {
+  const trimmed = content.trim();
+  const match = /^jarvis(?:\s*[:,]\s*|\s+)([\s\S]+)$/i.exec(trimmed);
+  return match ? match[1].trim() : trimmed;
+}
+
 export function requireOwner(access: any): string {
   const owner = typeof access?.owner === "string" ? access.owner.trim() : "";
   if (!owner) throw new Error("access.json is missing owner");
@@ -871,7 +877,7 @@ async function main() {
       const channel: any = msg.channel;
       const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
       if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
-      const content = msg.content.trim();
+      const content = stripOptionalAddress(msg.content);
       if (!content) return;
 
       const approval = parseApprovalText(content);

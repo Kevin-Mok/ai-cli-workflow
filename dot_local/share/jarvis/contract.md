@@ -63,6 +63,10 @@ profile never grants full-PC bypass: claude uses `--restricted` with
 any non-zero exit or timeout = do not post. Every outbound Discord text
 (bridge replies, `jarvis post`) passes through it. Fail closed.
 
+An optional leading `jarvis` address (for example `jarvis health`) is stripped
+from Discord messages before command or agent handling, so it behaves the same
+as the bare message (`health`).
+
 ## Slash commands
 
 Defined in `commands.json`. Each entry registers its `name` and each `aliases`

@@ -119,6 +119,9 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 **DM fallbacks:** in DMs use `!` text commands with the same names or short
 aliases, for example `!h claude`, `!m opus`, `!e high`, `!s`, `!d`.
 
+**Optional address:** a leading `jarvis` address is optional and stripped
+before handling, so `health` and `jarvis health` behave identically.
+
 **Reminders:** `/remind take pills 12h` or `/remind call mom 17.30`. Clock
 times use the local 24-hour clock and assume today; a time already passed rolls
 to tomorrow. The bridge checks every 15 s and posts due reminders back to the

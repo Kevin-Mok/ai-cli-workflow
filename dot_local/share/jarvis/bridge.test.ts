@@ -25,6 +25,7 @@ import {
   parseModels,
   loadModels,
   collectProcess,
+  stripOptionalAddress,
   APPROVAL_TTL_MS,
 } from "./bridge";
 
@@ -606,4 +607,23 @@ test("parseOutput opencode separates multiple text parts", async () => {
   const { parseOutput } = await import("./bridge");
   const line = (t: string) => JSON.stringify({ type: "text", sessionID: "s", part: { type: "text", text: t } });
   expect(parseOutput("opencode", `${line("one")}\n${line("two")}`).text).toBe("one\n\ntwo");
+});
+
+describe("13. optional jarvis address", () => {
+  test("strips a leading jarvis address so bare and addressed messages match", () => {
+    expect(stripOptionalAddress("health")).toBe("health");
+    expect(stripOptionalAddress("jarvis health")).toBe("health");
+    expect(stripOptionalAddress("Jarvis, health")).toBe("health");
+    expect(stripOptionalAddress("  jarvis   health  ")).toBe("health");
+    expect(stripOptionalAddress("jarvis health check please")).toBe("health check please");
+  });
+
+  test("leaves words merely starting with jarvis untouched", () => {
+    expect(stripOptionalAddress("jarvishedge")).toBe("jarvishedge");
+    expect(stripOptionalAddress("health jarvis")).toBe("health jarvis");
+  });
+
+  test("keeps a lone jarvis address", () => {
+    expect(stripOptionalAddress("jarvis")).toBe("jarvis");
+  });
 });
