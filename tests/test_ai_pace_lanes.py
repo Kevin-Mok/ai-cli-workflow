@@ -87,6 +87,20 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertNotIn(self.mod["FREE_VISION"], output)
         self.assertIn("1214", output)
 
+    def test_render_folds_context_into_table_without_header_or_notices(self):
+        state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
+        output = self.mod["render"](state, plain=True)
+        self.assertNotIn("Informational", output)
+        self.assertNotIn("ai-pace  \u00b7", output)
+        self.assertIn("# Quota & routing", output)
+        self.assertIn(state["toronto"], output)
+        self.assertIn("Z.ai window", output)
+        self.assertIn("off-peak 0.5x", output)
+        self.assertIn("Context", output)
+        for column in ("Lane", "Best for", "Use now", "Left", "Resets",
+                       "Pace tok/24h", "Status", "Item", "Value"):
+            self.assertIn(column, output)
+
     def test_cutoff_warning_is_a_direct_action(self):
         now = datetime(2026, 12, 14, 19, 35, tzinfo=timezone.utc).timestamp()
         local = datetime.fromtimestamp(now, self.mod["TORONTO"])
@@ -112,7 +126,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         state = self.mod["build"](self.now, self.local, benchmark_quota(self.now, five_hour=0, monthly=59))
         for debug in (False, True):
             output = self.mod["render"](state, plain=True, debug=debug)
-            go = [line for line in output.splitlines()
+            table = output.split("# Quota & routing", 1)[1].split("\ni Context", 1)[0]
+            go = [line for line in table.splitlines()
                   if line.startswith("  OpenCode Go")]
             self.assertEqual(len(go), 1, output)
             self.assertIn("5h 0%", go[0])
@@ -431,6 +446,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
 
     def quota_table(self, mod, state):
         text = mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
+        text = text.split("\n", 1)[1] if "\n" in text else text
         return [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
 
     def test_free_pool_lane_renders_first_and_go_is_fallback(self):
@@ -462,7 +478,9 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("Free pool: empty", mod["context_block"](state))
         self.assertIn("OpenCode Free pool", mod["render"](state, plain=True, details=True))
         rendered = mod["render"](state, plain=True)
-        self.assertIn("Free Flash pool empty, resets in 1h 0m", rendered)
+        self.assertNotIn("Informational", rendered)
+        self.assertIn("Exhausted", rendered)
+        self.assertIn("45k tok/24h", rendered)
         self.assertEqual([l for l in rendered.splitlines() if len(l) > 120], [])
 
     def make_free_db(self, rows):
@@ -904,8 +922,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         output = mod["render"](state, plain=True)
         self.assertNotIn("OpenCode Go burning", output)
         self.assertNotIn("cap ($", output)
-        self.assertIn("Informational", output)
-        self.assertIn("OpenCode Go cycle pace", output)
+        self.assertNotIn("Informational", output)
+        self.assertIn("burn 100.0%/day", output)
         self.assertNotIn("rolling 24h model spend", output)
         self.assertIn(
             "rolling 24h model spend",

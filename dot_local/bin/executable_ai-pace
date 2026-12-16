@@ -1029,57 +1029,25 @@ def render(state, plain=False, color=True, details=False, debug=False):
     box = "-" if plain else "\u2500"
     out = []
     zai = "peak 1.0x" if state["zai_window"].startswith("peak") else "off-peak 0.5x"
-    moon = icon("\u2600\ufe0f" if state["zai_window"].startswith("peak") else "\U0001f319", "*")
-    out.append(paint("%s ai-pace  \u00b7  %s  \u00b7  %s  \u00b7  Z.ai %s" % (
-        icon("\U0001f9ed", "*"), state["toronto"], moon, zai), "bold"))
 
     go = state["opencode_go"]
     alerts = []
-    notices = []
     ff = state.get("free_flash", {})
     ff_limits = ff.get("limits")
     ff_summary = free_flash_limits_summary(ff_limits)
-    early_pool = state.get("free_pool") or {}
-    track_line = "24h track: %s" % TRACK_LABELS.get(
-        early_pool.get("track", "UNKNOWN"), early_pool.get("track", "UNKNOWN"))
-    if ff.get("enabled", True):
-        line = "Free Flash 1214 active"
-        if ff_summary:
-            line += " (%s)" % ff_summary
-        notices.append(line)
-    elif early_pool.get("status") == "EXHAUSTED":
-        notices.append("Free Flash pool empty, resets in %s; using paid Go Flash" % (
-            early_pool["resets_in"] or "?"))
-    elif early_pool.get("status") == "BUFFER":
-        notices.append("Free Flash 24h track buffer reached; using paid Go Flash")
-    else:
-        notices.append("Free Flash 1214 unavailable: %s" % ff.get("reason", "unavailable"))
-    notices.append(track_line)
-    if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 3.3:
-        notices.append(
-            "OpenCode Go cycle pace %.1f%%/day; sustainable %.2f%%/day ($%.2f/day)%s" % (
-                go["daily_burn_pct"], go["sustainable_pct_day"],
-                go["sustainable_usd_day"],
-                "; paid-model alarms use rolling 24h model spend" if debug else ""))
     for w in state["warnings"]:
         if w["text"].startswith("THROTTLE "):
             continue
         alerts.append(("yellow", "\u26a0\ufe0f", w["text"].replace("THROTTLE ", "Throttle: "),
                        w.get("sub")))
     if alerts:
-        out.append("")
         out.append(paint("%s Critical" % icon("\u26a0\ufe0f", "!"), "bold"))
         for style, glyph, text, sub in alerts:
             out.append("  " + paint(pad(icon(glyph, "!"), 2) + " " + text, style))
             if sub:
                 out.append("     " + paint("\u2192 " + sub, "dim"))
-    if notices:
         out.append("")
-        out.append(paint("%s Informational" % icon("\u2139\ufe0f", "i"), "bold"))
-        for text in notices:
-            out.append("  " + paint(icon("\u2139\ufe0f", "i") + " " + text, "cyan"))
 
-    out.append("")
     out.append(paint("%s Quota & routing" % icon("\U0001f4ca", "#"), "bold"))
     heads = ["Lane", "Best for", "Use now", "Left", "Resets", "Pace tok/24h", "Status"]
     align = [False, False, False, True, True, False, False]
@@ -1112,9 +1080,9 @@ def render(state, plain=False, color=True, details=False, debug=False):
         track = pool.get("track", "UNKNOWN")
         free_best = "$0 daily driver"
         if is_free and track == "ON_TRACK":
-            free_best = "$0 · on track"
+            free_best = "$0 \u00b7 on track"
         elif is_free and track == "BUFFER":
-            free_best = "$0 · buffer"
+            free_best = "$0 \u00b7 buffer"
         free_exhausted = not is_free
         free_row = {
             "lane": {"name": "OpenCode Free", "provider": "opencode-free"},
@@ -1170,7 +1138,8 @@ def render(state, plain=False, color=True, details=False, debug=False):
         def asc(val):
             return val.replace("\u2014", "-") if plain else val
         vals = [asc(r["lane"]["name"]), asc(r["best"]), asc(r["use"]), r["left"],
-                asc(r["resets"]), asc(r["pace"]), glyph + STATUS_TEXT.get(st, st)]
+                asc(r["resets"]), asc(r["pace"]),
+                glyph + STATUS_TEXT.get(st, st)]
         out_line_cells = [pad(vals[i], widths[i], align[i]) for i in range(len(heads))]
         if not plain and color:
             left_min = r["left_min"]
@@ -1187,6 +1156,52 @@ def render(state, plain=False, color=True, details=False, debug=False):
                 pad_len = widths[6] - dwidth(vals[6])
                 out_line_cells[6] = paint(vals[6], sc) + " " * pad_len
         out.append(("  " + "  ".join(out_line_cells)).rstrip())
+
+    ctx_rows = []
+    ctx_rows.append(("Updated", state["toronto"]))
+    ctx_rows.append(("Z.ai window", zai))
+    go_parts = []
+    if go.get("daily_burn_pct") is not None:
+        go_parts.append("cycle burn %.1f%%/day" % go["daily_burn_pct"])
+    if go.get("sustainable_pct_day") is not None:
+        go_parts.append("sustainable %.2f%%/day ($%.2f/day)" % (
+            go["sustainable_pct_day"], go["sustainable_usd_day"]))
+    if debug and go.get("daily_burn_pct") is not None and go["daily_burn_pct"] > 3.3:
+        go_parts.append("paid-model alarms use rolling 24h model spend")
+    ctx_rows.append(("OpenCode Go", "; ".join(go_parts) or "\u2014"))
+    ff_parts = ["1214 Flash"]
+    if ff_summary:
+        ff_parts.append(ff_summary)
+    ctx_rows.append(("Free Flash", "; ".join(ff_parts)))
+    if pool:
+        pool_bits = [("open" if pool["status"] == "FREE" else
+                      "empty" if pool["status"] == "EXHAUSTED" else
+                      "buffer reached" if pool["status"] == "BUFFER" else "disabled")]
+        if pool.get("resets_in"):
+            pool_bits.append("resets in %s" % pool["resets_in"])
+        pool_bits.append("%s tok/24h" % _fmt_tokens_short(pool.get("tokens_24h", 0)))
+        if pool.get("hits_24h"):
+            pool_bits.append("%d limit hits/24h" % pool["hits_24h"])
+        ctx_rows.append(("Free pool", " \u00b7 ".join(pool_bits)))
+        track = pool.get("track", "UNKNOWN")
+        track_text = "24h track: %s" % TRACK_LABELS.get(track, track)
+        est = pool.get("limit_estimate")
+        if track in ("ON_TRACK", "BUFFER") and isinstance(est, dict):
+            track_text += " \u00b7 %s/%s tok used" % (
+                _fmt_tokens_short(pool.get("tokens_24h")),
+                _fmt_tokens_short(est.get("tokens_24h")))
+        ctx_rows.append(("Free 24h track", track_text))
+    ctx_heads = ["Item", "Value"]
+    ctx_widths = [max(dwidth(r[i]) for r in [tuple(ctx_heads)] + ctx_rows) for i in range(2)]
+    out.append("")
+    out.append(paint("%s Context" % icon("\u2139\ufe0f", "i"), "bold"))
+    out.append(paint("  " + "  ".join(pad(h, ctx_widths[i], False) for i, h in enumerate(ctx_heads)).rstrip(), "dim"))
+    out.append(paint("  " + "  ".join(box * ctx_widths[i] for i in range(2)), "dim"))
+    for key, value in ctx_rows:
+        def asc_ctx(val):
+            return val.replace("\u2014", "-") if plain else val
+        out.append(("  " + pad(asc_ctx(key), ctx_widths[0], False) + "  " +
+                    asc_ctx(value)).rstrip())
 
     if details:
         out.append("")
