@@ -31,6 +31,15 @@ class SkillCullContractTest(unittest.TestCase):
                             "Owner:", "Action:", "Expected:", "Stop if:"):
             self.assertIn(requirement, skill)
         self.assertIn("read `progress.md`", skill)
+        flat = " ".join(skill.split())
+        for requirement in ("multi-session work", "plans/<task-slug>.md", "without a goal tool",
+                            "fresh read-only subagent", "Claim | Verdict | Evidence",
+                            "A later edit to a checked file makes its evidence stale",
+                            "go outside the eight headings"):
+            self.assertIn(requirement, flat)
+        description = re.search(r"^description: (.*)$", skill, re.M).group(1)
+        self.assertNotIn("acceptance criteria", description)
+        self.assertNotIn("Return only the handoff", skill)
 
     def test_frontend_trigger_and_context_setup_have_a_survivor(self):
         skill = (SKILLS / "frontend-design/SKILL.md").read_text()

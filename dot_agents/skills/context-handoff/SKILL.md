@@ -1,34 +1,37 @@
 ---
 name: context-handoff
-description: Use for long tasks, acceptance criteria, progress.md, or handing off and resuming work after interruption, context compression, agent transfer, or a context-window boundary.
+description: Use for multi-session work, `harness this`, progress.md, or handing off and resuming work after interruption, context compression, agent transfer, or a context-window boundary.
 ---
 
 # Context Handoff
 
 <!-- context-handoff: adapted -->
 
-Manage long work through a saved brief and evidence, then create a continuation
+Manage multi-session work through a saved brief and evidence, then create a continuation
 artifact when handing off. Keep task-only facts in the task workspace; add
 standing policy to AGENTS.md only after the user confirms it should persist.
 
 ## Long-task procedure
 
-Use this branch for a long task, `harness this`, or work spanning sessions.
+Use this branch for `harness this` or work spanning sessions.
 Default workspace: `.harness/<slug>/`, unless the task names another path.
 
-1. For new work, write `task.md`: request, constraints, sources, deliverables,
-   and observable acceptance criteria. Ask only for consequential missing criteria.
+1. For new work, an existing `plans/<task-slug>.md` is authoritative. Without one,
+   write `task.md`: request, constraints, sources, deliverables, and observable
+   acceptance criteria. Ask only for consequential missing criteria.
    For resume, read `progress.md` and every referenced file, including `checks.md`;
    verify workspace state before continuing the recorded next action.
 2. Reuse the existing goal. Create a goal only when the user requested one;
    point its objective at `task.md` and its acceptance criteria. Keep the goal
    active until current evidence proves each criterion; report unresolved items.
+   In a harness without a goal tool, record the goal in `progress.md`.
 3. Work in stages ending with saved output or an observed check. Update
    `progress.md` after each stage with paths, checks, decisions, questions and
-   one concrete next action. Retrieve local sources before configured MCP tools;
+   one concrete next action; do not copy plan checkboxes. Retrieve local sources before configured MCP tools;
    record failed source identifiers and errors before fixing access and retrying.
-4. Spawn `evidence-reviewer` with `task.md` and deliverable paths. Save its
-   claim-to-evidence table in `checks.md`; fix `incorrect` rows and visibly mark
+4. Spawn `evidence-reviewer` (if unavailable, a fresh read-only subagent) with
+   the plan or `task.md` and deliverable paths. Save its
+   `Claim | Verdict | Evidence` table in `checks.md`; fix `incorrect` rows and visibly mark
    `unresolved` rows. Re-run the reviewer after substantive fixes.
 5. Do not publish, push, send, or deploy from this procedure without separate
    authorization. Return deliverables, verdict counts, unmet criteria and a
@@ -45,7 +48,8 @@ Before creating or returning a handoff artifact, MUST read [the handoff format](
 Assign `DC#` IDs to every known done criterion and write exactly one evidence
 record for every listed DC. Status meanings are strict: `met = verified pass`;
 `open = known incomplete`; `failed = latest evidence contradicts it`;
-`unknown = evidence is unavailable or stale`. Each record maps
+`unknown = evidence is unavailable or stale`.
+A later edit to a checked file makes its evidence stale. Each record maps
 `check → observed result → evidence link or recovery action`.
 
 Use None only after an explicit check confirmed absence. Use Unknown when

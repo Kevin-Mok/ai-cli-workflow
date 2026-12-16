@@ -3,7 +3,8 @@
 Use this format when creating or returning a handoff. Shared evidence, recovery,
 retry and authorization controls remain in the entrypoint.
 
-Return only the handoff, at most 600 words, using the eight headings below in order.
+Keep the handoff at most 600 words, using the eight headings below in order.
+Deliverables, verdict counts and the resume prompt go outside the eight headings.
 
 ```markdown
 ## Goal and Done Criteria

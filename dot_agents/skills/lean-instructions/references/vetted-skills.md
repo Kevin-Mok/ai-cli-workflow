@@ -400,8 +400,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:context-handoff": {
       "candidate": "existing:context-handoff",
-      "description": "Use for long tasks, acceptance criteria, progress.md, or handing off and resuming work after interruption, context compression, agent transfer, or a context-window boundary.",
-      "description_sha256": "6f8dcaa6d3f5f90a31e9a949e8d7c884dad2a58f72f4183d724d2826db3fc2e1",
+      "description": "Use for multi-session work, `harness this`, progress.md, or handing off and resuming work after interruption, context compression, agent transfer, or a context-window boundary.",
+      "description_sha256": "81f914caced234c543b5d872cd770f32958b5527e5715d81e23a79d89333e679",
       "job": "Maintain acceptance criteria, evidence and handoff for long tasks.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
