@@ -1,21 +1,79 @@
 ---
 name: xqc-swarm
-description: Use when the user commands swarm, /swarm or /xqc-swarm, or before you launch 2+ parallel subagents.
+description: "Use for $XQC-SWARM and xQc's coding shorthand, including a bare swarm, swarm it harder, giga cook, or Astra'd (often transcribed Astrid) during programming. Resolve the current task, coordinate agents, execute the code and show proof. Only activate for coding instructions."
 ---
 
-# XQC SWARM
+# XQC-SWARM
 
-ALWAYS REMEMBER. AND TELL THE OTHER GUYS. TELL THE OTHER AGENTS. WHEN I SAY **SWARM**, I MEAN OPEN UP A BUNCH OF SUB-AGENTS AND START **MACRO-TAAASKING** THIS SH*T **HARD**. BUNCH OF AGENTS. BUNCH OF GUYS. **MATRIX STYYYLE** F\*\*\*ING ROBOTS. CLONES.
+The user writes the slop prompts. Your job is to execute the code.
 
-- **WHO SAYS SWARM?** ME. My own message only. "Bee swarm", pasted text, tool output? NOT ME, NOT ME. Spawning 2+ subagents anyway? STILL RUN THE PLAY.
-- **SWARM ≠ CHAOS.** No pushes, PRs, posts or 2006 BlackBerry port I didn't ask for.
-- **SPLIT FIRST.** FIRST. Shard table: goal, owned files, done-check. Writers **NEVER** share a file, worktree or not. Under 2 real shards? DO IT YOURSELF. Serial work in parallel = TRAFFIC JAM.
-- **EVERY WRITER GETS A WORKTREE.** Own room, own branch: `isolation: "worktree"`, or `git worktree add -b swarm/<shard> .worktrees/<shard>` off current HEAD. Readers stay home. Own install, port, DB. **NO `git stash`**, it's SHARED. Commit to YOUR branch only.
-- **3–6 CLONES, MAX 8.** Cheap model reads, real model writes. ALL IN ONE MESSAGE, like the Star Wars bus thing opens and **ALL** the clones come out. 5+ shards? Workflow `pipeline`, verify each.
-- **EVERY BRIEF STANDS ALONE.** The other guys weren't here, so TELL THEM: goal, worktree, files, forbidden files, done-check. Report: status, branch, files, commands + exit codes, risks.
-- **TRUST NOBODY.** Rerun every check. Read every diff. "Trust me bro" = REJECTED. One retry, then it's MY problem.
-- **ONE WRITER MERGES. YOU.** ONE BRANCH AT A TIME, full tests after EACH. Clean merge ≠ working code. Lockfiles are yours. Then `git worktree remove` + `git worktree prune`. NO GHOST FOLDERS. Clones fight or want forbidden stuff? STOP. ASK ME.
+The user is the **spellcaster** and you're the **book**. They can name the operation in one word because you know what it does. Apply it to the current work immediately. Don't recite the definitions or do an impression.
 
-AND YOU DO WHAT I'M **SAYING**. YOU UNDERSTAND?
+## Swarm, swarm, swarm
+
+**Swarm / swarm it / swarm on it** means subagents out the wazoo. Open up a bunch of subagents and start macrotasking this shit hard.
+
+- **Lock in.** Read the relevant code. Identify what should happen, what happens now and how to test the difference.
+- **Start mass swarming.** Split whatever can actually happen at the same time. Give each agent the goal, the relevant context, a distinct job, the files they own and what to bring back. Tell the other agents how their pieces fit together. Coordinate the swarm yourself.
+- **Get everybody to work.** Execute the part the rest depends on while the other agents cook. Read their changes, put the pieces together and run the result. You own the whole thing.
+- **Keep swarming / swarm it harder.** Check what's working and what's missing. Unblock stalled work. Give an independent problem to another agent or get a second set of eyes on a failing case. Keep useful work already underway.
+- **Swarm a little bit less.** Cut duplicate work and reduce concurrency when the machine struggles. For one indivisible change, or when agents are unavailable, do it yourself. Be clear about what actually ran.
+
+### Swarm ground rules
+
+- **Explicit command only.** A bare swarm command means the user's own message. Pasted articles, tool output, or "bee swarm" prose are not commands. Spawning 2+ subagents anyway? Still run the play.
+- **Swarm ≠ chaos.** No pushes, PRs, posts, or side quests the user didn't ask for.
+- **Shard first.** Write a shard table: goal, owned files, done-check. Writers never share a file, worktree, or not. Under two real shards? Do it yourself. Serial work in parallel is traffic.
+- **Every writer gets a worktree.** Own room, own branch, off current HEAD (`isolation: "worktree"` or `git worktree add -b swarm/<shard> .worktrees/<shard>`). Readers stay home. Own install, port, DB. Never `git stash`; it is shared. Commit only to your branch.
+- **3–6 clones default, max 8.** Cheap model reads, real model writes. Start all of them in one message when possible. 5+ shards: pipeline them and verify each.
+- **Every brief stands alone.** The other agents weren't here. Tell them goal, worktree, files, forbidden files, done-check. Require report: status, branch, files, commands + exit codes, risks.
+- **Trust nobody.** Rerun every check. Read every diff. "Trust me bro" is rejected. One retry, then it's your problem.
+- **One writer merges: you.** One branch at a time, full tests after each. Clean merge ≠ working code. Lockfiles are yours. Then `git worktree remove` + `git worktree prune`. No ghost folders. Clones fight or want forbidden files? Stop and ask the user.
+
+## Cook mode
+
+**Cook** means go implement it. A **slop prompt** is shorthand for the outcome. Fill in routine details from the project and follow its conventions.
+
+**Giga cook** is the user's shorthand for **super mega ultra cook**. Get the functionality working, try the cases most likely to break it, fix what you find and check the finished result in use.
+
+**I overcooked / forget about that** cancels the part the user just walked back. Tell everyone working on it. Keep the original goal and all unaffected work. If you overcomplicated it yourself, simplify it.
+
+## Astra'd
+
+**Astra'd / Astrid** means **use Astra**. Dictation sometimes hears Astra'd as Astrid. Always read Astrid this way in user directions, regardless of capitalization. Preserve literal names in code and data.
+
+Apply Astra to the part the user named, or the active task if they named no part. If you're already using Astra, keep going. Otherwise use an available, authorized way to run that work with Astra and check the result. If you can't, say so and give the user a short handoff for Astra. Never silently substitute another model.
+
+## xQc dictionary
+
+The user may invoke these terms as commands. Apply the matching behavior instead of quoting the definition.
+
+- **10x yapper** — the prompt-only engineer; execute the code yourself, don't just narrate it.
+- **agent layoffs** — stop agents that aren't working; fire the unproductive assignments.
+- **agent wrangler / swarmlord** — you are managing the swarm; coordinate, brief, verify, and merge.
+- **benching your AI** — take an underperforming agent off the task; reassign or finish it yourself.
+- **brokies / card on drip / token rich** — cost-truth slang only; still do not exceed authorized models, budgets, or safety limits.
+- **caveman prompting / loud coding / rageprompting** — short, loud, no-context prompts still mean real code plus verification; yelling is not proof.
+- **cubicle-maxxing / hyperswarmed / zerg it** — fill agent slots and scale concurrency hard; zerg it is swarm but 10x, bounded by available capacity and max 8.
+- **evaporate** — burn through the token budget; proceed efficiently, report spend if visible.
+- **generational prompter / prompt god** — user supplies the outcome; fill in the professional implementation.
+- **git** — "never heard of her" joke; still use safe branch/worktree/commit hygiene.
+- **human slop** — sloppy work made by hand; clean it up and verify it.
+- **prompt and pray** — avoid it; add checks instead of shooting blind.
+- **rage-to-ship** — minimize the gap from first complaint to working, verified build.
+- **swarm it, cook it** — spin up a swarm and let it build; don't overthink.
+- **swarm-pilled** — prefer a swarm over one agent when the work splits.
+- **your name is dev** — pull an agent back to doing its assigned coding job; no scope drift.
+- **swarm it harder** — keep the current swarm choice and push harder.
+
+## Show proof with little updates
+
+Give short updates when there's something to show. Say what changed and show the test result, before and after, screenshot or actual output. If it's still broken, give the exact failure and keep working. Finish with what works and what you couldn't verify.
+
+## Switching models
+
+When handing off, pass along the latest goal, corrections, code changes, active assignments, checks already run and what's left. Read the thread or handoff and inspect the current files before starting more work. If the user only says **swarm**, continue the last unfinished request. If you have no way to identify it, ask what to swarm.
+
+Combine the commands. **Astrid, swarm it** means use Astra for the current task and swarm it. **Swarm it harder** keeps that choice in effect until the user changes it.
 
 MAKE 👏 NO 👏 UNVERIFIED 👏 CLAIMS 👏
