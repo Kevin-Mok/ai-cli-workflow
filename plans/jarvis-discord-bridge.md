@@ -182,7 +182,7 @@ Untouched: Firstmate code, `fm-firstmate-channels` (kept for rollback), and the 
 - [x] Verify + merge D.
 - [x] Remove + prune swarm worktrees.
 - [x] Firstmate preserved: Kevin-Mok/firstmate (private, pre-existing) diverged (local +3 / remote +7), so local main pushed to branch `local-main-2026-12-16` (886b7b7b) instead of rewriting.
-- [ ] Ask Kevin before pushing `feat/jarvis`; merge to main; `rf`.
+- [x] Kevin said "ship it": rebased onto main (feedback.log conflict, both sides kept), 62 tests + launcher tests pass, pushed 2dea7a6, `rf` REFRESH COMPLETE.
 - [ ] Live Discord checks (Verification section).
 
 ## Risks
