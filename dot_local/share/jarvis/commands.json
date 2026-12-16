@@ -18,6 +18,7 @@
       { "name": "id", "type": "string", "required": true, "description": "Approval id" } ] },
     { "name": "remind", "aliases": ["r"], "description": "Set a reminder in this chat", "options": [
       { "name": "description", "type": "string", "required": true, "description": "What to remind you about" },
-      { "name": "when", "type": "string", "required": true, "description": "12h, 15m, 2d, or military time like 17:30 / 17.30" } ] }
+      { "name": "when", "type": "string", "required": true, "description": "12h, 15m, 2d, or military time like 17:30 / 17.30" },
+      { "name": "user", "type": "user", "required": false, "description": "User to remind (defaults to you)" } ] }
   ]
 }

@@ -210,8 +210,9 @@ describe("applyLayout", () => {
     expect(names).toContain("h");
     expect(names.length).toBe(22);
     const remind = mock.commands.find((c: any) => c.name === "remind");
-    expect(remind.options.map((o: any) => o.name)).toEqual(["description", "when"]);
-    expect(mock.commands.find((c: any) => c.name === "r")?.options.length).toBe(2);
+    expect(remind.options.map((o: any) => o.name)).toEqual(["description", "when", "user"]);
+    expect(remind.options[2]).toMatchObject({ type: 6, required: false });
+    expect(mock.commands.find((c: any) => c.name === "r")?.options.length).toBe(3);
     expect(mock.commands.every((c: any) => c.type === 1 && c.default_member_permissions === "8")).toBe(
       true,
     );
@@ -416,5 +417,22 @@ describe("buildCommands", () => {
     expect(open.every((c) => !("default_member_permissions" in c))).toBe(true);
     const admin = buildCommands(cmds);
     expect(admin.every((c) => c.default_member_permissions === "8")).toBe(true);
+  });
+
+  test("maps user options to Discord USER type", () => {
+    const cmds: CommandDef[] = [
+      {
+        name: "remind",
+        description: "Set a reminder",
+        options: [
+          { name: "description", type: "string", required: true, description: "What" },
+          { name: "when", type: "string", required: true, description: "When" },
+          { name: "user", type: "user", description: "Who" },
+        ],
+      },
+    ];
+    const [remind] = buildCommands(cmds, { adminOnly: false });
+    expect(remind.options[0]).toMatchObject({ name: "description", type: 3, required: true });
+    expect(remind.options[2]).toMatchObject({ name: "user", type: 6, required: false });
   });
 });

@@ -886,13 +886,26 @@ async function main() {
     name: string,
     args: string[],
     userId: string,
+    options: Record<string, string> = {},
   ) {
     const canonical = commandAliases()[name] ?? name;
     if (canonical === "remind") {
       const state = stateFor(chatId, parentId);
-      const parsed = parseReminderInput(args, new Date());
+      let parseArgs = args;
+      let target = userId;
+      if (Object.keys(options).length) {
+        parseArgs = [options.description ?? "", options.when ?? ""];
+        target = options.user || userId;
+      } else {
+        const mention = args[0] ? /^<@!?(\d+)>$/.exec(args[0]) : null;
+        if (mention) {
+          target = mention[1];
+          parseArgs = args.slice(1);
+        }
+      }
+      const parsed = parseReminderInput(parseArgs, new Date());
       if ("error" in parsed) return { state, reply: parsed.error };
-      createReminder(reminders, chatId, parsed.text, parsed.dueAt);
+      createReminder(reminders, chatId, parsed.text, parsed.dueAt, Date.now(), target);
       persistReminders();
       return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt) };
     }
@@ -1032,9 +1045,16 @@ async function main() {
         const cmdDef = loadJson<any>(join(SCRIPT_DIR, "commands.json"), { commands: [] }).commands
           ?.find((c: any) => c.name === canonical);
         const args: string[] = [];
+        const namedOptions: Record<string, string> = {};
         for (const opt of cmdDef?.options ?? []) {
-          const v = interaction.options.getString(opt.name);
-          if (v != null) args.push(v);
+          const v =
+            opt.type === "user"
+              ? interaction.options.getUser?.(opt.name)?.id ?? null
+              : interaction.options.getString(opt.name);
+          if (v != null) {
+            args.push(v);
+            namedOptions[opt.name] = v;
+          }
         }
         const res = await runCommand(
           interaction.channelId,
@@ -1043,6 +1063,7 @@ async function main() {
           interaction.commandName,
           args,
           interaction.user.id,
+          namedOptions,
         );
         await sendOutbound(interaction, res.reply, {
           ephemeral: canonical === "status" || canonical === "approve" || canonical === "deny",
@@ -1080,11 +1101,13 @@ async function main() {
             continue;
           }
           const isDM = Boolean(target.isDMBased?.());
-          const parts = chunk(isDM ? filtered : `<@${owner}> ${filtered}`);
+          const remindUser = r.target || owner;
+          const mentionTarget = !(isDM && remindUser === owner);
+          const parts = chunk(mentionTarget ? `<@${remindUser}> ${filtered}` : filtered);
           for (const part of parts) {
             await target.send({
               content: part,
-              ...(isDM ? {} : { allowedMentions: { users: [owner] } }),
+              ...(mentionTarget ? { allowedMentions: { users: [remindUser] } } : {}),
             });
           }
           delete reminders[r.id];

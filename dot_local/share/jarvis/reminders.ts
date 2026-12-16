@@ -6,6 +6,7 @@ export interface Reminder {
   text: string;
   dueAt: number;
   created: number;
+  target?: string;
 }
 
 export type ReminderStore = Record<string, Reminder>;
@@ -90,12 +91,13 @@ export function createReminder(
   text: string,
   dueAt: number,
   created: number = Date.now(),
+  target?: string,
 ): string {
   let id = "";
   do {
     id = randomBytes(3).toString("hex");
   } while (store[id]);
-  store[id] = { chat, text, dueAt, created };
+  store[id] = { chat, text, dueAt, created, ...(target ? { target } : {}) };
   return id;
 }
 
@@ -123,7 +125,8 @@ export function loadReminders(path: string): ReminderStore {
     if (typeof r.text !== "string" || !r.text) continue;
     if (typeof r.dueAt !== "number" || !Number.isFinite(r.dueAt)) continue;
     if (typeof r.created !== "number" || !Number.isFinite(r.created)) continue;
-    out[id] = { chat: r.chat, text: r.text, dueAt: r.dueAt, created: r.created };
+    const target = typeof r.target === "string" && r.target ? r.target : undefined;
+    out[id] = { chat: r.chat, text: r.text, dueAt: r.dueAt, created: r.created, ...(target ? { target } : {}) };
   }
   return out;
 }

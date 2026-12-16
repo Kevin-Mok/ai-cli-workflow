@@ -66,6 +66,9 @@ describe("reminder store", () => {
     const id = createReminder(store, "chan1", "take pills", now.getTime() + 60000, now.getTime());
     expect(id.length).toBeGreaterThanOrEqual(4);
     expect(store[id]).toMatchObject({ chat: "chan1", text: "take pills" });
+    expect(store[id].target).toBeUndefined();
+    const targeted = createReminder(store, "chan1", "call", now.getTime() + 120000, now.getTime(), "42");
+    expect(store[targeted]).toMatchObject({ chat: "chan1", text: "call", target: "42" });
     expect(reminderConfirmation("take pills", now.getTime() + 60000)).toContain("take pills");
     expect(reminderConfirmation("take pills", now.getTime() + 60000)).toContain(formatLocalTime(now.getTime() + 60000));
     expect(dueReminders(store, now.getTime()).map((r) => r.id)).toEqual([]);
@@ -78,13 +81,16 @@ describe("reminder store", () => {
         file,
         JSON.stringify({
           good: { chat: "c", text: "ok", dueAt: 100, created: 1 },
+          targeted: { chat: "c", text: "ok", dueAt: 100, created: 1, target: "42" },
           badChat: { chat: 1, text: "x", dueAt: 100, created: 1 },
           badDue: { chat: "c", text: "x", dueAt: "soon", created: 1 },
           nullEntry: null,
         }),
       );
       const loaded = loadReminders(file);
-      expect(Object.keys(loaded)).toEqual(["good"]);
+      expect(Object.keys(loaded).sort()).toEqual(["good", "targeted"]);
+      expect(loaded.good.target).toBeUndefined();
+      expect(loaded.targeted.target).toBe("42");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

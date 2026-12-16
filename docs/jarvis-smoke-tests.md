@@ -56,6 +56,8 @@ row names another channel.
 | 35 | Provider failure is explicit | select a model with absent or invalid credentials, then send `Smoke test. Reply with exactly: JARVIS_OK` | `agent failed (exit <code>)...` or `agent timed out after 600s`; bridge stays online |
 | 36 | Timer reminder | `/remind smoke timer 1m` (alias `/r`) | `⏰ Reminder set for <YYYY-MM-DD HH:MM>: smoke timer`; within about 75 s the same chat gets `<@owner> ⏰ Reminder: smoke timer` |
 | 37 | Clock reminder | `/remind smoke clock 17.30` (alias `/r`) | confirmation shows today at `17:30` (or tomorrow if already past); due reminder arrives at that local time |
+| 37a | Other-user reminder | `/remind smoke other 1m` (alias `/r`) with `user` set to another guild member | confirmation; within about 75 s the same chat gets `<@other> ⏰ Reminder: smoke other` |
+| 37b | Default-self reminder | `/remind smoke self 1m` (alias `/r`) with `user` empty | due reminder mentions `<@owner>` as before |
 | 38 | Optional jarvis address | `jarvis Smoke test J15. Do not use tools. Reply with exactly: JARVIS_OK J15` | `JARVIS_OK J15`; behaves like the bare message |
 | 39 | PC guild keeps full control | in `Jarvis` guild `#jarvis`, run `/status` (alias `/s`) then a J1 message | status reply and `JARVIS_OK J1` |
 

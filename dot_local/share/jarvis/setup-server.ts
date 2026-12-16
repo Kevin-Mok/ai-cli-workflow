@@ -87,7 +87,7 @@ function mapOption(opt: NonNullable<CommandDef["options"]>[number]): Record<stri
   const mapped: Record<string, any> = {
     name: opt.name,
     description: opt.description,
-    type: 3, // STRING
+    type: opt.type === "user" ? 6 : 3, // USER or STRING
     required: Boolean(opt.required),
   };
   if (opt.choices) {

@@ -117,7 +117,7 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/bind` | `/b` | none | Save current state as this channel's default |
 | `/approve` | `/a` | approval id | Approve/Deny buttons also work |
 | `/deny` | `/x` | approval id | |
-| `/remind` | `/r` | description, when | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; same chat, 0600 `reminders.json` |
+| `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
 
 **DM fallbacks:** in DMs use `!` text commands with the same names or short
 aliases, for example `!h claude`, `!m opus`, `!e high`, `!s`, `!d`.
@@ -125,10 +125,13 @@ aliases, for example `!h claude`, `!m opus`, `!e high`, `!s`, `!d`.
 **Optional address:** a leading `jarvis` address is optional and stripped
 before handling, so `health` and `jarvis health` behave identically.
 
-**Reminders:** `/remind take pills 12h` or `/remind call mom 17.30`. Clock
-times use the local 24-hour clock and assume today; a time already passed rolls
-to tomorrow. The bridge checks every 15 s and posts due reminders back to the
-same chat (mentioning the owner in guild channels) through the privacy filter.
+**Reminders:** `/remind take pills 12h` or `/remind call mom 17.30`. Use the
+optional `user` option to mention someone else when the reminder is due; leave
+it empty to mention yourself. In `!remind`/`!r` fallback text, put a leading
+mention such as `!r <@userId> take pills 12h` for another user. Clock times use
+the local 24-hour clock and assume today; a time already passed rolls to
+tomorrow. The bridge checks every 15 s and posts due reminders back to the same
+chat (mentioning the target user in guild channels) through the privacy filter.
 
 **Guild capabilities:** `~/.config/jarvis/access.json` can include a
 `policies` object to limit guilds or channels to specific capabilities:
@@ -192,7 +195,7 @@ to temp directories.
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
-| `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created"}}` |
+| `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` |
 | `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
 
