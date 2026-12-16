@@ -85,8 +85,9 @@ Exit status: 0 quota displayed, 1 provider or input error, 2 usage error.
    credential.
 
 `~/.config/opencode/opencode.json` (repo source
-`dot_config/opencode/opencode.json`) already defaults to
-`zai-coding-plan/glm-5.4`. Start OpenCode, or pick the model for one run:
+`dot_config/opencode/private_opencode.json`) defaults to free DeepSeek Flash;
+Z.ai `glm-5.4` is the off-peak worker route. Start OpenCode, or pick the model
+for one run:
 
 ```bash
 opencode run -m zai-coding-plan/glm-5.4 "reply with exactly: pong"

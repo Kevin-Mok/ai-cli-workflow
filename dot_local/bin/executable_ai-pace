@@ -1106,6 +1106,7 @@ def render(state, plain=False, color=True, details=False, debug=False):
         })
     pool = state.get("free_pool")
     free_row = None
+    free_exhausted = False
     if pool:
         is_free = pool["status"] == "FREE"
         track = pool.get("track", "UNKNOWN")
@@ -1114,6 +1115,7 @@ def render(state, plain=False, color=True, details=False, debug=False):
             free_best = "$0 · on track"
         elif is_free and track == "BUFFER":
             free_best = "$0 · buffer"
+        free_exhausted = not is_free
         free_row = {
             "lane": {"name": "OpenCode Free", "provider": "opencode-free"},
             "best": free_best,
@@ -1124,7 +1126,10 @@ def render(state, plain=False, color=True, details=False, debug=False):
             "left_min": 100 if is_free else 0,
             "resets": pool["resets_in"] or "—",
             "pace": free_table_pace(pool),
-            "pace_burn": None, "status": pool["status"], "throttle": False,
+            "pace_burn": None,
+            "status": ("EXHAUSTED" if pool["status"] == "BUFFER"
+                       else pool["status"]),
+            "throttle": False,
         }
     usable = sorted([r for r in rows if not r["throttle"]],
                     key=lambda r: (r["pace_burn"] is None, r["pace_burn"] or 0))
@@ -1132,7 +1137,9 @@ def render(state, plain=False, color=True, details=False, debug=False):
                        key=lambda r: (THROTTLE_ORDER.get(r["lane"]["provider"],
                                                          len(THROTTLE_ORDER)),
                                       r["pace_burn"] if r["pace_burn"] is not None else -1))
-    all_rows = ([free_row] if free_row else []) + usable + ([None] + throttled if throttled else [])
+    top_rows = ([] if free_exhausted else [free_row] if free_row else []) + usable
+    bottom_rows = ([free_row] if free_exhausted and free_row else []) + throttled
+    all_rows = top_rows + ([None] + bottom_rows if bottom_rows else [])
     cells = []
     for r in all_rows:
         if r is None:
@@ -1145,8 +1152,14 @@ def render(state, plain=False, color=True, details=False, debug=False):
     divider_width = sum(widths) + 2 * (len(widths) - 1)
     for r in all_rows:
         if r is None:
-            label = " %s Back off %s throttled " % (
-                icon("\U0001f525", "!"), box)
+            if free_exhausted and throttled:
+                section = "exhausted / throttled"
+            elif free_exhausted:
+                section = "exhausted"
+            else:
+                section = "throttled"
+            label = " %s Back off %s %s " % (
+                icon("\U0001f525", "!"), box, section)
             remaining = max(divider_width - dwidth(label), 0)
             left_dash = remaining // 2
             right_dash = remaining - left_dash

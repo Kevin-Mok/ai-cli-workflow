@@ -1111,7 +1111,13 @@ this.
   OpenAI provider. `ai-pace` uses the free pool first. It falls back to paid
   `opencode-go/deepseek-v4.1-flash` when the free model disappears, becomes
   paid, or its pool is exhausted (OpenCode session `provider.quota` errors
-  with `retryAfterMs`). The fish `opencode` function and the 5-minute
+  with `retryAfterMs`). The free tier has no published rate cap, but it does
+  enforce a daily free usage limit surfaced only by that error and retry
+  window; the catalog lists a limited-time promo with 200k context / 32k
+  output. `ai-pace` shows those limits, a 24h free-track status from prior
+  limit-hit capacity and recent burn, and reserves an estimated 30-minute
+  turn buffer before routing to paid Go so a prompt can finish.
+  The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The
   `free-flash-failover.js` plugin switches a running session to paid Go

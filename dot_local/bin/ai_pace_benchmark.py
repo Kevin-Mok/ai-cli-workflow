@@ -407,16 +407,16 @@ def _guardrail(model, plans, remaining, spend, burn_pct, burn_usd, fallback):
                         model, rolling_usd, ceiling, spec["name"]))
 
     if fallback == "minimax":
-        switch_to = [GO_FLASH, FREE_FLASH]
+        switch_to = [FREE_FLASH, GO_FLASH]
         advice = (
-            "Use ocd (%s, $100/$200 cap) -> ocf (%s)" % (GO_FLASH, FREE_FLASH)
+            "Use ocf (%s) -> ocd (%s, $100/$200 cap)" % (FREE_FLASH, GO_FLASH)
             if reasons else "Hold oc (%s, low)" % MINIMAX_M4
         )
     else:
-        switch_to = [MINIMAX_M4, GO_FLASH, FREE_FLASH]
+        switch_to = [FREE_FLASH, GO_FLASH, MINIMAX_M4]
         advice = (
-            "Use oc (%s, low) -> ocd (%s) -> ocf (%s)" % (
-                MINIMAX_M4, GO_FLASH, FREE_FLASH)
+            "Use ocf (%s) -> ocd (%s) -> oc (%s, low)" % (
+                FREE_FLASH, GO_FLASH, MINIMAX_M4)
             if reasons else "Hold %s for bounded escalation" % KIMI_MODEL
         )
     return {
@@ -662,9 +662,9 @@ def render_kimi(state, detailed=False, plain=False, color=True, paint=None):
             if detailed:
                 advice = guard["advice"]
             elif primary:
-                advice = "use ocd -> ocf"
+                advice = "use ocf -> ocd"
             else:
-                advice = "use oc -> ocd -> ocf"
+                advice = "use ocf -> ocd -> oc"
             prefix = "  WARNING" if plain else "  ⚠️"
             out.append(paint("%s %s guardrail: %s %s %s" % (
                 prefix, label, "; ".join(guard["reasons"]), arrow, advice),
@@ -685,7 +685,7 @@ def render_kimi(state, detailed=False, plain=False, color=True, paint=None):
                 out.append("    informational cycle burn: %.2f%%/day ($%.2f/day Go, $%.2f/day Go Plus); not a throttle trigger" % (
                     guard["daily_burn_pct"], guard.get("daily_burn_usd_go") or 0.0,
                     guard.get("daily_burn_usd_go_plus") or 0.0))
-            commands = ("ocd", "ocf") if label == "MiniMax" else ("oc", "ocd", "ocf")
+            commands = ("ocf", "ocd") if label == "MiniMax" else ("ocf", "ocd", "oc")
             fallback = " -> ".join("%s (%s)" % (command, model)
                                    for command, model in zip(commands, guard["switch_to"]))
             out.append("    fallback order: %s" % fallback)
