@@ -44,6 +44,15 @@ Input: prompt, session_id (nullable), model, effort, workdir.
 Output: reply text, session_id. Non-zero exit or timeout (default 600 s) = error reply.
 Run with `cwd = workdir`, no shell (argv array), stdin closed.
 
+## Operator CLI
+
+`jarvis doctor`, `test`, `logs`, `sessions`, `approvals`, and `ping` inspect or
+exercise the bridge from a terminal without Discord. `jarvis test` runs two
+safe-profile adapter turns in a temp workdir through `probe.ts` (reusing
+`buildArgv`, `buildEnv`, and `parseOutput`) and must observe a denied probe
+`touch` with no file created. `jarvis sessions --reset <chat>` rewrites
+`sessions.json` with mode 0600 and warns to restart an active bridge.
+
 ## Privacy filter
 
 `privacy-filter.py` reads text on stdin. Exit 0 = print sanitized text to stdout;

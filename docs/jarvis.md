@@ -129,6 +129,18 @@ aliases, for example `!h claude`, `!m opus`, `!e high`, `!s`, `!d`.
 | `jarvis setup [--guild <id>] [--dry-run]` | Idempotent Discord server and config setup |
 | `jarvis post <key> [--ping]` | Posts stdin to a webhook channel by channel key (e.g. `quota`), after the privacy filter |
 | `jarvis bridge` | Runs the bridge foreground process (used by the service) |
+| `jarvis doctor [--plain]` | One-shot health table: token file/mode, owner, guild id, service, legacy plugin, `bun`/`opencode`/`claude`, privacy filter, GET-only webhook checks, and recent journal online line; exits nonzero on failures |
+| `jarvis test [opencode\|claude] [--plain]` | Live adapter round-trip without Discord: two safe-profile turns with session resume, probe-file touch denial, and no file creation; progress goes to stderr |
+| `jarvis logs [-f] [--plain]` | Wraps `journalctl --user -u jarvis-bridge.service`; `-f` follows |
+| `jarvis sessions [--reset <chat>] [--plain]` | Lists saved sessions from `sessions.json`; `--reset` removes one chat (0600) and warns when the active bridge needs a restart |
+| `jarvis approvals [--plain]` | Lists approval ids with derived `pending`/`used`/`expired` status (24 h TTL), chat, created time, and prompt |
+| `jarvis ping <key> [--plain]` | Sends a test line to a webhook channel through the privacy-filtered `post` path |
+
+All operator commands support `--plain` (ASCII, no color, no emoji). Default
+output uses an emoji-headed view with aligned columns; ANSI color appears only
+on a TTY and is disabled by `NO_COLOR`. `jarvis test` invokes
+`dot_local/share/jarvis/probe.ts`, which reuses `buildArgv`, `buildEnv`, and
+`parseOutput` from `bridge.ts` in an isolated temp workdir.
 
 ## Files
 
@@ -219,6 +231,13 @@ After `rf` and setup, confirm:
 - [ ] Both `/harness` and `/h` appear in the Discord command picker.
 - [ ] A second message resumes the same session.
 - [ ] `jarvis post quota < /dev/null` posts fine; a fake token posts nothing.
+- [ ] `jarvis doctor --plain` exits 0 and every check says `OK`; a broken
+      token mode or stopped service makes it exit 1.
+- [ ] `jarvis logs --plain` shows bridge lines; `jarvis logs -f` follows them;
+      `jarvis sessions --plain` and `jarvis approvals --plain` match state JSON.
+- [ ] `jarvis ping quota --plain` posts a test line and `jarvis test opencode`
+      (then `claude` as needed) passes both safe-profile turns without creating
+      the probe file.
 - [ ] Rollback works: `jarvis stop && fm-firstmate-channels start`.
 
 See also `plans/jarvis-discord-bridge.md` for the full design,

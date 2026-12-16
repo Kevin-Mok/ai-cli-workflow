@@ -2293,6 +2293,15 @@ Do not use real credentials for this check.
 - Action: Run `chezmoi apply ~/.config/opencode/cli.json`, restart OpenCode directly in Kitty (not inside tmux), then press `Alt+W`, `Alt+P`, `Alt+N`, `Alt+A`, `Ctrl+Space` `,` and `Alt+Q`. Open one more tab and press `Ctrl+Space` `x`.
   Expected: In order: a new session tab opens, previous tab, next tab, rename dialog (both rename keys), tab closes (both close keys).
 
+## Jarvis Discord bridge operator CLI
+
+- Action: Run `jarvis --help`, `jarvis doctor --plain`, and `jarvis doctor` in a terminal after `rf`.
+  Expected: Help lists `doctor`, `test`, `logs`, `sessions`, `approvals`, and `ping`. Healthy doctor checks report every item `OK` with GET-only webhook checks and exit 0; default output has emoji and ANSI color only on a TTY (disabled by `NO_COLOR`), and all lines stay within 120 columns.
+- Action: Run `jarvis sessions --plain`, `jarvis approvals --plain`, and `jarvis logs --plain`; then reset one throwaway chat with `jarvis sessions --reset <chat> --plain` only if a disposable session exists.
+  Expected: Sessions and approvals tables match state JSON with pending/used/expired statuses; reset removes only that chat, writes mode 0600, and warns to restart an active bridge. Logs wrap `journalctl --user -u jarvis-bridge.service`.
+- Action: Run `jarvis ping quota --plain`, then `jarvis test opencode --plain` (and `jarvis test claude --plain` when checking Claude).
+  Expected: Ping posts a test line through the privacy-filtered webhook path. Test shows progress on stderr, two safe-profile turns with session resume, a denied `touch` probe, no probe file, and `PASS` with exit 0.
+
 ## OpenCode session tab terminal cleanup
 
 - Action: After applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/session-terminal-cleanup/`, open a session in the OpenCode TUI, start a terminal in it, then close the tab with `Alt+Q` or the tab context menu's Close action.

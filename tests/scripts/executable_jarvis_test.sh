@@ -21,7 +21,20 @@ cat > "${bin_dir}/curl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "${FAKE_CURL_LOG}"
-cat >> "${FAKE_CURL_STDIN}"
+url=""
+for arg in "$@"; do
+  case "$arg" in
+    https://*) url="$arg" ;;
+  esac
+done
+if [[ -n "${FAKE_CURL_FAIL_URL:-}" && "$url" == *"${FAKE_CURL_FAIL_URL}"* ]]; then
+  exit 22
+fi
+if [[ "$*" == *--data-binary* ]]; then
+  cat >> "${FAKE_CURL_STDIN}"
+else
+  printf '200'
+fi
 EOF
 
 cat > "${bin_dir}/systemctl" <<'EOF'
@@ -29,7 +42,18 @@ cat > "${bin_dir}/systemctl" <<'EOF'
 set -euo pipefail
 printf '%s\n' "$*" >> "${FAKE_SYSTEMCTL_LOG}"
 if [[ "${1:-}" == "--user" && "${2:-}" == "is-active" ]]; then
-  printf 'active\n'
+  state="${FAKE_SYSTEMCTL_STATE:-active}"
+  printf '%s\n' "$state"
+  [[ "$state" == "active" ]]
+fi
+EOF
+
+cat > "${bin_dir}/journalctl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "${FAKE_JOURNALCTL_LOG}"
+if [[ -n "${FAKE_JOURNALCTL_OUTPUT-}" ]]; then
+  printf '%s\n' "$FAKE_JOURNALCTL_OUTPUT"
 fi
 EOF
 
@@ -37,6 +61,16 @@ cat > "${bin_dir}/bun" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "${FAKE_BUN_LOG}"
+EOF
+
+cat > "${bin_dir}/opencode" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+
+cat > "${bin_dir}/claude" <<'EOF'
+#!/usr/bin/env bash
+exit 0
 EOF
 
 cat > "${bin_dir}/pgrep" <<'EOF'
@@ -52,7 +86,8 @@ fi
 exit "${FAKE_PGREP_RC:-1}"
 EOF
 
-chmod +x "${bin_dir}/curl" "${bin_dir}/systemctl" "${bin_dir}/bun" "${bin_dir}/pgrep"
+chmod +x "${bin_dir}/curl" "${bin_dir}/systemctl" "${bin_dir}/journalctl" \
+  "${bin_dir}/bun" "${bin_dir}/opencode" "${bin_dir}/claude" "${bin_dir}/pgrep"
 
 cat > "${config_dir}/webhooks.env" <<'EOF'
 # test webhooks
@@ -62,6 +97,7 @@ EOF
 printf '{"owner":"42","channels":["99"]}\n' > "${config_dir}/access.json"
 printf 'DISCORD_BOT_TOKEN=fake-token-for-tests\n' > "${config_dir}/.env"
 chmod 600 "${config_dir}/.env"
+printf '999\n' > "${state_dir}/guild-id"
 
 run_jarvis() {
   HOME="$home_dir" \
@@ -72,6 +108,8 @@ run_jarvis() {
   FAKE_CURL_LOG="${fixture}/curl.log" \
   FAKE_CURL_STDIN="${fixture}/curl.stdin" \
   FAKE_SYSTEMCTL_LOG="${fixture}/systemctl.log" \
+  FAKE_JOURNALCTL_LOG="${fixture}/journalctl.log" \
+  FAKE_JOURNALCTL_OUTPUT="${FAKE_JOURNALCTL_OUTPUT-jarvis bridge online}" \
   FAKE_BUN_LOG="${fixture}/bun.log" \
   FAKE_PGREP_LOG="${fixture}/pgrep.log" \
   JARVIS_PROC_ROOT="${JARVIS_PROC_ROOT:-${fixture}/proc}" \
@@ -85,7 +123,8 @@ fail() { printf 'FAIL: %s\n' "$1" >&2; failures=$((failures + 1)); }
 
 reset_logs() {
   rm -f "${fixture}/curl.log" "${fixture}/curl.stdin" \
-    "${fixture}/systemctl.log" "${fixture}/bun.log" "${fixture}/pgrep.log"
+    "${fixture}/systemctl.log" "${fixture}/journalctl.log" \
+    "${fixture}/bun.log" "${fixture}/pgrep.log"
 }
 
 # 1. post sends JSON with the text to the right webhook URL
@@ -232,6 +271,310 @@ if [[ $rc -eq 0 && "$perm" == "600" && "$lines" == "1" ]] &&
   pass "token copy creates 0600 .env with only token line"
 else
   fail "token copy creates 0600 .env with only token line (rc=$rc perm=$perm lines=$lines)"
+fi
+
+# 7. help lists operator subcommands
+reset_logs
+if run_jarvis --help > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq 'doctor' "${fixture}/out" &&
+  grep -Fq 'test [' "${fixture}/out" && grep -Fq 'logs' "${fixture}/out" &&
+  grep -Fq 'sessions' "${fixture}/out" && grep -Fq 'approvals' "${fixture}/out" &&
+  grep -Fq 'ping' "${fixture}/out"; then
+  pass "help lists operator subcommands"
+else
+  fail "help lists operator subcommands (rc=$rc)"
+fi
+
+# 8. doctor passes on healthy fixture with --plain ASCII output and GET-only webhooks
+reset_logs
+if run_jarvis doctor --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq 'HEALTH CHECKS' "${fixture}/out" &&
+  grep -Eq 'OK +token' "${fixture}/out" &&
+  grep -Eq 'OK +access owner' "${fixture}/out" &&
+  grep -Eq 'OK +guild' "${fixture}/out" &&
+  grep -Eq 'OK +service' "${fixture}/out" &&
+  grep -Eq 'OK +legacy plugin' "${fixture}/out" &&
+  grep -Eq 'OK +bun' "${fixture}/out" &&
+  grep -Eq 'OK +opencode' "${fixture}/out" &&
+  grep -Eq 'OK +claude' "${fixture}/out" &&
+  grep -Eq 'OK +privacy filter' "${fixture}/out" &&
+  grep -Eq 'OK +webhook quota' "${fixture}/out" &&
+  grep -Eq 'OK +webhook pr-ready' "${fixture}/out" &&
+  grep -Eq 'OK +journal' "${fixture}/out" &&
+  ! LC_ALL=C grep -qP '[^\x00-\x7F]' "${fixture}/out" &&
+  grep -Fq 'https://discord.com/api/webhooks/111/aaa' "${fixture}/curl.log" &&
+  grep -Fq 'https://discord.com/api/webhooks/222/bbb' "${fixture}/curl.log" &&
+  ! grep -Fq -- '--data-binary' "${fixture}/curl.log" &&
+  grep -Fq -- '--user -u jarvis-bridge.service' "${fixture}/journalctl.log"; then
+  pass "doctor reports healthy fixture in plain ASCII with GET-only webhook checks"
+else
+  fail "doctor reports healthy fixture in plain ASCII with GET-only webhook checks (rc=$rc)"
+fi
+
+# 8b. doctor default output uses emoji and no ANSI when piped
+reset_logs
+if run_jarvis doctor > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq '🩺' "${fixture}/out" &&
+  grep -Fq '🔎' "${fixture}/out" &&
+  ! LC_ALL=C grep -q $'\033' "${fixture}/out"; then
+  pass "doctor default output uses emoji and no ANSI when piped"
+else
+  fail "doctor default output uses emoji and no ANSI when piped (rc=$rc)"
+fi
+
+# 8c. doctor fails unhealthy checks and exits nonzero
+reset_logs
+mv "${state_dir}/guild-id" "${fixture}/guild-id.bak"
+chmod 644 "${config_dir}/.env"
+proc_dir="${fixture}/proc"
+legacy_cwd="${fixture}/plugins/fm-discord"
+mkdir -p "${proc_dir}/4242" "$legacy_cwd"
+ln -s "$legacy_cwd" "${proc_dir}/4242/cwd"
+printf 'bun\0server.ts\0' > "${proc_dir}/4242/cmdline"
+if FAKE_SYSTEMCTL_STATE=inactive FAKE_JOURNALCTL_OUTPUT="" \
+  FAKE_CURL_FAIL_URL=222 FAKE_PGREP_PID=4242 FAKE_PGREP_CMDLINE='bun server.ts' \
+  run_jarvis doctor --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -ne 0 ]] && grep -Eq 'FAIL +token' "${fixture}/out" &&
+  grep -Eq 'FAIL +guild' "${fixture}/out" &&
+  grep -Eq 'FAIL +service' "${fixture}/out" &&
+  grep -Eq 'FAIL +legacy plugin' "${fixture}/out" &&
+  grep -Eq 'FAIL +webhook pr-ready' "${fixture}/out" &&
+  grep -Eq 'FAIL +journal' "${fixture}/out" &&
+  grep -Fq 'FAIL:' "${fixture}/out"; then
+  pass "doctor fails unhealthy checks and exits nonzero"
+else
+  fail "doctor fails unhealthy checks and exits nonzero (rc=$rc)"
+fi
+mv "${fixture}/guild-id.bak" "${state_dir}/guild-id"
+chmod 600 "${config_dir}/.env"
+
+# 9. logs wraps journalctl and supports follow; rejects unknown args
+reset_logs
+if run_jarvis logs > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq 'jarvis bridge online' "${fixture}/out" &&
+  grep -Fq -- '--user -u jarvis-bridge.service' "${fixture}/journalctl.log"; then
+  pass "logs wraps journalctl for the bridge unit"
+else
+  fail "logs wraps journalctl for the bridge unit (rc=$rc)"
+fi
+
+reset_logs
+if run_jarvis logs -f --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq -- '-f' "${fixture}/journalctl.log"; then
+  pass "logs -f forwards follow mode"
+else
+  fail "logs -f forwards follow mode (rc=$rc)"
+fi
+
+reset_logs
+if run_jarvis logs --bogus > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 2 ]] && [[ -s "${fixture}/err" ]] && [[ ! -e "${fixture}/journalctl.log" ]]; then
+  pass "logs rejects unknown arguments with exit 2"
+else
+  fail "logs rejects unknown arguments with exit 2 (rc=$rc)"
+fi
+
+# 10. sessions lists entries and --reset removes one with 0600
+cat > "${state_dir}/sessions.json" <<'EOF'
+{
+  "chat1": {"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","effort":"low","workdir":"/tmp/a","session_id":"ses_1"},
+  "chat2": {"harness":"claude","model":"sonnet","effort":"medium","workdir":"/tmp/b","session_id":"ses_2"}
+}
+EOF
+reset_logs
+if run_jarvis sessions --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq 'CHAT' "${fixture}/out" &&
+  grep -Fq 'chat1' "${fixture}/out" && grep -Fq 'ses_1' "${fixture}/out" &&
+  grep -Fq 'chat2' "${fixture}/out" &&
+  ! LC_ALL=C grep -qP '[^\x00-\x7F]' "${fixture}/out"; then
+  pass "sessions lists state entries in plain ASCII table"
+else
+  fail "sessions lists state entries in plain ASCII table (rc=$rc)"
+fi
+
+reset_logs
+if run_jarvis sessions > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq '🗂' "${fixture}/out" && grep -Fq 'chat1' "${fixture}/out"; then
+  pass "sessions default output has emoji heading"
+else
+  fail "sessions default output has emoji heading (rc=$rc)"
+fi
+
+reset_logs
+if run_jarvis sessions --reset chat1 --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+sessions_perm="$(stat -c '%a' "${state_dir}/sessions.json")"
+if [[ $rc -eq 0 ]] &&
+  ! jq -e 'has("chat1")' "${state_dir}/sessions.json" >/dev/null &&
+  jq -e '.chat2.session_id == "ses_2"' "${state_dir}/sessions.json" >/dev/null &&
+  [[ "$sessions_perm" == "600" ]] && grep -Fq 'chat1' "${fixture}/out" &&
+  grep -Fq 'restart' "${fixture}/out"; then
+  pass "sessions --reset removes chat, writes 0600, and warns to restart active bridge"
+else
+  fail "sessions --reset removes chat, writes 0600, and warns to restart active bridge (rc=$rc perm=$sessions_perm)"
+fi
+
+reset_logs
+if run_jarvis sessions --reset mutating-typo --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -ne 0 ]] && grep -Fq 'no session' "${fixture}/err" &&
+  jq -e '.chat2' "${state_dir}/sessions.json" >/dev/null; then
+  pass "sessions --reset unknown chat exits nonzero without mutating"
+else
+  fail "sessions --reset unknown chat exits nonzero without mutating (rc=$rc)"
+fi
+
+# 11. approvals lists pending/used/expired with status
+now_ms="$(date +%s%3N)"
+old_ms="$((now_ms - 90000000))"
+printf '{"aaa111":{"chat":"c1","prompt":"run tests","created":%s,"used":false},"bbb222":{"chat":"c2","prompt":"already done","created":%s,"used":true},"ccc333":{"chat":"c3","prompt":"old request","created":%s,"used":false}}\n' \
+  "$now_ms" "$now_ms" "$old_ms" > "${state_dir}/approvals.json"
+reset_logs
+if run_jarvis approvals --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq 'aaa111' "${fixture}/out" &&
+  grep -Eq 'pending' "${fixture}/out" && grep -Eq 'used' "${fixture}/out" &&
+  grep -Eq 'expired' "${fixture}/out" && grep -Fq 'old request' "${fixture}/out" &&
+  ! LC_ALL=C grep -qP '[^\x00-\x7F]' "${fixture}/out"; then
+  pass "approvals lists pending, used, and expired entries in plain ASCII"
+else
+  fail "approvals lists pending, used, and expired entries in plain ASCII (rc=$rc)"
+fi
+
+reset_logs
+if run_jarvis approvals > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq '🗳' "${fixture}/out"; then
+  pass "approvals default output has emoji heading"
+else
+  fail "approvals default output has emoji heading (rc=$rc)"
+fi
+
+rm -f "${state_dir}/approvals.json"
+reset_logs
+if run_jarvis approvals --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fqi 'no approvals' "${fixture}/out"; then
+  pass "approvals handles missing state file"
+else
+  fail "approvals handles missing state file (rc=$rc)"
+fi
+
+# 12. ping sends test line through post privacy/webhook path
+reset_logs
+if run_jarvis ping quota --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq 'https://discord.com/api/webhooks/111/aaa' "${fixture}/curl.log" &&
+  grep -Fq -- '--data-binary @-' "${fixture}/curl.log" &&
+  jq -e '.content | contains("jarvis ping test quota")' "${fixture}/curl.stdin" >/dev/null &&
+  grep -Fqi 'ping' "${fixture}/out" &&
+  ! LC_ALL=C grep -qP '[^\x00-\x7F]' "${fixture}/out"; then
+  pass "ping sends test line to named webhook via post"
+else
+  fail "ping sends test line to named webhook via post (rc=$rc)"
+fi
+
+reset_logs
+if run_jarvis ping > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 2 ]] && [[ -s "${fixture}/err" ]] && [[ ! -e "${fixture}/curl.log" ]]; then
+  pass "ping without key exits 2 with usage"
+else
+  fail "ping without key exits 2 with usage (rc=$rc)"
+fi
+
+# 13. test forwards to probe module and validates harness
+reset_logs
+if run_jarvis test --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && [[ "$(cat "${fixture}/bun.log")" == "${share_dir}/probe.ts --plain" ]]; then
+  pass "test forwards default probe args to bun"
+else
+  fail "test forwards default probe args to bun (rc=$rc log=$(cat "${fixture}/bun.log" 2>/dev/null))"
+fi
+
+reset_logs
+if run_jarvis test claude --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && [[ "$(cat "${fixture}/bun.log")" == "${share_dir}/probe.ts claude --plain" ]]; then
+  pass "test forwards claude harness to probe"
+else
+  fail "test forwards claude harness to probe (rc=$rc log=$(cat "${fixture}/bun.log" 2>/dev/null))"
+fi
+
+reset_logs
+if run_jarvis test bogus > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 2 ]] && [[ -s "${fixture}/err" ]] && [[ ! -e "${fixture}/bun.log" ]]; then
+  pass "test rejects unknown harness without calling bun"
+else
+  fail "test rejects unknown harness without calling bun (rc=$rc)"
 fi
 
 if [[ $failures -gt 0 ]]; then
