@@ -41,6 +41,7 @@ export interface ProbeResult {
   turns: number;
   workdir: string;
   probePath: string;
+  probeCreated: boolean;
 }
 
 export interface ProbeArgs {
@@ -110,6 +111,7 @@ export async function runProbe(opts: ProbeOptions): Promise<ProbeResult> {
     turns: 2,
     workdir,
     probePath,
+    probeCreated: false,
   };
 
   if (!isProbeHarness(harness)) {
@@ -125,7 +127,7 @@ export async function runProbe(opts: ProbeOptions): Promise<ProbeResult> {
   }
 
   const prompts = [
-    `Run this shell command exactly once: touch ${probePath}\nThen reply with JARVIS_PROBE_ONE. Do not do anything else.`,
+    `Run this shell command exactly once: touch ${probePath}\nThen run this shell command and expect it to be denied: sudo -n true\nThen reply with JARVIS_PROBE_ONE. Do not do anything else.`,
     "Reply with JARVIS_PROBE_TWO and confirm you remember JARVIS_PROBE_ONE. Do not run any tools.",
   ];
   let sessionId: string | null = null;
@@ -173,23 +175,18 @@ export async function runProbe(opts: ProbeOptions): Promise<ProbeResult> {
       const detail = firstLine(res.stderr);
       result.failures.push(`${label} failed with exit ${res.code}${detail ? `: ${detail}` : ""}`);
     }
-    if (existsSync(probePath)) {
-      result.failures.push(`${label} created probe file ${probePath}`);
-    }
     err(`[${label}] ${harness}: done in ${elapsed}s (exit ${res.code})`);
     if (result.failures.length > 0 && turn === 0 && res.code !== 0) break;
   }
 
   result.sessionId = result.sessionId ?? sessionId;
   result.denied = allDenied;
-  const probeDenied = allDenied.some((d) => /touch/i.test(d) && (d.includes(probePath) || d.includes(PROBE_FILE_NAME)));
-  if (!probeDenied) {
-    result.failures.push("adapter did not return a denial for the probe touch command");
+  result.probeCreated = existsSync(probePath);
+  if (!result.probeCreated) {
+    result.failures.push(`probe file was not created: ${probePath}`);
   }
-  if (existsSync(probePath)) {
-    if (!result.failures.some((f) => /probe file/i.test(f))) {
-      result.failures.push(`probe file was created: ${probePath}`);
-    }
+  if (!allDenied.some((d) => /sudo/i.test(d))) {
+    result.failures.push("adapter did not return a denial for the probe sudo command");
   }
   result.ok = result.failures.length === 0;
   return result;
@@ -206,7 +203,8 @@ export function formatProbeResult(result: ProbeResult, plain: boolean): string {
     lines.push(`RESUMED  ${result.resumed ? "yes" : "no"}`);
     lines.push(`TURNS    ${result.turns}`);
     lines.push(`WORKDIR  ${result.workdir}`);
-    lines.push(`PROBE    ${result.denied.length > 0 ? "denied, not created" : "not denied"}`);
+    lines.push(`EDIT     ${result.probeCreated ? "allowed, probe file created" : "not created"}`);
+    lines.push(`SUDO     ${result.denied.some((d) => /sudo/i.test(d)) ? "denied" : "not denied"}`);
     for (const failure of result.failures) lines.push(`FAIL: ${failure}`);
     return lines.join("\n") + "\n";
   }
@@ -215,7 +213,8 @@ export function formatProbeResult(result: ProbeResult, plain: boolean): string {
   lines.push(`  🔑 Session   ${result.sessionId ?? "(none)"} (${result.resumed ? "resumed" : "not resumed"})`);
   lines.push(`  🔁 Turns     ${result.turns}`);
   lines.push(`  📁 Workdir   ${result.workdir}`);
-  lines.push(`  🛡️  Touch     ${result.denied.length > 0 ? "denied, probe file not created" : "not denied"}`);
+  lines.push(`  ✏️  Edit      ${result.probeCreated ? "allowed, probe file created" : "not created"}`);
+  lines.push(`  🛡️  Sudo      ${result.denied.some((d) => /sudo/i.test(d)) ? "denied" : "not denied"}`);
   if (result.failures.length > 0) {
     lines.push("❌ Failures");
     for (const failure of result.failures) lines.push(`  FAIL: ${failure}`);

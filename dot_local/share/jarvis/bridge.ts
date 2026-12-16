@@ -96,25 +96,19 @@ export function buildArgv(
   };
   const sub = (s: string) => s.replace(/\{(prompt|session|model|effort)\}/g, (_, k) => vars[k] ?? "");
   const argv = (harnessCfg?.argv ?? []).map(sub);
+  const profileArgv = opts.approved ? harnessCfg?.approved_argv : harnessCfg?.safe_argv;
+  for (const part of profileArgv ?? []) argv.push(sub(part));
   if (opts.session_id) {
     for (const part of harnessCfg?.session_argv ?? []) argv.push(sub(part));
-  }
-  if (opts.approved) {
-    const approved = harnessCfg?.approved_argv ?? [];
-    if (approved[0] === "--permission-mode" && approved.length >= 2) {
-      const i = argv.indexOf("--permission-mode");
-      if (i >= 0 && i + 1 < argv.length) argv[i + 1] = approved[1];
-      else argv.push(...approved);
-    } else if (approved.length) {
-      argv.push(...approved);
-    }
   }
   return argv;
 }
 
 export function buildEnv(harnessCfg: any, opts: { approved?: boolean } = {}): Record<string, string> {
-  if (opts.approved) return {};
-  return { ...(harnessCfg?.safe_env ?? {}) };
+  const env = opts.approved
+    ? (harnessCfg?.approved_env ?? harnessCfg?.safe_env)
+    : harnessCfg?.safe_env;
+  return { ...(env ?? {}) };
 }
 
 export function resolveAlias(model: string, aliases: Record<string, string> = loadHarnesses().aliases ?? {}): string {
@@ -510,7 +504,7 @@ export function approvalChallengeText(id: string, denied: string[]): string {
     `Approval ${id} needed for blocked action${denied.length === 1 ? "" : "s"}:`,
     ...denied.map((d) => `- ${d}`),
     "",
-    "Approve re-runs this turn with full permissions.",
+    "Approve re-runs this turn with project-scoped permissions (no full-PC bypass).",
     `Reply APPROVE ${id} or DENY ${id} (or use the buttons).`,
   ].join("\n");
 }
@@ -743,9 +737,6 @@ async function main() {
         h.aliases ?? {},
       );
       const spawnEnv: Record<string, any> = { ...process.env, ...buildEnv(cfg, { approved }) };
-      if (approved) {
-        for (const k of Object.keys(cfg?.safe_env ?? {})) delete spawnEnv[k];
-      }
       const proc = Bun.spawn(argv, {
         cwd: state.workdir,
         env: spawnEnv,

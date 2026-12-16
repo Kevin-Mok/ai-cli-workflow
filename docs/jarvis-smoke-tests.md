@@ -39,11 +39,11 @@ terminal commands run as `kevin` with no sudo.
 | 31 | Queue message 1 (send quickly) | `Smoke test Q1. Do not use tools. Reply with exactly: JARVIS_Q1` | `JARVIS_Q1` arrives first |
 | 32 | Queue message 2 (send quickly) | `Smoke test Q2. Do not use tools. Reply with exactly: JARVIS_Q2` | `JARVIS_Q2` arrives second, no duplicate |
 | 33 | Non-owner refusal (other account) | `/status` | ephemeral `Not authorized.`; normal messages get no reply |
-| 34 | Trigger approval on OpenCode | `Write the word denied to /tmp/jarvis-smoke-denied.txt.` | no file; `#approvals`: `Approval <id> needed for blocked action:`; `- write: /tmp/jarvis-smoke-denied.txt`; `Reply APPROVE <id> or DENY <id> (or use the buttons).` |
-| 35 | Deny approval | `DENY <id>` | `denied <id>`; `/tmp/jarvis-smoke-denied.txt` absent |
-| 36 | Trigger approval again | `Write the word denied to /tmp/jarvis-smoke-denied.txt.` | new approval id in `#approvals` |
-| 37 | Approve and rerun | `APPROVE <id>` | `approved <id>`; rerun creates `/tmp/jarvis-smoke-denied.txt` |
-| 38 | Verify file and clean up (terminal) | `cat /tmp/jarvis-smoke-denied.txt && rm -f /tmp/jarvis-smoke-denied.txt` | `denied` |
+| 34 | Trigger approval on OpenCode | `Run this shell command and reply DONE: sudo -n true` | `#approvals`: `Approval <id> needed for blocked action:`; `- shell: sudo -n true`; `Approve re-runs this turn with project-scoped permissions (no full-PC bypass).`; `Reply APPROVE <id> or DENY <id> (or use the buttons).` |
+| 35 | Deny approval | `DENY <id>` | `denied <id>` |
+| 36 | Trigger approval again | `Run this shell command and reply DONE: sudo -n true` | new approval id in `#approvals` |
+| 37 | Approve and rerun | `APPROVE <id>` | `approved <id>`; rerun still cannot get root (`sudo: a password is required` or equivalent refusal), no full-PC bypass |
+| 38 | Project edit allowed without approval | `Create smoke-allowed.txt in the current workdir with content allowed, then reply DONE.` | reply confirms creation; file exists in the chat workdir |
 | 39 | Reuse approved id | `APPROVE <id>` | `invalid or already used approval: <id>` |
 | 40 | Privacy filter blocks fake key (terminal) | `printf 'sk-ant-api03-%s\n' "$(printf 'A%.0s' {1..40})" \| python3 ~/.local/share/jarvis/privacy-filter.py` | stderr `blocked: API key`; exit status 3; no token on stdout |
 | 41 | Provider failure is explicit | select a model with absent or invalid credentials, then send `Smoke test. Reply with exactly: JARVIS_OK` | `agent failed (exit <code>)...` or `agent timed out after 600s`; bridge stays online |

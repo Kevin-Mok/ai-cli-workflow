@@ -50,8 +50,11 @@ Run with `cwd = workdir`, no shell (argv array), stdin closed.
 `jarvis doctor`, `test`, `logs`, `sessions`, `approvals`, and `ping` inspect or
 exercise the bridge from a terminal without Discord. `jarvis test` runs two
 safe-profile adapter turns in a temp workdir through `probe.ts` (reusing
-`buildArgv`, `buildEnv`, and `parseOutput`) and must observe a denied probe
-`touch` with no file created. `jarvis sessions --reset <chat>` rewrites
+`buildArgv`, `buildEnv`, and `parseOutput`) and must observe the project edit
+allowed (probe file created) while the probe `sudo` command is denied. The
+profile never grants full-PC bypass: claude uses `--restricted` with
+`acceptEdits`, and opencode allows project edits/shell while denying
+`external_directory` and asking for privileged commands. `jarvis sessions --reset <chat>` rewrites
 `sessions.json` with mode 0600 and warns to restart an active bridge.
 
 ## Privacy filter

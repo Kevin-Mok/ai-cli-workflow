@@ -52,25 +52,34 @@ describe("1. buildArgv", () => {
     expect(argv).not.toContain("--auto");
   });
 
-  test("safe profile uses --standalone and safe_env; approved adds --auto and omits safe_env", () => {
+  test("safe profile allows project edits, denies external paths, and asks for sudo; never uses --auto", () => {
     const safe = buildArgv(H.harnesses.opencode, { prompt: "hi", model: "1214", effort: "low" });
     expect(safe).toContain("--standalone");
     expect(safe).not.toContain("--auto");
     const approved = buildArgv(H.harnesses.opencode, { prompt: "hi", model: "1214", effort: "low", approved: true });
     expect(approved).toContain("--standalone");
-    expect(approved).toContain("--auto");
-    expect(buildEnv(H.harnesses.opencode, {})).toEqual({
-      OPENCODE_CONFIG_CONTENT: '{"permission":{"bash":"ask","edit":"ask"}}',
-    });
-    expect(buildEnv(H.harnesses.opencode, { approved: true })).toEqual({});
+    expect(approved).not.toContain("--auto");
+    const safeEnv = JSON.parse(Object.values(buildEnv(H.harnesses.opencode, {}))[0]);
+    const approvedEnv = JSON.parse(Object.values(buildEnv(H.harnesses.opencode, { approved: true }))[0]);
+    expect(safeEnv.permissions).toContainEqual({ action: "external_directory", resource: "*", effect: "deny" });
+    expect(safeEnv.permissions).toContainEqual({ action: "shell", resource: "*sudo*", effect: "ask" });
+    expect(approvedEnv.permissions).toContainEqual({ action: "external_directory", resource: "*", effect: "deny" });
+    expect(approvedEnv.permissions.some((r: any) => r.effect === "ask")).toBe(false);
   });
 
-  test("claude approved replaces default mode with bypassPermissions", () => {
+  test("claude profiles stay restricted and accept project edits without bypassPermissions", () => {
     const safe = buildArgv(H.harnesses.claude, { prompt: "p", model: "opus", effort: "medium" });
-    expect(safe[safe.indexOf("--permission-mode") + 1]).toBe("default");
+    expect(safe[safe.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
+    expect(safe).toContain("--restricted");
+    expect(safe[safe.indexOf("--setting-sources") + 1]).toBe("");
+    expect(safe).toContain("--disallowedTools");
+    expect(safe.join(" ")).toContain("Bash(*sudo*)");
+    expect(safe).not.toContain("bypassPermissions");
     const approved = buildArgv(H.harnesses.claude, { prompt: "p", model: "opus", effort: "medium", approved: true });
-    expect(approved.filter((x) => x === "--permission-mode").length).toBe(1);
-    expect(approved[approved.indexOf("--permission-mode") + 1]).toBe("bypassPermissions");
+    expect(approved[approved.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
+    expect(approved).toContain("--restricted");
+    expect(approved).not.toContain("--disallowedTools");
+    expect(approved).not.toContain("bypassPermissions");
   });
 
   test("prompt starting with dash is prefixed with a space", () => {
@@ -516,7 +525,7 @@ describe("10. approval helpers", () => {
     const text = approvalChallengeText("abc123", ["shell: rm -rf x"]);
     expect(text).toContain("shell: rm -rf x");
     expect(text).toContain("abc123");
-    expect(text).toContain("Approve re-runs this turn with full permissions");
+    expect(text).toContain("project-scoped permissions (no full-PC bypass)");
     const ids = JSON.stringify(approvalComponents("abc123"));
     expect(ids).toContain("approve:abc123");
     expect(ids).toContain("deny:abc123");
@@ -585,10 +594,11 @@ test("parseOutput claude reads the result event from an event array", async () =
   expect(parseOutput("claude", out)).toEqual({ text: "hi", session_id: "s1", denied: ["Bash: touch A"] });
 });
 
-test("claude safe profile ignores user allow rules and accepts no edits", async () => {
+test("claude safe profile ignores user settings and confines file tools to workdir", async () => {
   const { buildArgv, loadHarnesses } = await import("./bridge");
   const argv = buildArgv(loadHarnesses().harnesses.claude, { prompt: "x" });
-  expect(argv[argv.indexOf("--permission-mode") + 1]).toBe("default");
+  expect(argv[argv.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
+  expect(argv).toContain("--restricted");
   expect(argv[argv.indexOf("--setting-sources") + 1]).toBe("");
 });
 

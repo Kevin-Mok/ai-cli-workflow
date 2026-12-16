@@ -4,16 +4,18 @@
   "harnesses": {
     "opencode": {
       "argv":["opencode","run","--standalone","{prompt}","-m","{model}#{effort}","--format","json"],
-      "safe_env":{"OPENCODE_CONFIG_CONTENT":"{\"permission\":{\"bash\":\"ask\",\"edit\":\"ask\"}}"},
-      "approved_argv":["--auto"],
+      "safe_env":{"OPENCODE_CONFIG_CONTENT":"{\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"allow\"},{\"action\":\"external_directory\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"shell\",\"resource\":\"*sudo*\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"* su *\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"su *\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"su\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"*doas*\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"doas\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"*pkexec*\",\"effect\":\"ask\"}]}"},
+      "approved_env":{"OPENCODE_CONFIG_CONTENT":"{\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"allow\"},{\"action\":\"external_directory\",\"resource\":\"*\",\"effect\":\"deny\"}]}"},
       "session_argv":["-s","{session}"],
       "defaults":{"model":"opencode-go/deepseek-v4.1-flash","effort":"low"},
       "modelsCmd":["opencode","models"]
     },
     "claude": {
-      "argv":["claude","-p","{prompt}","--model","{model}","--effort","{effort}","--output-format","json","--permission-mode","default","--setting-sources",""],
+      "argv":["claude","-p","{prompt}","--model","{model}","--effort","{effort}","--output-format","json","--restricted","--setting-sources","","--tools","Bash,Read,Edit,Write,Glob,Grep"],
       "safe_env":{},
-      "approved_argv":["--permission-mode","bypassPermissions"],
+      "approved_env":{},
+      "safe_argv":["--permission-mode","acceptEdits","--allowedTools","Bash,Write,Edit","--disallowedTools","Bash(*sudo*)","Bash(su *)","Bash(su)","Bash(*doas*)","Bash(*pkexec*)"],
+      "approved_argv":["--permission-mode","acceptEdits","--allowedTools","Bash,Write,Edit"],
       "session_argv":["--resume","{session}"],
       "defaults":{"model":"haiku","effort":"medium"},
       "models":["sonnet","opus","haiku","fable"]

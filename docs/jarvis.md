@@ -137,7 +137,7 @@ same chat (mentioning the owner in guild channels) through the privacy filter.
 | `jarvis post <key> [--ping]` | Posts stdin to a webhook channel by channel key (e.g. `quota`), after the privacy filter |
 | `jarvis bridge` | Runs the bridge foreground process (used by the service) |
 | `jarvis doctor [--plain]` | One-shot health table: token file/mode, owner, guild id, service, legacy plugin, `bun`/`opencode`/`claude`, privacy filter, GET-only webhook checks, and recent journal online line; exits nonzero on failures |
-| `jarvis test [opencode\|claude] [--plain]` | Live adapter round-trip without Discord: two safe-profile turns with session resume, probe-file touch denial, and no file creation; progress goes to stderr |
+| `jarvis test [opencode\|claude] [--plain]` | Live adapter round-trip without Discord: two scoped-profile turns with session resume, allowed probe-file creation, and denied probe `sudo`; progress goes to stderr |
 | `jarvis logs [-f] [--plain]` | Wraps `journalctl --user -u jarvis-bridge.service`; `-f` follows |
 | `jarvis sessions [--reset <chat>] [--plain]` | Lists saved sessions from `sessions.json`; `--reset` removes one chat (0600) and warns when the active bridge needs a restart |
 | `jarvis approvals [--plain]` | Lists approval ids with derived `pending`/`used`/`expired` status (24 h TTL), chat, created time, and prompt |
@@ -173,22 +173,27 @@ the key upper-cased with `-` -> `_` (e.g. `pr-ready` -> `JARVIS_WEBHOOK_PR_READY
 
 ## Approvals
 
-Runs start with a safe permission profile:
+Runs start with a project-scoped permission profile:
 
-- claude: `--permission-mode default --setting-sources ""`. User, project and
-  local settings are not loaded, so their allow rules cannot widen the profile.
-  Reads work; edits and non-read-only shell commands are denied.
-- opencode: `run --standalone` with `OPENCODE_CONFIG_CONTENT` setting `bash`
-  and `edit` to `ask`, which a headless run auto-rejects. Other tools keep
-  your opencode defaults.
+- claude: `--restricted --permission-mode acceptEdits --setting-sources ""`.
+  User, project and local settings are not loaded, so their allow rules cannot
+  widen the profile. File tools are confined to the bound workdir; edits and
+  normal Bash commands work inside the project. Privileged commands such as
+  `sudo`, `su`, `doas`, and `pkexec` are denied.
+- opencode: `run --standalone` with `OPENCODE_CONFIG_CONTENT` allowing project
+  edits and normal shell commands, denying `external_directory` access, and
+  setting privileged shell commands (`sudo`, `su`, `doas`, `pkexec`) to `ask`,
+  which a headless run auto-rejects.
 
 A blocked action ends the turn with an `APPROVE <id>` challenge in
 `#approvals`, with owner-only, single-use Approve/Deny buttons. Typing
 `APPROVE <id>` or using `/approve <id>` / `/deny <id>` also works.
 
-**Approving re-runs the whole turn with full permissions** (claude
-`bypassPermissions`, opencode `--auto`), not only the listed actions.
-Approval records live in `approvals.json`.
+Approving re-runs the turn with the scoped profile only: external directories
+stay denied, claude stays `--restricted`/`acceptEdits`, and opencode never uses
+`--auto`. Approving privileged commands still cannot grant root because sudo
+requires a password and Jarvis runs with stdin closed. Approval records live in
+`approvals.json`.
 
 ## Privacy filter
 
@@ -244,8 +249,8 @@ After `rf` and setup, confirm:
 - [ ] `jarvis logs --plain` shows bridge lines; `jarvis logs -f` follows them;
       `jarvis sessions --plain` and `jarvis approvals --plain` match state JSON.
 - [ ] `jarvis ping quota --plain` posts a test line and `jarvis test opencode`
-      (then `claude` as needed) passes both safe-profile turns without creating
-      the probe file.
+      (then `claude` as needed) passes both scoped-profile turns with the probe
+      file created and the probe `sudo` command denied.
 - [ ] Rollback works: `jarvis stop && fm-firstmate-channels start`.
 
 See also `plans/jarvis-discord-bridge.md` for the full design,

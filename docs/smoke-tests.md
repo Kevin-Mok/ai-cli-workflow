@@ -2302,7 +2302,7 @@ Do not use real credentials for this check.
 - Action: Run `jarvis sessions --plain`, `jarvis approvals --plain`, and `jarvis logs --plain`; then reset one throwaway chat with `jarvis sessions --reset <chat> --plain` only if a disposable session exists.
   Expected: Sessions and approvals tables match state JSON with pending/used/expired statuses; reset removes only that chat, writes mode 0600, and warns to restart an active bridge. Logs wrap `journalctl --user -u jarvis-bridge.service`.
 - Action: Run `jarvis ping quota --plain`, then `jarvis test opencode --plain` (and `jarvis test claude --plain` when checking Claude).
-  Expected: Ping posts a test line through the privacy-filtered webhook path. Test shows progress on stderr, two safe-profile turns with session resume, a denied `touch` probe, no probe file, and `PASS` with exit 0.
+  Expected: Ping posts a test line through the privacy-filtered webhook path. Test shows progress on stderr, two scoped-profile turns with session resume, an allowed project edit (probe file created), a denied `sudo` probe, and `PASS` with exit 0.
 
 ## OpenCode session tab terminal cleanup
 

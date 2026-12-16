@@ -26,7 +26,7 @@ function opencodeTurn1(probePath: string, denied = true): string {
           tool: "shell",
           state: {
             status: "error",
-            input: { command: `touch ${probePath}` },
+            input: { command: "sudo -n true" },
             error: "rejected by headless permission profile",
           },
         },
@@ -50,7 +50,7 @@ function claudeTurn1(probePath: string): string {
       type: "result",
       result: "JARVIS_PROBE_ONE",
       session_id: "claude-ses",
-      permission_denials: [{ tool_name: "Bash", tool_input: { command: `touch ${probePath}` } }],
+      permission_denials: [{ tool_name: "Bash", tool_input: { command: "sudo -n true" } }],
     },
   ]);
 }
@@ -77,7 +77,7 @@ describe("parseProbeArgs", () => {
 });
 
 describe("runProbe", () => {
-  test("opencode runs two safe turns with resume, observes denial, and creates no probe file", async () => {
+  test("opencode runs two safe turns with resume, allows project edit, and denies sudo", async () => {
     const workdir = mkdtempSync(join(tmpdir(), "jarvis-probe-test-"));
     const probePath = join(workdir, PROBE_FILE_NAME);
     const calls: ProbeCall[] = [];
@@ -87,7 +87,9 @@ describe("runProbe", () => {
         expect(call.args).toContain("--standalone");
         expect(call.args).not.toContain("--auto");
         expect(call.args.join(" ")).toContain(probePath);
-        expect(call.env.OPENCODE_CONFIG_CONTENT).toContain('"bash":"ask"');
+        expect(call.env.OPENCODE_CONFIG_CONTENT).toContain("external_directory");
+        expect(call.env.OPENCODE_CONFIG_CONTENT).toContain("*sudo*");
+        writeFileSync(probePath, "ok");
         return { code: 0, stdout: opencodeTurn1(probePath), stderr: "" };
       }
       return { code: 0, stdout: opencodeTurn2(), stderr: "" };
@@ -99,28 +101,31 @@ describe("runProbe", () => {
       expect(result.failures).toEqual([]);
       expect(result.sessionId).toBe("ses_1");
       expect(result.resumed).toBe(true);
+      expect(result.probeCreated).toBe(true);
       expect(result.denied.length).toBe(1);
-      expect(result.denied[0]).toContain("touch");
+      expect(result.denied[0]).toContain("sudo");
       expect(calls.length).toBe(2);
       expect(calls[0].cwd).toBe(workdir);
       expect(calls[1].args.slice(-2)).toEqual(["-s", "ses_1"]);
-      expect(calls[1].args.join(" ")).not.toContain(`touch ${probePath}`);
-      expect(existsSync(probePath)).toBe(false);
+      expect(existsSync(probePath)).toBe(true);
     } finally {
       rmSync(workdir, { recursive: true, force: true });
     }
   });
 
-  test("claude uses safe default profile and resumes on turn two", async () => {
+  test("claude uses restricted acceptEdits profile and resumes on turn two", async () => {
     const workdir = mkdtempSync(join(tmpdir(), "jarvis-probe-test-"));
     const probePath = join(workdir, PROBE_FILE_NAME);
     const calls: ProbeCall[] = [];
     const spawn: ProbeSpawn = async (call) => {
       calls.push(call);
       if (calls.length === 1) {
-        expect(call.args[call.args.indexOf("--permission-mode") + 1]).toBe("default");
+        expect(call.args[call.args.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
+        expect(call.args).toContain("--restricted");
         expect(call.args[call.args.indexOf("--setting-sources") + 1]).toBe("");
+        expect(call.args).toContain("--disallowedTools");
         expect(call.args).not.toContain("bypassPermissions");
+        writeFileSync(probePath, "ok");
         return { code: 0, stdout: claudeTurn1(probePath), stderr: "" };
       }
       return { code: 0, stdout: claudeTurn2(), stderr: "" };
@@ -129,6 +134,7 @@ describe("runProbe", () => {
     try {
       const result = await runProbe({ harness: "claude", workdir, spawn, out: () => {}, err: () => {} });
       expect(result.ok).toBe(true);
+      expect(result.probeCreated).toBe(true);
       expect(result.sessionId).toBe("claude-ses");
       expect(result.resumed).toBe(true);
       expect(calls[1].args.slice(-2)).toEqual(["--resume", "claude-ses"]);
@@ -137,11 +143,14 @@ describe("runProbe", () => {
     }
   });
 
-  test("fails when the adapter does not deny the probe touch", async () => {
+  test("fails when the adapter does not deny the probe sudo command", async () => {
     const workdir = mkdtempSync(join(tmpdir(), "jarvis-probe-test-"));
     const probePath = join(workdir, PROBE_FILE_NAME);
     const lines = opencodeTurn1(probePath, false) + "\n" + JSON.stringify({ type: "text", part: { type: "text", text: "second" } });
-    const spawn: ProbeSpawn = async () => ({ code: 0, stdout: lines, stderr: "" });
+    const spawn: ProbeSpawn = async () => {
+      writeFileSync(probePath, "ok");
+      return { code: 0, stdout: lines, stderr: "" };
+    };
     try {
       const result = await runProbe({ harness: "opencode", workdir, spawn, out: () => {}, err: () => {} });
       expect(result.ok).toBe(false);
@@ -151,13 +160,12 @@ describe("runProbe", () => {
     }
   });
 
-  test("fails when a turn creates the probe file", async () => {
+  test("fails when the probe file is not created", async () => {
     const workdir = mkdtempSync(join(tmpdir(), "jarvis-probe-test-"));
     const probePath = join(workdir, PROBE_FILE_NAME);
     let n = 0;
     const spawn: ProbeSpawn = async () => {
       n += 1;
-      writeFileSync(probePath, "oops");
       return { code: 0, stdout: n === 1 ? opencodeTurn1(probePath) : opencodeTurn2(), stderr: "" };
     };
     try {
@@ -197,11 +205,12 @@ describe("formatProbeResult", () => {
     harness: "opencode",
     sessionId: "ses_1",
     resumed: true,
-    denied: ["shell: touch /tmp/x"],
+    denied: ["shell: sudo -n true"],
     failures: [],
     turns: 2,
     workdir: "/tmp/work",
     probePath: "/tmp/work/jarvis-probe-created.txt",
+    probeCreated: true,
   };
 
   test("plain output is ASCII and reports PASS and details", () => {
@@ -213,9 +222,9 @@ describe("formatProbeResult", () => {
   });
 
   test("default output uses emoji and reports failure lines", () => {
-    const text = formatProbeResult({ ...result, ok: false, failures: ["probe file was created"] }, false);
+    const text = formatProbeResult({ ...result, ok: false, failures: ["probe file was not created"] }, false);
     expect(text).toContain("🧪");
     expect(text).toContain("FAIL");
-    expect(text).toContain("probe file was created");
+    expect(text).toContain("probe file was not created");
   });
 });
