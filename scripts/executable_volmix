@@ -11,7 +11,7 @@ import time
 HARDWARE_SINK = 'alsa_output.pci-0000_30_00.6.pro-output-0'
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'volmix.json'
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
-STEP = 3
+STEP = 5
 COLUMN = 10
 
 
@@ -151,6 +151,22 @@ def filled_cells(volume, bar_h):
     return round(min(max(volume, 0), 100) * bar_h / 100)
 
 
+def percent_label(row):
+    muted = ' M' if row['mute'] else ''
+    return f"{row['volume']}%{muted}"
+
+
+def keyed_volume(key, current):
+    """Return the volume for a digit or arrow key, or None for other keys."""
+    if ord('0') <= key <= ord('9'):
+        return (key - ord('0')) * 10
+    if key in (curses.KEY_UP, ord('k')):
+        return current + STEP
+    if key in (curses.KEY_DOWN, ord('j')):
+        return current - STEP
+    return None
+
+
 def scroll_to(first, selected, visible, count):
     first = min(first, selected)
     first = max(first, selected - visible + 1)
@@ -158,9 +174,9 @@ def scroll_to(first, selected, visible, count):
 
 
 def geometry(height):
-    """Row numbers for one column: header, bar, mute, icon, label."""
-    bar_h = height - 9
-    return {'pct': 2, 'bar': 3, 'bar_h': bar_h, 'mute': 3 + bar_h, 'icon': 4 + bar_h, 'label': 5 + bar_h}
+    """Row numbers for one column: header, bar, percent, icon, label."""
+    bar_h = height - 6
+    return {'bar': 2, 'bar_h': bar_h, 'pct': 2 + bar_h, 'icon': 3 + bar_h, 'label': 4 + bar_h}
 
 
 def bar_colour(index, bar_h):
@@ -175,8 +191,6 @@ def draw_column(win, x, row, geo, selected, plain):
     bar_h = geo['bar_h']
     filled = filled_cells(row['volume'], bar_h)
     attr = lambda pair: curses.color_pair(pair) if curses.has_colors() else 0
-    win.addnstr(geo['pct'], x, f"{row['volume']}%".center(width), width,
-                curses.A_BOLD if selected else curses.A_NORMAL)
     for index in range(bar_h):
         y = geo['bar'] + bar_h - 1 - index
         if index < filled:
@@ -187,8 +201,10 @@ def draw_column(win, x, row, geo, selected, plain):
             glyph, style = ('|' if plain else '│'), curses.A_DIM
         win.addnstr(y, centre - 1, glyph * 3, 3, style)
     muted = row['mute']
-    marker = ('MM' if muted else 'OO')
-    win.addnstr(geo['mute'], x, marker.center(width), width, attr(RED) if muted else attr(GREEN))
+    style = attr(RED) if muted else attr(GREEN)
+    if selected:
+        style |= curses.A_BOLD
+    win.addnstr(geo['pct'], x, percent_label(row).center(width), width, style)
     win.addnstr(geo['icon'], x, icon_for(row['name'], plain).center(width), width, attr(CYAN))
     label = row['name'][:width].center(width)
     win.addnstr(geo['label'], x, label, width, curses.A_REVERSE if selected else curses.A_NORMAL)
@@ -237,7 +253,7 @@ def screen(stdscr, plain):
         else:
             for column, row in enumerate(rows[first:first + visible]):
                 draw_column(stdscr, column * COLUMN, row, geo, first + column == index, plain)
-        footer = error or 'left/right select  up/down volume  m mute  o speakers/headphones  q quit'
+        footer = error or 'left/right select  0-9 set  up/down or wheel 5%  m mute  o output  q quit'
         try:
             stdscr.addnstr(height - 1, 0, footer, width - 1, curses.A_DIM)
         except curses.error:
@@ -252,10 +268,8 @@ def screen(stdscr, plain):
             selected = names[max(0, index - 1)]
         elif key in (curses.KEY_RIGHT, ord('l')):
             selected = names[min(len(rows) - 1, index + 1)]
-        elif key in (curses.KEY_UP, ord('k')):
-            volume = row['volume'] + STEP
-        elif key in (curses.KEY_DOWN, ord('j')):
-            volume = row['volume'] - STEP
+        elif (picked := keyed_volume(key, row['volume'])) is not None:
+            volume = picked
         elif key == ord('m'):
             mute = not row['mute']
         elif key == ord('o'):

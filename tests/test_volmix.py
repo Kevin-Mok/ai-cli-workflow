@@ -57,10 +57,25 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(volmix.scroll_to(8, 9, 3, 10), 7)
         self.assertEqual(volmix.scroll_to(0, 0, 3, 2), 0)
 
+    def test_keyed_volume_digits_and_scroll_step(self):
+        self.assertEqual(volmix.keyed_volume(ord('5'), 30), 50)
+        self.assertEqual(volmix.keyed_volume(ord('0'), 30), 0)
+        self.assertEqual(volmix.keyed_volume(ord('9'), 30), 90)
+        self.assertEqual(volmix.keyed_volume(0x103, 30), 35)  # curses.KEY_UP
+        self.assertEqual(volmix.keyed_volume(0x102, 30), 25)  # curses.KEY_DOWN
+        self.assertIsNone(volmix.keyed_volume(ord('m'), 30))
+        self.assertEqual(volmix.STEP, 5)
+
+    def test_percent_label_replaces_mute_marker(self):
+        self.assertEqual(volmix.percent_label({'volume': 50, 'mute': False}), '50%')
+        self.assertEqual(volmix.percent_label({'volume': 50, 'mute': True}), '50% M')
+        self.assertEqual(volmix.percent_label({'volume': 0, 'mute': False}), '0%')
+
     def test_geometry_leaves_bar_rows_below_header(self):
         geometry = volmix.geometry(20)
-        self.assertEqual(geometry['bar_h'], 11)
-        self.assertEqual(geometry['label'], 16)
+        self.assertEqual(geometry['bar_h'], 14)
+        self.assertEqual(geometry['bar'], 2)
+        self.assertEqual(geometry['label'], 18)
         self.assertLess(geometry['label'], 19)
 
 

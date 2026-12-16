@@ -1409,7 +1409,8 @@ this.
   switches between rear speakers (🔊) and front headphones (🎧), and scrolling
   adjusts volume by 3%. **Super+V** opens
   [`volmix`](scripts/executable_volmix), a terminal mixer with master, desktop
-  and per-application sliders, recent apps first.
+  and per-application sliders, recent apps first. Number keys jump to 10× the
+  digit, and Up/Down or the mouse wheel step volume by 5%.
   Active blocks use native color emoji (speaker/headphones/display, thermometer,
   music notes, calendar and notification bells), with matching laptop
   battery, signal and brightness icons. Values retain pywal `color7`; Redshift
