@@ -93,6 +93,7 @@ cat > "${config_dir}/webhooks.env" <<'EOF'
 # test webhooks
 JARVIS_WEBHOOK_QUOTA=https://discord.com/api/webhooks/111/aaa
 JARVIS_WEBHOOK_PR_READY=https://discord.com/api/webhooks/222/bbb
+JARVIS_WEBHOOK_HEALTH=https://discord.com/api/webhooks/333/ccc
 EOF
 printf '{"owner":"42","channels":["99"]}\n' > "${config_dir}/access.json"
 printf 'DISCORD_BOT_TOKEN=fake-token-for-tests\n' > "${config_dir}/.env"
@@ -577,6 +578,35 @@ if [[ $rc -eq 2 ]] && [[ -s "${fixture}/err" ]] && [[ ! -e "${fixture}/bun.log" 
   pass "test rejects unknown harness without calling bun"
 else
   fail "test rejects unknown harness without calling bun (rc=$rc)"
+fi
+
+# 14. healthcheck stays silent when doctor passes
+reset_logs
+if run_jarvis healthcheck > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && ! grep -Fq -- '--data-binary' "${fixture}/curl.log" 2>/dev/null; then
+  pass "healthcheck is silent when doctor passes"
+else
+  fail "healthcheck is silent when doctor passes (rc=$rc)"
+fi
+
+# 15. healthcheck posts FAIL lines to the health channel with an owner ping
+reset_logs
+if FAKE_SYSTEMCTL_STATE=inactive run_jarvis healthcheck > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 1 ]] && grep -Fq 'https://discord.com/api/webhooks/333/ccc' "${fixture}/curl.log" &&
+  jq -e '.content | (contains("<@42>") and contains("health check failed") and contains("service"))' \
+    "${fixture}/curl.stdin" >/dev/null &&
+  ! jq -e '.content | contains("OK ")' "${fixture}/curl.stdin" >/dev/null; then
+  pass "healthcheck posts failures to health webhook with owner ping"
+else
+  fail "healthcheck posts failures to health webhook with owner ping (rc=$rc)"
 fi
 
 if [[ $failures -gt 0 ]]; then

@@ -156,12 +156,10 @@ only in Toronto off-peak for `<=15`-turn, `<50k`-context slices or vision.
 At about 48k context tokens, summarize locally and ask Kevin to `/compact` or
 rotate to a fresh conversation before continuing.
 
-A daily 16:00 America/Toronto systemd user timer (`fm-discord-healthcheck.timer`)
-checks the Claude lock/plugin args, plugin Gateway heartbeat/process, hooks,
-and Discord bot REST/owner DM. Healthy checks are silent; a broken bridge sends
-a direct bot-REST Discord alert with the failed check and
-`fm-firstmate-channels launch --resume` fix command so it can be repaired
-before the nightly run.
+The Firstmate Discord channel is retired: Discord talks straight to the
+assigned harness through [Jarvis](jarvis.md). The old 16:00
+`fm-discord-healthcheck.timer` owner DM is removed; `jarvis-healthcheck.timer`
+now posts failures to the Jarvis server `#health` channel instead.
 
 ## Give Firstmate the CTO role
 

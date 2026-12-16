@@ -21,6 +21,7 @@ Commands:
   setup [args...]        Run the interactive server setup
   post <key> [--ping]    Post stdin to a Discord webhook channel
   doctor [--plain]       Check bridge config, service, adapters, webhooks, journal
+  healthcheck            Run doctor; on failure post FAIL lines to the health channel
   test [opencode|claude] [--plain]
                          Run a live adapter round-trip probe without Discord
   logs [-f] [--plain]    Show (or follow) jarvis-bridge.service journal logs
@@ -525,6 +526,21 @@ cmd_ping() {
   fi
 }
 
+# Daily timer entry point: silent when healthy, else post FAIL lines to the
+# server health channel with an owner ping.
+cmd_healthcheck() {
+  local out rc=0
+  out="$(cmd_doctor --plain 2>&1)" || rc=$?
+  [[ $rc -eq 0 ]] && return 0
+  {
+    printf 'Jarvis health check failed (%s)\n' "$(date '+%F %R %Z')"
+    grep -E '^FAIL' <<<"$out" || printf '%s\n' "$out"
+    printf 'Fix: jarvis doctor; jarvis restart\n'
+  } | cmd_post health --ping >/dev/null || echo "error: could not post to health webhook" >&2
+  printf '%s\n' "$out" >&2
+  exit 1
+}
+
 cmd="${1:-help}"
 if [[ $# -gt 0 ]]; then shift; fi
 
@@ -537,6 +553,7 @@ case "$cmd" in
   setup) ensure_token; exec bun "$JARVIS_HOME/setup-server.ts" "$@" ;;
   post) cmd_post "$@" ;;
   doctor) cmd_doctor "$@" ;;
+  healthcheck) cmd_healthcheck ;;
   test) cmd_test "$@" ;;
   logs) cmd_logs "$@" ;;
   sessions) cmd_sessions "$@" ;;

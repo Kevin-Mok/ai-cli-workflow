@@ -12,6 +12,7 @@ alias; terminal commands run as `kevin` with no sudo.
 | # | Test | Copy-paste command | Expected output |
 |---|---|---|---|
 | 1 | Bridge active | `jarvis status` | `state: active` and `guild: <guild-id>` |
+| 1b | Daily health timer | `systemctl --user list-timers jarvis-healthcheck.timer && jarvis healthcheck; echo rc=$?` | next run 16:00 America/Toronto; `rc=0`, nothing posted to `#health` |
 | 2 | Privacy filter blocks fake key | `printf 'sk-ant-api03-%s\n' "$(printf 'A%.0s' {1..40})" \| python3 ~/.local/share/jarvis/privacy-filter.py` | stderr `blocked: API key`; exit status 3; no token on stdout |
 
 ## TALK: `#jarvis`

@@ -28,10 +28,13 @@ Required options:
 Optional options:
   --alias NAME      SSH host alias and helper target. Defaults to pc-remote.
   --bin-dir PATH    Helper-command directory. Defaults to ~/.local/bin.
+  --mosh-port VALUE Server UDP port or range for Mosh. Pass this when the PC or
+                    router forwards only one port, for example 60001.
   -h, --help        Show this help text.
 
-The PC must already allow and forward UDP 60000:61000 for mosh. This script
-does not create an Android SSH server or alter router configuration.
+The PC must already allow and forward UDP 60000:61000 for mosh, or the single
+port or range passed to --mosh-port. This script does not create an Android SSH
+server or alter router configuration.
 EOF
 }
 
@@ -57,6 +60,26 @@ is_valid_name() {
   local value="$1"
 
   [[ "$value" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
+}
+
+is_valid_udp_value() {
+  local value="$1"
+
+  if [[ "$value" =~ ^[0-9]+$ ]]; then
+    [ "$value" -ge 1 ] && [ "$value" -le 65535 ]
+    return
+  fi
+
+  if [[ "$value" =~ ^([0-9]+):([0-9]+)$ ]]; then
+    local start_port="${BASH_REMATCH[1]}"
+    local end_port="${BASH_REMATCH[2]}"
+    [ "$start_port" -ge 1 ] || return 1
+    [ "$end_port" -le 65535 ] || return 1
+    [ "$start_port" -le "$end_port" ]
+    return
+  fi
+
+  return 1
 }
 
 write_ssh_config() {
@@ -100,6 +123,7 @@ ssh_user=""
 ssh_port=""
 ssh_alias="pc-remote"
 bin_dir="${HOME}/.local/bin"
+mosh_port=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -122,6 +146,10 @@ while [ $# -gt 0 ]; do
     --bin-dir)
       shift
       bin_dir="${1:-}"
+      ;;
+    --mosh-port)
+      shift
+      mosh_port="${1:-}"
       ;;
     -h|--help)
       usage
@@ -161,6 +189,11 @@ if [ -z "$bin_dir" ] || [[ "$bin_dir" != /* ]]; then
   exit 1
 fi
 
+if [ -n "$mosh_port" ] && ! is_valid_udp_value "$mosh_port"; then
+  print_fail '--mosh-port must be a port like 60001 or a range like 60000:61000'
+  exit 1
+fi
+
 require_command pkg
 require_command awk
 require_command install
@@ -174,11 +207,19 @@ ssh_config="${ssh_dir}/config"
 mkdir -p -m 700 "$ssh_dir" "$bin_dir"
 write_ssh_config "$ssh_config"
 
-write_helper "${bin_dir}/pc-mosh" <<EOF
+if [ -n "$mosh_port" ]; then
+  write_helper "${bin_dir}/pc-mosh" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+exec mosh --port=${mosh_port} ${ssh_alias@Q} "\$@"
+EOF
+else
+  write_helper "${bin_dir}/pc-mosh" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 exec mosh ${ssh_alias@Q} "\$@"
 EOF
+fi
 
 write_helper "${bin_dir}/pc-push" <<EOF
 #!/usr/bin/env bash

@@ -130,6 +130,18 @@ On the router, forward the default Mosh range to this PC's stable LAN address:
 
 - external `60000:61000/udp` -> `PC_LAN_IP:60000:61000/udp`
 
+If the firewall or router allows only one UDP port, use that same port on both
+sides. For example, on the PC:
+
+```bash
+sudo ./scripts/executable_setup-mosh.sh --udp-port 60001
+```
+
+Then pass `--mosh-port 60001` to the Termux bootstrap below, or add
+`--port=60001` to a direct `mosh` command. If Mosh connects once and then fails
+on a different port such as `60003`, the client is not using the single port the
+PC firewall and router allow.
+
 From Termux, copy this repo's bootstrap over the already-working key-based SSH
 connection. Replace the sample connection values with your existing public SSH
 endpoint:
@@ -140,13 +152,15 @@ chmod +x executable_setup-termux-mosh.sh
 ./executable_setup-termux-mosh.sh \
   --host PUBLIC_IP \
   --user example-user \
-  --ssh-port 22229
+  --ssh-port 22229 \
+  --mosh-port 60001
 ```
 
-The bootstrap installs `mosh`, `openssh`, and `rsync`, then creates the
-`pc-mosh`, `pc-push`, `pc-pull`, `pc-sync-to-pc`, and `pc-sync-from-pc`
-commands. `pc-mosh` uses the named SSH configuration rather than exposing an
-SSH or Mosh server from Android. The two sync commands are deliberately
+Omit `--mosh-port` when the full `60000:61000/udp` range is allowed. The
+bootstrap installs `mosh`, `openssh`, and `rsync`, then creates the `pc-mosh`,
+`pc-push`, `pc-pull`, `pc-sync-to-pc`, and `pc-sync-from-pc` commands.
+`pc-mosh` uses the named SSH configuration and configured Mosh port rather than
+exposing an SSH or Mosh server from Android. The two sync commands are deliberately
 one-way; they do not attempt an unsafe bidirectional merge.
 
 From cellular data, verify the route:

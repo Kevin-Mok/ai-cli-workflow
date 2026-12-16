@@ -169,6 +169,7 @@ The PC `Jarvis` guild
 | `jarvis post <key> [--ping]` | Posts stdin to a webhook channel by channel key (e.g. `quota`), after the privacy filter |
 | `jarvis bridge` | Runs the bridge foreground process (used by the service) |
 | `jarvis doctor [--plain]` | One-shot health table: token file/mode, owner, guild id, service, legacy plugin, `bun`/`opencode`/`claude`, privacy filter, GET-only webhook checks, and recent journal online line; exits nonzero on failures |
+| `jarvis healthcheck` | Runs `doctor`; silent and exit 0 when healthy, otherwise posts the `FAIL` lines plus an owner ping to the server `#health` webhook and exits 1. Run daily at 16:00 America/Toronto by `jarvis-healthcheck.timer` (enable with `systemctl --user enable --now jarvis-healthcheck.timer`); replaces the retired Firstmate `fm-discord-healthcheck.timer` owner DM |
 | `jarvis test [opencode\|claude] [--plain]` | Live adapter round-trip without Discord: two scoped-profile turns with session resume, allowed probe-file creation, and denied probe `sudo`; progress goes to stderr |
 | `jarvis logs [-f] [--plain]` | Wraps `journalctl --user -u jarvis-bridge.service`; `-f` follows |
 | `jarvis sessions [--reset <chat>] [--plain]` | Lists saved sessions from `sessions.json`; `--reset` removes one chat (0600) and warns when the active bridge needs a restart |
@@ -278,6 +279,8 @@ After `rf` and setup, confirm:
 - [ ] `jarvis post quota < /dev/null` posts fine; a fake token posts nothing.
 - [ ] `jarvis doctor --plain` exits 0 and every check says `OK`; a broken
       token mode or stopped service makes it exit 1.
+- [ ] `systemctl --user list-timers jarvis-healthcheck.timer` shows the next
+      16:00 run; `jarvis healthcheck` is silent when healthy.
 - [ ] `jarvis logs --plain` shows bridge lines; `jarvis logs -f` follows them;
       `jarvis sessions --plain` and `jarvis approvals --plain` match state JSON.
 - [ ] `jarvis ping quota --plain` posts a test line and `jarvis test opencode`

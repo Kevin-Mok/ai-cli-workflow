@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily 4pm Toronto Jarvis health check
+
+[Timer]
+OnCalendar=*-*-* 16:00:00 America/Toronto
+AccuracySec=1min
+Persistent=true
+Unit=jarvis-healthcheck.service
+
+[Install]
+WantedBy=timers.target

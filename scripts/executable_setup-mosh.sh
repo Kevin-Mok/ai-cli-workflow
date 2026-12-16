@@ -257,4 +257,9 @@ print_section "How To Connect"
 print_note "From another machine, run:"
 print_note "  mosh $(id -un)@$(hostname -f 2>/dev/null || hostname)"
 print_note ""
-print_note "If you changed the firewall rule to a single custom UDP port, make sure your mosh invocation uses a matching mosh-server configuration."
+if [[ "$udp_port" == *:* ]]; then
+  print_note "Remote clients can let mosh pick any UDP port in ${udp_port}."
+else
+  print_note "If the firewall or router allows only ${udp_port}/udp, connect from the client with:"
+  print_note "  mosh --port=${udp_port} <user>@<host>"
+fi

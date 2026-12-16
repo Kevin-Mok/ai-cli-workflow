@@ -1513,10 +1513,12 @@ Kitty's native history limit is 500,000 lines; tmux keeps its separate
   remote clients can connect.
 - Action: From Termux on cellular data, run the copied
   `executable_setup-termux-mosh.sh` bootstrap with the PC's existing public
-  SSH host, user, and port, then run `ssh pc-remote true` and `pc-mosh`.
+  SSH host, user, and port, adding `--mosh-port 60001` when only that UDP port
+  is allowed, then run `ssh pc-remote true` and `pc-mosh`.
   Expected: The bootstrap installs `mosh`, `openssh`, and `rsync`, makes the
-  one-way `pc-push`, `pc-pull`, and `pc-sync-*` helpers available, and starts
-  a Mosh session through the PC's forwarded `60000:61000/udp` range without
+  one-way `pc-push`, `pc-pull`, and `pc-sync-*` helpers available, writes
+  `--port=60001` into `pc-mosh` when `--mosh-port 60001` is supplied, and
+  starts a Mosh session through the PC's forwarded UDP port or range without
   exposing an SSH server from Android.
 - Action: Run `sudo ./scripts/executable_update-chrome.sh` on a Debian or Ubuntu host with the Google Chrome apt repo configured.
   Expected: The script immediately prints that it is checking Chrome, refreshes APT metadata, then displays the installed and refreshed candidate versions. It upgrades `google-chrome-stable` only when installed is older, re-reads the candidate after installation, and accepts installed versions equal to or newer than that candidate. A failed policy query prints an actionable error instead of exiting silently. `--check` remains read-only and uses cached metadata. Relaunch Chrome and check `chrome://settings/help` afterward.
