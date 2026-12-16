@@ -17,6 +17,8 @@ Human output (no flags) is a merged quota + routing table. Machine interfaces:
   ai-pace --apply [--yes]    write allowlisted harness config blocks/knobs
   ai-pace --history          list applied changes
   ai-pace --revert           restore most recent backup
+  ai-pace --export-history [path]
+                             write deterministic usage-history JSON ledger
   ai-pace --at '<date>'      test clock override; never writes live state
 """
 import argparse
@@ -36,6 +38,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 import ai_pace_benchmark as benchmark  # noqa: E402
+import ai_pace_history as history  # noqa: E402
 
 TORONTO = ZoneInfo("America/Toronto")
 HOME = os.path.expanduser("~")
@@ -78,6 +81,8 @@ OPENCODE_DB = os.environ.get(
 load_opencode_workload = benchmark.load_opencode_workload
 build_kimi_bench = benchmark.build_kimi_bench
 render_kimi = benchmark.render_kimi
+build_usage_history = history.build_usage_history
+export_usage_history = history.export_usage_history
 CAVEMAN_RULE = ("Output style: caveman. Load and follow the `caveman` skill for every "
                 "reply, including Plan mode; keep technical terms exact and commands "
                 "unchanged.")
@@ -1394,6 +1399,8 @@ def main():
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--history", action="store_true")
     ap.add_argument("--revert", action="store_true")
+    ap.add_argument("--export-history", nargs="?", dest="export_history",
+                    const=os.path.join(LC, "data", "usage-history.json"))
     args = ap.parse_args()
 
     now = datetime.now(timezone.utc).timestamp()
@@ -1405,6 +1412,14 @@ def main():
         return show_history()
     if args.revert:
         return revert_last()
+    if args.export_history:
+        try:
+            return history.export_usage_history(
+                args.export_history, now=now, db_path=_opencode_db_path(),
+                quota=history.load_quota_payload())
+        except Exception as exc:  # noqa: BLE001
+            print("ai-pace: export-history failed: %s" % exc, file=sys.stderr)
+            return 1
     if args.route_opencode:
         try:
             route_opencode(now)
