@@ -19,5 +19,5 @@
     "session.export": "none",
     "input.visual.line.home": "none"
   },
-  "plugins": ["./plugins/statusline"]
+  "plugins": ["./plugins/statusline", "./plugins/title-spinner"]
 }

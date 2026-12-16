@@ -1230,6 +1230,8 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: The session footer appends a colored line with model (variant), directory, branch, `in`/`out` token totals, `ctx` used tokens, `left` percent, and `of` window size; the home footer shows model, directory, and branch. In a narrow terminal the line wraps across the full footer width instead of collapsing into a narrow column. Built-in footer content (context, cost, version) stays when space allows. `~/.local/share/opencode/log/*.log` has no `statusline` errors.
 - Action: In a session on a `zai-coding-plan` or `opencode-go` model, read the footer, then switch to a model on the other provider, then to `opencode/deepseek-v4.1-flash-free`.
   Expected: Both footers end with `5h N% │ wk N%` (red at 80% or more) that swaps to the new provider's figures within about 5 seconds of each switch; the segments disappear on the free `opencode` model. `grep statusline/get ~/.local/share/opencode/log/opencode.log | tail -5` shows `http.status=200` and no `[statusline]` error lines.
+- Action: Restart the OpenCode TUI after applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/title-spinner/`, open a titled session, send a prompt, then wait for it to finish.
+  Expected: While busy, the Kitty window/tab title rotates the `U+25F0`/`U+25F3`/`U+25F2`/`U+25F1` quadrant spinner in `OC | <spinner> <session title>` every 100 ms, showing a white dot circling a square with no missing-glyph box. When idle, the title restores to `OC | <session title>`, and home still shows `OpenCode`. `~/.local/share/opencode/log/*.log` has no `title-spinner` load errors.
 
 ### Kitty and Codex overviews
 

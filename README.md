@@ -1171,6 +1171,16 @@ this.
   diff backgrounds to `transparent`; select it with `/themes` or the
   `cli.json` setting, and restart the OpenCode TUI after adding or
   changing the file.
+- [`dot_config/opencode/plugins/title-spinner/`](dot_config/opencode/plugins/title-spinner/)
+  keeps the built-in `OC | <session title>` Kitty/terminal title and adds a
+  clockwise white-dot-in-a-square spinner (`U+25F0`–`U+25F3` rotating
+  quadrants) after the `OC | ` prefix while the active session is running or
+  has pending work. Rotating quadrants replace OpenCode's own
+  `U+1FBE6`/`U+1FBE7` frames because Hack Nerd Font Mono lacks those code
+  points and the fallback renders as a small black box in the Kitty tab strip
+  and i3 titlebar.
+  Idle restores the normal title, including `OpenCode` on home and untitled
+  sessions; restart the OpenCode TUI after applying changes.
 - [`scripts/executable_apply-pywal-theme`](scripts/executable_apply-pywal-theme)
   is the repo-owned wallpaper and theme entrypoint. It wraps `wal`,
   boosts saturation, brightens unsafe terminal text, refreshes kitty, regenerates contrast-safe i3 bar
