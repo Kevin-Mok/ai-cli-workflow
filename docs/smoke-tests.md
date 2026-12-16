@@ -2325,3 +2325,8 @@ Do not use real credentials for this check.
 
 - Action: After applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/session-terminal-cleanup/`, open a session in the OpenCode TUI, start a terminal in it, then close the tab with `Alt+Q` or the tab context menu's Close action.
   Expected: The terminal process is killed and `opencode api get /api/experimental/session/<sessionID>/terminal` returns `{"data":[]}` while the session itself still exists. Other tabs and their terminals stay running, and `~/.local/share/opencode/log/*.log` has no `session-terminal-cleanup` errors.
+
+## OpenCode active session ownership
+
+- Action: After applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/session-ownership/`, restart OpenCode in Kitty, open a session, then open the same session in a second Kitty terminal. Repeat by keeping a second session tab whose fallback session is active in another terminal, then close the active tab with `Alt+Q`.
+  Expected: The duplicate terminal closes immediately instead of showing the session; the original terminal stays open and owns the session. Closing an active tab that lands on a session open in another terminal also closes this terminal. `~/.local/share/opencode/log/*.log` has no `session-ownership` load errors.
