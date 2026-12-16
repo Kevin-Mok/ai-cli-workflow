@@ -1,0 +1,90 @@
+{
+  "categories": [
+    {
+      "name": "TALK",
+      "channels": [
+        {
+          "key": "jarvis",
+          "name": "jarvis",
+          "type": "text",
+          "topic": "Ask Jarvis (neutral home)",
+          "workdir": "~/.local/state/jarvis/home",
+          "readOnly": false,
+          "webhook": false,
+          "binding": {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "low",
+            "workdir": "~/.local/state/jarvis/home"
+          }
+        },
+        {
+          "key": "lc",
+          "name": "lc",
+          "type": "text",
+          "topic": "Linux config work",
+          "workdir": "~/linux-config",
+          "readOnly": false,
+          "webhook": false,
+          "binding": {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "low",
+            "workdir": "~/linux-config"
+          }
+        },
+        {
+          "key": "tasks",
+          "name": "tasks",
+          "type": "forum",
+          "topic": "Task sessions",
+          "tags": ["queued", "running", "needs-approval", "done"],
+          "readOnly": false,
+          "webhook": false
+        }
+      ]
+    },
+    {
+      "name": "CONTROL",
+      "channels": [
+        {
+          "key": "approvals",
+          "name": "approvals",
+          "type": "text",
+          "topic": "Approve or deny pending actions",
+          "readOnly": false,
+          "webhook": false
+        },
+        {
+          "key": "bts",
+          "name": "bts",
+          "type": "text",
+          "topic": "v2: subagent dispatch summaries",
+          "readOnly": false,
+          "webhook": false
+        }
+      ]
+    },
+    {
+      "name": "SIGNALS",
+      "readOnly": true,
+      "webhook": true,
+      "channels": [
+        { "key": "pr-ready", "name": "pr-ready", "type": "text", "topic": "PR ready for review", "readOnly": true, "webhook": true },
+        { "key": "ci", "name": "ci", "type": "text", "topic": "CI results", "readOnly": true, "webhook": true },
+        { "key": "night-runs", "name": "night-runs", "type": "text", "topic": "Nightly run summaries", "readOnly": true, "webhook": true },
+        { "key": "quota", "name": "quota", "type": "text", "topic": "AI quota alerts", "readOnly": true, "webhook": true },
+        { "key": "health", "name": "health", "type": "text", "topic": "Failed user units", "readOnly": true, "webhook": true },
+        { "key": "incidents", "name": "incidents", "type": "text", "topic": "New postmortems", "readOnly": true, "webhook": true }
+      ]
+    },
+    {
+      "name": "INBOX",
+      "webhook": true,
+      "channels": [
+        { "key": "capture", "name": "capture", "type": "text", "topic": "Append to second-brain", "readOnly": false, "webhook": true },
+        { "key": "digest", "name": "digest", "type": "text", "topic": "Digest inbox", "readOnly": false, "webhook": true }
+      ]
+    }
+  ]
+}
