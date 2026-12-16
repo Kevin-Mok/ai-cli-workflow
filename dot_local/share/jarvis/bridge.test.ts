@@ -1,9 +1,10 @@
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   buildArgv,
+  buildEnv,
   parseOutput,
   resolveChat,
   applyCommand,
@@ -13,6 +14,18 @@ import {
   createApproval,
   consumeApproval,
   loadHarnesses,
+  isOwner,
+  requireOwner,
+  workdirError,
+  parseApprovalText,
+  pickApprovalsChannelId,
+  pickSessionUpdate,
+  approvalComponents,
+  approvalChallengeText,
+  parseModels,
+  loadModels,
+  collectProcess,
+  APPROVAL_TTL_MS,
 } from "./bridge";
 
 const H = loadHarnesses();
@@ -33,9 +46,37 @@ describe("1. buildArgv", () => {
       effort: "low",
     });
     expect(argv).toEqual([
-      "opencode", "run", "hello world", "-m",
-      "opencode-go/deepseek-v4.1-flash#low", "--format", "json", "--auto",
+      "opencode", "run", "--standalone", "hello world", "-m",
+      "opencode-go/deepseek-v4.1-flash#low", "--format", "json",
     ]);
+    expect(argv).not.toContain("--auto");
+  });
+
+  test("safe profile uses --standalone and safe_env; approved adds --auto and omits safe_env", () => {
+    const safe = buildArgv(H.harnesses.opencode, { prompt: "hi", model: "1214", effort: "low" });
+    expect(safe).toContain("--standalone");
+    expect(safe).not.toContain("--auto");
+    const approved = buildArgv(H.harnesses.opencode, { prompt: "hi", model: "1214", effort: "low", approved: true });
+    expect(approved).toContain("--standalone");
+    expect(approved).toContain("--auto");
+    expect(buildEnv(H.harnesses.opencode, {})).toEqual({
+      OPENCODE_CONFIG_CONTENT: '{"permission":{"bash":"ask","edit":"ask"}}',
+    });
+    expect(buildEnv(H.harnesses.opencode, { approved: true })).toEqual({});
+  });
+
+  test("claude approved replaces acceptEdits with bypassPermissions", () => {
+    const safe = buildArgv(H.harnesses.claude, { prompt: "p", model: "opus", effort: "medium" });
+    expect(safe[safe.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
+    const approved = buildArgv(H.harnesses.claude, { prompt: "p", model: "opus", effort: "medium", approved: true });
+    expect(approved.filter((x) => x === "--permission-mode").length).toBe(1);
+    expect(approved[approved.indexOf("--permission-mode") + 1]).toBe("bypassPermissions");
+  });
+
+  test("prompt starting with dash is prefixed with a space", () => {
+    const argv = buildArgv(H.harnesses.opencode, { prompt: "--help", model: "1214", effort: "low" });
+    expect(argv[argv.indexOf("--standalone") + 1]).toBe(" --help");
+    expect(argv).not.toContain("--help");
   });
 
   test("appends session_argv when session_id is set", () => {
@@ -65,7 +106,7 @@ describe("1. buildArgv", () => {
 describe("2. parseOutput", () => {
   test("claude single JSON object", () => {
     const out = parseOutput("claude", JSON.stringify({ result: "hello", session_id: "s1" }));
-    expect(out).toEqual({ text: "hello", session_id: "s1" });
+    expect(out).toEqual({ text: "hello", session_id: "s1", denied: [] });
   });
 
   test("opencode JSON lines with unknown shapes and non-JSON", () => {
@@ -80,11 +121,53 @@ describe("2. parseOutput", () => {
     const out = parseOutput("opencode", lines);
     expect(out.session_id).toBe("ses_a");
     expect(out.text).toBe("Hello world!");
+    expect(out.denied).toEqual([]);
   });
 
   test("tolerates empty or garbage output", () => {
-    expect(parseOutput("opencode", "garbage\n")).toEqual({ text: "", session_id: null });
-    expect(parseOutput("claude", "not json")).toEqual({ text: "", session_id: null });
+    expect(parseOutput("opencode", "garbage\n")).toEqual({ text: "", session_id: null, denied: [] });
+    expect(parseOutput("claude", "not json")).toEqual({ text: "", session_id: null, denied: [] });
+  });
+
+  test("claude permission_denials described as tool: command/path", () => {
+    const out = parseOutput("claude", JSON.stringify({
+      result: "blocked",
+      session_id: "s1",
+      permission_denials: [
+        { tool_name: "Bash", tool_input: { command: "rm -rf /tmp/x" } },
+        { tool_name: "Edit", tool_input: { file_path: "/repo/a.ts" } },
+      ],
+    }));
+    expect(out.denied).toEqual(["Bash: rm -rf /tmp/x", "Edit: /repo/a.ts"]);
+  });
+
+  test("opencode rejected tool_use events become denied actions", () => {
+    const lines = [
+      JSON.stringify({
+        type: "tool_use",
+        sessionID: "ses_x",
+        part: {
+          type: "tool",
+          tool: "shell",
+          state: {
+            status: "error",
+            input: { command: "rm -rf foo" },
+            error: "This non-interactive run cannot ask the user for permission, so the request was rejected.",
+          },
+        },
+      }),
+      JSON.stringify({
+        type: "tool_use",
+        part: {
+          type: "tool",
+          tool: "write",
+          state: { status: "error", input: { filePath: "/tmp/a" }, error: "permission denied" },
+        },
+      }),
+    ].join("\n");
+    const out = parseOutput("opencode", lines);
+    expect(out.session_id).toBe("ses_x");
+    expect(out.denied).toEqual(["shell: rm -rf foo"]);
   });
 });
 
@@ -131,6 +214,25 @@ describe("3. resolveChat", () => {
     expect(s.harness).toBe("opencode");
     expect(s.model).toBe("zai-coding-plan/glm-5.4");
     expect(s.session_id).toBe("ses_t");
+  });
+
+  test("expands ~ workdirs from channels.json to absolute paths", () => {
+    const s = resolveChat({}, { c: { workdir: "~/linux-config" } }, "c");
+    expect(s.workdir).toBe(join(homedir(), "linux-config"));
+    expect(s.workdir.startsWith("/")).toBe(true);
+  });
+
+  test("workdirError reports missing or non-dir workdirs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "jarvis-wd-"));
+    try {
+      expect(workdirError(dir)).toBeNull();
+      expect(workdirError(join(dir, "nope"))).toContain("does not exist");
+      const file = join(dir, "file.txt");
+      writeFileSync(file, "x");
+      expect(workdirError(file)).toContain("not a directory");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -366,5 +468,109 @@ describe("8. approvals", () => {
     expect(store[id].used).toBe(true);
     expect(consumeApproval(store, id, "owner1", "owner1")).toBe(false);
     expect(consumeApproval(store, "missing", "owner1", "owner1")).toBe(false);
+    expect(consumeApproval(store, id, "owner1", "")).toBe(false);
+  });
+
+  test("consumeApproval rejects approvals older than 24h", () => {
+    const store: any = {};
+    const old = createApproval(store, "chan1", "prompt");
+    store[old].created = Date.now() - APPROVAL_TTL_MS - 1000;
+    expect(consumeApproval(store, old, "owner1", "owner1")).toBe(false);
+    expect(store[old].used).toBe(false);
+    const fresh = createApproval(store, "chan1", "p2");
+    store[fresh].created = Date.now() - 23 * 60 * 60 * 1000;
+    expect(consumeApproval(store, fresh, "owner1", "owner1")).toBe(true);
+  });
+});
+
+describe("9. owner security", () => {
+  test("isOwner rejects empty owner", () => {
+    expect(isOwner("u1", "u1")).toBe(true);
+    expect(isOwner("u1", "")).toBe(false);
+    expect(isOwner("", "")).toBe(false);
+    expect(isOwner("u1", "u2")).toBe(false);
+  });
+
+  test("requireOwner throws when access.json has no owner", () => {
+    expect(() => requireOwner({})).toThrow();
+    expect(() => requireOwner({ channels: ["c"] })).toThrow();
+    expect(requireOwner({ owner: "u1" })).toBe("u1");
+  });
+});
+
+describe("10. approval helpers", () => {
+  test("parseApprovalText handles APPROVE/DENY forms", () => {
+    expect(parseApprovalText("APPROVE abc123")).toEqual({ action: "approve", id: "abc123" });
+    expect(parseApprovalText("deny abc123")).toEqual({ action: "deny", id: "abc123" });
+    expect(parseApprovalText("APPROVE")).toBeNull();
+    expect(parseApprovalText("hello APPROVE abc")).toBeNull();
+  });
+
+  test("pickApprovalsChannelId picks named approvals or fallback", () => {
+    const names: Record<string, string> = { c1: "lc", c2: "approvals" };
+    expect(pickApprovalsChannelId(["c1", "c2"], (id) => names[id], "c1")).toBe("c2");
+    expect(pickApprovalsChannelId(["c1"], (id) => names[id], "c1")).toBe("c1");
+  });
+
+  test("approval challenge includes denied actions, note, and buttons", () => {
+    const text = approvalChallengeText("abc123", ["shell: rm -rf x"]);
+    expect(text).toContain("shell: rm -rf x");
+    expect(text).toContain("abc123");
+    expect(text).toContain("Approve re-runs this turn with full permissions");
+    const ids = JSON.stringify(approvalComponents("abc123"));
+    expect(ids).toContain("approve:abc123");
+    expect(ids).toContain("deny:abc123");
+  });
+});
+
+describe("11. session update after run", () => {
+  const cur = { harness: "opencode", model: "zai", effort: "low", workdir: "/w", session_id: "ses_old" };
+
+  test("writes session into current state when harness unchanged", () => {
+    const next = pickSessionUpdate(cur, { harness: "opencode", resetToken: 0 }, 0, "ses_new");
+    expect(next).toEqual({ ...cur, session_id: "ses_new" });
+  });
+
+  test("ignores session when harness changed mid-run", () => {
+    const changed = { ...cur, harness: "claude" };
+    expect(pickSessionUpdate(changed, { harness: "opencode", resetToken: 0 }, 0, "ses_new")).toBeNull();
+  });
+
+  test("/new mid-run wins via reset token", () => {
+    const afterNew = { ...cur, session_id: null };
+    expect(pickSessionUpdate(afterNew, { harness: "opencode", resetToken: 0 }, 1, "ses_new")).toBeNull();
+  });
+
+  test("preserves /m change and only updates session_id", () => {
+    const changedModel = { ...cur, model: "other" };
+    const next = pickSessionUpdate(changedModel, { harness: "opencode", resetToken: 0 }, 0, "ses_new");
+    expect(next?.model).toBe("other");
+    expect(next?.session_id).toBe("ses_new");
+  });
+
+  test("null session yields null", () => {
+    expect(pickSessionUpdate(cur, { harness: "opencode", resetToken: 0 }, 0, null)).toBeNull();
+  });
+});
+
+describe("12. models and process output", () => {
+  test("parseModels keeps lines containing slash", () => {
+    expect(parseModels("opencode-go/a\nnoise\nzai/b \n\nopencode-go/a\n")).toEqual(["opencode-go/a", "zai/b"]);
+  });
+
+  test("loadModels runs modelsCmd and parses stdout", async () => {
+    const models = await loadModels(["bun", "-e", "console.log('opencode-go/a\\nno\\nzai/b')"]);
+    expect(models).toEqual(["opencode-go/a", "zai/b"]);
+    expect(await loadModels(undefined)).toEqual([]);
+  });
+
+  test("collectProcess reads large stdout and stderr concurrently", async () => {
+    const code = "process.stdout.write('a'.repeat(300000)); process.stderr.write('b'.repeat(300000));";
+    const proc = Bun.spawn(["bun", "-e", code], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    const res = await collectProcess(proc, 10_000);
+    expect(res.timedOut).toBe(false);
+    expect(res.code).toBe(0);
+    expect(res.stdout.length).toBe(300000);
+    expect(res.stderr.length).toBe(300000);
   });
 });

@@ -1,6 +1,6 @@
 import { Client, GatewayIntentBits, Partials } from "discord.js";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -55,17 +55,33 @@ export function commandAliases(): Record<string, string> {
   return cachedAliases;
 }
 
+export function isOwner(userId: string | null | undefined, owner: string | null | undefined): boolean {
+  return !!owner && userId === owner;
+}
+
+export function requireOwner(access: any): string {
+  const owner = typeof access?.owner === "string" ? access.owner.trim() : "";
+  if (!owner) throw new Error("access.json is missing owner");
+  return owner;
+}
+
+export function expandHome(p: string): string {
+  if (p === "~") return homedir();
+  if (p.startsWith("~/")) return join(homedir(), p.slice(2));
+  return p;
+}
+
 // ---------- 1. buildArgv ----------
 
 export function buildArgv(
   harnessCfg: any,
-  opts: { prompt: string; session_id?: string | null; model?: string; effort?: string },
+  opts: { prompt: string; session_id?: string | null; model?: string; effort?: string; approved?: boolean },
   aliases: Record<string, string> = loadHarnesses().aliases ?? {},
 ): string[] {
   const model = resolveAlias(opts.model ?? harnessCfg?.defaults?.model ?? "", aliases);
   const effort = opts.effort ?? harnessCfg?.defaults?.effort ?? "";
   const vars: Record<string, string> = {
-    prompt: opts.prompt,
+    prompt: opts.prompt.startsWith("-") ? " " + opts.prompt : opts.prompt,
     session: opts.session_id ?? "",
     model,
     effort,
@@ -75,7 +91,22 @@ export function buildArgv(
   if (opts.session_id) {
     for (const part of harnessCfg?.session_argv ?? []) argv.push(sub(part));
   }
+  if (opts.approved) {
+    const approved = harnessCfg?.approved_argv ?? [];
+    if (approved[0] === "--permission-mode" && approved.length >= 2) {
+      const i = argv.indexOf("--permission-mode");
+      if (i >= 0 && i + 1 < argv.length) argv[i + 1] = approved[1];
+      else argv.push(...approved);
+    } else if (approved.length) {
+      argv.push(...approved);
+    }
+  }
   return argv;
+}
+
+export function buildEnv(harnessCfg: any, opts: { approved?: boolean } = {}): Record<string, string> {
+  if (opts.approved) return {};
+  return { ...(harnessCfg?.safe_env ?? {}) };
 }
 
 export function resolveAlias(model: string, aliases: Record<string, string> = loadHarnesses().aliases ?? {}): string {
@@ -84,21 +115,44 @@ export function resolveAlias(model: string, aliases: Record<string, string> = lo
 
 // ---------- 2. parseOutput ----------
 
-export function parseOutput(harnessName: string, stdout: string): { text: string; session_id: string | null } {
+function describeDenied(tool: unknown, input: any): string {
+  const name = String(tool ?? "tool");
+  let detail = "";
+  if (input && typeof input === "object") {
+    if (input.command != null) detail = String(input.command);
+    else if (input.file_path != null) detail = String(input.file_path);
+    else if (input.filePath != null) detail = String(input.filePath);
+    else detail = JSON.stringify(input);
+  } else if (input != null) {
+    detail = String(input);
+  }
+  return `${name}: ${detail}`;
+}
+
+export function parseOutput(
+  harnessName: string,
+  stdout: string,
+): { text: string; session_id: string | null; denied: string[] } {
   if (harnessName === "claude") {
     try {
       const obj = JSON.parse(stdout.trim());
+      const denied: string[] = [];
+      for (const d of Array.isArray(obj?.permission_denials) ? obj.permission_denials : []) {
+        denied.push(describeDenied(d?.tool_name, d?.tool_input));
+      }
       return {
         text: typeof obj?.result === "string" ? obj.result : "",
         session_id: typeof obj?.session_id === "string" ? obj.session_id : null,
+        denied,
       };
     } catch {
-      return { text: "", session_id: null };
+      return { text: "", session_id: null, denied: [] };
     }
   }
   // opencode (and any JSON-lines harness): tolerate unknown shapes, ignore non-JSON.
   let session_id: string | null = null;
   const texts: string[] = [];
+  const denied: string[] = [];
   for (const raw of stdout.split("\n")) {
     const line = raw.trim();
     if (!line) continue;
@@ -118,8 +172,17 @@ export function parseOutput(harnessName: string, stdout: string): { text: string
     } else if (typeof ev.text === "string") {
       texts.push(ev.text);
     }
+    if (
+      ev.type === "tool_use" &&
+      ev.part?.type === "tool" &&
+      ev.part.state?.status === "error" &&
+      typeof ev.part.state.error === "string" &&
+      /rejected/i.test(ev.part.state.error)
+    ) {
+      denied.push(describeDenied(ev.part.tool, ev.part.state.input));
+    }
   }
-  return { text: texts.join(""), session_id };
+  return { text: texts.join(""), session_id, denied };
 }
 
 // ---------- 3. resolveChat ----------
@@ -148,9 +211,18 @@ export function resolveChat(
     harness: merged.harness ?? def.harness,
     model: merged.model ?? harnessDefaults.model ?? def.model,
     effort: merged.effort ?? harnessDefaults.effort ?? def.effort,
-    workdir: merged.workdir ?? defaultWorkdir(),
+    workdir: expandHome(merged.workdir ?? defaultWorkdir()),
     session_id: sess.session_id ?? null,
   };
+}
+
+export function workdirError(workdir: string): string | null {
+  try {
+    if (!statSync(workdir).isDirectory()) return `workdir is not a directory: ${workdir}`;
+  } catch {
+    return `workdir does not exist: ${workdir}`;
+  }
+  return null;
 }
 
 // ---------- 4. applyCommand ----------
@@ -390,6 +462,8 @@ export function createApproval(store: Record<string, Approval>, chat: string, pr
   return id;
 }
 
+export const APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
+
 export function consumeApproval(
   store: Record<string, Approval>,
   id: string,
@@ -398,9 +472,117 @@ export function consumeApproval(
 ): boolean {
   const a = store?.[id];
   if (!a || a.used) return false;
-  if (!userId || userId !== owner) return false;
+  if (!isOwner(userId, owner)) return false;
+  if (typeof a.created !== "number" || Date.now() - a.created > APPROVAL_TTL_MS) return false;
   a.used = true;
   return true;
+}
+
+export function parseApprovalText(content: string): { action: "approve" | "deny"; id: string } | null {
+  const m = /^(APPROVE|DENY)\s+(\S+)$/i.exec(content.trim());
+  if (!m) return null;
+  return { action: m[1].toLowerCase() === "approve" ? "approve" : "deny", id: m[2] };
+}
+
+export function pickApprovalsChannelId(
+  allowedIds: string[],
+  nameOf: (id: string) => string | undefined,
+  fallback: string,
+): string {
+  for (const id of allowedIds) {
+    if (nameOf(id) === "approvals") return id;
+  }
+  return fallback;
+}
+
+export function approvalChallengeText(id: string, denied: string[]): string {
+  return [
+    `Approval ${id} needed for blocked action${denied.length === 1 ? "" : "s"}:`,
+    ...denied.map((d) => `- ${d}`),
+    "",
+    "Approve re-runs this turn with full permissions.",
+    `Reply APPROVE ${id} or DENY ${id} (or use the buttons).`,
+  ].join("\n");
+}
+
+export function approvalComponents(id: string): any[] {
+  return [
+    {
+      type: 1,
+      components: [
+        { type: 2, style: 3, label: "Approve", customId: `approve:${id}` },
+        { type: 2, style: 4, label: "Deny", customId: `deny:${id}` },
+      ],
+    },
+  ];
+}
+
+// ---------- 9. session updates ----------
+
+export interface RunSnapshot {
+  harness: string;
+  resetToken: number;
+}
+
+export function pickSessionUpdate(
+  current: ChatState,
+  snapshot: RunSnapshot,
+  currentResetToken: number,
+  sessionId: string | null,
+): ChatState | null {
+  if (!sessionId) return null;
+  if (current.harness !== snapshot.harness) return null;
+  if (currentResetToken !== snapshot.resetToken) return null;
+  return { ...current, session_id: sessionId };
+}
+
+// ---------- 10. process helpers ----------
+
+export async function collectProcess(
+  proc: any,
+  timeoutMs = 600_000,
+): Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }> {
+  const stdoutP = new Response(proc.stdout as ReadableStream).text();
+  const stderrP = new Response(proc.stderr as ReadableStream).text();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => {
+      try { proc.kill(); } catch {}
+      resolve("timeout");
+    }, timeoutMs);
+  });
+  try {
+    const code = await Promise.race<number | "timeout">([proc.exited, timeout]);
+    if (timer) clearTimeout(timer);
+    if (code === "timeout") {
+      return { code: null, stdout: "", stderr: "", timedOut: true };
+    }
+    const [stdout, stderr] = await Promise.all([stdoutP, stderrP]);
+    return { code, stdout, stderr, timedOut: false };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export function parseModels(stdout: string): string[] {
+  const out: string[] = [];
+  for (const raw of stdout.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.includes("/") && !out.includes(line)) out.push(line);
+  }
+  return out;
+}
+
+export async function loadModels(cmd: string[] | undefined, timeoutMs = 30_000): Promise<string[]> {
+  if (!Array.isArray(cmd) || !cmd.length) return [];
+  try {
+    const proc = Bun.spawn(cmd, { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    const res = await collectProcess(proc, timeoutMs);
+    if (res.timedOut || res.code !== 0) return [];
+    return parseModels(res.stdout);
+  } catch {
+    return [];
+  }
 }
 
 // ---------- main ----------
@@ -419,12 +601,6 @@ function parseEnvFile(path: string): Record<string, string> {
     }
   } catch {}
   return out;
-}
-
-function expandHome(p: string): string {
-  if (p === "~") return homedir();
-  if (p.startsWith("~/")) return join(homedir(), p.slice(2));
-  return p;
 }
 
 function listCdChoices(typed: string): string[] {
@@ -449,7 +625,7 @@ async function main() {
   if (!token) throw new Error(`missing DISCORD_BOT_TOKEN in ${join(cfgDir, ".env")}`);
 
   const access = loadJson<any>(join(cfgDir, "access.json"), {});
-  const owner: string = access.owner ?? "";
+  const owner: string = requireOwner(access);
   const allowedChannels = new Set<string>(Array.isArray(access.channels) ? access.channels : []);
   const channelsPath = join(cfgDir, "channels.json");
   const sessionsPath = join(stDir, "sessions.json");
@@ -459,9 +635,12 @@ async function main() {
   const approvals: Record<string, Approval> = loadJson(approvalsPath, {});
   const harnesses = loadHarnesses();
   const h = harnesses;
+  const opencodeModels = await loadModels(h.harnesses?.opencode?.modelsCmd);
 
   const filterPath = process.env.JARVIS_PRIVACY_FILTER ?? join(SCRIPT_DIR, "privacy-filter.py");
   const queue = new ChatQueue();
+  const sessionResets = new Map<string, number>();
+  const bumpReset = (chatId: string) => sessionResets.set(chatId, (sessionResets.get(chatId) ?? 0) + 1);
 
   async function safeOutbound(text: string): Promise<string[]> {
     const filtered = await filterOutbound(text, filterPath);
@@ -508,40 +687,6 @@ async function main() {
     persistSessions();
   }
 
-  async function runCommand(chatId: string, parentId: string | null | undefined, name: string, args: string[], userId: string) {
-    const canonical = commandAliases()[name] ?? name;
-    if (canonical === "approve" || canonical === "deny") {
-      const id = args[0] ?? "";
-      if (canonical === "approve") {
-        const ok = consumeApproval(approvals, id, userId, owner);
-        persistApprovals();
-        return { state: stateFor(chatId, parentId), reply: ok ? `approved ${id}` : `invalid or already used approval: ${id}` };
-      }
-      const a = approvals[id];
-      if (a && !a.used && userId === owner) {
-        a.used = true;
-        persistApprovals();
-        return { state: stateFor(chatId, parentId), reply: `denied ${id}` };
-      }
-      return { state: stateFor(chatId, parentId), reply: `invalid or already used approval: ${id}` };
-    }
-    const state = stateFor(chatId, parentId);
-    const res = applyCommand(state, name, args, { harnesses: h });
-    if (canonical === "bind") {
-      channels[chatId] = {
-        harness: res.state.harness,
-        model: res.state.model,
-        effort: res.state.effort,
-        workdir: res.state.workdir,
-        ...(channels[chatId]?.key ? { key: channels[chatId].key } : {}),
-      };
-      persistChannels();
-    } else {
-      saveState(chatId, res.state);
-    }
-    return res;
-  }
-
   const client = new Client({
     intents: [
       GatewayIntentBits.Guilds,
@@ -552,10 +697,161 @@ async function main() {
     partials: [Partials.Channel],
   });
 
+  async function executeTurn(
+    chatId: string,
+    channel: any,
+    prompt: string,
+    parentId: string | null | undefined,
+    approved: boolean,
+  ) {
+    const state = stateFor(chatId, parentId);
+    const snapshot: RunSnapshot = { harness: state.harness, resetToken: sessionResets.get(chatId) ?? 0 };
+    const typing = setInterval(() => {
+      try { (channel as any).sendTyping?.(); } catch {}
+    }, 8000);
+    try {
+      try { (channel as any).sendTyping?.(); } catch {}
+      const cfg = h.harnesses?.[state.harness];
+      if (!cfg) {
+        await sendOutbound(channel, `unknown harness: ${state.harness}`);
+        return;
+      }
+      const wdErr = workdirError(state.workdir);
+      if (wdErr) {
+        await sendOutbound(channel, wdErr);
+        return;
+      }
+      const argv = buildArgv(
+        cfg,
+        { prompt, session_id: state.session_id, model: state.model, effort: state.effort, approved },
+        h.aliases ?? {},
+      );
+      const spawnEnv: Record<string, any> = { ...process.env, ...buildEnv(cfg, { approved }) };
+      if (approved) {
+        for (const k of Object.keys(cfg?.safe_env ?? {})) delete spawnEnv[k];
+      }
+      const proc = Bun.spawn(argv, {
+        cwd: state.workdir,
+        env: spawnEnv,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const res = await collectProcess(proc, 600_000);
+      if (res.timedOut) {
+        await sendOutbound(channel, "agent timed out after 600s");
+        return;
+      }
+      if (res.code !== 0) {
+        const detail = res.stderr.trim().slice(0, 500);
+        await sendOutbound(channel, `agent failed (exit ${res.code})${detail ? `: ${detail}` : ""}`);
+        return;
+      }
+      const parsed = parseOutput(state.harness, res.stdout);
+      const current = stateFor(chatId, parentId);
+      const next = pickSessionUpdate(current, snapshot, sessionResets.get(chatId) ?? 0, parsed.session_id);
+      if (next) saveState(chatId, next);
+      if (parsed.text) await sendOutbound(channel, parsed.text);
+      else if (!parsed.denied.length) await sendOutbound(channel, "(empty reply)");
+      if (parsed.denied.length) {
+        const id = createApproval(approvals, chatId, prompt);
+        persistApprovals();
+        const target = await resolveApprovalsChannel(channel, chatId);
+        const parts = await safeOutbound(approvalChallengeText(id, parsed.denied));
+        const components = approvalComponents(id);
+        for (let i = 0; i < parts.length; i++) {
+          await target.send({
+            content: parts[i],
+            components: i === parts.length - 1 ? components : undefined,
+          });
+        }
+      }
+    } catch (err: any) {
+      await sendOutbound(channel, `bridge error: ${String(err?.message ?? err).slice(0, 500)}`);
+    } finally {
+      clearInterval(typing);
+    }
+  }
+
+  async function resolveApprovalsChannel(origin: any, originId: string): Promise<any> {
+    const names = new Map<string, string>();
+    const byId = new Map<string, any>();
+    for (const id of allowedChannels) {
+      let ch: any = client.channels.cache.get(id);
+      if (!ch) {
+        try { ch = await client.channels.fetch(id); } catch { ch = null; }
+      }
+      if (ch) {
+        byId.set(id, ch);
+        names.set(id, ch.name ?? "");
+      }
+    }
+    const chosen = pickApprovalsChannelId([...allowedChannels], (id) => names.get(id), originId);
+    if (chosen === originId) return origin;
+    return byId.get(chosen) ?? origin;
+  }
+
+  async function performApproval(
+    chatId: string,
+    channel: any,
+    action: "approve" | "deny",
+    id: string,
+    userId: string,
+  ): Promise<string> {
+    const ok = consumeApproval(approvals, id, userId, owner);
+    if (!ok) return `invalid or already used approval: ${id}`;
+    const a = approvals[id];
+    persistApprovals();
+    if (action === "deny") return `denied ${id}`;
+    let target = a.chat === chatId ? channel : client.channels.cache.get(a.chat);
+    if (!target) {
+      try { target = await client.channels.fetch(a.chat); } catch { target = null; }
+    }
+    if (!target) return `approved ${id}, but original chat ${a.chat} was not found`;
+    const parentId = (target as any)?.isThread?.() ? (target as any).parentId ?? null : null;
+    queue
+      .enqueue(a.chat, () => executeTurn(a.chat, target, a.prompt, parentId, true))
+      .catch((err) => console.error("approval rerun error:", err));
+    return `approved ${id}`;
+  }
+
+  async function runCommand(
+    chatId: string,
+    parentId: string | null | undefined,
+    channel: any,
+    name: string,
+    args: string[],
+    userId: string,
+  ) {
+    const canonical = commandAliases()[name] ?? name;
+    if (canonical === "approve" || canonical === "deny") {
+      const id = args[0] ?? "";
+      if (!id) return { state: stateFor(chatId, parentId), reply: `usage: ${canonical} <id>` };
+      const reply = await performApproval(chatId, channel, canonical, id, userId);
+      return { state: stateFor(chatId, parentId), reply };
+    }
+    const state = stateFor(chatId, parentId);
+    const res = applyCommand(state, name, args, { harnesses: h, opencodeModels });
+    if (canonical === "bind") {
+      channels[chatId] = {
+        harness: res.state.harness,
+        model: res.state.model,
+        effort: res.state.effort,
+        workdir: res.state.workdir,
+        ...(channels[chatId]?.key ? { key: channels[chatId].key } : {}),
+      };
+      persistChannels();
+    } else {
+      if (canonical === "new" || res.state.harness !== state.harness) bumpReset(chatId);
+      saveState(chatId, res.state);
+    }
+    return res;
+  }
+
   client.on("messageCreate", async (msg) => {
     try {
       if (msg.author.bot) return;
-      if (owner && msg.author.id !== owner) return;
+      if (!isOwner(msg.author.id, owner)) return;
       const isDM = !msg.guildId;
       const channel: any = msg.channel;
       const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
@@ -563,61 +859,23 @@ async function main() {
       const content = msg.content.trim();
       if (!content) return;
 
+      const approval = parseApprovalText(content);
+      if (approval) {
+        const reply = await performApproval(msg.channelId, msg.channel, approval.action, approval.id, msg.author.id);
+        await sendOutbound(msg.channel, reply);
+        return;
+      }
+
       if (content.startsWith("!")) {
         const parts = content.slice(1).trim().split(/\s+/);
         const name = parts.shift() ?? "";
         if (!name) return;
-        const res = await queue.enqueue(msg.channelId, () => runCommand(msg.channelId, parentId, name, parts, msg.author.id));
+        const res = await runCommand(msg.channelId, parentId, msg.channel, name, parts, msg.author.id);
         await sendOutbound(msg.channel, res.reply);
         return;
       }
 
-      await queue.enqueue(msg.channelId, async () => {
-        const state = stateFor(msg.channelId, parentId);
-        const typing = setInterval(() => {
-          try { (msg.channel as any).sendTyping?.(); } catch {}
-        }, 8000);
-        try {
-          try { (msg.channel as any).sendTyping?.(); } catch {}
-          const cfg = h.harnesses?.[state.harness];
-          if (!cfg) {
-            await sendOutbound(msg.channel, `unknown harness: ${state.harness}`);
-            return;
-          }
-          const argv = buildArgv(cfg, { prompt: content, session_id: state.session_id, model: state.model, effort: state.effort }, h.aliases ?? {});
-          const workdir = state.workdir && existsSync(state.workdir) ? state.workdir : defaultWorkdir();
-          mkdirSync(workdir, { recursive: true });
-          const proc = Bun.spawn(argv, { cwd: workdir, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-          let timedOut = false;
-          const timer = setTimeout(() => {
-            timedOut = true;
-            try { proc.kill(); } catch {}
-          }, 600_000);
-          const code = await proc.exited;
-          clearTimeout(timer);
-          const stdout = await new Response(proc.stdout as ReadableStream).text();
-          if (timedOut) {
-            await sendOutbound(msg.channel, "agent timed out after 600s");
-            return;
-          }
-          if (code !== 0) {
-            const stderr = await new Response(proc.stderr as ReadableStream).text();
-            const detail = stderr.trim().slice(0, 500);
-            await sendOutbound(msg.channel, `agent failed (exit ${code})${detail ? `: ${detail}` : ""}`);
-            return;
-          }
-          const parsed = parseOutput(state.harness, stdout);
-          if (parsed.session_id) {
-            sessions[msg.channelId] = { ...state, session_id: parsed.session_id };
-            persistSessions();
-          }
-          await sendOutbound(msg.channel, parsed.text || "(empty reply)");
-        } catch (err: any) {
-          await sendOutbound(msg.channel, `bridge error: ${String(err?.message ?? err).slice(0, 500)}`);
-        } finally {
-          clearInterval(typing);
-        }
-      });
+      await queue.enqueue(msg.channelId, () => executeTurn(msg.channelId, msg.channel, content, parentId, false));
     } catch (err) {
       console.error("messageCreate error:", err);
     }
@@ -626,7 +884,7 @@ async function main() {
   client.on("interactionCreate", async (interaction: any) => {
     try {
       if (interaction.isAutocomplete?.()) {
-        if (owner && interaction.user.id !== owner) {
+        if (!isOwner(interaction.user.id, owner)) {
           await interaction.respond([]).catch(() => {});
           return;
         }
@@ -641,7 +899,8 @@ async function main() {
         }
         if (name === "model") {
           const state = stateFor(interaction.channelId, parentId);
-          const models = allowedModels(state.harness, h).filter((m) => m.toLowerCase().includes(String(focused).toLowerCase()));
+          const models = allowedModels(state.harness, h, opencodeModels)
+            .filter((m) => m.toLowerCase().includes(String(focused).toLowerCase()));
           await interaction.respond(models.slice(0, 25).map((m) => ({ name: m, value: m })));
           return;
         }
@@ -653,34 +912,30 @@ async function main() {
         const customId: string = interaction.customId ?? "";
         const m = /^(approve|deny):(.+)$/.exec(customId);
         if (!m) return;
-        if (owner && interaction.user.id !== owner) {
+        if (!isOwner(interaction.user.id, owner)) {
           await interaction.reply({ content: "Not authorized.", ephemeral: true });
           return;
         }
         const [, action, id] = m;
-        const ok = action === "approve"
-          ? consumeApproval(approvals, id, interaction.user.id, owner)
-          : (() => {
-              const a = approvals[id];
-              if (!a || a.used || interaction.user.id !== owner) return false;
-              a.used = true;
-              return true;
-            })();
-        if (ok) persistApprovals();
-        await interaction.reply({
-          content: ok ? `${action === "approve" ? "approved" : "denied"} ${id}` : `invalid or already used approval: ${id}`,
-          ephemeral: true,
-        });
+        const reply = await performApproval(
+          interaction.channelId,
+          interaction.channel,
+          action as "approve" | "deny",
+          id,
+          interaction.user.id,
+        );
+        await interaction.reply({ content: reply, ephemeral: true });
         return;
       }
 
       if (interaction.isChatInputCommand?.()) {
-        if (owner && interaction.user.id !== owner) {
+        if (!isOwner(interaction.user.id, owner)) {
           await interaction.reply({ content: "Not authorized.", ephemeral: true });
           return;
         }
+        const canonical = commandAliases()[interaction.commandName] ?? interaction.commandName;
         const cmdDef = loadJson<any>(join(SCRIPT_DIR, "commands.json"), { commands: [] }).commands
-          ?.find((c: any) => c.name === (commandAliases()[interaction.commandName] ?? interaction.commandName));
+          ?.find((c: any) => c.name === canonical);
         const optName = cmdDef?.options?.[0]?.name;
         const args: string[] = [];
         if (optName) {
@@ -689,11 +944,16 @@ async function main() {
         }
         const channel: any = interaction.channel;
         const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
-        const res = await queue.enqueue(interaction.channelId, () =>
-          runCommand(interaction.channelId, parentId, interaction.commandName, args, interaction.user.id),
+        const res = await runCommand(
+          interaction.channelId,
+          parentId,
+          interaction.channel,
+          interaction.commandName,
+          args,
+          interaction.user.id,
         );
         await sendOutbound(interaction, res.reply, {
-          ephemeral: (commandAliases()[interaction.commandName] ?? interaction.commandName) === "status",
+          ephemeral: canonical === "status" || canonical === "approve" || canonical === "deny",
           interaction: true,
         });
         return;
