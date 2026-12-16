@@ -353,16 +353,6 @@ def free_track_line(pool):
     return text
 
 
-def free_table_pace(pool):
-    est = pool.get("limit_estimate")
-    track = pool.get("track", "UNKNOWN")
-    if track in ("ON_TRACK", "BUFFER") and isinstance(est, dict):
-        return "%s/%s" % (
-            _fmt_tokens_short(pool.get("tokens_24h")),
-            _fmt_tokens_short(est.get("tokens_24h")))
-    return "%s tok/24h" % _fmt_tokens_short(pool.get("tokens_24h", 0))
-
-
 def free_pool_line(pool):
     if pool["status"] == "FREE":
         head = "open"
@@ -1067,7 +1057,6 @@ def render(state, plain=False, color=True, details=False, debug=False):
     alerts = []
     ff = state.get("free_flash", {})
     ff_limits = ff.get("limits")
-    ff_summary = free_flash_limits_summary(ff_limits)
     for w in state["warnings"]:
         if w["text"].startswith("THROTTLE "):
             continue
@@ -1148,23 +1137,13 @@ def render(state, plain=False, color=True, details=False, debug=False):
         free_best = "$0 daily driver"
         if is_free and track == "ON_TRACK":
             free_best = "$0 \u00b7 on track"
-        elif is_free and track == "BUFFER":
-            free_best = "$0 \u00b7 buffer"
         free_exhausted = not is_free
-        best_lines = [free_best, "1214 Flash"]
-        if ff_summary:
-            best_lines.extend(part.strip() for part in ff_summary.split(";")
-                              if part.strip())
+        best_lines = [free_best]
         left_status = ("open" if is_free else
                        "empty" if pool["status"] == "EXHAUSTED" else
                        "buffer" if pool["status"] == "BUFFER" else "off")
         left_lines = [left_status]
-        if pool.get("hits_24h"):
-            left_lines.append("%d hits/24h" % pool["hits_24h"])
-        pace_lines = [free_table_pace(pool)]
-        track_short = {"ON_TRACK": "on track", "BUFFER": "buffer reached",
-                       "UNKNOWN": "unknown"}.get(track, track)
-        pace_lines.append("track: %s" % track_short)
+        pace_lines = ["no tokens"]
         free_row = {
             "lane": {"name": "OpenCode Free", "provider": "opencode-free"},
             "best": best_lines,
