@@ -502,3 +502,15 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: The node plugin harness with fake `HOME` binaries covered setup, `session.execution.failed` handling, switch/prompt/route calls, and lookup-failure logging; fresh-state sync and table pacing regressions passed; 61 focused tests passed; deployed plugin loaded active and live table showed `26.8M/26.8M` without exceeding 120 columns.
 - Limitations: The post-deployment failover event path was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; `--standalone` sessions are uncovered.
 - Source: [Free Flash failover and routing lag](../../../../docs/postmortem/2026-12-15-free-flash-failover-and-routing-lag.md).
+
+## local-ai-pace-daily-allowance-semantics
+
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **code**.
+- Symptoms: `ai-pace` shows a `%/d` value that conflicts with remaining quota and reset time (for example Claude 63% left in `1d 5h` showed `6.4%/d` instead of about `51.3%/d`).
+- Applicability: `ai-pace` quota table per-lane `%/d` line for Claude, Z.ai, Codex, and OpenCode Go lane rows.
+- Diagnostics: Compare rendered `%/d` with `remaining_pct / days_left` from `ai-pace --json` `sustain_pct_day`; check whether the lane helper divides consumed quota by elapsed cycle days instead of remaining quota by days until reset.
+- Remedy: Use `window_metric` `sustain_pct_day` (remaining percentage divided by days left) from the lane's longest configured window; keep historical cycle burn only for OpenCode Go debug/guardrail fields and do not relabel it as remaining allowance.
+- Verification: Regression tests cover throttled fixture rates (`23.3`, `8.3`, `3.0`, `2.5 %/d`), the Claude 63%/29h case rendering `52.1%/d` instead of `6.4%/d`, and the zero-remaining `0.0%/d` case; 63 of 64 ai-pace lane tests passed, with the remaining error caused by unrelated pre-existing deletion of `dot_config/opencode/private_opencode.json`.
+- Limitations: The displayed `%/d` is a forward remaining-pool allowance over the longest window, not quota-axi `burnMultiple` push advice or real-time spend rate.
+- Source: [ai-pace daily burn semantics](../../../../docs/postmortem/2026-12-16-ai-pace-daily-burn-semantics.md).

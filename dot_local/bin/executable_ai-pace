@@ -961,17 +961,16 @@ def lane_pace(lane):
     return max(burns) if burns else None
 
 
-def lane_daily_burn(lane):
-    """Cycle burn (% of pool per day) for the lane's longest window."""
+def lane_daily_allowance(lane):
+    """Remaining %/day budget for the lane's longest window until reset."""
     candidates = [m for m in lane["windows"]
                   if m["id"] in WINDOW_DAYS and m.get("days_left") is not None]
     if not candidates:
         return None
     m = max(candidates, key=lambda w: WINDOW_DAYS[w["id"]])
-    elapsed = WINDOW_DAYS[m["id"]] - m["days_left"]
-    if elapsed <= 0.05:
+    if m["sustain_pct_day"] is None:
         return None
-    return (100.0 - m["remaining_pct"]) / elapsed
+    return m["sustain_pct_day"]
 
 
 def pace_text(burn):
@@ -1120,10 +1119,10 @@ def render(state, plain=False, color=True, details=False, debug=False):
             if advice:
                 pace_line += " \u00b7 " + advice
         pace_lines = [pace_line]
-        daily_burn = lane_daily_burn(lane)
-        if daily_burn is not None:
+        daily_allowance = lane_daily_allowance(lane)
+        if daily_allowance is not None:
             pace_lines.append(tagged(
-                "\U0001f525", "%.1f%%/d" % daily_burn))
+                "\U0001f525", "%.1f%%/d" % daily_allowance))
         if (lane["provider"] == "opencode-go" and debug
                 and go.get("daily_burn_pct") is not None
                 and go["daily_burn_pct"] > 3.3):

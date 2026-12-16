@@ -108,8 +108,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
             self.assertIn(column, output)
         table = self.quota_table(self.mod, state)
         text = "\n".join(table)
-        self.assertIn("5.0%/d", text)
-        for expected in ("7.5%/d", "50.0%/d", "6.7%/d"):
+        self.assertIn("2.5%/d", text)
+        for expected in ("23.3%/d", "8.3%/d", "3.0%/d"):
             self.assertIn(expected, text)
         self.assertNotIn("sust ", text)
         self.assertNotIn("$/day", text)
@@ -343,10 +343,24 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("2.0x fast \u00b7 ease off", output)
         self.assertIn("3.5x fast \u00b7 ease off", output)
         go_lines = [line for line in output.splitlines()
-                    if "5.0%/d" in line]
+                    if "2.5%/d" in line]
         self.assertEqual(len(go_lines), 1, output)
         self.assertNotIn("sust ", output)
         self.assertNotIn("$1.50/", output)
+
+    def test_daily_allowance_uses_remaining_budget_over_days_left(self):
+        def resets(seconds):
+            return datetime.fromtimestamp(
+                self.now + seconds, timezone.utc).isoformat()
+
+        quota = {"providers": [{"provider": "claude", "windows": [
+            {"id": "seven_day", "percentRemaining": 63,
+             "resetsAt": resets(29 * 3600), "pace": {"burnMultiple": 0.45}}]}]}
+        mod = runpy.run_path(str(SCRIPT))
+        state = mod["build"](self.now, self.local, quota)
+        output = mod["render"](state, plain=True)
+        self.assertIn("52.1%/d", output)
+        self.assertNotIn("6.4%/d", output)
 
     def test_go_pace_throttles_when_actual_1214_spend_exceeds_pool(self):
         def resets(seconds):
@@ -1038,7 +1052,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertNotIn("OpenCode Go burning", output)
         self.assertNotIn("cap ($", output)
         self.assertNotIn("Informational", output)
-        self.assertIn("100.0%/d", output)
+        self.assertIn("0.0%/d", output)
         self.assertNotIn("rolling 24h model spend", output)
         self.assertIn(
             "rolling 24h model spend",

@@ -725,7 +725,7 @@
    "reference": "references/dnd-audio.md#local-pipewire-stream-server-mute",
    "remedy": "Unmute the specific sink-input with pactl set-sink-input-mute <id> 0, then uncork the paused client; re-inspect for Mute: no. The reusable fix-audio helper reports the whole chain and applies this by default; --check reports only.",
    "sources": [
-    "38716a1051f3e2281e3f955cf1fbb2e84290d619789851a83900bd196e243236"
+    "86aacb292757c05d086e1f64a019a0f6f901c5130820a37d41abaacf59a23995"
    ],
    "status": "verified_fix",
    "symptoms": [
@@ -8042,7 +8042,28 @@
   "sources": [
    "92eb687bbee8f249719871fbf6e1529801fd01a00e2643bcea1b7187742dfd30"
   ]
- }
+ },
+  {
+   "id": "local-ai-pace-daily-allowance-semantics",
+   "reference": "references/operational-drift.md#local-ai-pace-daily-allowance-semantics",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "symptoms": [
+    "ai-pace shows a %/d value that conflicts with remaining quota and reset time (for example Claude 63% left in 1d 5h showed 6.4%/d instead of about 51.3%/d)."
+   ],
+   "applicability": "ai-pace quota table per-lane %/d line for Claude, Z.ai, Codex, and OpenCode Go lane rows.",
+   "diagnostics": [
+    "Compare rendered %/d with remaining_pct / days_left from ai-pace --json sustain_pct_day.",
+    "Check whether the lane helper divides consumed quota by elapsed cycle days instead of remaining quota by days until reset."
+   ],
+   "remedy": "Use window_metric sustain_pct_day (remaining percentage divided by days left) from the lane's longest configured window; keep historical cycle burn only for OpenCode Go debug/guardrail fields and do not relabel it as remaining allowance.",
+   "verification": "Regression tests cover throttled fixture rates (23.3, 8.3, 3.0, 2.5 %/d), the Claude 63%/29h case rendering 52.1%/d instead of 6.4%/d, and the zero-remaining 0.0%/d case; 63 of 64 ai-pace lane tests passed, with the remaining error caused by unrelated pre-existing deletion of dot_config/opencode/private_opencode.json.",
+   "limitations": "The displayed %/d is a forward remaining-pool allowance over the longest window, not quota-axi burnMultiple push advice or real-time spend rate.",
+   "sources": [
+    "2cf98499f165bd6ed4169bf2c67b7921dfb5f45c25b96b4be1f1c870a9168974"
+   ]
+  }
  ],
  "reports": [
   {
@@ -16584,6 +16605,16 @@
    "reviewed_on": "2026-12-15",
    "findings": [
     "local-opencode-free-flash-failover-routing"
+   ]
+  },
+  {
+   "sha256": "2cf98499f165bd6ed4169bf2c67b7921dfb5f45c25b96b4be1f1c870a9168974",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-16-ai-pace-daily-burn-semantics.md"
+   ],
+   "reviewed_on": "2026-12-16",
+   "findings": [
+    "local-ai-pace-daily-allowance-semantics"
    ]
   }
  ],
