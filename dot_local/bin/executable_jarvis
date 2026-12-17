@@ -86,14 +86,21 @@ ensure_token() {
 }
 
 ensure_state_home() {
-  local home_dir="$STATE_DIR/home"
+  local home_dir="$STATE_DIR/home" file
+  local marker='<!-- jarvis-state-home: managed by executable_jarvis -->'
+  local legacy="You are Jarvis, Kevin's CTO assistant replying on Discord. Be brief."
+  local content
+  content="$(printf '%s\n%s\n%s\n%s' "$marker" "$legacy" \
+    'Load and follow the `caveman` skill for all Discord replies; keep code, commits, docs, and safety clarifications plain.' \
+    'Follow the `discord-output` skill for Discord message formatting, emoji hierarchy, safe mentions, and splitting.')"
   mkdir -p "$home_dir"
-  if [[ ! -f "$home_dir/AGENTS.md" ]]; then
-    printf '%s\n' "You are Jarvis, Kevin's CTO assistant replying on Discord. Be brief." > "$home_dir/AGENTS.md"
-  fi
-  if [[ ! -f "$home_dir/CLAUDE.md" ]]; then
-    printf '%s\n' "You are Jarvis, Kevin's CTO assistant replying on Discord. Be brief." > "$home_dir/CLAUDE.md"
-  fi
+  for file in "$home_dir/AGENTS.md" "$home_dir/CLAUDE.md"; do
+    if [[ ! -e "$file" ]] ||
+      { [[ -f "$file" ]] && grep -Fqx -- "$marker" "$file" 2>/dev/null; } ||
+      [[ "$(cat "$file" 2>/dev/null)" == "$legacy" ]]; then
+      printf '%s\n' "$content" > "$file"
+    fi
+  done
 }
 
 lookup_webhook() {

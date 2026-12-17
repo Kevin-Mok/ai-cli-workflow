@@ -43,3 +43,10 @@ embed a 211-byte rule instead of loading the skill body.
   scripts against a fixture HOME, checks the live links and skill copies, and
   with `CAVEMAN_LIVE=1` calls OpenCode, Codex and Claude and requires each to
   name `caveman` and answer in one terse line.
+- Discord/Jarvis wiring (2026-12-17): `executable_jarvis` seeds its neutral
+  state-home `AGENTS.md` and `CLAUDE.md` with the persona line plus instructions
+  to load `caveman` for Discord replies and follow `discord-output` for message
+  formatting, mentions and splitting. The legacy persona-only file upgrades on
+  bridge start; custom state-home prompts are preserved. `skills-update` mirrors
+  the repo-tracked `discord-output` skill into `~/.claude/skills` alongside the
+  `~/.agents/skills` copy used by OpenCode.

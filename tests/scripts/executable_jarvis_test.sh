@@ -253,6 +253,59 @@ else
   fail "bridge refuses when cmdline contains fm-discord (rc=$rc)"
 fi
 
+# 5d. bridge seeds state-home prompts with caveman and Discord output wiring
+reset_logs
+state_home="${state_dir}/home"
+rm -rf "$state_home"
+if run_jarvis bridge > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 && -f "$state_home/AGENTS.md" && -f "$state_home/CLAUDE.md" ]] &&
+  cmp -s "$state_home/AGENTS.md" "$state_home/CLAUDE.md" &&
+  grep -Fq "Be brief." "$state_home/AGENTS.md" &&
+  grep -Fq 'Load and follow the `caveman` skill' "$state_home/AGENTS.md" &&
+  grep -Fq 'Follow the `discord-output` skill' "$state_home/AGENTS.md" &&
+  grep -Fq 'keep code, commits, docs, and safety clarifications plain' "$state_home/AGENTS.md"; then
+  pass "bridge seeds state-home prompts with caveman and discord-output wiring"
+else
+  fail "bridge seeds state-home prompts with caveman and discord-output wiring (rc=$rc)"
+fi
+
+# 5e. bridge upgrades the legacy state-home persona line
+reset_logs
+printf '%s\n' "You are Jarvis, Kevin's CTO assistant replying on Discord. Be brief." > "$state_home/AGENTS.md"
+printf '%s\n' "You are Jarvis, Kevin's CTO assistant replying on Discord. Be brief." > "$state_home/CLAUDE.md"
+if run_jarvis bridge > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] &&
+  grep -Fq 'Load and follow the `caveman` skill' "$state_home/AGENTS.md" &&
+  grep -Fq 'Follow the `discord-output` skill' "$state_home/CLAUDE.md"; then
+  pass "bridge upgrades the legacy state-home persona line"
+else
+  fail "bridge upgrades the legacy state-home persona line (rc=$rc)"
+fi
+
+# 5f. bridge leaves a custom state-home prompt untouched
+reset_logs
+printf '%s\n' 'custom state-home instructions' > "$state_home/AGENTS.md"
+printf '%s\n' 'custom state-home instructions' > "$state_home/CLAUDE.md"
+if run_jarvis bridge > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 && "$(cat "$state_home/AGENTS.md")" == 'custom state-home instructions' &&
+  "$(cat "$state_home/CLAUDE.md")" == 'custom state-home instructions' ]]; then
+  pass "bridge preserves a custom state-home prompt"
+else
+  fail "bridge preserves a custom state-home prompt (rc=$rc)"
+fi
+
 # 6. token copy creates a 0600 .env containing only the token line
 reset_logs
 rm -f "${config_dir}/.env"

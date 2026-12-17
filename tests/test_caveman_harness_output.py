@@ -127,6 +127,13 @@ class HarnessWiringTest(unittest.TestCase):
         self.assertIn('Load and follow the `caveman` skill', pace)
         self.assertIn('including Plan mode', pace)
 
+    def test_jarvis_state_home_prompt_wires_caveman_and_discord_output(self):
+        script = (ROOT / 'dot_local/bin/executable_jarvis').read_text()
+        self.assertIn('Load and follow the `caveman` skill', script)
+        self.assertIn('Follow the `discord-output` skill', script)
+        self.assertIn('keep code, commits, docs, and safety clarifications plain', script)
+        self.assertTrue((ROOT / 'dot_agents/skills/discord-output/SKILL.md').is_file())
+
     def test_skill_link_script_gives_all_three_harnesses_one_copy(self):
         with TemporaryDirectory() as tmp:
             home = Path(tmp)
@@ -156,8 +163,14 @@ class LiveHarnessWiringTest(unittest.TestCase):
             self.assertEqual(link.resolve(), canonical, f'{link} drifted to a worktree copy')
             self.assertIn(MARKER, link.read_text())
         claude_md = HOME / '.claude/CLAUDE.md'
-        self.assertTrue(claude_md.is_file(), 'ai-pace did not generate ~/.claude/CLAUDE.md')
-        self.assertIn('Load and follow the `caveman` skill', claude_md.read_text())
+        self.assertTrue(claude_md.is_file(), '~/.claude/CLAUDE.md is missing')
+        claude_text = claude_md.read_text()
+        if 'Load and follow the `caveman` skill' not in claude_text:
+            first = claude_text.splitlines()[0] if claude_text else ''
+            self.assertTrue(first.startswith('@/'), 'CLAUDE.md must import canonical instructions')
+            imported = Path(first[1:])
+            self.assertTrue(imported.is_file(), f'missing import target {imported}')
+            self.assertIn(MARKER, imported.read_text())
         copies = [HOME / '.agents/skills/caveman',
                   HOME / '.codex/skills/caveman',
                   HOME / '.claude/plugins/marketplaces/caveman/skills/caveman']

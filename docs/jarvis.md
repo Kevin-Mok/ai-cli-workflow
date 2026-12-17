@@ -197,7 +197,7 @@ to temp directories.
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` |
-| `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` |
+| `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` seeding the `caveman` and `discord-output` skills |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
 
 Channel keys: `jarvis lc tasks approvals bts pr-ready ci night-runs quota

@@ -2277,6 +2277,10 @@ Do not use real credentials for this check.
   Expected: Wiring tests pass, and the live run has OpenCode, Codex and Claude each name `caveman` and answer in one terse line with no ceremony.
 - Action: Run `bash run_after_link-agents.sh`, then `readlink ~/.codex/AGENTS.md ~/.config/opencode/AGENTS.md`.
   Expected: Both point at the main checkout's AGENTS.md, even when the script runs from a feature worktree, and the file contains the caveman-skill rule.
+- Action: Restart the bridge (`jarvis restart`), then read `~/.local/state/jarvis/home/AGENTS.md` and `CLAUDE.md`.
+  Expected: Both match and contain the Jarvis persona line plus instructions to load the `caveman` skill for Discord replies and follow the `discord-output` skill; old default persona-only files upgrade automatically, while a custom file is left untouched.
+- Action: In `#jarvis`, send `In one terse line, name the skills that set your Discord reply style and message formatting. Do not greet.`
+  Expected: Reply loads `caveman` and `discord-output`, stays terse with emoji hierarchy, avoids ceremony, and keeps the skill names exact.
 
 ## xqc-swarm read-only fan-out
 
