@@ -23,12 +23,14 @@ class Fake:
         self.comments, self.reviews, self.verdict, self.pages = list(comments), list(reviews), verdict, pages
         self.text = text
         self.posted, self.puts, self.put_paths, self.authored = [], [], [], 0
-        self.models = []
+        self.models, self.attached = [], []
 
     def __call__(self, cmd, **kw):
         out = ""
         if cmd[0] == "gh":
             out = self.gh(cmd, kw.get("input"))
+        elif cmd[0] == self.m_attach:
+            out = self.attach(cmd)
         elif cmd[0] == "fm-model-router":
             self.authored += 1
             self.models.append("router")
@@ -55,10 +57,22 @@ class Fake:
             raise AssertionError(cmd)
         return subprocess.CompletedProcess(cmd, 0, out, "")
 
+    m_attach = None  # set to the module's GH_ATTACH so the fake can tell it from plain gh
+
+    def attach(self, cmd):
+        """`gh pr comment --attach`: post the body with a user-attachments URL in place of the file name."""
+        name = Path(cmd[cmd.index("--attach") + 1].split("#")[0]).name
+        body = Path(cmd[cmd.index("--body-file") + 1]).read_text().replace(f"({name})", f"(https://github.com/user-attachments/assets/{name[:-4]})")
+        self.attached.append((cmd, body))
+        self.comments.append({"body": body})
+        return f"https://github.com/o/r/pull/26#issuecomment-{len(self.comments)}\n"
+
     def gh(self, cmd, data):
         path = next(a for a in cmd if a.startswith("repos/"))
         body = json.loads(data) if data else None
         if body is None:
+            if "/issues/comments/" in path:
+                return json.dumps(self.comments[int(path.rsplit("/", 1)[1]) - 1])
             if path.endswith("/comments"):
                 return "".join(json.dumps(c) + "\n" for c in self.comments)
             if path.endswith("/reviews"):
@@ -135,16 +149,16 @@ class PheedLoopReplayTest(Base):
         self.assertEqual(self.run_loop(fake, "--author-model", "opencode-go/deepseek-v4.1-flash#low")[0], 0)
         self.assertEqual(fake.models, ["opencode-go/deepseek-v4.1-flash#low"])
 
-    def test_attach_previews_commits_and_embeds_each_revision(self):
+    def test_attach_previews_posts_user_attachments_image_per_revision(self):
         fake = self.fake(verdict="CHANGES")
+        fake.m_attach = self.m.GH_ATTACH
         self.assertEqual(self.run_loop(fake, "--rounds", "2", "--attach-previews")[0], 3)
-        previews = [p for p in fake.put_paths if "/previews/rev-" in p]
-        self.assertEqual(previews, ["repos/o/r/contents/review-cases/previews/rev-14.png",
-                                    "repos/o/r/contents/review-cases/previews/rev-15.png"])
-        authors = [b["body"] for p, b in fake.posted if p.endswith("/comments")]
-        self.assertEqual(len(authors), 2)
-        for rev, body in zip((14, 15), authors):
-            self.assertIn(f"![Revision {rev} preview](https://github.com/o/r/blob/{HEAD}/review-cases/previews/rev-{rev}.png?raw=true)", body)
+        self.assertEqual([p for p in fake.put_paths if "/previews/" in p], [])
+        self.assertEqual(len(fake.attached), 2)
+        for rev, (cmd, body) in zip((14, 15), fake.attached):
+            self.assertEqual(cmd[:3], [self.m.GH_ATTACH, "pr", "comment"])
+            self.assertIn(f"![Revision {rev} preview](https://github.com/user-attachments/assets/rev-{rev})", body)
+            self.assertIn(f"<!-- fm-author rev={rev} -->", body)
             self.assertTrue((self.work / "previews" / f"rev-{rev}.png").is_file())
 
     def test_round_cap_holds_and_persists(self):
@@ -179,11 +193,12 @@ class PheedLoopReplayTest(Base):
 
     def test_review_body_has_screenshot_and_formatted_tex_diff(self):
         fake = self.fake()
+        fake.m_attach = self.m.GH_ATTACH
         self.run_loop(fake, "--attach-previews", "--author-model", "m", "--rounds", "2")
         reviews = [b["body"] for p, b in fake.posted if p.endswith("/reviews")]
         self.assertTrue(reviews)
         for body in reviews:
-            self.assertRegex(body, r"!\[Revision \d+ full page\]\(https://github.com/o/r/blob/")
+            self.assertRegex(body, r"!\[Revision \d+ full page\]\(https://github.com/user-attachments/assets/rev-\d+\)")
             self.assertIn("<details><summary>resume.tex changes", body)
             self.assertIn("```diff\n", body)
         self.assertIn("+% edit 1", "\n".join(reviews))

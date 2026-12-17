@@ -75,6 +75,38 @@ def gh(path, body=None, method="POST"):
     return run(["gh", "api", "--method", method, path, "--input", "-"], input=json.dumps(body))
 
 
+# System gh is older than 2.99 and lacks `pr comment --attach`; --attach uploads a user-attachments asset,
+# the only image URL that renders in a private repo's PR.
+GH_ATTACH = os.environ.get("FM_GH_ATTACH") or os.path.expanduser("~/.local/opt/gh_2.107.0_linux_amd64/bin/gh")
+ASSET = re.compile(r"https://github\.com/user-attachments/assets/[\w-]+")
+
+
+def asset_url(items, rev):
+    """Attached preview URL from the author comment of revision rev, or None."""
+    for item in items:
+        if marker(item) == ("author", rev):
+            found = ASSET.search(item.get("body") or "")
+            if found:
+                return found[0]
+    return None
+
+
+def post_author(repo, pr, work, rev, body, png):
+    """Post the author comment with its preview attached; return the user-attachments URL."""
+    shot = work / "previews" / "attach" / f"rev-{rev}.png"
+    shot.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(png, shot)
+    note = shot.parent / f"rev-{rev}.md"
+    note.write_text(body.replace("(preview.png)", f"({shot.name})"))
+    url = run([GH_ATTACH, "pr", "comment", str(pr), "--repo", repo, "--body-file", str(note),
+               "--attach", f"{shot}#Revision {rev} full-page preview"]).strip().splitlines()[-1]
+    posted = json.loads(gh(f"repos/{repo}/issues/comments/{url.rsplit('issuecomment-', 1)[-1]}"))
+    found = ASSET.search(posted.get("body") or "")
+    if not found:
+        sys.exit(f"gh --attach posted {url} without a user-attachments image")
+    return found[0]
+
+
 def gh_list(path):
     return [json.loads(line) for line in run(["gh", "api", "--paginate", path, "--jq", ".[] | @json"]).splitlines()]
 
@@ -164,23 +196,6 @@ def author(work, review, model=None):
     return built, (work / "answers.md").read_text().strip()
 
 
-def gh_optional(path):
-    r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
-    return json.loads(r.stdout) if r.returncode == 0 else None
-
-
-def upload_preview(repo, pr, branch, rev, png):
-    """Commit one preview PNG to the PR branch; return (commit SHA, blob URL)."""
-    path = f"review-cases/previews/rev-{rev}.png"
-    current = gh_optional(f"repos/{repo}/contents/{path}?ref={branch}")
-    body = {"message": f"Attach résumé preview revision {rev}", "branch": branch,
-            "content": base64.b64encode(png.read_bytes()).decode()}
-    if current:
-        body["sha"] = current["sha"]
-    sha = json.loads(gh(f"repos/{repo}/contents/{path}", body, "PUT"))["commit"]["sha"]
-    return sha, f"https://github.com/{repo}/blob/{sha}/{path}?raw=true"
-
-
 def record(repo, pr, branch, rev, pdf, png):
     """Commit the revision hashes to the PR branch; return the new head SHA."""
     names = [f["filename"] for f in gh_list(f"repos/{repo}/pulls/{pr}/files")]
@@ -249,7 +264,7 @@ def loop(args, state):
             (work / "previews").mkdir(exist_ok=True)
             shutil.copyfile(png, work / "previews" / f"rev-{rev}.png")
             shutil.copyfile(work / "resume.tex", work / "previews" / f"rev-{rev}.tex")
-            preview_url = upload_preview(repo, pr, pull["head"]["ref"], rev, png)[1] if args.attach_previews else None
+            preview_url = asset_url(items, rev) if args.attach_previews else None
         else:
             if role == "start":
                 (pdf, png, txt), answers = build(work), "Current page, unchanged. Opening the loop."
@@ -258,16 +273,16 @@ def loop(args, state):
             (work / "previews").mkdir(exist_ok=True)
             shutil.copyfile(png, work / "previews" / f"rev-{rev}.png")
             shutil.copyfile(work / "resume.tex", work / "previews" / f"rev-{rev}.tex")
-            preview_url = None
-            if args.attach_previews:
-                _, preview_url = upload_preview(repo, pr, pull["head"]["ref"], rev, png)
             head = record(repo, pr, pull["head"]["ref"], rev, pdf, png)
             digest = hashlib.sha256(png.read_bytes()).hexdigest()
-            preview = (f"![Revision {rev} preview]({preview_url})\n\n" if preview_url else
-                       "Preview stays local. ")
-            gh(f"repos/{repo}/issues/{pr}/comments", {"body": (
-                f"<!-- fm-author rev={rev} -->\n**Author · Revision {rev}**\n\n{answers}\n\n"
-                f"{preview}PNG SHA-256: `{digest}`")})
+            body = (f"<!-- fm-author rev={rev} -->\n**Author · Revision {rev}**\n\n{answers}\n\n"
+                    + (f"![Revision {rev} preview](preview.png)\n\n" if args.attach_previews else "Preview stays local. ")
+                    + f"PNG SHA-256: `{digest}`")
+            preview_url = None
+            if args.attach_previews:
+                preview_url = post_author(repo, pr, work, rev, body, png)
+            else:
+                gh(f"repos/{repo}/issues/{pr}/comments", {"body": body})
             print(f"posted author revision {rev}")
         review = review_page(repo, pr, work, rev, head, png, txt, preview_url)
         used = state["rounds"][key] = used + 1
