@@ -1,0 +1,10 @@
+# Skill admission notes
+
+Dated rule admissions recorded beside the structured ledger in
+[skill-admissions.md](skill-admissions.md).
+
+- Conditional-policy routing — PASS 2026-10-22: V5 U1; router1250B/312.5t, body0, cost312.5, score3.52; replaces standing procedures; closest existing:ai-workflow-doctor, existing:context-handoff.
+- Push-after-commit rule — PASS 2026-12-13: 80B=20tok; V2 U1; score25.0; closest delivery.md, commit-plan-push.
+- Execution-efficiency rule — PASS 2026-12-15: ~900B=200tok; V3 U2; score66.7; closest using-superpowers, dispatching-parallel-agents; gate blocked by pre-existing failures (sync-vetted-skills 16 stale, test_skill_admissions 1/7 fail, trigger-eval 54/61); verdict recorded by hand.
+- Web-AI prompt docs rule — PASS 2026-12-16: web-AI prompts under docs/, other prompts under prompts/; ~120B; V2 U1; high score; gate manual, existing calibration tests pre-existing blocked.
+- Discord bridge probe rule — PASS 2026-12-16: live jarvis test claude and jarvis test opencode after bridge changes, Claude haiku medium, OpenCode 1214; ~200B; V3 U2; high score; gate manual, existing calibration tests pre-existing blocked.

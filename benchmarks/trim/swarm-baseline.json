@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "f35b9484061960d371e99ebfdad5c827549d0216f3517c33babff996f559045a",
-  "catalog_sha256": "f7ea5a747a2ab2b2b26ce358be4b9c7db2b004ce6f5558fa185159303ced333d",
-  "case_count": 61,
-  "exact_matches": 54,
-  "exact_match_accuracy": 0.8852459016393442,
-  "micro_precision": 0.9183673469387755,
-  "micro_recall": 0.9375,
-  "micro_f1": 0.9278350515463918,
+  "cases_sha256": "fe1e332069f1917a1370ffd36f256ed6300a2aa01cb050f7c1510167a09adfa2",
+  "catalog_sha256": "3cc735c3dc0e4e74bd1bd5d2355b4361a0be24b2ea12efa53eb803054d2fce7d",
+  "case_count": 62,
+  "exact_matches": 55,
+  "exact_match_accuracy": 0.8870967741935484,
+  "micro_precision": 0.92,
+  "micro_recall": 0.9387755102040817,
+  "micro_f1": 0.9292929292929293,
   "per_case": [
     {
       "id": "brand-kit",
@@ -254,9 +254,13 @@
     {
       "id": "cli-output-script",
       "exact_match": true
+    },
+    {
+      "id": "web-ai-handoff-prompt",
+      "exact_match": true
     }
   ],
-  "scope": "Explicit case set; compare only with a snapshot of the same corpus.",
+  "scope": "Frozen coordinated-plan 54 cases plus six xqc-swarm cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
   "gate_errors": [],
-  "baseline_accuracy": 0.8813559322033898
+  "baseline_accuracy": 0.8870967741935484
 }

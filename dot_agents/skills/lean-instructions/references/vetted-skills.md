@@ -62,6 +62,7 @@ were not individually ranked and do not create extra rows here.
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
 | existing:cli-output | 4 | 2 | 155 | 2117 | 92 | 10.91 | Unique CLI/script output UX | 2026-12-14 ai-pace UX miss | none |
+| existing:web-ai-handoff | 4 | 2 | 163 | 2112 | 94 | 10.69 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
@@ -630,9 +631,19 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:xqc-swarm": {
       "candidate": "repo:xqc-swarm",
-      "description": "Use for $XQC-SWARM and xQc's coding shorthand, including a bare swarm, swarm it harder, giga cook, or Astra'd (often transcribed Astrid) during programming. Resolve the current task, coordinate agents, execute the code and show proof. Only activate for coding instructions.",
-      "description_sha256": "6e8ad74a9e9c5dfeb4ca3faf9f14a2a3c4a8ff241b989cb243f2bc60bfc52316",
+      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
+      "description_sha256": "aee6996a6f506f43061e9806cc00784814b7218b222efb19d918587197f99f26",
       "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:web-ai-handoff": {
+      "candidate": "existing:web-ai-handoff",
+      "description": "Use when asked \"to web ai\" to hand off context or a diagnostic to a web AI (Gemini, ChatGPT, Claude web) and draft a paste-ready prompt with one decision question.",
+      "description_sha256": "7e7b443e5b4568be203eb20fedeb0f0c57bd00ca62b9726ebbc7cabbe0587100",
+      "job": "Turn current sanitized context into a paste-ready web-AI diagnostic prompt with one decision question.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -1552,7 +1563,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     "repo:xqc-swarm": {
       "verdict": "PASS",
       "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
-      "description": "Use for $XQC-SWARM and xQc's coding shorthand, including a bare swarm, swarm it harder, giga cook, or Astra'd (often transcribed Astrid) during programming. Resolve the current task, coordinate agents, execute the code and show proof. Only activate for coding instructions.",
+      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
       "description_basis": "detected public skill frontmatter"
     },
     "repo:hallmark": {
@@ -1576,13 +1587,13 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     "installed:agents:xqc-swarm": {
       "verdict": "UNSCORED",
       "job": "Source mirror.",
-      "description": "Use for $XQC-SWARM and xQc's coding shorthand, including a bare swarm, swarm it harder, giga cook, or Astra'd (often transcribed Astrid) during programming. Resolve the current task, coordinate agents, execute the code and show proof. Only activate for coding instructions.",
+      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
       "description_basis": "detected public skill frontmatter"
     },
     "installed:claude:xqc-swarm": {
       "verdict": "UNSCORED",
       "job": "Source mirror.",
-      "description": "Use for $XQC-SWARM and xQc's coding shorthand, including a bare swarm, swarm it harder, giga cook, or Astra'd (often transcribed Astrid) during programming. Resolve the current task, coordinate agents, execute the code and show proof. Only activate for coding instructions.",
+      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
       "description_basis": "detected public skill frontmatter"
     },
     "installed:agents:hallmark": {

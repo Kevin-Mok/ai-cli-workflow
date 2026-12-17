@@ -1,6 +1,6 @@
 ---
 name: xqc-swarm
-description: "Use for $XQC-SWARM and xQc's coding shorthand, including a bare swarm, swarm it harder, giga cook, or Astra'd (often transcribed Astrid) during programming. Resolve the current task, coordinate agents, execute the code and show proof. Only activate for coding instructions."
+description: "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof."
 ---
 
 # XQC-SWARM
