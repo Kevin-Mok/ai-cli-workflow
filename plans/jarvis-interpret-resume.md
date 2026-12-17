@@ -21,8 +21,11 @@ once the turn finishes. Also make the free DeepSeek Flash variant selectable as
 
 ## Decisions
 
-1. Read-back is deterministic and local (no second model call), posted before
-   the harness spawns.
+1. Immediate read-back ack is deterministic and local (no second model call),
+   posted before the harness spawns. The harness turn is prefixed with an
+   instruction to open its reply with `🪨 understood: <one-sentence task
+   paraphrase>`; no bridge-side summarizer call (supersedes an earlier
+   free-flash summary experiment).
 2. Resume command is a separate follow-up message after the turn, because the
    session id only exists then.
 3. `1214-free` alias maps to `opencode/deepseek-v4.1-flash-free`; `/model`

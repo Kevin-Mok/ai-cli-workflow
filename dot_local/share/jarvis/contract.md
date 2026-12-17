@@ -69,9 +69,10 @@ Picking harness `claude` with no model sets `haiku` + `medium`.
 ## Message flow
 
 Each allowed instruction is read back immediately in caveman voice (condensed
-instruction plus harness, model, effort, workdir), then queued. After the turn
-the bridge posts a separate resume message with the session's copy-paste resume
-command. `wsg` returns an immediate check-in with run state, queue counts, and
+instruction plus harness, model, effort, workdir), then queued. Harness turns
+are prompted to start their reply with a `🪨 understood:` one-line task
+paraphrase. After the turn the bridge posts a separate resume message with the
+session's copy-paste resume command. `wsg` returns an immediate check-in with run state, queue counts, and
 the resume command. Pending prompts persist in `stateDir/pending.json` and
 replay on startup; the in-flight turn is not replayed.
 

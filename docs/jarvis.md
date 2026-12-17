@@ -123,7 +123,9 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 
 **Plain messages:** each owner instruction is acknowledged immediately with a
 terse caveman read-back (`read:` the instruction, then harness, model, effort,
-and workdir) before it is queued. After the turn, a separate message posts the
+and workdir) before it is queued. Every harness turn is prompted to start its
+reply with a one-line `🪨 understood:` paraphrase of the task, so the visible
+answer shows understanding instead of only echoing the prompt. After the turn, a separate message posts the
 copy-paste resume command for the session (`claude --resume <id>` or
 `opencode run -s <id> -m <model>#<effort> "continue"`). Sending `wsg` returns a
 check-in with the chat's run state, queue counts, and resume command. Queued

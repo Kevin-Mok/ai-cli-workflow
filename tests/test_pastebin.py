@@ -40,7 +40,7 @@ class PastebinCliTest(unittest.TestCase):
     def test_upload_dpaste_returns_url(self):
         mod = load_module()
         with mock.patch.object(mod, "_post", return_value=(201, "https://dpaste.com/ABC123\n")):
-            self.assertEqual(mod.upload_dpaste("hi", "text", 30), "https://dpaste.com/ABC123")
+            self.assertEqual(mod.upload_dpaste("hi", "text", 30), "https://dpaste.com/ABC123.txt")
 
     def test_upload_falls_back_to_cnet(self):
         mod = load_module()

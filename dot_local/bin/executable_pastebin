@@ -2,7 +2,8 @@
 """Upload a text or Markdown file to a free pastebin and print its URL.
 
 Overview: `pastebin FILE` sends FILE to dpaste.com with Markdown highlighting
-for `.md` files and prints the resulting share URL. `pastebin -` reads stdin.
+for `.md` files and prints the resulting raw-text URL (`.txt` suffix) so the
+whole paste can be selected and copied in the browser. `pastebin -` reads stdin.
 If dpaste fails, the upload falls back to paste.c-net.org. Use `--plain` (or
 CLI_PLAIN=1) for URL-only ASCII output.
 """
@@ -91,7 +92,7 @@ def upload_dpaste(content: str, syntax: str, expiry_days: int, timeout: float = 
     url = text.strip().splitlines()[-1].strip() if text.strip() else ""
     if not url.startswith("https://"):
         raise RuntimeError("dpaste returned an unexpected response: %s" % text[:200].strip())
-    return url
+    return url + ".txt"
 
 
 def upload_cnet(content: str, timeout: float = 30.0) -> str:
