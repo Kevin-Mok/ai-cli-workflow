@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Post Claude session and weekly usage updates to a Discord channel.
+"""Post usage updates for every quota provider to a Discord channel.
 
-Checks Claude quota from quota-axi and posts a message the first time each
-window is seen, when a window resets, and whenever used percentage crosses
-the next 10% boundary (10, 20, ..., 100). Stale readings are skipped.
+Checks all fresh providers from quota-axi (Claude, Codex, Z.ai, OpenCode Go,
+Cursor, and any other provider with usage windows) and posts a message per
+provider the first time each window is seen, when a window resets, and
+whenever used percentage crosses the next 10% boundary (10, 20, ..., 100).
+Stale readings are skipped.
 """
 import argparse
 import json
@@ -24,7 +26,23 @@ STATE_FILE = os.environ.get(
 ENV_FILE = os.path.join(HOME, ".config", "jarvis", ".env")
 PRIVACY_FILTER = os.path.join(HOME, ".local", "share", "jarvis", "privacy-filter.py")
 TORONTO = ZoneInfo("America/Toronto")
-WINDOWS = {"five_hour": "session", "seven_day": "week"}
+WINDOWS = {
+    "five_hour": "session",
+    "seven_day": "week",
+    "weekly": "week",
+    "monthly": "month",
+    "rolling": "rolling",
+    "window:720h": "720h window",
+    "included_usage": "included",
+    "auto_usage": "auto",
+}
+PROVIDERS = {
+    "claude": "Claude",
+    "codex": "Codex",
+    "zai": "Z.ai",
+    "opencode-go": "OpenCode Go",
+    "cursor": "Cursor",
+}
 
 
 def load_json(path, default):
@@ -45,11 +63,25 @@ def write_json(path, data):
     os.replace(tmp, path)
 
 
-def extract_claude(payload):
+def extract_provider(payload, name):
     for provider in payload.get("providers") or []:
-        if isinstance(provider, dict) and provider.get("provider") == "claude":
+        if isinstance(provider, dict) and provider.get("provider") == name:
             return provider
     return None
+
+
+def provider_label(name):
+    return PROVIDERS.get(name, name.replace("-", " ").title())
+
+
+def load_provider_state(state):
+    providers = state.get("providers")
+    if isinstance(providers, dict):
+        return providers
+    # Legacy Claude-only state: {"windows": {...}}.
+    if isinstance(state.get("windows"), dict):
+        return {"claude": {"windows": state["windows"]}}
+    return {}
 
 
 def is_fresh(provider):
@@ -61,7 +93,7 @@ def current_windows(provider):
     result = {}
     for window in provider.get("windows") or []:
         wid = window.get("id")
-        if wid not in WINDOWS:
+        if not wid:
             continue
         remaining = window.get("percentRemaining")
         if not isinstance(remaining, (int, float)):
@@ -71,6 +103,7 @@ def current_windows(provider):
             "used": int(round(used)),
             "bucket": min(10, int(used // 10)),
             "resetsAt": window.get("resetsAt"),
+            "label": window.get("label") or WINDOWS.get(wid, str(wid)),
         }
     return result
 
@@ -91,6 +124,7 @@ def plan_update(prev_state, windows):
             "bucket": window["bucket"],
             "resetsAt": window["resetsAt"],
             "used": window["used"],
+            "label": window.get("label", WINDOWS.get(wid, wid)),
         }
     return {"windows": new_windows}, changes
 
@@ -128,13 +162,11 @@ def status_label(changes):
     return "update"
 
 
-def compose_message(windows, changes):
-    lines = [f"📊 **Claude usage** · {status_label(changes)}"]
-    for wid in ("five_hour", "seven_day"):
-        if wid not in windows:
-            continue
-        w = windows[wid]
-        label = WINDOWS[wid].capitalize()
+def compose_message(windows, changes, provider="claude"):
+    lines = [f"📊 **{provider_label(provider)} usage** · {status_label(changes)}"]
+    for wid, w in windows.items():
+        raw_label = w.get("label") or WINDOWS.get(wid, wid)
+        label = str(raw_label).replace("_", " ").capitalize()
         lines.append(
             f"{usage_icon(w['used'])} **{label}** · {w['used']}% used · {format_reset(w['resetsAt'])}"
         )
@@ -243,7 +275,7 @@ def fetch_quota(fixture, max_age):
         return load_json(fixture, {})
     quota_axi = os.environ.get("QUOTA_AXI_BIN") or "quota-axi"
     proc = subprocess.run(
-        [quota_axi, "--provider", "claude", "--json", "--max-age", max_age],
+        [quota_axi, "--json", "--max-age", max_age],
         capture_output=True,
         text=True,
         timeout=90,
@@ -267,36 +299,58 @@ def main(argv=None):
     try:
         payload = fetch_quota(args.quota_json, args.max_age)
     except Exception as exc:
-        print(f"claude-usage-notify: quota fetch failed: {exc}", file=sys.stderr)
-        return 0
-    provider = extract_claude(payload)
-    if not provider:
-        print("claude-usage-notify: no claude provider in quota output", file=sys.stderr)
-        return 0
-    if not is_fresh(provider):
-        print("claude-usage-notify: claude quota stale; skipping", file=sys.stderr)
-        return 0
-    windows = current_windows(provider)
-    if not windows:
-        print("claude-usage-notify: no claude usage windows", file=sys.stderr)
+        print(f"usage-notify: quota fetch failed: {exc}", file=sys.stderr)
         return 0
 
-    new_state, changes = plan_update(state, windows)
-    if not changes:
+    provider_names = []
+    for provider in payload.get("providers") or []:
+        if isinstance(provider, dict) and provider.get("provider"):
+            provider_names.append(provider["provider"])
+    if not provider_names:
+        print("usage-notify: no providers in quota output", file=sys.stderr)
         return 0
-    message = privacy_filter(compose_message(windows, changes)).strip()
-    if not message:
+
+    providers_state = load_provider_state(state)
+    new_providers = {}
+    messages = []
+    for name in provider_names:
+        provider = extract_provider(payload, name)
+        if not is_fresh(provider):
+            print(f"usage-notify: {name} quota stale; skipping", file=sys.stderr)
+            if name in providers_state:
+                new_providers[name] = providers_state[name]
+            continue
+        windows = current_windows(provider)
+        if not windows:
+            if name in providers_state:
+                new_providers[name] = providers_state[name]
+            continue
+        old = providers_state.get(name) if isinstance(providers_state.get(name), dict) else {}
+        new_state, changes = plan_update(old, windows)
+        new_providers[name] = new_state
+        if changes:
+            message = privacy_filter(compose_message(windows, changes, name)).strip()
+            if message:
+                messages.append(message)
+
+    merged = {"providers": new_providers}
+    if not messages:
+        if new_providers and merged != state:
+            write_json(args.state_file, merged)
         return 0
+
     if args.dry_run:
-        print(message)
+        for message in messages:
+            print(message)
     else:
         channel_id = args.channel or config.get("channelId")
         token = read_token()
         if not channel_id or not token:
-            print("claude-usage-notify: missing channelId config or bot token", file=sys.stderr)
+            print("usage-notify: missing channelId config or bot token", file=sys.stderr)
             return 1
-        post_discord(channel_id, token, message)
-    write_json(args.state_file, new_state)
+        for message in messages:
+            post_discord(channel_id, token, message)
+    write_json(args.state_file, merged)
     return 0
 
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Check Claude usage every 5 minutes
+Description=Check all quota-provider usage every 5 minutes
 
 [Timer]
 OnCalendar=*:0/5

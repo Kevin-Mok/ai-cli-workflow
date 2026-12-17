@@ -1,0 +1,49 @@
+# Usage notify for all models
+
+Purpose: post quota usage updates for every model provider to Discord channel
+`#usage-alert` (`1583188691088838729`) every 10% used. Extends the existing
+Claude-only notifier instead of adding a second timer and config.
+
+## Scope
+
+- Notifier script `dot_local/bin/executable_claude-usage-notify`: read all
+  fresh providers from `quota-axi --json --max-age 4m`, track every quota
+  window per provider, post baseline / reset / 10% crossing updates.
+- Tests `tests/test_claude_usage_notify.py`: multi-provider tracking, stale
+  skip, generic message formatting, legacy Claude state migration.
+- Units `dot_config/systemd/user/claude-usage-notify.{service,timer}`:
+  descriptions only; timer cadence stays every 5 minutes.
+- Docs `docs/jarvis.md`, `docs/jarvis-smoke-tests.md`,
+  `dot_local/share/jarvis/server-layout.json`.
+
+Out: new Discord channel, webhook changes, quota-axi changes, `ai-pace`
+routing logic.
+
+## Behavior
+
+1. Providers with fresh state and at least one numeric `percentRemaining`
+   window are tracked independently in state under
+   `providers.<name>.windows.<window-id>`.
+2. A provider message posts on first sighting, new reset window, and when a
+   window's used bucket increases (10, 20, ..., 100).
+3. Stale providers are skipped without dropping their last state.
+4. Legacy Claude-only state `{"windows": {...}}` migrates to
+   `providers.claude.windows`.
+5. Channel id stays in `~/.config/jarvis/claude-usage-notify.json`
+   (`1583188691088838729`) and uses the Jarvis bot token.
+
+## Steps
+
+- [x] Extend notifier to all quota providers with per-provider state.
+- [x] Add multi-provider, stale, formatting, and migration tests.
+- [x] Update unit descriptions, docs, and smoke test.
+- [x] Run tests, refresh live config, run service to post baselines, commit/push.
+
+## Verification
+
+- `python3 -m unittest tests.test_claude_usage_notify`: 9 pass.
+- `claude-usage-notify --dry-run` with temp state: baseline blocks for Claude,
+  Codex, Cursor, Z.ai, and OpenCode Go.
+- `refresh-config`: complete; live script and unit descriptions updated.
+- `systemctl --user start claude-usage-notify.service`: exit 0; live state now
+  contains providers `claude`, `codex`, `cursor`, `opencode-go`, `zai`.

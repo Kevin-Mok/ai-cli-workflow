@@ -54,8 +54,8 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             json.dump({}, f)
         self.assertEqual(self.run_cli(payload(57, 47)), 0)
         state = json.load(open(self.state, encoding="utf-8"))
-        self.assertEqual(state["windows"]["five_hour"]["bucket"], 4)
-        self.assertEqual(state["windows"]["seven_day"]["bucket"], 5)
+        self.assertEqual(state["providers"]["claude"]["windows"]["five_hour"]["bucket"], 4)
+        self.assertEqual(state["providers"]["claude"]["windows"]["seven_day"]["bucket"], 5)
 
         # Same reading: no new post, state unchanged.
         before = open(self.state, encoding="utf-8").read()
@@ -65,13 +65,16 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         # 43% -> 50% used crosses the 50% boundary.
         self.assertEqual(self.run_cli(payload(50, 47)), 0)
         state = json.load(open(self.state, encoding="utf-8"))
-        self.assertEqual(state["windows"]["five_hour"]["bucket"], 5)
+        self.assertEqual(state["providers"]["claude"]["windows"]["five_hour"]["bucket"], 5)
 
         # New reset window starts at 0% used and is announced.
         self.assertEqual(self.run_cli(payload(100, 47, five_reset="2026-12-18T02:00:00+00:00")), 0)
         state = json.load(open(self.state, encoding="utf-8"))
-        self.assertEqual(state["windows"]["five_hour"]["bucket"], 0)
-        self.assertEqual(state["windows"]["five_hour"]["resetsAt"], "2026-12-18T02:00:00+00:00")
+        self.assertEqual(state["providers"]["claude"]["windows"]["five_hour"]["bucket"], 0)
+        self.assertEqual(
+            state["providers"]["claude"]["windows"]["five_hour"]["resetsAt"],
+            "2026-12-18T02:00:00+00:00",
+        )
 
     def test_stale_provider_is_skipped_without_state_write(self):
         self.assertFalse(os.path.exists(self.state))
@@ -118,6 +121,75 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             [line for chunk in chunks for line in chunk.splitlines() if not line.startswith("```")],
             [line for line in lines if not line.startswith("```")],
         )
+
+    def test_all_fresh_providers_are_tracked_and_stale_provider_is_skipped(self):
+        data = {
+            "providers": [
+                {
+                    "provider": "zai",
+                    "state": {"status": "fresh", "stale": False},
+                    "windows": [
+                        {"id": "five_hour", "label": "session", "percentRemaining": 100},
+                        {"id": "weekly", "label": "week", "percentRemaining": 38,
+                         "resetsAt": "2026-12-20T21:00:15.984Z"},
+                    ],
+                },
+                {
+                    "provider": "opencode-go",
+                    "state": {"status": "fresh", "stale": False},
+                    "windows": [
+                        {"id": "rolling", "label": "rolling", "percentRemaining": 70,
+                         "resetsAt": "2026-12-18T04:31:44.000Z"},
+                        {"id": "weekly", "label": "weekly", "percentRemaining": 36,
+                         "resetsAt": "2026-12-21T00:00:00.000Z"},
+                        {"id": "monthly", "label": "monthly", "percentRemaining": 49,
+                         "resetsAt": "2027-01-12T18:36:37.000Z"},
+                    ],
+                },
+                {
+                    "provider": "codex",
+                    "state": {"status": "stale", "stale": True},
+                    "windows": [
+                        {"id": "window:720h", "label": "720h window", "percentRemaining": 79},
+                    ],
+                },
+            ]
+        }
+        with open(self.state, "w", encoding="utf-8") as f:
+            json.dump({}, f)
+        self.assertEqual(self.run_cli(data), 0)
+        state = json.load(open(self.state, encoding="utf-8"))
+        self.assertEqual(state["providers"]["zai"]["windows"]["weekly"]["bucket"], 6)
+        self.assertEqual(state["providers"]["opencode-go"]["windows"]["rolling"]["bucket"], 3)
+        self.assertEqual(state["providers"]["opencode-go"]["windows"]["monthly"]["bucket"], 5)
+        self.assertNotIn("codex", state["providers"])
+
+        # Cross 10% on Z.ai weekly while OpenCode Go stays unchanged.
+        data["providers"][0]["windows"][1]["percentRemaining"] = 30
+        self.assertEqual(self.run_cli(data), 0)
+        state = json.load(open(self.state, encoding="utf-8"))
+        self.assertEqual(state["providers"]["zai"]["windows"]["weekly"]["bucket"], 7)
+
+    def test_compose_message_generic_provider(self):
+        windows = {
+            "weekly": {"used": 62, "label": "week", "resetsAt": "2026-12-20T21:00:15.984Z"},
+        }
+        expected = (
+            "📊 **Z.ai usage** · update\n"
+            "🟨 **Week** · 62% used · resets Dec 20 16:00 EST"
+        )
+        self.assertEqual(
+            self.mod.compose_message(windows, [("weekly", None, "hit 60% used")], "zai"),
+            expected,
+        )
+
+    def test_legacy_claude_state_is_migrated(self):
+        with open(self.state, "w", encoding="utf-8") as f:
+            json.dump({"windows": {"five_hour": {"bucket": 5, "resetsAt": "r", "used": 55}}}, f)
+        self.assertEqual(self.run_cli(payload(57, 47)), 0)
+        state = json.load(open(self.state, encoding="utf-8"))
+        # Legacy bucket 5 -> new 4 is a drop, so no post; state is migrated.
+        self.assertEqual(state["providers"]["claude"]["windows"]["five_hour"]["bucket"], 4)
 
     def test_post_discord_disables_mentions_and_splits(self):
         sent = []

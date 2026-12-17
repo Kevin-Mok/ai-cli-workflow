@@ -14,6 +14,7 @@ alias; terminal commands run as `kevin` with no sudo.
 | 1 | Bridge active | `jarvis status` | `state: active` and `guild: <guild-id>` |
 | 1b | Daily health timer | `systemctl --user list-timers jarvis-healthcheck.timer && jarvis healthcheck; echo rc=$?` | next run 16:00 America/Toronto; `rc=0`, nothing posted to `#health` |
 | 2 | Privacy filter blocks fake key | `printf 'sk-ant-api03-%s\n' "$(printf 'A%.0s' {1..40})" \| python3 ~/.local/share/jarvis/privacy-filter.py` | stderr `blocked: API key`; exit status 3; no token on stdout |
+| 2b | All-provider usage notifier dry run | `set f (mktemp); rm -f $f; claude-usage-notify --dry-run --state-file $f; rm -f $f` | Baseline `📊 **<Provider> usage** · baseline` blocks for every fresh quota provider with usage windows (for example Claude, Codex, Z.ai, OpenCode Go, Cursor); stale providers print `usage-notify: <name> quota stale; skipping` on stderr |
 
 ## TALK: `#jarvis`
 

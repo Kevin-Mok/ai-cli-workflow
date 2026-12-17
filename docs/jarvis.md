@@ -89,7 +89,7 @@ Ordered most important/used to least: `#jarvis` first, `#bts` last.
 | SIGNALS | `#pr-ready` | Read-only webhook, muted, $0; the other ping channel |
 | SIGNALS | `#ci` | Read-only webhook, muted |
 | SIGNALS | `#quota` | ai-pace webhook, alert at 70% |
-| SIGNALS | `#usage-alert` | Claude usage updates every 10% (webhook) |
+| SIGNALS | `#usage-alert` | All quota-provider usage updates every 10% (webhook) |
 | SIGNALS | `#health` | Webhook for failed user units |
 | SIGNALS | `#night-runs` | Read-only webhook, muted |
 | SIGNALS | `#incidents` | Webhook for new postmortems |
@@ -238,13 +238,16 @@ fallback. Approval records live in `approvals.json`.
 ## Usage notifications
 
 `claude-usage-notify` (systemd user timer `claude-usage-notify.timer`, every 5
-minutes) reads Claude quota through `quota-axi --provider claude --json
---max-age 4m` and posts to the channel in
+minutes) reads all quota providers through `quota-axi --json --max-age 4m`
+(Claude, Codex, Z.ai, OpenCode Go, Cursor, and any other provider with usage
+windows) and posts to the channel in
 `~/.config/jarvis/claude-usage-notify.json` (`{"channelId": "..."}`) using the
-bot token. It announces the first reading, each new reset window, and every
-10% used crossing for the session (`five_hour`) and week (`seven_day`)
-windows. Stale quota readings are skipped without changing state; last-seen
-buckets live in `~/.local/state/jarvis/claude-usage-notify.json`.
+bot token. For each provider it announces the first reading, each new reset
+window, and every 10% used crossing (10, 20, ..., 100) across every quota
+window, including session, week, month, rolling, and long windows. Stale quota
+readings are skipped without changing state; last-seen buckets live per
+provider in `~/.local/state/jarvis/claude-usage-notify.json`. Legacy
+Claude-only state is migrated automatically.
 
 ## Privacy filter
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Post Claude usage updates to Discord every 10% used
+Description=Post usage updates for all quota providers to Discord every 10% used
 
 [Service]
 Type=oneshot
