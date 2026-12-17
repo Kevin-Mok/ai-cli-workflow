@@ -2252,10 +2252,10 @@ Do not use real credentials for this check.
   Expected: A desktop notification appears and the Piper Ryan voice reads a short summary of the last assistant message; failures log without breaking the session. First activation may need an OpenCode TUI or service restart.
 - Action: Run `fm-pr-comment-webhook --repo OWNER/REPO`, then comment on a résumé loop PR whose private inputs sit in `~/.local/state/fm-resume-loop/<owner>-<repo>-<pr>/` (`resume.tex`, `posting.txt`, `bank.md`).
   Expected: The log prints `loop issue_comment <delivery> rc=...`; the PR gets the next `fm-author` comment and `fm-reviewer` review, or the log says it is held at the round cap. A PR without loop markers logs `not a résumé loop PR`. A reply containing `<!-- fm-fix-worker -->` logs `skip`. Ctrl-C stops forwarding and GitHub removes the temporary `cli` webhook.
-- Action: Run `fm-resume-e2e --loop` (live: real model and Claude Sonnet medium reviewer, reusable bullet bank, throwaway draft PR in the private job-search repo).
-  Expected: Every check prints `PASS`, exit 0, and afterwards the draft PR is closed and no `e2e-loop-*` branch remains.
+- Action: Run `fm-resume-e2e --loop` (live: 1214 `opencode-go/deepseek-v4.1-flash#low` author, Claude Sonnet medium reviewer, reusable or `--bank` bullet bank, throwaway draft PR in the private job-search repo). Then rerun with `--keep` to inspect the kept PR and screenshots.
+  Expected: Every check prints `PASS`, exit 0; author comments embed `review-cases/previews/rev-N.png` at an immutable commit URL and the PNGs exist on the branch and under the artifact previews directory; without `--keep` the draft PR is closed and no `e2e-loop-*` branch remains.
 - Action: Run `JOB_SEARCH_REPO=~/coding/job-search-discord-mvp python3 -m unittest tests/test_fm_resume_loop.py` in linux-config.
-  Expected: `Ran 8 tests` and `OK`, with no network or model calls.
+  Expected: `Ran 10 tests` and `OK`, with no network or model calls.
 
 ## Claude Code native plugins
 

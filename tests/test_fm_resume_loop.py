@@ -21,7 +21,8 @@ class Fake:
 
     def __init__(self, comments, reviews, verdict="CHANGES", pages=1):
         self.comments, self.reviews, self.verdict, self.pages = list(comments), list(reviews), verdict, pages
-        self.posted, self.puts, self.authored = [], [], 0
+        self.posted, self.puts, self.put_paths, self.authored = [], [], [], 0
+        self.models = []
 
     def __call__(self, cmd, **kw):
         out = ""
@@ -29,6 +30,11 @@ class Fake:
             out = self.gh(cmd, kw.get("input"))
         elif cmd[0] == "fm-model-router":
             self.authored += 1
+            self.models.append("router")
+            Path(kw["cwd"], "answers.md").write_text("1. Added a baseline qualifier.\n")
+        elif cmd[0] == "opencode":
+            self.authored += 1
+            self.models.append(cmd[cmd.index("-m") + 1])
             Path(kw["cwd"], "answers.md").write_text("1. Added a baseline qualifier.\n")
         elif cmd[0] == "pdflatex":
             build = Path(kw["cwd"], "build")
@@ -61,6 +67,7 @@ class Fake:
             return json.dumps({"head": {"sha": HEAD, "ref": "fm/x"}})
         if "/contents/" in path:
             self.puts.append(body)
+            self.put_paths.append(path)
             return json.dumps({"commit": {"sha": HEAD}})
         self.posted.append((path, body))
         (self.reviews if path.endswith("/reviews") else self.comments).append(body)
@@ -119,6 +126,23 @@ class PheedLoopReplayTest(Base):
         self.assertEqual((review["commit_id"], review["event"]), (HEAD, "COMMENT"))
         self.assertTrue(review["body"].startswith("<!-- fm-reviewer rev=14 -->\n**Claude Sonnet medium · Revision 14 · 8/10 · fine**"))
         self.assertNotIn("resume text", json.dumps([b for _, b in fake.posted]))
+
+    def test_author_model_uses_1214_without_router(self):
+        fake = self.fake(verdict="ACCEPT")
+        self.assertEqual(self.run_loop(fake, "--author-model", "opencode-go/deepseek-v4.1-flash#low")[0], 0)
+        self.assertEqual(fake.models, ["opencode-go/deepseek-v4.1-flash#low"])
+
+    def test_attach_previews_commits_and_embeds_each_revision(self):
+        fake = self.fake(verdict="CHANGES")
+        self.assertEqual(self.run_loop(fake, "--rounds", "2", "--attach-previews")[0], 3)
+        previews = [p for p in fake.put_paths if "/previews/rev-" in p]
+        self.assertEqual(previews, ["repos/o/r/contents/review-cases/previews/rev-14.png",
+                                    "repos/o/r/contents/review-cases/previews/rev-15.png"])
+        authors = [b["body"] for p, b in fake.posted if p.endswith("/comments")]
+        self.assertEqual(len(authors), 2)
+        for rev, body in zip((14, 15), authors):
+            self.assertIn(f"![Revision {rev} preview](https://github.com/o/r/blob/{HEAD}/review-cases/previews/rev-{rev}.png?raw=true)", body)
+            self.assertTrue((self.work / "previews" / f"rev-{rev}.png").is_file())
 
     def test_round_cap_holds_and_persists(self):
         fake = self.fake()

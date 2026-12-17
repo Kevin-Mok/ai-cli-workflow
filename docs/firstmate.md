@@ -18,8 +18,12 @@ fm-resume-loop --repo Kevin-Mok/job-search-discord-mvp --pr 26 --dry-run
 
 PR comments hold the state (`<!-- fm-author rev=N -->`, `<!-- fm-reviewer rev=N -->`). Each round is one author
 revision plus one Claude Sonnet medium review, stopping on `VERDICT: ACCEPT` or after `--rounds` (default 2). Private inputs stay in
-`--workdir`; the PR branch only records file hashes. `fm-pr-comment-webhook` triggers it, and `fm-resume-e2e --loop`
-tests it live. The sections below are historical.
+`--workdir`; by default the PR branch only records file hashes. `--author-model MODEL` runs author edits directly through
+`opencode run -m MODEL` (for example `opencode-go/deepseek-v4.1-flash#low` = 1214). `--attach-previews` is an explicit
+private-repo opt-in: it commits each revision's PNG to `review-cases/previews/rev-N.png` on the PR branch and embeds an
+immutable `blob/<sha>?raw=true` image in the author comment; every revision is also saved to `<workdir>/previews/rev-N.png`.
+`fm-pr-comment-webhook` triggers it, and `fm-resume-e2e --loop` tests it live using 1214 as author, Claude Sonnet medium as
+reviewer, and previews attached. The sections below are historical.
 
 ## The setup
 

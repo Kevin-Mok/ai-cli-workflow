@@ -163,3 +163,11 @@ Changes from the plan:
 - [x] `fm-verify-keys` guards the fish `ANTHROPIC_API_KEY` and smoke-tests Claude Sonnet medium with no key bootstrap/billing probe.
 - [x] `fm-resume-e2e --loop` copies `content/reusable_r_sum_bullet_bank.md` as `bank.md` and runs the throwaway live loop test with Claude Sonnet medium.
 - [x] Updated tests, docs, `coordinated-plan` skill, and appended the routing change to `feedback.log`.
+
+## 1214 author + attached previews (2026-12-16)
+
+- [x] `fm-resume-loop --author-model MODEL` runs author edits with `opencode run --archived -m MODEL --title "resume loop author" --auto <prompt>` instead of `fm-model-router`.
+- [x] `fm-resume-loop --attach-previews` commits each rendered revision PNG to `review-cases/previews/rev-N.png`, embeds `https://github.com/OWNER/REPO/blob/<commit-sha>/review-cases/previews/rev-N.png?raw=true` in the author comment, and always saves `<workdir>/previews/rev-N.png`.
+- [x] Record path selection prefers a `review-cases/*.md` file so preview PNGs do not hijack the record.
+- [x] `fm-resume-e2e --loop --bank FILE` defaults to `content/reusable_r_sum_bullet_bank.md`, uses 1214 as author, enables preview attachment, asserts embedded screenshots and committed PNGs, and copies previews into the artifact directory.
+- [x] Private-repo preview embedding is an explicit `--attach-previews` opt-in; docs no longer claim previews never touch GitHub.

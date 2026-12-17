@@ -3,19 +3,23 @@
 
 Usage:
   fm-resume-loop --repo OWNER/REPO --pr N [--workdir DIR] [--rounds 2]
-                 [--start] [--feedback TEXT] [--delivery ID] [--dry-run]
+                 [--start] [--feedback TEXT] [--delivery ID]
+                 [--author-model MODEL] [--attach-previews] [--dry-run]
 
 The PR comments hold the state: `<!-- fm-author rev=N -->` comments and
 `<!-- fm-reviewer rev=N -->` reviews. A round ends with one Claude Sonnet medium review.
 
 --workdir holds the private inputs (resume.tex, posting.txt, bank.md) and
 defaults to ~/.local/state/fm-resume-loop/<owner>-<repo>-<pr>. Those files and
-the rendered PDF/PNG never go to GitHub; the PR branch only gets a short record
-with their hashes.
+the rendered PDF/PNG stay local unless --attach-previews commits each revision's
+PNG to the PR branch and embeds it in the author comment. Every revision is also
+saved under <workdir>/previews/rev-N.png.
 
 --start     open the loop on a PR with no markers (posts the current page as rev 1)
 --rounds    total reviews this driver may post for the PR before holding
 --feedback  human feedback for the author to apply
+--author-model MODEL  run author edits with `opencode run -m MODEL` instead of fm-model-router
+--attach-previews     commit each rendered preview PNG to the PR branch and show it in the author comment
 --dry-run   print the next step; no model calls, no writes
 
 Exit status: 0 accepted or nothing to do, 3 held at the round cap, 1 failure.
@@ -27,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -108,7 +113,7 @@ def build(work):
     return pdf, png, txt
 
 
-def author(work, review):
+def author(work, review, model=None):
     """Fresh model process edits resume.tex; restore it if the page gate fails."""
     tex = work / "resume.tex"
     backup = tex.read_bytes()
@@ -116,8 +121,13 @@ def author(work, review):
     (work / "answers.md").unlink(missing_ok=True)
     ok = False
     try:
-        run(["fm-model-router", "--run", "--", "--archived", "--title", "resume loop author", "--auto",
-             AUTHOR_PROMPT], cwd=work)
+        if model:
+            cmd = ["opencode", "run", "--archived", "-m", model, "--title", "resume loop author",
+                   "--auto", AUTHOR_PROMPT]
+        else:
+            cmd = ["fm-model-router", "--run", "--", "--archived", "--title", "resume loop author", "--auto",
+                   AUTHOR_PROMPT]
+        run(cmd, cwd=work)
         if not (work / "answers.md").is_file():
             sys.exit("author slice wrote no answers.md")
         built = build(work)
@@ -128,10 +138,28 @@ def author(work, review):
     return built, (work / "answers.md").read_text().strip()
 
 
+def gh_optional(path):
+    r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+    return json.loads(r.stdout) if r.returncode == 0 else None
+
+
+def upload_preview(repo, pr, branch, rev, png):
+    """Commit one preview PNG to the PR branch; return (commit SHA, blob URL)."""
+    path = f"review-cases/previews/rev-{rev}.png"
+    current = gh_optional(f"repos/{repo}/contents/{path}?ref={branch}")
+    body = {"message": f"Attach résumé preview revision {rev}", "branch": branch,
+            "content": base64.b64encode(png.read_bytes()).decode()}
+    if current:
+        body["sha"] = current["sha"]
+    sha = json.loads(gh(f"repos/{repo}/contents/{path}", body, "PUT"))["commit"]["sha"]
+    return sha, f"https://github.com/{repo}/blob/{sha}/{path}?raw=true"
+
+
 def record(repo, pr, branch, rev, pdf, png):
     """Commit the revision hashes to the PR branch; return the new head SHA."""
     names = [f["filename"] for f in gh_list(f"repos/{repo}/pulls/{pr}/files")]
-    path = next((n for n in names if n.startswith("review-cases/")), f"review-cases/pr-{pr}-recruiter-loop.md")
+    path = next((n for n in names if n.startswith("review-cases/") and n.endswith(".md")),
+                f"review-cases/pr-{pr}-recruiter-loop.md")
     current = {}
     if path in names:
         current = json.loads(gh(f"repos/{repo}/contents/{path}?ref={branch}"))
@@ -192,16 +220,25 @@ def loop(args, state):
         head = pull["head"]["sha"]
         if role == "reviewer":
             _, png, txt = build(work)
+            (work / "previews").mkdir(exist_ok=True)
+            shutil.copyfile(png, work / "previews" / f"rev-{rev}.png")
         else:
             if role == "start":
                 (pdf, png, txt), answers = build(work), "Current page, unchanged. Opening the loop."
             else:
-                (pdf, png, txt), answers = author(work, review)
+                (pdf, png, txt), answers = author(work, review, args.author_model)
+            (work / "previews").mkdir(exist_ok=True)
+            shutil.copyfile(png, work / "previews" / f"rev-{rev}.png")
+            preview_url = None
+            if args.attach_previews:
+                _, preview_url = upload_preview(repo, pr, pull["head"]["ref"], rev, png)
             head = record(repo, pr, pull["head"]["ref"], rev, pdf, png)
             digest = hashlib.sha256(png.read_bytes()).hexdigest()
+            preview = (f"![Revision {rev} preview]({preview_url})\n\n" if preview_url else
+                       "Preview stays local. ")
             gh(f"repos/{repo}/issues/{pr}/comments", {"body": (
                 f"<!-- fm-author rev={rev} -->\n**Author · Revision {rev}**\n\n{answers}\n\n"
-                f"Preview stays local. PNG SHA-256: `{digest}`")})
+                f"{preview}PNG SHA-256: `{digest}`")})
             print(f"posted author revision {rev}")
         review = review_page(repo, pr, work, rev, head, png, txt)
         used = state["rounds"][key] = used + 1
@@ -227,6 +264,8 @@ def main(argv=None):
     ap.add_argument("--start", action="store_true")
     ap.add_argument("--feedback")
     ap.add_argument("--delivery")
+    ap.add_argument("--author-model")
+    ap.add_argument("--attach-previews", action="store_true")
     ap.add_argument("--state", default=os.path.expanduser("~/.local/state/fm-resume-loop/state.json"))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)

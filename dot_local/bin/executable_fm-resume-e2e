@@ -9,9 +9,12 @@
 #
 # --loop instead tests the live author/reviewer feedback loop: it opens a
 # throwaway DRAFT PR in the private job-search repo, runs fm-resume-loop on it
-# for two rounds with the PheedLoop fixtures, the reusable bullet bank, and the
-# Claude Sonnet medium reviewer (flat-rate claude CLI, no API calls), checks
-# the posted comments, then closes the PR and deletes its branch.
+# for two rounds with the PheedLoop fixtures, the current (or --bank) bullet
+# bank, the 1214 author (opencode-go/deepseek-v4.1-flash#low), and the Claude
+# Sonnet medium reviewer (flat-rate claude CLI, no API calls). Each revision's
+# preview PNG is committed to the PR branch and embedded in its author comment
+# (private repo), checked by the test, and copied to the artifact directory.
+# Unless --keep is passed, the PR is closed and its branch deleted.
 #
 # Stack rules: dot_claude/CLAUDE.md.tmpl in linux-config; model routing:
 # fm-model-router. Every slice is a brand-new opencode run process with zero
@@ -40,6 +43,8 @@
 #   --worktree <rel>     worktree path relative to the repo (default worktrees/e2e-pipeline-test)
 #   --job <file>         job description text file
 #   --tex <file>         base resume tex (copied into the worktree; original never edited)
+#   --bank <file>        bullet bank for --loop (default content/reusable_r_sum_bullet_bank.md)
+#   --author-model <id>  --loop author model (default opencode-go/deepseek-v4.1-flash#low = 1214)
 #   --vision-models <a,b,c>  slice-03 model chain, tried in order
 #                        (default zai-coding-plan/glm-5.4,opencode/nemotron-3.5-super-vl-free)
 #   --loop               live feedback-loop test on a throwaway draft PR
@@ -58,6 +63,8 @@ BRANCH=e2e-pipeline-test
 WT_REL=worktrees/e2e-pipeline-test
 JOB_FILE=
 TEX_FILE=
+BANK_FILE=
+AUTHOR_MODEL='opencode-go/deepseek-v4.1-flash#low'
 LOOP=0
 GH_REPO=Kevin-Mok/job-search-discord-mvp
 VISION_MODELS='zai-coding-plan/glm-5.4,opencode/nemotron-3.5-super-vl-free'
@@ -73,6 +80,8 @@ while [ $# -gt 0 ]; do
     --worktree) WT_REL="$2"; shift 2 ;;
     --job) JOB_FILE="$2"; shift 2 ;;
     --tex) TEX_FILE="$2"; shift 2 ;;
+    --bank) BANK_FILE="$2"; shift 2 ;;
+    --author-model) AUTHOR_MODEL="$2"; shift 2 ;;
     --vision-models) VISION_MODELS="$2"; shift 2 ;;
     --with-claude) WITH_CLAUDE=1; shift ;;
     --loop) LOOP=1; shift ;;
@@ -88,6 +97,7 @@ done
 FIXTURES="$REPO/test/fixtures/pheedloop-49014"
 JOB_FILE=${JOB_FILE:-$FIXTURES/posting.txt}
 TEX_FILE=${TEX_FILE:-$FIXTURES/resume.tex}
+BANK_FILE=${BANK_FILE:-$REPO/content/reusable_r_sum_bullet_bank.md}
 
 LOGDIR="/tmp/opencode/fm-resume-e2e/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$LOGDIR/artifacts"
@@ -108,11 +118,12 @@ if [ "$LOOP" = 1 ]; then
   for tool in gh jq opencode fm-model-router fm-resume-loop fm-plan-review pdflatex pdfinfo pdftoppm pdftotext; do
     command -v "$tool" >/dev/null 2>&1 || { bad "missing required tool: $tool"; exit 2; }
   done
+  [ -f "$BANK_FILE" ] || { bad "missing bullet bank: $BANK_FILE"; exit 2; }
   work="$LOGDIR/loop"
   mkdir -p "$work"
   cp "$JOB_FILE" "$work/posting.txt"
   cp "$TEX_FILE" "$work/resume.tex"
-  cp "$REPO/content/reusable_r_sum_bullet_bank.md" "$work/bank.md"
+  cp "$BANK_FILE" "$work/bank.md"
   branch="e2e-loop-$(date +%Y%m%d-%H%M%S)"
   pr=
   # shellcheck disable=SC2329  # invoked via trap
@@ -127,13 +138,17 @@ if [ "$LOOP" = 1 ]; then
   gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$base_sha" >/dev/null
   gh api --method PUT "repos/$GH_REPO/contents/review-cases/$branch.md" -f branch="$branch" \
     -f message="Open throwaway résumé loop test" -f content="$(printf '# Throwaway e2e loop test\n' | base64 -w0)" >/dev/null
+  title="E2E résumé loop test (auto-closed)"
+  [ "$KEEP" = 1 ] && title="E2E résumé loop test (kept)"
   url=$(gh pr create --repo "$GH_REPO" --draft --base main --head "$branch" \
-    --title "E2E résumé loop test (auto-closed)" --body "Throwaway test PR from fm-resume-e2e --loop.")
+    --title "$title" --body "Throwaway résumé loop test from fm-resume-e2e --loop. Bank: \`${BANK_FILE#$REPO/}\`. Author: $AUTHOR_MODEL. Reviewer: Claude Sonnet medium.")
   pr=${url##*/}
   note "draft PR: $url"
+  note "bullet bank: $BANK_FILE"
 
   rc=0
   fm-resume-loop --repo "$GH_REPO" --pr "$pr" --workdir "$work" --state "$work/state.json" --start --rounds 2 \
+    --author-model "$AUTHOR_MODEL" --attach-previews \
     2>&1 | tee "$LOGDIR/loop.log" || rc=$?
   head_sha=$(gh api "repos/$GH_REPO/pulls/$pr" --jq .head.sha)
   comments=$(gh api "repos/$GH_REPO/issues/$pr/comments")
@@ -146,13 +161,23 @@ if [ "$LOOP" = 1 ]; then
   }
   check "loop ended accepted or held (rc=$rc)" test "$rc" = 0 -o "$rc" = 3
   check "author revision 1 comment posted" jq -e 'any(.[]; .body | startswith("<!-- fm-author rev=1 -->"))' <<<"$comments"
+  check "revision 1 preview screenshot embedded" jq -e 'any(.[]; .body | test("!\\[Revision 1 preview\\]\\(https://github.com/'"$GH_REPO"'/blob/[0-9a-f]+/review-cases/previews/rev-1.png\\?raw=true\\)"))' <<<"$comments"
+  check "revision 1 preview PNG committed" gh api "repos/$GH_REPO/contents/review-cases/previews/rev-1.png?ref=$branch" --jq .sha
   check "reviewer review posted with a score" jq -e 'any(.[]; .body | test("^<!-- fm-reviewer rev=1 -->\\n.*[0-9]+/10"))' <<<"$reviews"
   # shellcheck disable=SC2016  # $h is a jq variable
   check "last review pinned to PR head" jq -e --arg h "$head_sha" 'last.commit_id == $h' <<<"$reviews"
   if [ "$rc" = 3 ]; then
-    check "feedback applied: author revision 2" jq -e 'any(.[]; .body | startswith("<!-- fm-author rev=2 -->"))' <<<"$comments"
+    check "feedback applied: author revision 2 by 1214" jq -e 'any(.[]; .body | startswith("<!-- fm-author rev=2 -->"))' <<<"$comments"
+    check "revision 2 preview screenshot embedded" jq -e 'any(.[]; .body | test("!\\[Revision 2 preview\\]\\(https://github.com/'"$GH_REPO"'/blob/[0-9a-f]+/review-cases/previews/rev-2.png\\?raw=true\\)"))' <<<"$comments"
+    check "revision 2 preview PNG committed" gh api "repos/$GH_REPO/contents/review-cases/previews/rev-2.png?ref=$branch" --jq .sha
     check "second review posted" jq -e 'any(.[]; .body | startswith("<!-- fm-reviewer rev=2 -->"))' <<<"$reviews"
   fi
+  mkdir -p "$LOGDIR/artifacts/previews"
+  cp -f "$work"/previews/*.png "$LOGDIR/artifacts/previews/" 2>/dev/null || true
+  for shot in "$LOGDIR"/artifacts/previews/*.png; do
+    [ -f "$shot" ] && note "screenshot: $shot"
+  done
+  printf 'PR: %s (draft, kept=%s)\n' "$url" "$KEEP"
   printf 'logs + artifacts: %s\n' "$LOGDIR"
   exit "$fail"
 fi
