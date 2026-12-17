@@ -561,3 +561,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: full `ubuntu-start` execution was not rerun because it launches desktop applications; only mode and syntax were verified live.
 - Sources:
   - [2026-12-16-ubuntu-start-installed-mode.md](/home/example/linux-config/docs/postmortem/2026-12-16-ubuntu-start-installed-mode.md) (SHA-256 `efdd30938a9e`; 1 alias(es), all retained in [sources.json](../sources.json)).
+
+## local-jarvis-bridge-restart-drops-queued-prompts
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **code**.
+- Symptoms: Owner Discord messages get no reply after a bridge restart while turns are queued or in flight; channel history shows user messages with no bot acknowledgement and the journal shows only a service restart.
+- Applicability: Serialized Discord/chat bridge processes that restart while a turn is running or prompts are queued, where the platform does not redeliver missed messages.
+- Diagnostic checks: Compare channel message history with bridge journal restart timestamps and confirm no message error lines were logged.; Check whether prompts are queued only in memory and whether the restart was triggered by the in-flight turn itself.
+- Remedy: Send a deterministic read-back acknowledgement before queueing, persist queued prompts to a 0600 state file and replay them on startup, post a resume command follow-up, and make bridge restart the last action of a Discord-driven turn.
+- Verification evidence: Bridge tests passed 102 tests across 5 files including e2e read-back, resume, and restart-replay cases; launcher shell tests passed; caveman harness unit test passed; OpenCode and Claude live adapter probes passed; refresh-config deployed matching files and jarvis restart brought the bridge online with commands synced.
+- Limitations: The in-flight turn is still lost on restart; live Discord mid-queue restart replay was not manually exercised in this session.
+- Source: [Jarvis dropped queued Discord messages](../../../../docs/postmortem/2026-12-17-jarvis-dropped-discord-messages.md); reviewed hash and aliases in [sources.json](../sources.json).

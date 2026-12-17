@@ -156,9 +156,9 @@ describe("applyLayout", () => {
     const ctx = makeCtx(env);
 
     const first = await applyLayout(mock.api, "guild1", layout, commands, ctx);
-    expect(first.length).toBe(13);
+    expect(first.length).toBe(14);
     expect(first.every((r) => r.action === "created")).toBe(true);
-    expect(first.filter((r) => r.webhook).length).toBe(8);
+    expect(first.filter((r) => r.webhook).length).toBe(9);
 
     // categories + channels
     expect(mock.channels.filter((c) => c.type === 4).map((c) => c.name).sort()).toEqual([
@@ -168,7 +168,7 @@ describe("applyLayout", () => {
       "SIGNALS",
       "TALK",
     ]);
-    expect(mock.channels.filter((c) => c.type !== 4).length).toBe(13);
+    expect(mock.channels.filter((c) => c.type !== 4).length).toBe(14);
     expect(mock.guildPatch).toEqual({ default_message_notifications: 1 });
 
     // forum tags
@@ -196,10 +196,10 @@ describe("applyLayout", () => {
 
     // webhooks
     const totalWebhooks = [...mock.webhooks.values()].reduce((n, l) => n + l.length, 0);
-    expect(totalWebhooks).toBe(8);
+    expect(totalWebhooks).toBe(9);
     const webhookEnv = await fs.readFile(path.join(env.configDir, "webhooks.env"), "utf8");
     expect(webhookEnv).toContain("JARVIS_WEBHOOK_PR_READY=https://discord.com/api/webhooks/");
-    expect(webhookEnv.trim().split("\n").length).toBe(8);
+    expect(webhookEnv.trim().split("\n").length).toBe(9);
 
     // commands: single bulk PUT with canonical names + aliases
     expect(mock.mutations.filter((m) => m.startsWith("PUT"))).toEqual([
@@ -269,12 +269,12 @@ describe("applyLayout", () => {
     // second run: all kept, nothing new created
     mock.mutations = [];
     const second = await applyLayout(mock.api, "guild1", layout, commands, ctx);
-    expect(second.length).toBe(13);
+    expect(second.length).toBe(14);
     expect(second.every((r) => r.action === "kept")).toBe(true);
     expect(second.map((r) => r.id).sort()).toEqual(first.map((r) => r.id).sort());
     expect(mock.mutations.filter((m) => m.startsWith("POST"))).toEqual([]);
-    expect(mock.channels.length).toBe(18);
-    expect([...mock.webhooks.values()].reduce((n, l) => n + l.length, 0)).toBe(8);
+    expect(mock.channels.length).toBe(19);
+    expect([...mock.webhooks.values()].reduce((n, l) => n + l.length, 0)).toBe(9);
     expect(mock.mutations.filter((m) => m.startsWith("PUT")).length).toBe(1);
   });
 
@@ -323,7 +323,7 @@ describe("applyLayout", () => {
       TALK: ["jarvis", "lc", "tasks"],
       CONTROL: ["approvals"],
       INBOX: ["capture", "digest"],
-      SIGNALS: ["pr-ready", "ci", "quota", "health", "night-runs", "incidents"],
+      SIGNALS: ["pr-ready", "ci", "quota", "usage-alert", "health", "night-runs", "incidents"],
       LATER: ["bts"],
     });
     expect(byName("bts").parent_id).toBe(later.id);
@@ -398,7 +398,7 @@ describe("applyLayout", () => {
     const ctx = makeCtx(env, true);
 
     const summary = await applyLayout(mock.api, "guild1", layout, commands, ctx);
-    expect(summary.length).toBe(13);
+    expect(summary.length).toBe(14);
     expect(summary.every((r) => r.action === "created")).toBe(true);
     expect(mock.mutations).toEqual([]);
     expect(mock.channels.length).toBe(0);

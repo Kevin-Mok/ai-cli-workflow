@@ -63,8 +63,10 @@ searches run before completion and any commit; do not use them to fill the hando
 
 - Action: Follow [Jarvis Discord bridge smoke tests](jarvis-smoke-tests.md): run the terminal preflight, then copy-paste the one-line commands in channel order starting with a dedicated thread under `#jarvis`.
   Expected: The bridge is active, command replies match the documented strings, and each selected OpenCode and Claude model returns its `JARVIS_OK <CASE>` marker; session recall, owner refusal, approvals, and privacy blocking behave as listed.
-- Action: Check the full model matrix including default `1214`, `glm`, explicit OpenCode IDs, and Claude `sonnet`, `opus`, `haiku`, and `fable` where available.
+- Action: Check the full model matrix including default `1214`, free `1214-free`, `glm`, explicit OpenCode IDs, and Claude `sonnet`, `opus`, `haiku`, and `fable` where available.
   Expected: Each supplied model shows its exact `/status` model and effort, returns the matching marker without adding text, and provider failures appear as explicit `agent failed` or timeout replies.
+- Action: In `#jarvis`, send a plain instruction, then send `wsg` while another turn is still running.
+  Expected: The instruction gets an immediate `🪨 read:` read-back before its reply and a follow-up `↩ resume:` command; `wsg` replies with run state, queue counts, and the resume command; restarting mid-queue replays waiting prompts without reposting the in-flight turn.
 
 ## Instruction-size benchmark
 

@@ -62,14 +62,26 @@ Webhook env name: `JARVIS_WEBHOOK_` + key upper-cased with `-` replaced by `_`
 The "1214" messenger is the default for every chat:
 `{"harness": "opencode", "model": "opencode-go/deepseek-v4.1-flash", "effort": "low"}`.
 Model aliases (in `harnesses.json`): `1214` -> `opencode-go/deepseek-v4.1-flash`,
+`1214-free` -> `opencode/deepseek-v4.1-flash-free`,
 `sonnet`, `opus`, `haiku` (claude), `glm` -> `zai-coding-plan/glm-5.4`.
 Picking harness `claude` with no model sets `haiku` + `medium`.
+
+## Message flow
+
+Each allowed instruction is read back immediately in caveman voice (condensed
+instruction plus harness, model, effort, workdir), then queued. After the turn
+the bridge posts a separate resume message with the session's copy-paste resume
+command. `wsg` returns an immediate check-in with run state, queue counts, and
+the resume command. Pending prompts persist in `stateDir/pending.json` and
+replay on startup; the in-flight turn is not replayed.
 
 ## Harness adapter contract
 
 Input: prompt, session_id (nullable), model, effort, workdir.
 Output: reply text, session_id. Non-zero exit or timeout (default 600 s) = error reply.
 Run with `cwd = workdir`, no shell (argv array), stdin closed.
+Normal bridge turns always use the approved (full-permission) profile for every
+harness; no approval challenge is shown.
 
 ## Operator CLI
 
@@ -77,8 +89,8 @@ Run with `cwd = workdir`, no shell (argv array), stdin closed.
 exercise the bridge from a terminal without Discord. `jarvis test` runs two
 safe-profile adapter turns in a temp workdir through `probe.ts` (reusing
 `buildArgv`, `buildEnv`, and `parseOutput`) and must observe the project edit
-allowed (probe file created) while the probe `sudo` command is denied. The
-profile never grants full-PC bypass: claude uses `--restricted` with
+allowed (probe file created) while the probe `sudo` command is denied. The safe
+probe profile never grants full-PC bypass: claude uses `--restricted` with
 `acceptEdits`, and opencode allows project edits/shell while denying
 `external_directory` and asking for privileged commands. `jarvis sessions --reset <chat>` rewrites
 `sessions.json` with mode 0600 and warns to restart an active bridge.

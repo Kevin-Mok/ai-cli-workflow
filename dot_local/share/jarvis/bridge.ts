@@ -81,6 +81,7 @@ export function requireOwner(access: any): string {
 }
 
 export const ALL_CAPABILITIES = ["remind", "commands", "agent", "approvals"] as const;
+export const AUTO_APPROVE_TURNS = true;
 export type Capability = (typeof ALL_CAPABILITIES)[number];
 
 function policyCapabilities(entry: unknown): Set<Capability> {
@@ -173,6 +174,53 @@ export function resolveAlias(model: string, aliases: Record<string, string> = lo
   return aliases[model] ?? model;
 }
 
+export function condenseInstruction(prompt: string, max = 180): string {
+  const first = prompt
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0) ?? "";
+  const flat = first.replace(/\s+/g, " ");
+  return flat.length > max ? flat.slice(0, max - 1).trimEnd() + "…" : flat;
+}
+
+export function interpretationAck(
+  state: { harness: string; model: string; effort: string; workdir: string },
+  prompt: string,
+): string {
+  return [
+    `🪨 read: ${condenseInstruction(prompt)}`,
+    `⚙️ ${state.harness} ${state.model}#${state.effort} in ${state.workdir}`,
+  ].join("\n");
+}
+
+export function resumeCommand(
+  harness: string,
+  sessionId: string,
+  opts: { workdir: string; model: string; effort: string },
+): string {
+  const cd = `cd ${opts.workdir}`;
+  if (harness === "claude") return `${cd} && claude --resume ${sessionId}`;
+  if (harness === "opencode") {
+    return `${cd} && opencode run -s ${sessionId} -m ${opts.model}#${opts.effort} "continue"`;
+  }
+  return `${cd} && ${harness} resume ${sessionId}`;
+}
+
+export function checkinText(
+  state: { harness: string; model: string; effort: string; workdir: string; session_id: string | null },
+  waiting: number,
+  running: number,
+): string {
+  const resume = state.session_id
+    ? resumeCommand(state.harness, state.session_id, state)
+    : "no session yet";
+  return [
+    `🫡 online. ${state.harness} ${state.model}#${state.effort} in ${state.workdir}`,
+    `⏳ ${waiting} waiting, ${running} running`,
+    `↩ ${resume}`,
+  ].join("\n");
+}
+
 // ---------- 2. parseOutput ----------
 
 function describeDenied(tool: unknown, input: any): string {
@@ -255,6 +303,14 @@ export interface ChatState {
   effort: string;
   workdir: string;
   session_id: string | null;
+}
+
+export interface PendingJob {
+  id: string;
+  chat_id: string;
+  parent_id: string | null;
+  prompt: string;
+  created: number;
 }
 
 export function resolveChat(
@@ -340,9 +396,19 @@ export function applyCommand(
       const raw = first.trim();
       if (!raw) return errorReply(state, "usage: model <id-or-alias>");
       const resolved = resolveAlias(raw, aliases);
-      const allowed = allowedModels(next.harness, h, opts.opencodeModels);
+      // The model decides the harness: Claude models run on "claude", everything else on "opencode".
+      const claudeModels: string[] = h.harnesses?.claude?.models ?? ["sonnet", "opus", "haiku", "fable"];
+      const targetHarness = claudeModels.includes(resolved) ? "claude" : "opencode";
+      const allowed = allowedModels(targetHarness, h, opts.opencodeModels);
       if (!allowed.includes(resolved)) {
-        return errorReply(state, `unknown model "${raw}" for ${next.harness}. Available: ${allowed.join(", ")}`);
+        const all = [...new Set([...claudeModels, ...allowedModels("opencode", h, opts.opencodeModels)])];
+        return errorReply(state, `unknown model "${raw}". Available: ${all.join(", ")}`);
+      }
+      if (targetHarness !== next.harness) {
+        const hc = h.harnesses?.[targetHarness];
+        next.harness = targetHarness;
+        next.session_id = null;
+        next.effort = targetHarness === "opencode" ? def.effort : hc?.defaults?.effort ?? "medium";
       }
       next.model = resolved;
       return { state: next, reply: `model set to ${next.model} (${next.harness})` };
@@ -420,6 +486,12 @@ export function allowedModels(harness: string, h: any = loadHarnesses(), opencod
     list.add(String(v));
   }
   return [...list];
+}
+
+export function modelChoices(h: any = loadHarnesses(), opencodeModels?: string[]): string[] {
+  const names = Object.keys(h.aliases ?? {});
+  const ids = [...allowedModels("claude", h), ...allowedModels("opencode", h, opencodeModels)];
+  return [...new Set([...names, ...ids])];
 }
 
 // ---------- 5. ChatQueue ----------
@@ -679,7 +751,7 @@ function listCdChoices(typed: string): string[] {
   return dirs.filter((d) => d.toLowerCase().includes(needle)).slice(0, 25);
 }
 
-async function main() {
+export async function startBridge(opts: { client?: any } = {}) {
   const cfgDir = configDir();
   const stDir = stateDir();
   const env = parseEnvFile(join(cfgDir, ".env"));
@@ -705,6 +777,14 @@ async function main() {
   const queue = new ChatQueue();
   const sessionResets = new Map<string, number>();
   const bumpReset = (chatId: string) => sessionResets.set(chatId, (sessionResets.get(chatId) ?? 0) + 1);
+  const pendingPath = join(stDir, "pending.json");
+  let pendingJobs: PendingJob[] = loadJson<PendingJob[]>(pendingPath, []);
+  if (!Array.isArray(pendingJobs)) pendingJobs = [];
+  const persistPending = () => writeJson0600(pendingPath, pendingJobs);
+  const dropPending = (id: string) => {
+    pendingJobs = pendingJobs.filter((job) => job.id !== id);
+    persistPending();
+  };
 
   async function safeOutbound(text: string): Promise<string[]> {
     const filtered = await filterOutbound(text, filterPath);
@@ -755,7 +835,7 @@ async function main() {
     persistSessions();
   }
 
-  const client = new Client({
+  const client = opts.client ?? new Client({
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMessages,
@@ -818,6 +898,11 @@ async function main() {
       if (next) saveState(chatId, next);
       if (parsed.text) await sendOutbound(channel, parsed.text);
       else if (!parsed.denied.length) await sendOutbound(channel, "(empty reply)");
+      const sessionId = next?.session_id ?? parsed.session_id;
+      if (sessionId) {
+        const cmd = resumeCommand(state.harness, sessionId, state);
+        await sendOutbound(channel, "↩ resume:\n```\n" + cmd + "\n```");
+      }
       if (parsed.denied.length) {
         const id = createApproval(approvals, chatId, prompt);
         persistApprovals();
@@ -966,7 +1051,32 @@ async function main() {
       }
 
       if (!caps.has("agent")) return;
-      await queue.enqueue(msg.channelId, () => executeTurn(msg.channelId, msg.channel, content, parentId, false));
+      if (/^wsg\b/i.test(content)) {
+        const st = stateFor(msg.channelId, parentId);
+        await sendOutbound(
+          msg.channel,
+          checkinText({ ...st, session_id: st.session_id ?? null }, pendingJobs.length, queue.activeChats),
+        );
+        return;
+      }
+      const job: PendingJob = {
+        id: `${Date.now()}-${randomBytes(4).toString("hex")}`,
+        chat_id: msg.channelId,
+        parent_id: parentId,
+        prompt: content,
+        created: Date.now(),
+      };
+      pendingJobs.push(job);
+      persistPending();
+      const ackState = stateFor(msg.channelId, parentId);
+      await sendOutbound(msg.channel, interpretationAck(ackState, content));
+      await queue.enqueue(msg.channelId, async () => {
+        try {
+          return await executeTurn(msg.channelId, msg.channel, content, parentId, AUTO_APPROVE_TURNS);
+        } finally {
+          dropPending(job.id);
+        }
+      });
     } catch (err) {
       console.error("messageCreate error:", err);
     }
@@ -994,8 +1104,8 @@ async function main() {
           return;
         }
         if (name === "model") {
-          const state = stateFor(interaction.channelId, parentId);
-          const models = allowedModels(state.harness, h, opencodeModels)
+          // Offer short aliases plus real ids; /model switches harness to match.
+          const models = modelChoices(h, opencodeModels)
             .filter((m) => m.toLowerCase().includes(String(focused).toLowerCase()));
           await interaction.respond(models.slice(0, 25).map((m) => ({ name: m, value: m })));
           return;
@@ -1131,6 +1241,25 @@ async function main() {
   await client.login(token);
   console.log("jarvis bridge online");
 
+  if (pendingJobs.length) {
+    const replay = [...pendingJobs];
+    pendingJobs = [];
+    persistPending();
+    console.log(`replaying ${replay.length} queued prompt(s)`);
+    for (const job of replay) {
+      try {
+        const target: any = await client.channels.fetch(job.chat_id).catch(() => null);
+        if (!target) continue;
+        await sendOutbound(target, `↩ replay: ${condenseInstruction(job.prompt)}`);
+        await queue.enqueue(job.chat_id, () =>
+          executeTurn(job.chat_id, target, job.prompt, job.parent_id, AUTO_APPROVE_TURNS),
+        );
+      } catch (err) {
+        console.error("pending replay failed:", err);
+      }
+    }
+  }
+
   const guildPolicies = access?.policies?.guilds;
   if (guildPolicies && typeof guildPolicies === "object") {
     const appId = client.application?.id ?? client.user?.id;
@@ -1161,7 +1290,7 @@ async function main() {
 }
 
 if (import.meta.main) {
-  main().catch((err) => {
+  startBridge().catch((err) => {
     console.error(err);
     process.exit(1);
   });

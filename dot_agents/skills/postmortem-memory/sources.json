@@ -8110,6 +8110,27 @@
   ]
  },
  {
+  "id": "local-jarvis-bridge-restart-drops-queued-prompts",
+  "reference": "references/operational-drift.md#local-jarvis-bridge-restart-drops-queued-prompts",
+  "status": "verified_fix",
+  "confidence": "confirmed",
+  "verification_scope": "code",
+  "symptoms": [
+   "Owner Discord messages get no reply after a bridge restart while turns are queued or in flight; channel history shows user messages with no bot acknowledgement and the journal shows only a service restart."
+  ],
+  "applicability": "Serialized Discord/chat bridge processes that restart while a turn is running or prompts are queued, where the platform does not redeliver missed messages.",
+  "diagnostics": [
+   "Compare channel message history with bridge journal restart timestamps and confirm no message error lines were logged.",
+   "Check whether prompts are queued only in memory and whether the restart was triggered by the in-flight turn itself."
+  ],
+  "remedy": "Send a deterministic read-back acknowledgement before queueing, persist queued prompts to a 0600 state file and replay them on startup, post a resume command follow-up, and make bridge restart the last action of a Discord-driven turn.",
+  "verification": "Bridge tests passed 102 tests across 5 files including e2e read-back, resume, and restart-replay cases; launcher shell tests passed; caveman harness unit test passed; OpenCode and Claude live adapter probes passed; refresh-config deployed matching files and jarvis restart brought the bridge online with commands synced.",
+  "limitations": "The in-flight turn is still lost on restart; live Discord mid-queue restart replay was not manually exercised in this session.",
+  "sources": [
+   "d7847ea9cefdd24e3500ba46734f1dd83f848dc4bad8fe487e7e6a5a1979a1f4"
+  ]
+ },
+ {
   "id": "local-snap-cache-cleanup-path",
   "reference": "references/operational-drift.md#local-snap-cache-cleanup-path",
   "status": "verified_fix",
@@ -16782,6 +16803,16 @@
    "reviewed_on": "2026-12-16",
    "findings": [
     "local-audio-sink-mute"
+   ]
+  },
+  {
+   "sha256": "d7847ea9cefdd24e3500ba46734f1dd83f848dc4bad8fe487e7e6a5a1979a1f4",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-17-jarvis-dropped-discord-messages.md"
+   ],
+   "reviewed_on": "2026-12-17",
+   "findings": [
+    "local-jarvis-bridge-restart-drops-queued-prompts"
    ]
   }
  ],

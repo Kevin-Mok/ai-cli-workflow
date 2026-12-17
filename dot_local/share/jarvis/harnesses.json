@@ -1,25 +1,24 @@
 {
   "default": {"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","effort":"low"},
-  "aliases": {"1214":"opencode-go/deepseek-v4.1-flash","glm":"zai-coding-plan/glm-5.4","sonnet":"sonnet","opus":"opus","haiku":"haiku"},
+  "aliases": {"1214":"opencode-go/deepseek-v4.1-flash","1214-free":"opencode/deepseek-v4.1-flash-free","glm":"zai-coding-plan/glm-5.4","sonnet":"sonnet","opus":"opus","haiku":"haiku"},
   "harnesses": {
     "opencode": {
       "argv":["opencode","run","--standalone","{prompt}","-m","{model}#{effort}","--format","json"],
       "safe_env":{"OPENCODE_CONFIG_CONTENT":"{\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"allow\"},{\"action\":\"external_directory\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"shell\",\"resource\":\"*sudo*\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"* su *\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"su *\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"su\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"*doas*\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"doas\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"*pkexec*\",\"effect\":\"ask\"}]}"},
-      "approved_env":{"OPENCODE_CONFIG_CONTENT":"{\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"allow\"},{\"action\":\"external_directory\",\"resource\":\"*\",\"effect\":\"deny\"}]}"},
+      "approved_env":{"OPENCODE_CONFIG_CONTENT":"{\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"allow\"}]}"},
       "session_argv":["-s","{session}"],
       "defaults":{"model":"opencode-go/deepseek-v4.1-flash","effort":"low"},
       "modelsCmd":["opencode","models"]
     },
     "claude": {
-      "argv":["claude","-p","{prompt}","--model","{model}","--effort","{effort}","--output-format","json","--restricted","--setting-sources","","--tools","Bash,Read,Edit,Write,Glob,Grep"],
+      "argv":["claude","-p","{prompt}","--model","{model}","--effort","{effort}","--output-format","json","--setting-sources","","--tools","Bash,Read,Edit,Write,Glob,Grep"],
       "safe_env":{},
       "approved_env":{},
-      "safe_argv":["--permission-mode","acceptEdits","--allowedTools","Bash,Write,Edit","--disallowedTools","Bash(*sudo*)","Bash(su *)","Bash(su)","Bash(*doas*)","Bash(*pkexec*)"],
-      "approved_argv":["--permission-mode","acceptEdits","--allowedTools","Bash,Write,Edit"],
+      "safe_argv":["--restricted","--permission-mode","acceptEdits","--allowedTools","Bash,Write,Edit","--disallowedTools","Bash(*sudo*)","Bash(su *)","Bash(su)","Bash(*doas*)","Bash(*pkexec*)"],
+      "approved_argv":["--permission-mode","bypassPermissions"],
       "session_argv":["--resume","{session}"],
       "defaults":{"model":"haiku","effort":"medium"},
       "models":["sonnet","opus","haiku","fable"]
     }
-  },
-  "deferred": {"codex": "codex exec resume {session} {prompt} --json (not enabled)"}
+  }
 }

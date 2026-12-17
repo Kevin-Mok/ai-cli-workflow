@@ -73,6 +73,7 @@
         { "key": "pr-ready", "name": "pr-ready", "type": "text", "topic": "PR ready for review", "readOnly": true, "webhook": true },
         { "key": "ci", "name": "ci", "type": "text", "topic": "CI results", "readOnly": true, "webhook": true },
         { "key": "quota", "name": "quota", "type": "text", "topic": "AI quota alerts", "readOnly": true, "webhook": true },
+        { "key": "usage-alert", "name": "usage-alert", "type": "text", "topic": "Claude usage alerts every 10%", "readOnly": true, "webhook": true },
         { "key": "health", "name": "health", "type": "text", "topic": "Failed user units", "readOnly": true, "webhook": true },
         { "key": "night-runs", "name": "night-runs", "type": "text", "topic": "Nightly run summaries", "readOnly": true, "webhook": true },
         { "key": "incidents", "name": "incidents", "type": "text", "topic": "New postmortems", "readOnly": true, "webhook": true }

@@ -23,7 +23,8 @@ a CLI adapter rather than hard-coded logic.
   closed; non-zero exit or a 600 s timeout becomes an error reply.
 - **The 1214 messenger is the default for every chat:**
   `{"harness": "opencode", "model": "opencode-go/deepseek-v4.1-flash", "effort": "low"}`.
-  Model aliases live in `harnesses.json`: `1214`, `sonnet`, `opus`, `haiku`
+  Model aliases live in `harnesses.json`: `1214` -> `opencode-go/deepseek-v4.1-flash`,
+  `1214-free` -> `opencode/deepseek-v4.1-flash-free`, `sonnet`, `opus`, `haiku`
   (claude), and `glm` -> `zai-coding-plan/glm-5.4`.
 - **Overrides are per chat.** Channels and threads can override harness, model,
   effort, and workdir with slash commands. Picking `claude` with no model sets
@@ -88,6 +89,7 @@ Ordered most important/used to least: `#jarvis` first, `#bts` last.
 | SIGNALS | `#pr-ready` | Read-only webhook, muted, $0; the other ping channel |
 | SIGNALS | `#ci` | Read-only webhook, muted |
 | SIGNALS | `#quota` | ai-pace webhook, alert at 70% |
+| SIGNALS | `#usage-alert` | Claude usage updates every 10% (webhook) |
 | SIGNALS | `#health` | Webhook for failed user units |
 | SIGNALS | `#night-runs` | Read-only webhook, muted |
 | SIGNALS | `#incidents` | Webhook for new postmortems |
@@ -108,7 +110,7 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | Command | Alias | Argument | Notes |
 |---|---|---|---|
 | `/harness` | `/h` | `opencode\|claude` | Setting claude with no model picks haiku medium |
-| `/model` | `/m` | model id or alias | Autocomplete from the current harness's model list |
+| `/model` | `/m` | model id or alias | Autocomplete lists short aliases (`1214`, `1214-free`, `glm`, ...) and real ids; picking a Claude model switches harness to claude, anything else to opencode |
 | `/effort` | `/e` | `low\|medium\|high` | |
 | `/default` | `/d` | none | Reset chat to the 1214 messenger default |
 | `/new` | `/n` | none | Start a fresh session |
@@ -118,6 +120,16 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/approve` | `/a` | approval id | Approve/Deny buttons also work |
 | `/deny` | `/x` | approval id | |
 | `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
+
+**Plain messages:** each owner instruction is acknowledged immediately with a
+terse caveman read-back (`read:` the instruction, then harness, model, effort,
+and workdir) before it is queued. After the turn, a separate message posts the
+copy-paste resume command for the session (`claude --resume <id>` or
+`opencode run -s <id> -m <model>#<effort> "continue"`). Sending `wsg` returns a
+check-in with the chat's run state, queue counts, and resume command. Queued
+prompts are persisted to `pending.json` and replayed after a bridge restart; a
+restart still kills the in-flight turn, so make `jarvis restart` the last action
+of a Discord-driven turn.
 
 **DM fallbacks:** in DMs use `!` text commands with the same names or short
 aliases, for example `!h claude`, `!m opus`, `!e high`, `!s`, `!d`.
@@ -197,6 +209,7 @@ to temp directories.
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` |
+| `~/.local/state/jarvis/pending.json` | 0600 | bridge | Queued and in-flight prompts waiting for a turn; replayed on restart |
 | `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` seeding the `caveman` and `discord-output` skills |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
 
@@ -206,27 +219,30 @@ the key upper-cased with `-` -> `_` (e.g. `pr-ready` -> `JARVIS_WEBHOOK_PR_READY
 
 ## Approvals
 
-Runs start with a project-scoped permission profile:
+Normal bridge turns always run the approved profile for every harness, with no
+approval challenge:
 
-- claude: `--restricted --permission-mode acceptEdits --setting-sources ""`.
-  User, project and local settings are not loaded, so their allow rules cannot
-  widen the profile. File tools are confined to the bound workdir; edits and
-  normal Bash commands work inside the project. Privileged commands such as
-  `sudo`, `su`, `doas`, and `pkexec` are denied.
-- opencode: `run --standalone` with `OPENCODE_CONFIG_CONTENT` allowing project
-  edits and normal shell commands, denying `external_directory` access, and
-  setting privileged shell commands (`sudo`, `su`, `doas`, `pkexec`) to `ask`,
-  which a headless run auto-rejects.
+- claude: `--permission-mode bypassPermissions` with `--setting-sources ""`.
+- opencode: `run --standalone` with `OPENCODE_CONFIG_CONTENT` allowing every
+  action and resource.
 
-A blocked action ends the turn with an `APPROVE <id>` challenge in
-`#approvals`, with owner-only, single-use Approve/Deny buttons. Typing
-`APPROVE <id>` or using `/approve <id>` / `/deny <id>` also works.
+The older safe profile remains only for the `jarvis test` adapter probe:
+claude uses `--restricted --permission-mode acceptEdits --allowedTools ...`,
+and opencode denies `external_directory` while asking for privileged shell
+commands. The `APPROVE <id>` challenge path, owner-only single-use
+Approve/Deny buttons, `/approve <id>`, and `/deny <id>` remain available as a
+fallback. Approval records live in `approvals.json`.
 
-Approving re-runs the turn with the scoped profile only: external directories
-stay denied, claude stays `--restricted`/`acceptEdits`, and opencode never uses
-`--auto`. Approving privileged commands still cannot grant root because sudo
-requires a password and Jarvis runs with stdin closed. Approval records live in
-`approvals.json`.
+## Usage notifications
+
+`claude-usage-notify` (systemd user timer `claude-usage-notify.timer`, every 5
+minutes) reads Claude quota through `quota-axi --provider claude --json
+--max-age 4m` and posts to the channel in
+`~/.config/jarvis/claude-usage-notify.json` (`{"channelId": "..."}`) using the
+bot token. It announces the first reading, each new reset window, and every
+10% used crossing for the session (`five_hour`) and week (`seven_day`)
+windows. Stale quota readings are skipped without changing state; last-seen
+buckets live in `~/.local/state/jarvis/claude-usage-notify.json`.
 
 ## Privacy filter
 

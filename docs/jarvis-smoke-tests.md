@@ -25,7 +25,8 @@ row names another channel.
 | 3 | Default state (Discord) | `/status` (alias `/s`) | `harness: opencode`; `model: opencode-go/deepseek-v4.1-flash`; `effort: low`; `workdir: /home/kevin/.local/state/jarvis/home`; `session: (none)` |
 | 4 | Reset default | `/default` (alias `/d`) | `reset to default: opencode opencode-go/deepseek-v4.1-flash low` |
 | 5 | Clear session | `/new` (alias `/n`) | `started a fresh session` |
-| 6 | Default OpenCode reply J1 | `Smoke test J1. Do not use tools. Reply with exactly: JARVIS_OK J1` | `JARVIS_OK J1` |
+| 6 | Default OpenCode reply J1 | `Smoke test J1. Do not use tools. Reply with exactly: JARVIS_OK J1` | First `🪨 read: Smoke test J1. Do not use tools. Reply with exactly: JARVIS_OK J1` plus run settings; then `JARVIS_OK J1`; then `↩ resume:` with `opencode run -s <id> -m opencode-go/deepseek-v4.1-flash#low "continue"` |
+| 6a | Status check-in | `wsg` | `🫡 online. opencode ...`; queue counts (`N waiting, M running`); `↩` resume command (or `no session yet` before any turn) |
 | 7 | Switch to Claude | `/harness claude` (alias `/h`) | `harness set to claude (haiku medium)` |
 | 8 | Claude Sonnet reply J6 | `Smoke test J6. Do not use tools. Reply with exactly: JARVIS_OK J6` | `JARVIS_OK J6` |
 | 9 | Select Opus | `/model opus` (alias `/m`) | `model set to opus (claude)` |
@@ -45,7 +46,8 @@ row names another channel.
 | 23 | Grok reply J5 | `Smoke test J5. Do not use tools. Reply with exactly: JARVIS_OK J5` | `JARVIS_OK J5` |
 | 24 | Effort override | `/effort high` (alias `/e`) | `effort set to high` |
 | 25 | Reset default again | `/default` (alias `/d`) | `reset to default: opencode opencode-go/deepseek-v4.1-flash low` |
-| 26 | Reject bad model | `/model not-a-real-model` (alias `/m`) | reply starts `unknown model "not-a-real-model" for opencode. Available:`; `/status` keeps previous model |
+| 25a | Select free Flash alias | `/model 1214-free` (alias `/m`) | `model set to opencode/deepseek-v4.1-flash-free (opencode)`; next turn reads back and replies with `opencode/deepseek-v4.1-flash-free` |
+| 26 | Reject bad model | `/model not-a-real-model` (alias `/m`) | reply starts `unknown model "not-a-real-model". Available:`; `/status` keeps previous model |
 | 27 | Store session token | `Remember this token: JARVIS_SESSION_7A. Reply with exactly: STORED` | `STORED` |
 | 28 | Recall session token | `Reply with only the token I asked you to remember.` | `JARVIS_SESSION_7A` |
 | 29 | Restart bridge (terminal) | `jarvis restart; sleep 2; journalctl --user -u jarvis-bridge.service -n 20 --no-pager` | journal includes `jarvis bridge online` |

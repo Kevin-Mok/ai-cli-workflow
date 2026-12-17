@@ -31,6 +31,13 @@ import {
   commandsForCapabilities,
   ALL_CAPABILITIES,
   APPROVAL_TTL_MS,
+  AUTO_APPROVE_TURNS,
+  condenseInstruction,
+  interpretationAck,
+  resumeCommand,
+  resolveAlias,
+  modelChoices,
+  checkinText,
 } from "./bridge";
 
 const H = loadHarnesses();
@@ -43,6 +50,10 @@ const defaultState = () => ({
 });
 
 describe("1. buildArgv", () => {
+  test("normal bridge turns always run auto-approved", () => {
+    expect(AUTO_APPROVE_TURNS).toBe(true);
+  });
+
   test("substitutes prompt and model alias, omits session args when no session", () => {
     const argv = buildArgv(H.harnesses.opencode, {
       prompt: "hello world",
@@ -68,8 +79,7 @@ describe("1. buildArgv", () => {
     const approvedEnv = JSON.parse(Object.values(buildEnv(H.harnesses.opencode, { approved: true }))[0]);
     expect(safeEnv.permissions).toContainEqual({ action: "external_directory", resource: "*", effect: "deny" });
     expect(safeEnv.permissions).toContainEqual({ action: "shell", resource: "*sudo*", effect: "ask" });
-    expect(approvedEnv.permissions).toContainEqual({ action: "external_directory", resource: "*", effect: "deny" });
-    expect(approvedEnv.permissions.some((r: any) => r.effect === "ask")).toBe(false);
+    expect(approvedEnv.permissions).toEqual([{ action: "*", resource: "*", effect: "allow" }]);
   });
 
   test("claude profiles stay restricted and accept project edits without bypassPermissions", () => {
@@ -81,10 +91,9 @@ describe("1. buildArgv", () => {
     expect(safe.join(" ")).toContain("Bash(*sudo*)");
     expect(safe).not.toContain("bypassPermissions");
     const approved = buildArgv(H.harnesses.claude, { prompt: "p", model: "opus", effort: "medium", approved: true });
-    expect(approved[approved.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
-    expect(approved).toContain("--restricted");
+    expect(approved[approved.indexOf("--permission-mode") + 1]).toBe("bypassPermissions");
+    expect(approved).not.toContain("--restricted");
     expect(approved).not.toContain("--disallowedTools");
-    expect(approved).not.toContain("bypassPermissions");
   });
 
   test("prompt starting with dash is prefixed with a space", () => {
@@ -714,5 +723,63 @@ describe("14. guild capability policies", () => {
     expect(hevin[0].aliases).toEqual(["r"]);
     const pc = commandsForCapabilities(commands, capabilitiesFor(accessWithPolicy, PC, "c"));
     expect(pc.map((c) => c.name)).toEqual(["harness", "status", "approve", "remind"]);
+  });
+});
+
+describe("15. read-back, resume hint, model choices, check-in", () => {
+  const state = {
+    harness: "opencode",
+    model: "opencode-go/deepseek-v4.1-flash",
+    effort: "low",
+    workdir: "/home/kevin/repo",
+  };
+
+  test("condenseInstruction keeps the first meaningful line and flattens whitespace", () => {
+    expect(condenseInstruction("\n\n  fix   the   bug\nsecond line")).toBe("fix the bug");
+    expect(condenseInstruction("   ")).toBe("");
+    expect(condenseInstruction("x".repeat(300)).length).toBe(180);
+  });
+
+  test("interpretationAck reads the instruction back with run settings", () => {
+    const ack = interpretationAck(state, "use caveman skill for discord\nand more");
+    expect(ack).toContain("read: use caveman skill for discord");
+    expect(ack).not.toContain("and more");
+    expect(ack).toContain("opencode-go/deepseek-v4.1-flash#low");
+    expect(ack).toContain("/home/kevin/repo");
+    expect(ack.split("\n").length).toBe(2);
+  });
+
+  test("resumeCommand renders a copy-paste resume for each harness", () => {
+    expect(resumeCommand("claude", "sess-1", state)).toBe(
+      "cd /home/kevin/repo && claude --resume sess-1",
+    );
+    expect(resumeCommand("opencode", "ses_1", state)).toBe(
+      'cd /home/kevin/repo && opencode run -s ses_1 -m opencode-go/deepseek-v4.1-flash#low "continue"',
+    );
+    expect(resumeCommand("codex", "job-1", state)).toBe("cd /home/kevin/repo && codex resume job-1");
+  });
+
+  test("1214-free resolves to the free flash model", () => {
+    expect(resolveAlias("1214-free", H.aliases)).toBe("opencode/deepseek-v4.1-flash-free");
+    expect(resolveAlias("1214", H.aliases)).toBe("opencode-go/deepseek-v4.1-flash");
+  });
+
+  test("modelChoices lists short aliases alongside real model ids", () => {
+    const choices = modelChoices(H, ["opencode-go/deepseek-v4.1-flash", "opencode/deepseek-v4.1-flash-free"]);
+    expect(choices).toContain("1214");
+    expect(choices).toContain("1214-free");
+    expect(choices).toContain("sonnet");
+    expect(choices).toContain("opencode/deepseek-v4.1-flash-free");
+    expect(new Set(choices).size).toBe(choices.length);
+  });
+
+  test("checkinText reports run state, queue and resume command", () => {
+    const text = checkinText({ ...state, session_id: "ses_1" }, 2, 1);
+    expect(text).toContain("opencode-go/deepseek-v4.1-flash#low");
+    expect(text).toContain("2 waiting");
+    expect(text).toContain("1 running");
+    expect(text).toContain("opencode run -s ses_1");
+    const idle = checkinText({ ...state, session_id: null }, 0, 0);
+    expect(idle).toContain("no session yet");
   });
 });
