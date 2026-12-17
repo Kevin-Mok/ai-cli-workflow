@@ -28,9 +28,16 @@ The shared desktop sink used by Chrome was muted. Spotify's dedicated `spotify_c
 - Verified `pactl list sinks` reported `Mute: no` and 100%, Chrome remained uncorked/unmuted on the sink, and a 2-second capture of `alc897_dual_output` through `pw-cat` carried signal (peak 0.19, RMS 0.061).
 - User confirmed the fix with `its playing rn`.
 
+## Follow-up autofix (2026-12-16)
+
+- Added `fix-audio --watch` and user unit `audio-autofix.service` to clear an unmarked mute on the current default sink without touching stream or hardware-sink mutes, volumes, or routing.
+- `scripts/executable_audio-mute` now records intentional default-sink mute in runtime state under the shared `audio-mute` lock; the watcher honors that marker and clears stale markers once the sink is unmuted.
+- Live verification with the service active: `pactl set-sink-mute "$(pactl get-default-sink)" 1` was auto-cleared and logged; `~/scripts/audio-mute` recorded the marker, stayed muted until toggled back, then removed the marker.
+
 ## Limits
 
 - The event that muted the default sink was not identified. Volume/mute persistence after reboot remains unverified.
+- Third-party mixers that mute the default sink without the audio-mute marker are treated as accidental; suspend the service for those intentional mutes.
 
 ## Learning record
 

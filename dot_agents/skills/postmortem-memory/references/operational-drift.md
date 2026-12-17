@@ -141,11 +141,11 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Applicability: PipeWire/PulseAudio-compatible desktop output with healthy services and active application streams.
 - Diagnostic checks: Inspect service health, default sink, explicit mute state and active stream routing with wpctl/pactl.; Confirm the intended output before restarting services or changing drivers. Apps routed through a dedicated cable sink (such as Spotify on spotify_cable) bypass the default sink mute; inspect the muted app's routed sink explicitly.
 - Remedy: Clear mute on the selected default sink and route active sink inputs to it; keep diagnostic mode read-only and service restart opt-in.
-- Verification evidence: Focused fake-pactl regression and shell syntax passed; live wpctl after repair showed the analog sink at the original volume without MUTED and both application streams still routed there. In the 2026-12-16 Chrome case, unmuting and raising alc897_dual_output restored audible playback, confirmed by live monitor signal capture and the user.
+- Verification evidence: Focused fake-pactl regression and shell syntax passed; live wpctl after repair showed the analog sink at the original volume without MUTED and both application streams still routed there. In the 2026-12-16 Chrome case, unmuting and raising alc897_dual_output restored audible playback, confirmed by live monitor signal capture and the user. Follow-up autofix (`fix-audio --watch` via `audio-autofix.service`, plus an intentional-mute marker from `audio-mute`) cleared an unmarked live default-sink mute while preserving an intentional toggle.
 - Limitations: Healthy services and active streams alone do not prove audible physical output. This remedy requires evidence of mute/routing state; it does not diagnose every audio outage. Audible playback through a separate cable sink does not prove the default sink is unmuted.
 - Sources:
   - [33f83e3-aux-speaker-audio.md](/home/example/linux-config/.worktrees/vps-aws-bootstrap-prompt/docs/postmortem/33f83e3-aux-speaker-audio.md) (SHA-256 `68876a67a7c5`; 2 alias(es), all retained in [sources.json](../sources.json)).
-  - [Chrome silent while Spotify played through separate sink](../../../../docs/postmortem/2026-12-16-chrome-silent-muted-default-sink.md) (SHA-256 `a975b436bfe7`; reviewed hash and aliases in [sources.json](../sources.json)).
+  - [Chrome silent while Spotify played through separate sink](../../../../docs/postmortem/2026-12-16-chrome-silent-muted-default-sink.md) (SHA-256 `c155be4bde8d`; reviewed hash and aliases in [sources.json](../sources.json)).
 
 ## local-discord-krisp-music-dropouts
 

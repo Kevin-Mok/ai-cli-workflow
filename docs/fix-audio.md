@@ -11,6 +11,7 @@ report.
 fix-audio
 fix-audio --check
 fix-audio mpv
+fix-audio --watch
 fix-audio --help
 ```
 
@@ -40,6 +41,39 @@ Exit codes: 0 = nothing muted remains (clean or fixed), 1 = mutes remain
 2 = usage error. Emojis decorate all human output; `--plain` or
 `CLI_PLAIN=1` keeps it ASCII.
 
+## Autofix service
+
+`fix-audio --watch` only manages the default sink mute and never changes
+stream or hardware-sink mutes, volumes, or routing. It runs at startup and
+after each `pactl subscribe` sink or server event (client
+connect/disconnect noise is ignored). If the default sink is muted without
+the intentional-mute marker, it clears the mute and logs the sink name.
+
+Super+M and the mute media key still work: `audio-mute` writes
+`${XDG_RUNTIME_DIR:-$HOME/.cache}/audio-mute/intentional-default-sink-mute`
+under the shared `audio-mute/lock` while the default sink is deliberately
+muted, and the watcher leaves that mute alone. The marker is removed when
+the sink is unmuted or when manual `fix-audio` clears the default sink.
+Runtime-directory state resets at logout, so a mute restored across login is
+treated as accidental and fixed.
+
+The chezmoi source for the unit is
+`dot_config/systemd/user/audio-autofix.service`, installed as
+`~/.config/systemd/user/audio-autofix.service`. Apply changed scripts and
+the unit, then reload and enable the service:
+
+```bash
+chezmoi apply ~/scripts/fix-audio ~/scripts/audio-mute ~/.config/systemd/user/audio-autofix.service
+systemctl --user daemon-reload
+systemctl --user enable --now audio-autofix.service
+systemctl --user status audio-autofix.service --no-pager
+journalctl --user -u audio-autofix.service -n 20 --no-pager
+```
+
+Limitations: a third-party mixer that mutes the default sink without
+updating the marker is treated as accidental and unmuted. Suspend the
+service before relying on such a tool for an intentional default-sink mute.
+
 For the complementary failure class — silent AUX speakers from wrong sink
 routing, a service that needs restarting, or moving every stream to
 another output — use the sibling helper
@@ -53,9 +87,13 @@ another output — use the sibling helper
 python3 -m unittest discover -s tests -p 'test_fix_audio.py' -v
 ```
 
-Eleven offline contract tests run against a fake `pactl` with no audio
+Nineteen offline contract tests run against a fake `pactl` with no audio
 server needed: healthy chain, muted-stream fix, check-only mode, corked
 reporting, app filtering, default-sink mute fix, missing `pactl`,
-`pactl` failure, plain mode, and help. Live verification on 2026-12-12:
-a deliberately muted stream was flagged by `--check` (exit 1), restored
-by default mode (exit 0), and a final `--check` passed clean.
+`pactl` failure, plain mode, help, and watch-mode behavior (unmarked mute
+cleared, intentional marker respected, stale marker cleared, stream mutes
+untouched, invalid flag combinations rejected). Four `test_audio_mute.py`
+tests cover the shared marker and existing mute UI behavior. Live
+verification on 2026-12-12: a deliberately muted stream was flagged by
+`--check` (exit 1), restored by default mode (exit 0), and a final `--check`
+passed clean.

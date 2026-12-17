@@ -2467,7 +2467,7 @@
    "remedy": "Clear mute on the selected default sink and route active sink inputs to it; keep diagnostic mode read-only and service restart opt-in.",
    "sources": [
     "68876a67a7c55715303fcfe199624224f179cf3fb2400991cd01396302b73dd8",
-    "a975b436bfe7d323beacb5641ae6d51158d23588e8ba247a92cd819b683e4498"
+    "c155be4bde8d9629584fb0cbe7f45c8ecb283063d024c113491610083589d84c"
    ],
    "status": "verified_fix",
    "symptoms": [
@@ -16775,7 +16775,7 @@
    ]
   },
   {
-   "sha256": "a975b436bfe7d323beacb5641ae6d51158d23588e8ba247a92cd819b683e4498",
+   "sha256": "c155be4bde8d9629584fb0cbe7f45c8ecb283063d024c113491610083589d84c",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-16-chrome-silent-muted-default-sink.md"
    ],

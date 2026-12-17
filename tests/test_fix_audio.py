@@ -18,7 +18,7 @@ class FixAudioTest(unittest.TestCase):
         self.bin.mkdir()
         self.log = self.root / 'calls.log'
         self.env = dict(os.environ, PATH=str(self.bin), HOME=str(self.root),
-                        FAKE_LOG=str(self.log))
+                        XDG_RUNTIME_DIR=str(self.root), FAKE_LOG=str(self.log))
         fake = self.bin / 'pactl'
         fake.write_text(f'#!{sys.executable}\n' + '''
 import os, sys
@@ -33,6 +33,11 @@ if a[:1] == ['get-default-sink']:
         sys.exit(1)
     print(os.environ.get('DEFAULT_SINK', 'alc897_dual_output'))
     sys.exit(0)
+if a[:1] == ['subscribe']:
+    if os.environ.get('PACTL_FAIL') == 'subscribe':
+        sys.exit(1)
+    print(os.environ.get('SUBSCRIBE_OUTPUT', "Event 'change' on sink #14932"))
+    sys.exit(0)
 if a[:1] == ['set-sink-input-mute'] and len(a) >= 3:
     record('input ' + a[1] + ' ' + a[2])
     sys.exit(0)
@@ -42,6 +47,8 @@ if a[:1] == ['set-sink-mute'] and len(a) >= 3:
 if a[:2] == ['list', 'sinks']:
     if os.environ.get('PACTL_FAIL') == 'sinks':
         sys.exit(1)
+    if os.environ.get('RECORD_LIST'):
+        record('list-sinks')
     mute = 'yes' if os.environ.get('DEFAULT_SINK_MUTE') else 'no'
     print('Sink #14932' + chr(10) +
           chr(9) + 'State: RUNNING' + chr(10) +
@@ -70,6 +77,9 @@ sys.exit(64)
 
     def calls(self):
         return self.log.read_text().splitlines() if self.log.exists() else []
+
+    def marker(self):
+        return self.root / 'audio-mute' / 'intentional-default-sink-mute'
 
     def invoke(self, *args):
         self.assertTrue(SCRIPT.exists(), 'scripts/executable_fix-audio is not implemented')
@@ -158,6 +168,72 @@ sys.exit(64)
         self.assertEqual(result.returncode, 0)
         self.assertIn('--check', result.stdout)
         self.assertIn('--plain', result.stdout)
+        self.assertIn('--watch', result.stdout)
+
+    def test_watch_unmutes_unmarked_default_sink_mute(self):
+        self.env['DEFAULT_SINK_MUTE'] = '1'
+        result = self.invoke('--watch')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('sink alc897_dual_output 0', self.calls())
+        self.assertIn('cleared accidental mute', result.stdout)
+        self.assertFalse(self.marker().exists())
+
+    def test_watch_respects_intentional_mute_marker(self):
+        self.marker().parent.mkdir(parents=True, exist_ok=True)
+        self.marker().write_text('')
+        self.env['DEFAULT_SINK_MUTE'] = '1'
+        result = self.invoke('--watch')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), [])
+        self.assertTrue(self.marker().exists())
+
+    def test_watch_clears_stale_marker_when_sink_unmuted(self):
+        self.marker().parent.mkdir(parents=True, exist_ok=True)
+        self.marker().write_text('')
+        result = self.invoke('--watch')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(self.marker().exists())
+
+    def test_watch_does_not_unmute_stream_mutes(self):
+        self.env['MUTE_INPUTS'] = 'mpv:100010:yes:no'
+        result = self.invoke('--watch')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_watch_rejects_check_and_pattern(self):
+        for args in (('--watch', '--check'), ('--watch', 'mpv')):
+            with self.subTest(args=args):
+                result = self.invoke(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn('--watch', result.stderr)
+
+    def test_watch_ignores_client_connection_events(self):
+        self.env['RECORD_LIST'] = '1'
+        self.env['SUBSCRIBE_OUTPUT'] = "Event 'new' on client #1"
+        result = self.invoke('--watch')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls().count('list-sinks'), 1)
+
+    def test_watch_checks_after_sink_and_server_events(self):
+        for line in ("Event 'change' on sink #14932", "Event 'change' on server"):
+            with self.subTest(line=line):
+                if self.log.exists():
+                    self.log.unlink()
+                self.env['RECORD_LIST'] = '1'
+                self.env['SUBSCRIBE_OUTPUT'] = line
+                result = self.invoke('--watch')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls().count('list-sinks'), 2)
+
+    def test_manual_fix_clears_intentional_marker(self):
+        self.marker().parent.mkdir(parents=True, exist_ok=True)
+        self.marker().write_text('')
+        self.env['DEFAULT_SINK_MUTE'] = '1'
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('sink alc897_dual_output 0', self.calls())
+        self.assertFalse(self.marker().exists())
 
 
 if __name__ == '__main__':

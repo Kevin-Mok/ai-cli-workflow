@@ -20,6 +20,11 @@ def toggle():
         if not switches:
             raise ValueError('Mixer did not report a mute state')
         status = 'Muted' if all(switch == 'off' for switch in switches) else 'Unmuted'
+        marker = directory / 'intentional-default-sink-mute'
+        if status == 'Muted':
+            marker.touch()
+        else:
+            marker.unlink(missing_ok=True)
         for command in (
             ['pkill', '-RTMIN+1', 'i3blocks'],
             ['notify-send', '-a', 'Audio', '-u', 'low', '-t', '2000',

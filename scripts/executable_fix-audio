@@ -6,17 +6,43 @@ client, so mpv (or any player) shows normal output with no sound. Default
 invocation unmutes such streams; --check reports only.
 """
 import argparse
+from contextlib import contextmanager
+import fcntl
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 
 
+MARKER_NAME = 'intentional-default-sink-mute'
+LOCK_NAME = 'lock'
+
+
 def _cli_message(text, icon):
     """Decorate human output; CLI_PLAIN=1 or --plain keeps it undecorated."""
     plain = os.environ.get('CLI_PLAIN') == '1' or '--plain' in sys.argv
     return ('' if plain else icon + ' ') + text
+
+
+def state_directory():
+    """Shared runtime directory for the audio-mute intent marker and lock."""
+    base = Path(os.environ.get('XDG_RUNTIME_DIR') or str(Path.home() / '.cache'))
+    directory = base / 'audio-mute'
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return directory
+
+
+@contextmanager
+def intent_lock():
+    with (state_directory() / LOCK_NAME).open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def clear_intent_marker():
+    (state_directory() / MARKER_NAME).unlink(missing_ok=True)
 
 
 def run_pactl(arguments):
@@ -78,19 +104,87 @@ def load_sink_inputs():
     return entries
 
 
+def is_relevant_watch_event(line):
+    """Ignore client connect/disconnect noise from our own pactl checks."""
+    return ' on sink ' in line or ' on server' in line
+
+
+def watch_check():
+    """Clear an unmarked default-sink mute; honor an intentional audio-mute marker."""
+    with intent_lock():
+        default_sink = run_pactl(['get-default-sink']).strip()
+        state = load_sinks().get(default_sink)
+        if not state:
+            return
+        marker = state_directory() / MARKER_NAME
+        if not state['mute']:
+            marker.unlink(missing_ok=True)
+            return
+        if marker.exists():
+            return
+        run_pactl(['set-sink-mute', default_sink, '0'])
+        print(_cli_message(f'fix-audio: cleared accidental mute on {default_sink}', '🔊'),
+              flush=True)
+
+
+def watch_default_sink():
+    """Run until pactl subscribe ends; only the default sink mute is managed."""
+    try:
+        watch_check()
+        process = subprocess.Popen(['pactl', 'subscribe'], stdout=subprocess.PIPE,
+                                   text=True)
+    except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+        print(_cli_message(f'fix-audio: {error}; check pipewire-pulse is running', '❌'),
+              flush=True)
+        return 1
+    print(_cli_message('fix-audio: watching default sink for accidental mutes', '👀'),
+          flush=True)
+    try:
+        for line in process.stdout:
+            if not is_relevant_watch_event(line):
+                continue
+            try:
+                watch_check()
+            except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+                print(_cli_message(f'fix-audio: {error}; restarting watch', '❌'),
+                      flush=True)
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                return 1
+        returncode = process.wait()
+    except KeyboardInterrupt:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        return 130
+    return 0 if returncode == 0 else 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=_cli_message(__doc__, '🔧'))
     parser.add_argument('pattern', nargs='?',
                         help='optional app-name substring filter, e.g. mpv')
     parser.add_argument('--check', action='store_true',
                         help='report only; exit 1 if any mute exists (never change state)')
+    parser.add_argument('--watch', action='store_true',
+                        help='watch the default sink and clear accidental mutes only; '
+                             'honors intentional audio-mute toggles')
     parser.add_argument('--plain', action='store_true',
                         help='ASCII output without emojis')
     args = parser.parse_args()
+    if args.watch and (args.check or args.pattern):
+        parser.error('--watch cannot be combined with --check or an app pattern')
     if not shutil.which('pactl'):
         print(_cli_message('fix-audio: missing pactl; install pipewire-pulse '
                            '(pulseaudio-utils) and ensure it is on PATH', '❌'))
         return 1
+    if args.watch:
+        return watch_default_sink()
     try:
         print(_cli_message('fix-audio: scanning PipeWire audio chain...', '🔍'))
         default_sink = run_pactl(['get-default-sink']).strip()
@@ -112,6 +206,8 @@ def main():
         else:
             try:
                 run_pactl(['set-sink-mute', default_sink, '0'])
+                with intent_lock():
+                    clear_intent_marker()
                 default_line += ' — MUTED, unmuted now'
             except (ValueError, subprocess.TimeoutExpired) as error:
                 print(_cli_message(f'fix-audio: {error}', '❌'))

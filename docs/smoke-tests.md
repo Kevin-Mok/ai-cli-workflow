@@ -1126,7 +1126,10 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: The helper sets desktop volume to 50% before restoring hardware Master to 0 dB. Both jacks remain available and ordinary desktop volume controls their listening level.
 
 - Action: Press left Super (keycode 133)+M twice while audio is playing.
-  Expected: Each press toggles speaker mute/unmute, the volume block updates, and a two-second Audio popup shows Muted or Unmuted. Rapid presses update that popup in place without stacking; the second press restores the original mute state, and no text is typed. Repeat with the mute media key; it shares the same popup. Redshift keeps its separate popup.
+  Expected: Each press toggles speaker mute/unmute, the volume block updates, and a two-second Audio popup shows Muted or Unmuted. Rapid presses update that popup in place without stacking; the second press restores the original mute state, and no text is typed. Repeat with the mute media key; it shares the same popup. Redshift keeps its separate popup. While `audio-autofix.service` is active, the first press stays muted and the watcher does not undo it.
+
+- Action: With `audio-autofix.service` active and the default sink unmuted, simulate an accidental mute without the audio-mute marker by running `pactl set-sink-mute "$(pactl get-default-sink)" 1`. Then check `pactl get-sink-mute "$(pactl get-default-sink)"` and `journalctl --user -u audio-autofix.service -n 5 --no-pager`.
+  Expected: Within a few seconds the sink reports `Mute: no` and the journal logs `fix-audio: cleared accidental mute on <sink>`. Per-stream mute changes are not touched.
 
 - Action: With PipeWire audio playing but silent through the AUX speakers, run `./scripts/executable_fix-aux-speaker-audio --fix`.
   Expected: The current default analog sink is unmuted and active playback streams remain routed to it; `--diagnose` reports the selected sink and service state.

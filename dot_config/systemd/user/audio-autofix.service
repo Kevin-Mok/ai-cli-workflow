@@ -1,0 +1,17 @@
+[Unit]
+Description=Clear accidental mute on the default PipeWire sink
+After=pipewire-pulse.service wireplumber.service
+Wants=pipewire-pulse.service
+
+[Service]
+Type=simple
+ExecStart=%h/scripts/fix-audio --watch
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=audio-autofix
+
+[Install]
+WantedBy=default.target

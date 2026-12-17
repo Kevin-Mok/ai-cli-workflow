@@ -31,35 +31,40 @@ if name == 'amixer':
                 env={**os.environ, 'PATH': directory + ':' + os.environ['PATH'],
                      'XDG_RUNTIME_DIR': directory, 'CALLS': str(root / 'calls'), 'SWITCH': switch, 'FAIL': failure})
             calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()]
-            return result, calls
+            marker = (root / 'audio-mute' / 'intentional-default-sink-mute').exists()
+            return result, calls, marker
 
     def test_applied_state_notifies_with_same_replacement_tag(self):
         for switch, status in (('off', 'Muted'), ('on', 'Unmuted')):
             with self.subTest(switch=switch):
-                result, calls = self.invoke(switch)
+                result, calls, marker = self.invoke(switch)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(calls[0], ['amixer', '-D', 'pulse', 'sset', 'Master', 'toggle'])
                 self.assertIn(['pkill', '-RTMIN+1', 'i3blocks'], calls)
                 notify = next(call for call in calls if call[0] == 'notify-send')
                 self.assertIn('string:x-dunst-stack-tag:audio-mute', notify)
                 self.assertEqual(notify[-1], status)
+                self.assertEqual(marker, switch == 'off')
 
     def test_failed_mixer_does_not_notify(self):
-        result, calls = self.invoke(failure='amixer')
+        result, calls, marker = self.invoke(failure='amixer')
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual([call[0] for call in calls], ['amixer'])
+        self.assertFalse(marker)
 
     def test_notification_and_missing_bar_do_not_fail_toggle(self):
         for failure in ('notify-send', 'pkill'):
             with self.subTest(failure=failure):
-                result, calls = self.invoke(failure=failure)
+                result, calls, marker = self.invoke(failure=failure)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('notify-send', [call[0] for call in calls])
+                self.assertTrue(marker)
 
     def test_unknown_mixer_state_does_not_claim_success(self):
-        result, calls = self.invoke(switch='unknown')
+        result, calls, marker = self.invoke(switch='unknown')
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('notify-send', [call[0] for call in calls])
+        self.assertFalse(marker)
 
 
 if __name__ == '__main__':

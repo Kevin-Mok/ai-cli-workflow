@@ -1496,6 +1496,8 @@ this.
   server-muted streams by default, and never touches volumes, routing, or
   pause states. `--check` reports only and exits nonzero while mutes
   remain; an app-name argument filters streams (e.g. `fix-audio mpv`).
+  `--watch` runs via `audio-autofix.service` to clear accidental default-sink
+  mutes while honoring the intentional Super+M / mute-key marker.
   For wrong-sink routing or audio-service restarts use
   `fix-aux-speaker-audio` instead;
   see [usage and offline checks](docs/fix-audio.md).
