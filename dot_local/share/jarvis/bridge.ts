@@ -193,6 +193,17 @@ export function interpretationAck(
   ].join("\n");
 }
 
+export function withUnderstandingPrefix(prompt: string): string {
+  return [
+    "Before starting, write one line in this exact format that paraphrases the task in one sentence:",
+    "🪨 understood: <one-sentence paraphrase of what I am asking>",
+    "Then a blank line, then do the task. Do not skip that line.",
+    "",
+    "User task:",
+    prompt,
+  ].join("\n");
+}
+
 export function resumeCommand(
   harness: string,
   sessionId: string,
@@ -872,7 +883,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       }
       const argv = buildArgv(
         cfg,
-        { prompt, session_id: state.session_id, model: state.model, effort: state.effort, approved },
+        { prompt: withUnderstandingPrefix(prompt), session_id: state.session_id, model: state.model, effort: state.effort, approved },
         h.aliases ?? {},
       );
       const spawnEnv: Record<string, any> = { ...process.env, ...buildEnv(cfg, { approved }) };

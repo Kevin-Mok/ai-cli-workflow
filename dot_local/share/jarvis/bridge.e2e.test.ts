@@ -67,7 +67,9 @@ if (args[0] === "models") {
   process.exit(0);
 }
 appendFileSync(${JSON.stringify(logPath)}, JSON.stringify(args) + "\\n");
-const prompt = args[args.indexOf("--standalone") + 1] ?? "";
+const rawPrompt = args[args.indexOf("--standalone") + 1] ?? "";
+const marker = "User task:" + String.fromCharCode(10);
+const prompt = rawPrompt.includes(marker) ? rawPrompt.slice(rawPrompt.indexOf(marker) + marker.length) : rawPrompt;
 if (prompt.includes("boom")) {
   console.error("kaboom: no provider available");
   process.exit(1);
@@ -188,11 +190,12 @@ describe("e2e bridge: caveman read-back and session resume", () => {
         .map((line) => JSON.parse(line) as string[]);
       expect(calls.length).toBe(2);
       expect(calls[0]).not.toContain("-s");
-      expect(calls[0][calls[0].indexOf("--standalone") + 1]).toBe(
+      expect(calls[0][calls[0].indexOf("--standalone") + 1]).toContain("🪨 understood:");
+      expect(calls[0][calls[0].indexOf("--standalone") + 1]).toEndWith(
         "caveman: fix the flaky test\nignore this second line",
       );
       expect(calls[1].slice(-2)).toEqual(["-s", "ses_e2e_1"]);
-      expect(calls[1][calls[1].indexOf("--standalone") + 1]).toBe("now show the resume works");
+      expect(calls[1][calls[1].indexOf("--standalone") + 1]).toEndWith("now show the resume works");
     },
     30_000,
   );

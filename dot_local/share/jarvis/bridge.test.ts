@@ -34,6 +34,7 @@ import {
   AUTO_APPROVE_TURNS,
   condenseInstruction,
   interpretationAck,
+  withUnderstandingPrefix,
   resumeCommand,
   resolveAlias,
   modelChoices,
@@ -747,6 +748,13 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
     expect(ack).toContain("opencode-go/deepseek-v4.1-flash#low");
     expect(ack).toContain("/home/kevin/repo");
     expect(ack.split("\n").length).toBe(2);
+  });
+
+  test("withUnderstandingPrefix prepends a one-line understanding instruction and keeps the task", () => {
+    const wrapped = withUnderstandingPrefix("fix the flaky test\nbe careful");
+    expect(wrapped).toContain("🪨 understood:");
+    expect(wrapped).toContain("one-sentence paraphrase");
+    expect(wrapped.endsWith("fix the flaky test\nbe careful")).toBe(true);
   });
 
   test("resumeCommand renders a copy-paste resume for each harness", () => {
