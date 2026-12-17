@@ -319,9 +319,15 @@ class Rendering(unittest.TestCase):
         lines = at.format_table(self.report()).splitlines()
         self.assertEqual(lines[0], '⏱️ AI usage for 2026-12-15 (America/Toronto)')
         self.assertEqual(lines[2].split(), ['Source', 'Sessions', 'Running', 'time'])
-        self.assertEqual([l.split()[0] for l in lines[3:]], ['OpenCode', 'Z.ai', 'OpenCode', 'Claude'])
-        self.assertTrue(lines[3].endswith('11h12m34s'))
-        self.assertEqual(len({len(l) for l in lines[2:]}), 1)  # aligned right edge
+        rows = lines[4:8]
+        self.assertEqual([l.split()[1] for l in rows], ['OpenCode', 'Z.ai', 'OpenCode', 'Claude'])
+        self.assertTrue(rows[0].endswith('11h12m34s'))
+        self.assertEqual(set(lines[3]), {'\u2500'})
+        self.assertEqual(lines[3], lines[8])
+        self.assertTrue(lines[9].endswith('11h57m23s'), lines[9])  # 40354+201+1+2487 s
+        self.assertEqual(lines[9].split()[1:3], ['Total', '180'])
+        sessions = [l[:l.index(w)] for l, w in zip(rows + [lines[9]], ('118', '4', '4', '54', '180'))]
+        self.assertEqual(len({at.display_width(x) for x in sessions}), 1)  # left-aligned by display width
 
     def test_extra_sources_follow_fixed_four_and_empty_day_shows_zero_rows(self):
         usage = {'OpenCode (acme)': (1, 2000)}
@@ -331,9 +337,16 @@ class Rendering(unittest.TestCase):
         self.assertEqual(rep['sources'][0], {'source': 'OpenCode', 'sessions': 0, 'duration_seconds': 0.0})
         self.assertEqual(rep['sources'][4]['duration_seconds'], 2.0)
 
-    def test_diagnostics_go_after_table(self):
-        text = at.format_table(self.report(diagnostics=['1 thing excluded']))
-        self.assertTrue(text.rstrip().endswith('note: 1 thing excluded'))
+    def test_diagnostics_hidden_by_default_and_shown_with_details(self):
+        report = self.report(diagnostics=['1 thing excluded'])
+        self.assertNotIn('excluded', at.format_table(report))
+        self.assertTrue(at.format_table(report, details=True).rstrip().endswith('note: 1 thing excluded'))
+
+    def test_plain_table_is_ascii_without_badges(self):
+        text = at.format_table(self.report(), plain=True)
+        self.assertTrue(text.isascii())
+        self.assertTrue(text.splitlines()[2].startswith('Source'))
+        self.assertTrue(text.splitlines()[3].startswith('---'))
 
 
 class Cli(unittest.TestCase):
@@ -360,6 +373,8 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn('OpenCode', out)
         self.assertRegex(out, r'OpenCode\s+1\s+1m01s')
+        self.assertRegex(out, r'Total\s+2\s+1m06s')
+        self.assertTrue(all(at.display_width(l) <= 116 for l in out.splitlines()))
         self.assertRegex(out, r'Claude Code\s+1\s+5s')
         self.assertEqual(self.run_cli(self.args)[1], out)
 
@@ -413,14 +428,17 @@ class HouseStyle(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPT), *args], env=env, capture_output=True, text=True)
 
     def test_default_is_decorated_and_plain_strips_only_glyphs(self):
-        fancy = self.run_script(*self.args)
+        self.assertNotIn('note:', self.run_script(*self.args).stdout)
+        fancy = self.run_script(*self.args, '--details')
         self.assertEqual(fancy.returncode, 0, fancy.stderr)
         self.assertTrue(fancy.stdout.startswith('⏱️ AI usage for 2026-12-15'), fancy.stdout)
         self.assertIn('⚠️ note: 1 incomplete', fancy.stdout)
-        for plain in (self.run_script(*self.args, '--plain'), self.run_script(*self.args, plain_env=True)):
+        for plain in (self.run_script(*self.args, '--details', '--plain'),
+                      self.run_script(*self.args, '--details', plain_env=True)):
             self.assertEqual(plain.returncode, 0)
             self.assertTrue(plain.stdout.isascii(), plain.stdout)
-            self.assertEqual(fancy.stdout.replace('⏱️ ', '').replace('⚠️ ', ''), plain.stdout)
+            words = lambda text: [w for w in text.split() if w.isascii() and w not in ('-',) and set(w) != {'-'}]
+            self.assertEqual(words(fancy.stdout), words(plain.stdout))
 
     def test_error_is_decorated_on_stderr_with_plain_escape(self):
         bad = self.args[:5] + [str(Path(self.tmp.name) / 'gone.db')] + self.args[6:]
@@ -442,6 +460,7 @@ class HouseStyle(unittest.TestCase):
         result = self.run_script(*self.args, '--json')
         self.assertTrue(result.stdout.isascii())
         self.assertEqual(json.loads(result.stdout)['sources'][3]['sessions'], 1)
+        self.assertEqual(json.loads(result.stdout)['total']['sessions'], 1)
 
 
 if __name__ == '__main__':

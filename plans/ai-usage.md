@@ -16,7 +16,7 @@ Give one read-only command that reports completed model/API running time and ses
 - OpenCode `session_message.type = 'assistant'`; epoch ms; duration is `time.streamed - time.created` because `completed - created` includes tool time (all-time 86.5h vs 20.6h). Window by `time.created`. Incomplete or unstreamed turns are excluded with notes, never estimated.
 - `opencode` provider is `OpenCode free` only for `-free` model ids; other providers show as `OpenCode (<provider>)`.
 - Claude `totalAPIDuration` is ms (confirmed against `turn_duration` sums). The cost-state has no timestamp, so the transcript lands on the day of its latest `startTime`. Zero or missing totals are excluded with notes; `totalDuration` is never substituted. Subagent files have no cost-state today.
-- Diagnostics are scoped to the selected day.
+- Diagnostics are scoped to the selected day and hidden unless `--details`; JSON always carries them. The table is left-aligned by display width with a Total row.
 
 ## Checklist
 

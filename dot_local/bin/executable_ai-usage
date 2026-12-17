@@ -8,7 +8,7 @@ Only timing and model metadata are read; message text is never printed.
 
 Metrics: OpenCode time.streamed - time.created per completed assistant turn,
 included by time.created. Claude totalAPIDuration from the latest cost-state per
-transcript, included by that entry's startTime. Output is emoji-decorated; use
+transcript, included by that entry's startTime. Output is emoji-decorated; excluded-record notes need --details; use
 --plain or CLI_PLAIN=1 for ASCII. --json is always plain machine output.
 Python 3.9+ standard library only, no sudo.
 """
@@ -20,6 +20,7 @@ import json
 import os
 import sqlite3
 import sys
+import unicodedata
 
 FIXED_SOURCES = ('OpenCode', 'Z.ai', 'OpenCode free', 'Claude Code')
 PROVIDERS = {'opencode-go': 'OpenCode', 'zai-coding-plan': 'Z.ai'}
@@ -228,7 +229,10 @@ def build_report(window, opencode, claude, notes):
         sources.append({'source': label, 'sessions': count, 'duration_seconds': millis / 1000})
     return {'window': {'date': window[0], 'timezone': window[1],
                        'start': start.isoformat(), 'end': end.isoformat()},
-            'sources': sources, 'diagnostics': list(notes)}
+            'sources': sources,
+            'total': {'sessions': sum(s['sessions'] for s in sources),
+                      'duration_seconds': sum(s['duration_seconds'] for s in sources)},
+            'diagnostics': list(notes)}
 
 
 def format_duration(seconds):
@@ -239,16 +243,32 @@ def format_duration(seconds):
     return f'{minute}m{second:02}s' if minute else f'{second}s'
 
 
-def format_table(report, plain=False):
+BADGES = {'OpenCode': '\U0001f7e2', 'Z.ai': '\U0001f537', 'OpenCode free': '\U0001f193', 'Claude Code': '\U0001f7e0'}
+
+
+def display_width(text):
+    return sum(2 if unicodedata.east_asian_width(ch) in 'WF' else 0 if unicodedata.combining(ch) else 1
+               for ch in text)
+
+
+def pad(text, width):
+    return text + ' ' * (width - display_width(text))
+
+
+def format_table(report, plain=False, details=False):
     window = report['window']
-    rows = [(s['source'], str(s['sessions']), format_duration(s['duration_seconds'])) for s in report['sources']]
-    name_w = max(len('Source'), *(len(r[0]) for r in rows))
-    count_w = max(len('Sessions'), *(len(r[1]) for r in rows))
-    time_w = max(len('Running time'), *(len(r[2]) for r in rows))
-    lines = [decorate('\u23f1\ufe0f', f"AI usage for {window['date']} ({window['timezone']})", plain), '',
-             f"{'Source':<{name_w}}  {'Sessions':>{count_w}}  {'Running time':>{time_w}}"]
-    lines += [f'{a:<{name_w}}  {b:>{count_w}}  {c:>{time_w}}' for a, b, c in rows]
-    if report['diagnostics']:
+    rows = [(s['source'] if plain else f"{BADGES.get(s['source'], chr(0x2754))} {s['source']}",
+             str(s['sessions']), format_duration(s['duration_seconds'])) for s in report['sources']]
+    total = ('Total' if plain else '\U0001f9ee Total', str(sum(s['sessions'] for s in report['sources'])),
+             format_duration(sum(s['duration_seconds'] for s in report['sources'])))
+    head = ('Source' if plain else '   Source', 'Sessions', 'Running time')
+    widths = [max(display_width(r[i]) for r in (head, total, *rows)) for i in range(3)]
+    rule = ('-' if plain else '\u2500') * (sum(widths) + 4)
+    lines = [decorate('\u23f1\ufe0f', f"AI usage for {window['date']} ({window['timezone']})", plain), '']
+    for row in (head, None, *rows, None, total):
+        lines.append(rule if row is None else
+                     '  '.join(pad(cell, widths[i]) for i, cell in enumerate(row)).rstrip())
+    if details and report['diagnostics']:
         lines.append('')
         lines += [decorate('\u26a0\ufe0f', f'note: {note}', plain) for note in report['diagnostics']]
     return '\n'.join(lines) + '\n'
@@ -262,6 +282,7 @@ def parse_args(argv):
     parser.add_argument('--date', help='local calendar day, YYYY-MM-DD (default: today)')
     parser.add_argument('--timezone', help='IANA timezone (default: machine timezone)')
     parser.add_argument('--json', action='store_true', help='print JSON instead of a table')
+    parser.add_argument('--details', action='store_true', help='also list excluded or skipped records')
     parser.add_argument('--plain', action='store_true', help='ASCII output without emoji (or set CLI_PLAIN=1)')
     parser.add_argument('--opencode-db', default=DEFAULT_DB, help=f'OpenCode SQLite path (default: {DEFAULT_DB})')
     parser.add_argument('--claude-projects', default=DEFAULT_CLAUDE,
@@ -283,7 +304,7 @@ def main(argv=None):
         print(decorate('\u274c', f'error: {error}', plain), file=sys.stderr)
         return 2
     report = build_report((start.date().isoformat(), tz_name), opencode, (sessions, millis), notes + claude_notes)
-    sys.stdout.write(json.dumps(report, indent=2) + '\n' if args.json else format_table(report, plain))
+    sys.stdout.write(json.dumps(report, indent=2) + '\n' if args.json else format_table(report, plain, args.details))
     return 0
 
 

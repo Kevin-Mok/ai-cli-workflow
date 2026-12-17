@@ -2323,7 +2323,7 @@ Do not use real credentials for this check.
 - Action: Run `zai-quota`, `zai-quota --plain --details`, and `zai-quota --json`.
   Expected: Default prints emoji-decorated `5h limit`, derived `Daily` pace, and `Weekly` bars with Toronto reset times, off-peak/peak badge, and 30% failover headroom; `--plain --details` is pure ASCII with diagnostics and early-confidence note; `--json` is valid ASCII JSON; all exit 0.
 - Action: Run `ai-usage`, `ai-usage --date 2026-12-15 --timezone UTC --json`, and `ai-usage --plain --opencode-db /nonexistent`.
-  Expected: Default prints an emoji title, a four-row table in the order OpenCode, Z.ai, OpenCode free, Claude Code with Sessions and `Running time` as `1h02m03s`-style values, and `note:` lines for excluded records; `--json` is valid ASCII JSON whose window is `2026-12-15T00:00:00+00:00` to `2026-12-16T00:00:00+00:00`; the last command prints `error: OpenCode database not found` with no emoji on stderr and exits 2. No source database or transcript is modified.
+  Expected: Default prints an emoji title, a left-aligned four-row table in the order OpenCode, Z.ai, OpenCode free, Claude Code with Sessions and `Running time` as `1h02m03s`-style values and a Total row, and no note lines; adding `--details` lists `note:` lines for excluded records; `--json` is valid ASCII JSON whose window is `2026-12-15T00:00:00+00:00` to `2026-12-16T00:00:00+00:00`; the last command prints `error: OpenCode database not found` with no emoji on stderr and exits 2. No source database or transcript is modified.
 
 ## OpenCode tmux-style tab keys
 
