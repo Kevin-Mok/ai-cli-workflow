@@ -26,7 +26,8 @@ row names another channel.
 | 3 | Default state (Discord) | `/status` (alias `/s`) | `harness: opencode`; `model: opencode-go/deepseek-v4.1-flash`; `effort: low`; `workdir: /home/kevin/.local/state/jarvis/home`; `session: (none)` |
 | 4 | Reset default | `/default` (alias `/d`) | `reset to default: opencode opencode-go/deepseek-v4.1-flash low` |
 | 5 | Clear session | `/new` (alias `/n`) | `started a fresh session` |
-| 6 | Default OpenCode reply J1 | `Smoke test J1. Do not use tools. Reply with exactly: JARVIS_OK J1` | First `🪨 read: Smoke test J1. Do not use tools. Reply with exactly: JARVIS_OK J1` plus run settings; then a reply starting with `🪨 understood:` paraphrasing the task and `JARVIS_OK J1`; then a separate message containing only `cd <workdir> && opencode run -s <id> -m opencode-go/deepseek-v4.1-flash#low "continue"` (no label or code fence) |
+| 6 | Default OpenCode reply J1 | `Smoke test J1. Do not use tools. Reply with exactly: JARVIS_OK J1` | No echoed `read:` message. A Discord reply to your message with the AI's `🪨 understood:` paraphrase; a second reply with `JARVIS_OK J1`; then a separate reply containing only `cd <workdir> && opencode run -s <id> -m opencode-go/deepseek-v4.1-flash#low "continue"` (no label or code fence) |
+| 6b | Parallel task sessions | Send two plain task messages in the same channel without replying, then reply to the first task's bot message with a follow-up | The two tasks run in parallel with separate session ids and resume commands; the follow-up reply resumes only the first task's session |
 | 6a | Status check-in | `wsg` | `🫡 online. opencode ...`; queue counts (`N waiting, M running`); `↩` resume command (or `no session yet` before any turn) |
 | 7 | Switch to Claude | `/harness claude` (alias `/h`) | `harness set to claude (haiku medium)` |
 | 8 | Claude Sonnet reply J6 | `Smoke test J6. Do not use tools. Reply with exactly: JARVIS_OK J6` | `JARVIS_OK J6` |

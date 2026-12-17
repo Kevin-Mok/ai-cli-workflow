@@ -33,7 +33,8 @@ import {
   APPROVAL_TTL_MS,
   AUTO_APPROVE_TURNS,
   condenseInstruction,
-  interpretationAck,
+  splitUnderstanding,
+  resolveSessionKey,
   withUnderstandingPrefix,
   resumeCommand,
   resolveAlias,
@@ -741,13 +742,41 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
     expect(condenseInstruction("x".repeat(300)).length).toBe(180);
   });
 
-  test("interpretationAck reads the instruction back with run settings", () => {
-    const ack = interpretationAck(state, "use caveman skill for discord\nand more");
-    expect(ack).toContain("read: use caveman skill for discord");
-    expect(ack).not.toContain("and more");
-    expect(ack).toContain("opencode-go/deepseek-v4.1-flash#low");
-    expect(ack).toContain("/home/kevin/repo");
-    expect(ack.split("\n").length).toBe(2);
+  test("splitUnderstanding separates the AI paraphrase from the reply body", () => {
+    const split = splitUnderstanding("🪨 understood: fix the flaky test\n\nDone, test passes.\nMore detail.");
+    expect(split.summary).toBe("🪨 understood: fix the flaky test");
+    expect(split.body).toBe("Done, test passes.\nMore detail.");
+    expect(splitUnderstanding("plain reply")).toEqual({ summary: null, body: "plain reply" });
+    expect(splitUnderstanding("🪨 understood: only summary")).toEqual({
+      summary: "🪨 understood: only summary",
+      body: "",
+    });
+  });
+
+  test("resolveSessionKey continues referenced sessions and starts new task keys", () => {
+    const aliases = { "bot-1": "msg:c:m1" };
+    expect(
+      resolveSessionKey(aliases, { id: "u2", channelId: "c", reference: { messageId: "bot-1" }, channel: { isThread: () => false } }),
+    ).toBe("msg:c:m1");
+    expect(
+      resolveSessionKey(aliases, { id: "u2", channelId: "c", reference: { messageId: "unknown" }, channel: { isThread: () => false } }),
+    ).toBe("msg:c:u2");
+    expect(
+      resolveSessionKey(aliases, { id: "u3", channelId: "c", reference: null, channel: { isThread: () => false } }),
+    ).toBe("msg:c:u3");
+    expect(
+      resolveSessionKey(aliases, { id: "u4", channelId: "t1", reference: null, channel: { isThread: () => true } }),
+    ).toBe("t1");
+  });
+
+  test("per-message session keys still use the channel binding defaults", () => {
+    const channels = {
+      c1: { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low", workdir: "/repo" },
+    };
+    const sessions = {"msg:c1:u1": { session_id: "ses_task" }};
+    const st = resolveChat(sessions, channels, "msg:c1:u1", null, "c1");
+    expect(st.workdir).toBe("/repo");
+    expect(st.session_id).toBe("ses_task");
   });
 
   test("withUnderstandingPrefix prepends a one-line understanding instruction and keeps the task", () => {

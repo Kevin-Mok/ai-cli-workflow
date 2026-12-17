@@ -121,13 +121,15 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/deny` | `/x` | approval id | |
 | `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
 
-**Plain messages:** each owner instruction is acknowledged immediately with a
-terse caveman read-back (`read:` the instruction, then harness, model, effort,
-and workdir) before it is queued. Every harness turn is prompted to start its
-reply with a one-line `🪨 understood:` paraphrase of the task, so the visible
-answer shows understanding instead of only echoing the prompt. After the turn, a separate message contains only the
-copy-paste resume command for the session (`claude --resume <id>` or
-`opencode run -s <id> -m <model>#<effort> "continue"`), with no label or code fence, so the whole message can be copied. Sending `wsg` returns a
+**Plain messages:** no read-back echo is posted. Every harness turn is prompted
+to start its reply with a one-line `🪨 understood:` paraphrase. The bridge posts
+that paraphrase as its own Discord reply to the user's message, then the reply
+body, then a separate message containing only the copy-paste resume command
+(`claude --resume <id>` or `opencode run -s <id> -m <model>#<effort> "continue"`),
+with no label or code fence, so the whole resume message can be copied. Each
+new task message starts a fresh session; replying to one of that task's user or
+bot messages continues the same session. Different tasks in one channel run in
+parallel, while follow-ups to one session serialize. Sending `wsg` returns a
 check-in with the chat's run state, queue counts, and resume command. Queued
 prompts are persisted to `pending.json` and replayed after a bridge restart; a
 restart still kills the in-flight turn, so make `jarvis restart` the last action
@@ -208,7 +210,8 @@ to temp directories.
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": [...]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
-| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
+| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id"}}`; channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
+| `~/.local/state/jarvis/message-sessions.json` | 0600 | bridge | `{"<discordMessageId>": "<sessionKey>"}` for reply-based continuation of a task session |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` |
 | `~/.local/state/jarvis/pending.json` | 0600 | bridge | Queued and in-flight prompts waiting for a turn; replayed on restart |

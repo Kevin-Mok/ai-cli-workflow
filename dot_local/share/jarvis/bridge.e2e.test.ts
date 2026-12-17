@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startBridge } from "./bridge";
 
-type Sent = { channelId: string; content: string };
+type Sent = { id: string; channelId: string; content: string; replyTo: string | null };
 
 function fakeClient() {
   const handlers = new Map<string, (arg: any) => any>();
@@ -29,19 +29,31 @@ function channelFor(channelId: string, sent: Sent[]) {
     id: channelId,
     sendTyping() {},
     isThread: () => false,
-    send: async (content: string) => {
-      sent.push({ channelId, content });
+    send: async (payload: any) => {
+      const content = typeof payload === "string" ? payload : payload.content;
+      const replyTo = typeof payload === "string" ? null : payload.reply?.messageReference ?? null;
+      const id = `bot-${sent.length + 1}`;
+      sent.push({ id, channelId, content, replyTo });
+      return { id };
     },
   };
 }
 
-function userMessage(channelId: string, content: string, channel: any) {
+function userMessage(
+  channelId: string,
+  content: string,
+  channel: any,
+  id: string,
+  referenceMessageId?: string,
+) {
   return {
+    id,
     author: { id: "owner-1", bot: false },
     guildId: null,
     channelId,
     content,
     channel,
+    reference: referenceMessageId ? { messageId: referenceMessageId } : null,
   };
 }
 
@@ -54,12 +66,12 @@ async function waitFor(check: () => boolean, label: string, timeoutMs = 10_000):
   throw new Error(`timed out waiting for ${label}`);
 }
 
-function writeFakeOpencode(bin: string, logPath: string): void {
+function writeFakeOpencode(bin: string, logPath: string, eventsPath: string, counterPath: string): void {
   const fakeOpencode = join(bin, "opencode");
   writeFileSync(
     fakeOpencode,
     `#!/usr/bin/env bun
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 if (args[0] === "models") {
   console.log("opencode-go/deepseek-v4.1-flash");
@@ -75,14 +87,23 @@ if (prompt.includes("boom")) {
   process.exit(1);
 }
 const sIdx = args.indexOf("-s");
-const resumed = sIdx >= 0 && args[sIdx + 1] === "ses_e2e_1";
-const session = "ses_e2e_1";
+const resumed = sIdx >= 0;
+let session = resumed ? args[sIdx + 1] : "";
+if (!resumed) {
+  const n = (existsSync(${JSON.stringify(counterPath)}) ? Number(readFileSync(${JSON.stringify(counterPath)}, "utf8")) : 0) + 1;
+  writeFileSync(${JSON.stringify(counterPath)}, String(n));
+  session = "ses_e2e_" + n;
+}
+const label = prompt.split("\\n")[0];
+appendFileSync(${JSON.stringify(eventsPath)}, "start " + label + "\\n");
+if (prompt.includes("slow")) await Bun.sleep(250);
 console.log(JSON.stringify({ type: "step_start", sessionID: session }));
 console.log(JSON.stringify({
   type: "text",
   sessionID: session,
-  part: { type: "text", text: resumed ? "resumed " + prompt : "heard " + prompt },
+  part: { type: "text", text: "🪨 understood: " + label + "\\n\\n" + (resumed ? "resumed " : "heard ") + prompt },
 }));
+appendFileSync(${JSON.stringify(eventsPath)}, "end " + label + "\\n");
 `,
   );
   chmodSync(fakeOpencode, 0o755);
@@ -118,7 +139,12 @@ function makeWorkspace(pending?: unknown): Workspace {
     }),
   );
   if (pending) writeFileSync(join(st, "pending.json"), JSON.stringify(pending), { mode: 0o600 });
-  writeFakeOpencode(bin, join(root, "opencode-calls.jsonl"));
+  writeFakeOpencode(
+    bin,
+    join(root, "opencode-calls.jsonl"),
+    join(root, "events.log"),
+    join(root, "session-counter"),
+  );
 
   process.env.JARVIS_CONFIG_DIR = cfg;
   process.env.JARVIS_STATE_DIR = st;
@@ -153,9 +179,9 @@ afterEach(() => {
   workspace = null;
 });
 
-describe("e2e bridge: caveman read-back and session resume", () => {
+describe("e2e bridge: AI understanding, reply resume, task sessions", () => {
   test(
-    "message gets caveman read-back, reply, resume command, then resumes same session",
+    "message gets AI summary, reply, resume command, then a bot-message reply resumes same session",
     async () => {
       captureEnv();
       workspace = makeWorkspace();
@@ -165,24 +191,29 @@ describe("e2e bridge: caveman read-back and session resume", () => {
       const onMessage = client.handlers.get("messageCreate");
       expect(onMessage).toBeTruthy();
 
-      await onMessage!(userMessage("chan-1", "caveman: fix the flaky test\nignore this second line", channel));
-      await waitFor(() => sent.length >= 3, "first ack, reply, and resume messages");
+      await onMessage!(
+        userMessage("chan-1", "caveman: fix the flaky test\nignore this second line", channel, "u-1"),
+      );
+      await waitFor(() => sent.length >= 3, "summary, reply, and resume messages");
 
-      expect(sent[0].content).toContain("🪨 read: caveman: fix the flaky test");
+      expect(sent[0].content).toBe("🪨 understood: caveman: fix the flaky test");
       expect(sent[0].content).not.toContain("ignore this second line");
-      expect(sent[0].content).toContain("opencode-go/deepseek-v4.1-flash#low");
-      expect(sent[0].content).toContain(repo);
+      expect(sent[0].replyTo).toBe("u-1");
       expect(sent[1].content).toBe("heard caveman: fix the flaky test\nignore this second line");
+      expect(sent[1].replyTo).toBe("u-1");
       expect(sent[2].content).toBe(
         `cd ${repo} && opencode run -s ses_e2e_1 -m opencode-go/deepseek-v4.1-flash#low "continue"`,
       );
+      expect(sent[2].replyTo).toBe("u-1");
 
-      await onMessage!(userMessage("chan-1", "now show the resume works", channel));
-      await waitFor(() => sent.length >= 6, "second ack, reply, and resume messages");
+      await onMessage!(userMessage("chan-1", "now show the resume works", channel, "u-2", sent[0].id));
+      await waitFor(() => sent.length >= 6, "second summary, reply, and resume messages");
 
-      expect(sent[3].content).toContain("🪨 read: now show the resume works");
+      expect(sent[3].content).toBe("🪨 understood: now show the resume works");
+      expect(sent[3].replyTo).toBe("u-2");
       expect(sent[4].content).toBe("resumed now show the resume works");
       expect(sent[5].content).toContain("opencode run -s ses_e2e_1");
+      expect(sent.some((s) => s.content.includes("🪨 read:"))).toBe(false);
 
       const calls = readFileSync(join(workspace.root, "opencode-calls.jsonl"), "utf8")
         .trim()
@@ -196,6 +227,56 @@ describe("e2e bridge: caveman read-back and session resume", () => {
       );
       expect(calls[1].slice(-2)).toEqual(["-s", "ses_e2e_1"]);
       expect(calls[1][calls[1].indexOf("--standalone") + 1]).toEndWith("now show the resume works");
+    },
+    30_000,
+  );
+
+  test(
+    "separate tasks run in parallel sessions; replying to a bot message continues only that session",
+    async () => {
+      captureEnv();
+      workspace = makeWorkspace();
+      const { client, channel, sent } = workspace;
+      await startBridge({ client: client as any });
+
+      const onMessage = client.handlers.get("messageCreate");
+      await Promise.all([
+        onMessage!(userMessage("chan-1", "slow task alpha", channel, "u-a")),
+        onMessage!(userMessage("chan-1", "slow task beta", channel, "u-b")),
+      ]);
+      await waitFor(() => sent.length >= 6, "parallel summary, reply, and resume messages");
+
+      const events = readFileSync(join(workspace.root, "events.log"), "utf8").trim().split("\n");
+      expect(events.slice(0, 2).every((line) => line.startsWith("start "))).toBe(true);
+
+      const alphaMsgs = sent.filter((s) => s.replyTo === "u-a");
+      const betaMsgs = sent.filter((s) => s.replyTo === "u-b");
+      expect(alphaMsgs.length).toBe(3);
+      expect(betaMsgs.length).toBe(3);
+      const alphaResume = alphaMsgs[2].content;
+      const betaResume = betaMsgs[2].content;
+      const alphaId = /-s (ses_e2e_\d+)/.exec(alphaResume)?.[1];
+      const betaId = /-s (ses_e2e_\d+)/.exec(betaResume)?.[1];
+      expect(alphaId).toBeTruthy();
+      expect(betaId).toBeTruthy();
+      expect(alphaId).not.toBe(betaId);
+
+      const callsBefore = readFileSync(join(workspace.root, "opencode-calls.jsonl"), "utf8").trim().split("\n");
+      expect(callsBefore.length).toBe(2);
+      expect(callsBefore.every((line) => !(JSON.parse(line) as string[]).includes("-s"))).toBe(true);
+
+      await onMessage!(userMessage("chan-1", "follow up alpha", channel, "u-a2", alphaMsgs[0].id));
+      await waitFor(() => sent.length >= 9, "follow-up summary, reply, and resume");
+      const followupMsgs = sent.filter((s) => s.replyTo === "u-a2");
+      expect(followupMsgs.length).toBe(3);
+      expect(followupMsgs[1].content).toContain("resumed follow up alpha");
+      expect(followupMsgs[2].content).toContain(`-s ${alphaId}`);
+      expect(followupMsgs[2].content).not.toContain(`-s ${betaId}`);
+
+      const lastCall = JSON.parse(
+        readFileSync(join(workspace.root, "opencode-calls.jsonl"), "utf8").trim().split("\n").at(-1)!,
+      ) as string[];
+      expect(lastCall.slice(-2)).toEqual(["-s", alphaId!]);
     },
     30_000,
   );
@@ -220,11 +301,12 @@ describe("e2e bridge: no silent drop in Discord", () => {
       // startBridge replays pending jobs before returning.
       await startBridge({ client: client as any });
 
-      expect(sent.length).toBe(3);
+      expect(sent.length).toBe(4);
       expect(sent[0].content).toBe("↩ replay: caveman: reply after restart");
       expect(sent[0].content).not.toContain("ignore this second line");
-      expect(sent[1].content).toBe("heard caveman: reply after restart\nignore this second line");
-      expect(sent[2].content).toBe(
+      expect(sent[1].content).toBe("🪨 understood: caveman: reply after restart");
+      expect(sent[2].content).toBe("heard caveman: reply after restart\nignore this second line");
+      expect(sent[3].content).toBe(
         `cd ${repo} && opencode run -s ses_e2e_1 -m opencode-go/deepseek-v4.1-flash#low "continue"`,
       );
 
@@ -243,12 +325,13 @@ describe("e2e bridge: no silent drop in Discord", () => {
       await startBridge({ client: client as any });
 
       const onMessage = client.handlers.get("messageCreate");
-      await onMessage!(userMessage("chan-1", "please boom", channel));
-      await waitFor(() => sent.length >= 2, "read-back and failure reply");
+      await onMessage!(userMessage("chan-1", "please boom", channel, "u-fail"));
+      await waitFor(() => sent.length >= 1, "failure reply");
 
-      expect(sent[0].content).toContain("🪨 read: please boom");
-      expect(sent[1].content).toContain("agent failed (exit 1)");
-      expect(sent[1].content).toContain("kaboom: no provider available");
+      expect(sent.length).toBe(1);
+      expect(sent[0].content).toContain("agent failed (exit 1)");
+      expect(sent[0].content).toContain("kaboom: no provider available");
+      expect(sent[0].replyTo).toBe("u-fail");
 
       const pending = JSON.parse(readFileSync(join(workspace.root, "state", "pending.json"), "utf8"));
       expect(pending).toEqual([]);

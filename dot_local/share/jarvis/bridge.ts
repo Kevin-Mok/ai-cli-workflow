@@ -183,14 +183,22 @@ export function condenseInstruction(prompt: string, max = 180): string {
   return flat.length > max ? flat.slice(0, max - 1).trimEnd() + "…" : flat;
 }
 
-export function interpretationAck(
-  state: { harness: string; model: string; effort: string; workdir: string },
-  prompt: string,
+export function splitUnderstanding(text: string): { summary: string | null; body: string } {
+  const match = /^\s*🪨\s*understood:\s*([^\n]*)(?:\n|$)/i.exec(text);
+  if (!match) return { summary: null, body: text.trim() };
+  const summary = `🪨 understood: ${match[1].trim()}`;
+  const body = text.slice(match[0].length).replace(/^\s*\n/, "").trim();
+  return { summary, body };
+}
+
+export function resolveSessionKey(
+  aliases: Record<string, string>,
+  msg: { id?: string | null; channelId: string; reference?: { messageId?: string | null } | null; channel?: any },
 ): string {
-  return [
-    `🪨 read: ${condenseInstruction(prompt)}`,
-    `⚙️ ${state.harness} ${state.model}#${state.effort} in ${state.workdir}`,
-  ].join("\n");
+  const refId = msg.reference?.messageId;
+  if (refId && aliases[refId]) return aliases[refId];
+  if (msg.channel?.isThread?.()) return msg.channelId;
+  return `msg:${msg.channelId}:${msg.id ?? randomBytes(6).toString("hex")}`;
 }
 
 export function withUnderstandingPrefix(prompt: string): string {
@@ -322,6 +330,8 @@ export interface PendingJob {
   parent_id: string | null;
   prompt: string;
   created: number;
+  session_key?: string;
+  message_id?: string | null;
 }
 
 export function resolveChat(
@@ -329,10 +339,11 @@ export function resolveChat(
   channels: Record<string, any>,
   chatId: string,
   parentId?: string | null,
+  bindingChatId: string = chatId,
 ): ChatState {
   const h = loadHarnesses();
   const def = h.default ?? { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low" };
-  const binding = channels?.[chatId] ?? (parentId ? channels?.[parentId] : undefined) ?? {};
+  const binding = channels?.[bindingChatId] ?? (parentId ? channels?.[parentId] : undefined) ?? {};
   const sess = sessions?.[chatId] ?? {};
   const merged = { ...def, ...binding, ...sess };
   const harnessDefaults = h.harnesses?.[merged.harness]?.defaults ?? {};
@@ -597,6 +608,8 @@ export interface Approval {
   prompt: string;
   created: number;
   used: boolean;
+  session_key?: string;
+  message_id?: string | null;
 }
 
 export function createApproval(store: Record<string, Approval>, chat: string, prompt: string): string {
@@ -797,6 +810,26 @@ export async function startBridge(opts: { client?: any } = {}) {
     pendingJobs = pendingJobs.filter((job) => job.id !== id);
     persistPending();
   };
+  const aliasesPath = join(stDir, "message-sessions.json");
+  let sessionAliases: Record<string, string> = loadJson<Record<string, string>>(aliasesPath, {});
+  if (!sessionAliases || typeof sessionAliases !== "object" || Array.isArray(sessionAliases)) sessionAliases = {};
+  const persistAliases = () => {
+    const keys = Object.keys(sessionAliases);
+    if (keys.length > 4000) {
+      for (const k of keys.slice(0, keys.length - 4000)) delete sessionAliases[k];
+    }
+    writeJson0600(aliasesPath, sessionAliases);
+  };
+  const rememberAliases = (ids: Array<string | null | undefined>, sessionKey: string) => {
+    let changed = false;
+    for (const id of ids) {
+      if (id && sessionAliases[id] !== sessionKey) {
+        sessionAliases[id] = sessionKey;
+        changed = true;
+      }
+    }
+    if (changed) persistAliases();
+  };
 
   async function safeOutbound(text: string): Promise<string[]> {
     const filtered = await filterOutbound(text, filterPath);
@@ -804,16 +837,32 @@ export async function startBridge(opts: { client?: any } = {}) {
     return chunk(filtered);
   }
 
-  async function sendOutbound(target: any, text: string, opts: { ephemeral?: boolean; interaction?: boolean } = {}) {
+  async function sendOutbound(
+    target: any,
+    text: string,
+    opts: { ephemeral?: boolean; interaction?: boolean; replyTo?: string | null } = {},
+  ): Promise<string[]> {
     const parts = await safeOutbound(text);
     if (opts.interaction) {
       const payload: any = { content: parts[0] ?? "", ephemeral: !!opts.ephemeral };
       if (target.replied || target.deferred) await target.followUp(payload);
       else await target.reply(payload);
       for (const p of parts.slice(1)) await target.followUp({ content: p, ephemeral: !!opts.ephemeral });
-      return;
+      return [];
     }
-    for (const p of parts) await target.send(p);
+    const ids: string[] = [];
+    for (const p of parts) {
+      const payload: any = opts.replyTo
+        ? {
+            content: p,
+            reply: { messageReference: opts.replyTo, failIfNotExists: false },
+            allowedMentions: { repliedUser: false },
+          }
+        : p;
+      const sent = await target.send(payload);
+      if (sent?.id) ids.push(String(sent.id));
+    }
+    return ids;
   }
 
   function persistSessions() {
@@ -832,8 +881,8 @@ export async function startBridge(opts: { client?: any } = {}) {
     writeJson0600(remindersPath, reminders);
   }
 
-  function stateFor(chatId: string, parentId?: string | null): ChatState {
-    return resolveChat(sessions, channels, chatId, parentId);
+  function stateFor(chatId: string, parentId?: string | null, bindingChatId: string = chatId): ChatState {
+    return resolveChat(sessions, channels, chatId, parentId, bindingChatId);
   }
 
   function saveState(chatId: string, state: ChatState) {
@@ -859,13 +908,20 @@ export async function startBridge(opts: { client?: any } = {}) {
 
   async function executeTurn(
     chatId: string,
+    sessionKey: string,
     channel: any,
     prompt: string,
     parentId: string | null | undefined,
     approved: boolean,
+    replyTo: string | null = null,
   ) {
-    const state = stateFor(chatId, parentId);
-    const snapshot: RunSnapshot = { harness: state.harness, resetToken: sessionResets.get(chatId) ?? 0 };
+    const state = stateFor(sessionKey, parentId, chatId);
+    const resetToken = () => sessionResets.get(sessionKey) ?? sessionResets.get(chatId) ?? 0;
+    const snapshot: RunSnapshot = { harness: state.harness, resetToken: resetToken() };
+    const sendSession = async (text: string) => {
+      const ids = await sendOutbound(channel, text, { replyTo });
+      rememberAliases(ids, sessionKey);
+    };
     const typing = setInterval(() => {
       try { (channel as any).sendTyping?.(); } catch {}
     }, 8000);
@@ -873,12 +929,12 @@ export async function startBridge(opts: { client?: any } = {}) {
       try { (channel as any).sendTyping?.(); } catch {}
       const cfg = h.harnesses?.[state.harness];
       if (!cfg) {
-        await sendOutbound(channel, `unknown harness: ${state.harness}`);
+        await sendSession(`unknown harness: ${state.harness}`);
         return;
       }
       const wdErr = workdirError(state.workdir);
       if (wdErr) {
-        await sendOutbound(channel, wdErr);
+        await sendSession(wdErr);
         return;
       }
       const argv = buildArgv(
@@ -896,27 +952,30 @@ export async function startBridge(opts: { client?: any } = {}) {
       });
       const res = await collectProcess(proc, 600_000);
       if (res.timedOut) {
-        await sendOutbound(channel, "agent timed out after 600s");
+        await sendSession("agent timed out after 600s");
         return;
       }
       if (res.code !== 0) {
         const detail = res.stderr.trim().slice(0, 500);
-        await sendOutbound(channel, `agent failed (exit ${res.code})${detail ? `: ${detail}` : ""}`);
+        await sendSession(`agent failed (exit ${res.code})${detail ? `: ${detail}` : ""}`);
         return;
       }
       const parsed = parseOutput(state.harness, res.stdout);
-      const current = stateFor(chatId, parentId);
-      const next = pickSessionUpdate(current, snapshot, sessionResets.get(chatId) ?? 0, parsed.session_id);
-      if (next) saveState(chatId, next);
-      if (parsed.text) await sendOutbound(channel, parsed.text);
-      else if (!parsed.denied.length) await sendOutbound(channel, "(empty reply)");
+      const current = stateFor(sessionKey, parentId, chatId);
+      const next = pickSessionUpdate(current, snapshot, resetToken(), parsed.session_id);
+      if (next) saveState(sessionKey, next);
+      const { summary, body } = splitUnderstanding(parsed.text);
+      if (summary) await sendSession(summary);
+      if (body) await sendSession(body);
+      else if (!summary && !parsed.denied.length) await sendSession("(empty reply)");
       const sessionId = next?.session_id ?? parsed.session_id;
       if (sessionId) {
-        const cmd = resumeCommand(state.harness, sessionId, state);
-        await sendOutbound(channel, cmd);
+        await sendSession(resumeCommand(state.harness, sessionId, state));
       }
       if (parsed.denied.length) {
         const id = createApproval(approvals, chatId, prompt);
+        approvals[id].session_key = sessionKey;
+        approvals[id].message_id = replyTo;
         persistApprovals();
         const target = await resolveApprovalsChannel(channel, chatId);
         const parts = await safeOutbound(approvalChallengeText(id, parsed.denied));
@@ -929,7 +988,7 @@ export async function startBridge(opts: { client?: any } = {}) {
         }
       }
     } catch (err: any) {
-      await sendOutbound(channel, `bridge error: ${String(err?.message ?? err).slice(0, 500)}`);
+      await sendSession(`bridge error: ${String(err?.message ?? err).slice(0, 500)}`);
     } finally {
       clearInterval(typing);
     }
@@ -971,8 +1030,9 @@ export async function startBridge(opts: { client?: any } = {}) {
     }
     if (!target) return `approved ${id}, but original chat ${a.chat} was not found`;
     const parentId = (target as any)?.isThread?.() ? (target as any).parentId ?? null : null;
+    const sessionKey = a.session_key ?? a.chat;
     queue
-      .enqueue(a.chat, () => executeTurn(a.chat, target, a.prompt, parentId, true))
+      .enqueue(sessionKey, () => executeTurn(a.chat, sessionKey, target, a.prompt, parentId, true, a.message_id ?? null))
       .catch((err) => console.error("approval rerun error:", err));
     return `approved ${id}`;
   }
@@ -1063,28 +1123,42 @@ export async function startBridge(opts: { client?: any } = {}) {
       }
 
       if (!caps.has("agent")) return;
+      const referencedKey = msg.reference?.messageId ? sessionAliases[msg.reference.messageId] : undefined;
       if (/^wsg\b/i.test(content)) {
-        const st = stateFor(msg.channelId, parentId);
-        await sendOutbound(
+        const sessionKey = referencedKey ?? msg.channelId;
+        const st = stateFor(sessionKey, parentId, msg.channelId);
+        const ids = await sendOutbound(
           msg.channel,
           checkinText({ ...st, session_id: st.session_id ?? null }, pendingJobs.length, queue.activeChats),
+          { replyTo: msg.id ?? null },
         );
+        rememberAliases(ids, sessionKey);
         return;
       }
+      const sessionKey = resolveSessionKey(sessionAliases, msg);
+      rememberAliases([msg.id], sessionKey);
       const job: PendingJob = {
         id: `${Date.now()}-${randomBytes(4).toString("hex")}`,
         chat_id: msg.channelId,
         parent_id: parentId,
         prompt: content,
         created: Date.now(),
+        session_key: sessionKey,
+        message_id: msg.id ?? null,
       };
       pendingJobs.push(job);
       persistPending();
-      const ackState = stateFor(msg.channelId, parentId);
-      await sendOutbound(msg.channel, interpretationAck(ackState, content));
-      await queue.enqueue(msg.channelId, async () => {
+      await queue.enqueue(sessionKey, async () => {
         try {
-          return await executeTurn(msg.channelId, msg.channel, content, parentId, AUTO_APPROVE_TURNS);
+          return await executeTurn(
+            msg.channelId,
+            sessionKey,
+            msg.channel,
+            content,
+            parentId,
+            AUTO_APPROVE_TURNS,
+            msg.id ?? null,
+          );
         } finally {
           dropPending(job.id);
         }
@@ -1263,8 +1337,17 @@ export async function startBridge(opts: { client?: any } = {}) {
         const target: any = await client.channels.fetch(job.chat_id).catch(() => null);
         if (!target) continue;
         await sendOutbound(target, `↩ replay: ${condenseInstruction(job.prompt)}`);
-        await queue.enqueue(job.chat_id, () =>
-          executeTurn(job.chat_id, target, job.prompt, job.parent_id, AUTO_APPROVE_TURNS),
+        const sessionKey = job.session_key ?? job.chat_id;
+        await queue.enqueue(sessionKey, () =>
+          executeTurn(
+            job.chat_id,
+            sessionKey,
+            target,
+            job.prompt,
+            job.parent_id,
+            AUTO_APPROVE_TURNS,
+            job.message_id ?? null,
+          ),
         );
       } catch (err) {
         console.error("pending replay failed:", err);

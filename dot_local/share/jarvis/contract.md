@@ -12,7 +12,8 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": ["remind"]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
-| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<channelOrThreadId>": {"harness","model","effort","workdir","session_id"}}` |
+| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id"}}`; keys are channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
+| `~/.local/state/jarvis/message-sessions.json` | 0600 | bridge | `{"<discordMessageId>": "<sessionKey>"}` mapping user and bot messages to their task session for reply-based follow-ups |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` (`target` is optional user id; absent defaults to owner) |
 | `~/.local/state/jarvis/home/` | dir | launcher | neutral default workdir with a tiny `AGENTS.md` + `CLAUDE.md` |
@@ -68,13 +69,19 @@ Picking harness `claude` with no model sets `haiku` + `medium`.
 
 ## Message flow
 
-Each allowed instruction is read back immediately in caveman voice (condensed
-instruction plus harness, model, effort, workdir), then queued. Harness turns
-are prompted to start their reply with a `🪨 understood:` one-line task
-paraphrase. After the turn the bridge posts a separate resume message with the
-session's copy-paste resume command. `wsg` returns an immediate check-in with run state, queue counts, and
-the resume command. Pending prompts persist in `stateDir/pending.json` and
-replay on startup; the in-flight turn is not replayed.
+No deterministic read-back echo is posted. Each new task message starts its
+own session; a reply to one of its user or bot messages continues that session.
+Bot messages use Discord reply references to the originating user message, and
+message-id mappings persist in `stateDir/message-sessions.json`.
+
+Harness turns are prompted to start their reply with a `🪨 understood:` one-line
+task paraphrase. After the turn the bridge posts that paraphrase as a separate
+reply, then the reply body, then a separate message containing only the
+session's copy-paste resume command. Sessions queue independently, so different
+tasks in one channel run in parallel while follow-ups to one session serialize.
+`wsg` returns an immediate check-in with run state, queue counts, and the resume
+command. Pending prompts persist in `stateDir/pending.json` and replay on
+startup; the in-flight turn is not replayed.
 
 ## Harness adapter contract
 
