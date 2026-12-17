@@ -2258,7 +2258,11 @@ Do not use real credentials for this check.
 - Action: Run `fm-resume-e2e --loop` (live: 1214 `opencode-go/deepseek-v4.1-flash#low` author, Claude Sonnet medium reviewer, reusable or `--bank` bullet bank, throwaway draft PR in the private job-search repo). Then rerun with `--keep` to inspect the kept PR and screenshots.
   Expected: Every check prints `PASS`, exit 0; author comments embed `review-cases/previews/rev-N.png` at an immutable commit URL and the PNGs exist on the branch and under the artifact previews directory; without `--keep` the draft PR is closed and no `e2e-loop-*` branch remains.
 - Action: Run `JOB_SEARCH_REPO=~/coding/job-search-discord-mvp python3 -m unittest tests/test_fm_resume_loop.py` in linux-config.
-  Expected: `Ran 10 tests` and `OK`, with no network or model calls.
+  Expected: `Ran 12 tests` and `OK`, with no network or model calls.
+- Action: Run `python3 -m unittest tests/test_fm_resume_gauntlet.py` in linux-config.
+  Expected: `Ran 5 tests` and `OK`, with no network or model calls.
+- Action: Run `fm-resume-gauntlet --label smoke --only pheedloop-web --jobs 1 --triage`.
+  Expected: It prints `pheedloop-web: e2e rc 0 https://github.com/Kevin-Mok/job-search-discord-mvp/pull/N`, then a scorecard with two scores, a Triage section and a `budget:` line, and ends with `pass dir: ~/.local/state/fm-resume-gauntlet/<stamp>-smoke`. The draft PR stays open, and `rebenchmark-worksheet.md` sits next to the pass dirs when a review flagged `[NEEDS SCOPE]`.
 
 ## Claude Code native plugins
 

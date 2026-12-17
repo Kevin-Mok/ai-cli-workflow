@@ -25,6 +25,8 @@ immutable `blob/<sha>?raw=true` image in the author comment; every revision is a
 `fm-pr-comment-webhook` triggers it, and `fm-resume-e2e --loop` tests it live using 1214 as author, Claude Sonnet medium as
 reviewer, and previews attached. The sections below are historical.
 
+Every build also runs a hedge gate: a page with the word "about", or with "~", "roughly", "approximately", "nearly" or "around" before a number, fails like a two-page build. `fm-resume-gauntlet` runs the loop over every case in the job-search repo's `test/fixtures/gauntlet/` (each holds `posting.txt` and `resume.tex`), in parallel, through `fm-resume-e2e --loop --keep --name <case>`, and writes `scorecard.md` and `scorecard.json` to `~/.local/state/fm-resume-gauntlet/<stamp>-<label>/`. `--triage` has one 1214 process per case classify the reviews into `triage.json` and rebuilds `rebenchmark-worksheet.md` from every `[NEEDS SCOPE]` ask. `--compare <pass dir>` adds the change against an earlier pass, and `--rescore <pass dir>` rebuilds a scorecard without running anything. The scorecard ends with the Claude 5h/7d budget from the statusline cache and the review mode it allows. Plan: [plans/resume-gauntlet-loop.md](../plans/resume-gauntlet-loop.md).
+
 ## The setup
 
 **You → Firstmate acting as CTO (Claude Code, Claude Pro) → OpenCode Go
