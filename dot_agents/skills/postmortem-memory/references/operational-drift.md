@@ -137,14 +137,15 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 ## local-audio-sink-mute
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
-- Symptoms: applications playing but AUX speakers silent; PipeWire services healthy and analog sink MUTED
+- Symptoms: applications playing but AUX speakers silent; PipeWire services healthy and analog sink MUTED; Chrome silent while Spotify on spotify_cable is audible
 - Applicability: PipeWire/PulseAudio-compatible desktop output with healthy services and active application streams.
-- Diagnostic checks: Inspect service health, default sink, explicit mute state and active stream routing with wpctl/pactl.; Confirm the intended output before restarting services or changing drivers.
+- Diagnostic checks: Inspect service health, default sink, explicit mute state and active stream routing with wpctl/pactl.; Confirm the intended output before restarting services or changing drivers. Apps routed through a dedicated cable sink (such as Spotify on spotify_cable) bypass the default sink mute; inspect the muted app's routed sink explicitly.
 - Remedy: Clear mute on the selected default sink and route active sink inputs to it; keep diagnostic mode read-only and service restart opt-in.
-- Verification evidence: Focused fake-pactl regression and shell syntax passed; live wpctl after repair showed the analog sink at the original volume without MUTED and both application streams still routed there.
-- Limitations: Healthy services and active streams alone do not prove audible physical output. This remedy requires evidence of mute/routing state; it does not diagnose every audio outage.
+- Verification evidence: Focused fake-pactl regression and shell syntax passed; live wpctl after repair showed the analog sink at the original volume without MUTED and both application streams still routed there. In the 2026-12-16 Chrome case, unmuting and raising alc897_dual_output restored audible playback, confirmed by live monitor signal capture and the user.
+- Limitations: Healthy services and active streams alone do not prove audible physical output. This remedy requires evidence of mute/routing state; it does not diagnose every audio outage. Audible playback through a separate cable sink does not prove the default sink is unmuted.
 - Sources:
   - [33f83e3-aux-speaker-audio.md](/home/example/linux-config/.worktrees/vps-aws-bootstrap-prompt/docs/postmortem/33f83e3-aux-speaker-audio.md) (SHA-256 `68876a67a7c5`; 2 alias(es), all retained in [sources.json](../sources.json)).
+  - [Chrome silent while Spotify played through separate sink](../../../../docs/postmortem/2026-12-16-chrome-silent-muted-default-sink.md) (SHA-256 `a975b436bfe7`; reviewed hash and aliases in [sources.json](../sources.json)).
 
 ## local-discord-krisp-music-dropouts
 
