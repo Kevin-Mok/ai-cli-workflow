@@ -287,3 +287,58 @@ Brief `c4`: kept outside the public repo in `~/.local/state/fm-resume-gauntlet/b
 Brief `c5`: kept outside the public repo in `~/.local/state/fm-resume-gauntlet/briefs/c5.md`.
 
 Brief `review`: kept outside the public repo in `~/.local/state/fm-resume-gauntlet/briefs/review.md`.
+
+## Progress and handoff (2026-12-17, paused at Claude 5h 92%)
+
+### Done
+
+- [x] Build wave S1–S5 merged and pushed (lc `a96e0ba`..`166f183`, job-search `02f3a38`, `1a1abe2`). Hedge gate, gauntlet runner, 5 tuning/holdout cases, "about" ban, docs.
+- [x] `07962f7`: every reviewer review ends with a full-page screenshot and a fenced `diff` of `resume.tex` against the previous revision. The author never sees this footer.
+- [x] `d28dbae`: previews post through `gh pr comment --attach` (gh 2.107 at `~/.local/opt/gh_2.107.0_linux_amd64/bin/gh`), so images are `user-attachments` URLs that render in the private repo. The old `blob/...?raw=true` previews were broken. Verified live on PR #45.
+- [x] Passes run: p0 baseline (4 cases), h0 holdout, p1 and p2 (5 parallel arms C0–C4, 2 cases each: carbonhound-python, mechanical-orchard-ai-web).
+
+### Results
+
+| pass | arm | mean first → last | accepted | NEEDS SCOPE | failed |
+|---|---|---|---|---|---|
+| p0 | baseline, 4 cases | 5.5 → 5.75 | 0/4 | 14 | 0 |
+| h0 | holdout harbor-backend | 4 → 6 | 0/1 | 7 | 0 |
+| p1 | C0 truth self-check | 5.0 → 6.0 | 0/2 | 2 | 1 (no PR) |
+| p1 | C1 reviewer memory | 5.0 → 6.0 | 0/2 | 9 | 0 |
+| p1 | C2 vary shapes | 4.5 → 6.0 | 0/2 | 8 | 0 |
+| p1 | C3 skill gaps once | 5.0 → 5.5 | 0/2 | 6 | 1 (Pages = 2) |
+| p1 | C4 recruiter wording | 4.5 → 6.0 | 0/2 | 4 | 0 |
+| p2 | C0 | 5.0 → 6.0 | 0/2 | 5 | 0 |
+| p2 | C1 | 5.0 → 5.5 | 0/2 | 11 | 0 |
+| p2 | C2 | 5.0 → 5.5 | 0/2 | 5 | 0 |
+| p2 | C3 | 5.0 → 5.5 | 0/2 | 4 | 1 (Pages = 2) |
+| p2 | C4 | 5.0 → 6.0 | 0/2 | 11 | 0 |
+
+p0 on the same 2 cases: 5.0 → 5.5. No candidate meets the keep rule (+0.5 mean_last, or more accepts). None is merged; all stay on `swarm/c0`…`c4` (worktrees `~/linux-config/.worktrees/swarm-c*`, rebased on `fe1dc9a`).
+
+### Improvements found
+
+1. **The ceiling is the bank, not the prompts.** Every arm ends at 5.5–6.0 and nothing is accepted in about 29 case runs. The top triage class in every pass is `needs-scope · rebenchmark · repeated`: the reviewer asks for baselines the bank cannot supply. Prompt candidates move scores less than the ±1 Sonnet noise. Next lever: Kevin's rebenchmark. `~/.local/state/fm-resume-gauntlet/rebenchmark-worksheet.md` lists every ask; top two are R082-B10 75% (asked 22×, "measured over how many CI runs?") and R111-B02 75% (18×, "sample or fixture size?").
+2. **C1 (reviewer memory by prompt) does not stop repeated asks.** p2-C1 had the most NEEDS SCOPE (11). Replace it with a deterministic rule: the loop collects bank IDs the author answered "not in bank" and the reviewer prompt lists them as closed, or the scorer ignores repeated asks.
+3. **C3 breaks the one-page gate** (Pages = 2 in p1 and p2). Drop C3, or pair it with a "keep the same bullet count" author rule.
+4. **New candidate from triage: bullet ordering.** `ordering · author-prompt` appears 2–3× in every p2 arm. Add C6: "put the bullet that matches the posting's first requirement first in each role".
+5. **Two rounds are too few to separate arms.** Scores rise about +1 per round and stop at the cap. Try `--rounds 3` on the best arm once budget allows.
+6. **2 cases × 1 run cannot resolve differences under 1 point.** Use all 4 tuning cases, or screen arms with a cheaper judge (Haiku) and confirm only the winner with Sonnet.
+7. **Budget.** A case run costs about 2.4 points of the Claude 5h window (p1: 24 points for 10 runs; p2 about the same). Opus orchestration burned about 13 points in 9 minutes; Haiku/Sonnet orchestration is cheap. The Sonnet judge is the main cost driver.
+8. **Infra that worked:** parallel arms via a per-arm `PATH` shim to each worktree's `fm-resume-loop`; a 3 s stagger between arms avoids branch-name collisions (branch names use the second-level timestamp).
+9. **Unverified:** p0's 9 `invented?` phrases were never grep-confirmed against the bank, so C0's effect on invented claims is unknown.
+
+### Next steps
+
+1. Kevin rebenchmarks the worksheet's top metrics, then reruns p0 with the new `--bank`.
+2. Build C6 (ordering) and C7 (deterministic reviewer memory) as 1214 briefs; run a 5-arm pass on all 4 tuning cases after a 5h reset.
+3. Keep or revert per the plan's rules; run `h1-final` on the holdout only after a change is kept.
+
+### Cleanup (not run)
+
+```bash
+gh pr list --repo Kevin-Mok/job-search-discord-mvp --state open --limit 100 --json number,title \
+  --jq '.[] | select(.number > 30 and (.title | startswith("E2E résumé loop test"))) | .number' |
+  xargs -I{} gh pr close {} --repo Kevin-Mok/job-search-discord-mvp --delete-branch
+for c in c0 c1 c2 c3 c4; do git -C ~/linux-config worktree remove .worktrees/swarm-$c; done   # branches swarm/c* keep the candidates
+```
