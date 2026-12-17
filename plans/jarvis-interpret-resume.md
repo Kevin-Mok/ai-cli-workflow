@@ -26,7 +26,8 @@ once the turn finishes. Also make the free DeepSeek Flash variant selectable as
 2. Resume command is a separate follow-up message after the turn, because the
    session id only exists then.
 3. `1214-free` alias maps to `opencode/deepseek-v4.1-flash-free`; `/model`
-   autocomplete lists alias names plus real model ids.
+   autocomplete lists only short aliases (`1214`, `1214-free`, `glm`) plus all
+   Claude models (`sonnet`, `opus`, `haiku`, `fable`), never raw OpenCode or ZAI ids.
 4. Queued prompts persist in `pending.json` and replay after a restart; `wsg`
    answers check-in with run state, queue counts, and resume command.
 

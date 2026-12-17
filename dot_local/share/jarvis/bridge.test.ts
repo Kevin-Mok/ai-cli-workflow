@@ -764,13 +764,12 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
     expect(resolveAlias("1214", H.aliases)).toBe("opencode-go/deepseek-v4.1-flash");
   });
 
-  test("modelChoices lists short aliases alongside real model ids", () => {
+  test("modelChoices lists short aliases plus all Claude models, no raw OpenCode ids", () => {
     const choices = modelChoices(H, ["opencode-go/deepseek-v4.1-flash", "opencode/deepseek-v4.1-flash-free"]);
-    expect(choices).toContain("1214");
-    expect(choices).toContain("1214-free");
-    expect(choices).toContain("sonnet");
-    expect(choices).toContain("opencode/deepseek-v4.1-flash-free");
-    expect(new Set(choices).size).toBe(choices.length);
+    expect(choices).toEqual(["1214", "1214-free", "glm", "sonnet", "opus", "haiku", "fable"]);
+    expect(choices).not.toContain("opencode-go/deepseek-v4.1-flash");
+    expect(choices).not.toContain("opencode/deepseek-v4.1-flash-free");
+    expect(choices).not.toContain("zai-coding-plan/glm-5.4");
   });
 
   test("checkinText reports run state, queue and resume command", () => {

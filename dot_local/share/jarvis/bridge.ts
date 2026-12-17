@@ -488,10 +488,11 @@ export function allowedModels(harness: string, h: any = loadHarnesses(), opencod
   return [...list];
 }
 
-export function modelChoices(h: any = loadHarnesses(), opencodeModels?: string[]): string[] {
+export function modelChoices(h: any = loadHarnesses(), _opencodeModels?: string[]): string[] {
+  // Keep /model compact: short aliases for OpenCode/ZAI plus every Claude model.
   const names = Object.keys(h.aliases ?? {});
-  const ids = [...allowedModels("claude", h), ...allowedModels("opencode", h, opencodeModels)];
-  return [...new Set([...names, ...ids])];
+  const claude = allowedModels("claude", h);
+  return [...new Set([...names, ...claude])];
 }
 
 // ---------- 5. ChatQueue ----------
@@ -1104,7 +1105,7 @@ export async function startBridge(opts: { client?: any } = {}) {
           return;
         }
         if (name === "model") {
-          // Offer short aliases plus real ids; /model switches harness to match.
+          // Offer short aliases plus all Claude models; /model switches harness to match.
           const models = modelChoices(h, opencodeModels)
             .filter((m) => m.toLowerCase().includes(String(focused).toLowerCase()));
           await interaction.respond(models.slice(0, 25).map((m) => ({ name: m, value: m })));
