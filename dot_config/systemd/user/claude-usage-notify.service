@@ -1,0 +1,11 @@
+[Unit]
+Description=Post Claude usage updates to Discord every 10% used
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/claude-usage-notify
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=claude-usage-notify

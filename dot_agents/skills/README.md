@@ -10,6 +10,9 @@ and handoff workflows instead of removing their safeguards.
 
 - [`cli-output`](cli-output/SKILL.md): Apply emoji hierarchy, aligned labels,
   `--plain`/`--details` and progress to human-facing script and CLI output.
+- [`discord-output`](discord-output/SKILL.md): Shape Discord bot replies,
+  webhooks, embeds and alerts with emoji hierarchy, concise scannable lines and
+  mention-safe formatting.
 - [`lean-instructions`](lean-instructions/SKILL.md): Apply measured instruction
   efficiency techniques when adding to AGENTS.md or adding/editing a skill.
 - [`ai-workflow-doctor`](ai-workflow-doctor/SKILL.md): Audit active instruction

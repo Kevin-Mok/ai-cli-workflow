@@ -403,6 +403,13 @@
       "expected": [
         "web-handoff"
       ]
+    },
+    {
+      "id": "discord-output-alert",
+      "prompt": "Format the Discord bot usage alert message with emoji hierarchy, concise scannable lines and safe mentions.",
+      "expected": [
+        "discord-output"
+      ]
     }
   ]
 }

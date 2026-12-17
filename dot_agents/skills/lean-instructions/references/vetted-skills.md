@@ -63,6 +63,7 @@ were not individually ranked and do not create extra rows here.
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
 | existing:cli-output | 4 | 2 | 155 | 2117 | 92 | 10.91 | Unique CLI/script output UX | 2026-12-14 ai-pace UX miss | none |
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
+| existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
@@ -664,6 +665,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when creating, changing or reviewing any script or CLI that prints human-facing output, to apply emoji hierarchy, aligned labels and actionable errors.",
       "description_sha256": "4990d671d126528c5dcae1d8d9e80fa12a1aa5c76f48a9bc957cd573f602768f",
       "job": "Guide human-facing CLI/script output UX, emoji hierarchy and --plain/--details.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:discord-output": {
+      "candidate": "existing:discord-output",
+      "description": "Use when writing, changing or reviewing Discord messages, bot replies, webhooks, embeds or alerts to apply emoji hierarchy, concise scannable structure and safe mentions.",
+      "description_sha256": "c7f0d47a29a994e8ae1c2a835e3bad89ed09b489bdd716b30294d4005474d7a3",
+      "job": "Format Discord bot replies, webhooks, embeds and alerts for scannable chat UX.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

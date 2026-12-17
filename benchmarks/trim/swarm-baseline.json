@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "482ca16258332fff687bcbbc28afdde2083a25109515dcede2a83bfe27b0441c",
-  "catalog_sha256": "c96e6c4936353edeff34ef4db060c5e3714946578f5b134a247964b75f1cb969",
-  "case_count": 62,
-  "exact_matches": 55,
-  "exact_match_accuracy": 0.8870967741935484,
-  "micro_precision": 0.92,
-  "micro_recall": 0.9387755102040817,
-  "micro_f1": 0.9292929292929293,
+  "cases_sha256": "647615d93d3248a80a64840fd432c98ec9ab67b1bf8a0426c849ad48e2e49364",
+  "catalog_sha256": "73393e3422997cf6c8e90b48a5a8a7bd081492d4c1f400a29b793a879dd29b8a",
+  "case_count": 63,
+  "exact_matches": 56,
+  "exact_match_accuracy": 0.8888888888888888,
+  "micro_precision": 0.9215686274509803,
+  "micro_recall": 0.94,
+  "micro_f1": 0.9306930693069307,
   "per_case": [
     {
       "id": "brand-kit",
@@ -258,9 +258,13 @@
     {
       "id": "web-handoff-prompt",
       "exact_match": true
+    },
+    {
+      "id": "discord-output-alert",
+      "exact_match": true
     }
   ],
-  "scope": "Frozen coordinated-plan 54 cases plus six xqc-swarm cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff and discord-output cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
   "gate_errors": [],
-  "baseline_accuracy": 0.8870967741935484
+  "baseline_accuracy": 0.8888888888888888
 }

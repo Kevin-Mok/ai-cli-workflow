@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Post Claude session and weekly usage updates to a Discord channel.
+
+Checks Claude quota from quota-axi and posts a message the first time each
+window is seen, when a window resets, and whenever used percentage crosses
+the next 10% boundary (10, 20, ..., 100). Stale readings are skipped.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+HOME = os.path.expanduser("~")
+CONFIG_FILE = os.environ.get(
+    "CLAUDE_USAGE_NOTIFY_CONFIG", os.path.join(HOME, ".config", "jarvis", "claude-usage-notify.json")
+)
+STATE_FILE = os.environ.get(
+    "CLAUDE_USAGE_NOTIFY_STATE", os.path.join(HOME, ".local", "state", "jarvis", "claude-usage-notify.json")
+)
+ENV_FILE = os.path.join(HOME, ".config", "jarvis", ".env")
+PRIVACY_FILTER = os.path.join(HOME, ".local", "share", "jarvis", "privacy-filter.py")
+TORONTO = ZoneInfo("America/Toronto")
+WINDOWS = {"five_hour": "session", "seven_day": "week"}
+
+
+def load_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, sort_keys=True)
+        f.write("\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+def extract_claude(payload):
+    for provider in payload.get("providers") or []:
+        if isinstance(provider, dict) and provider.get("provider") == "claude":
+            return provider
+    return None
+
+
+def is_fresh(provider):
+    state = provider.get("state") or {}
+    return not (state.get("stale") is True or state.get("status") == "stale")
+
+
+def current_windows(provider):
+    result = {}
+    for window in provider.get("windows") or []:
+        wid = window.get("id")
+        if wid not in WINDOWS:
+            continue
+        remaining = window.get("percentRemaining")
+        if not isinstance(remaining, (int, float)):
+            continue
+        used = max(0.0, min(100.0, 100.0 - float(remaining)))
+        result[wid] = {
+            "used": int(round(used)),
+            "bucket": min(10, int(used // 10)),
+            "resetsAt": window.get("resetsAt"),
+        }
+    return result
+
+
+def plan_update(prev_state, windows):
+    prev = prev_state.get("windows") or {}
+    changes = []
+    new_windows = {}
+    for wid, window in windows.items():
+        old = prev.get(wid)
+        if not isinstance(old, dict):
+            changes.append((wid, window, "initial"))
+        elif old.get("resetsAt") != window["resetsAt"]:
+            changes.append((wid, window, "new window"))
+        elif window["bucket"] > int(old.get("bucket", -1)):
+            changes.append((wid, window, f"hit {window['bucket'] * 10}% used"))
+        new_windows[wid] = {
+            "bucket": window["bucket"],
+            "resetsAt": window["resetsAt"],
+            "used": window["used"],
+        }
+    return {"windows": new_windows}, changes
+
+
+def format_reset(value):
+    if not isinstance(value, str) or not value:
+        return "reset unknown"
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return "resets " + dt.astimezone(TORONTO).strftime("%b %d %H:%M %Z")
+    except ValueError:
+        return "resets unknown"
+
+
+def usage_icon(used):
+    if used >= 90:
+        return "🟥"
+    if used >= 75:
+        return "🟧"
+    if used >= 50:
+        return "🟨"
+    return "🟩"
+
+
+def status_label(changes):
+    reasons = [reason for _wid, _window, reason in changes]
+    if all(reason == "initial" for reason in reasons):
+        return "baseline"
+    has_reset = any(reason == "new window" for reason in reasons)
+    has_threshold = any(reason.startswith("hit ") for reason in reasons)
+    if has_reset and has_threshold:
+        return "reset + update"
+    if has_reset:
+        return "reset"
+    return "update"
+
+
+def compose_message(windows, changes):
+    lines = [f"📊 **Claude usage** · {status_label(changes)}"]
+    for wid in ("five_hour", "seven_day"):
+        if wid not in windows:
+            continue
+        w = windows[wid]
+        label = WINDOWS[wid].capitalize()
+        lines.append(
+            f"{usage_icon(w['used'])} **{label}** · {w['used']}% used · {format_reset(w['resetsAt'])}"
+        )
+    return "\n".join(lines)
+
+
+def split_message(text, limit=2000):
+    if len(text) <= limit:
+        return [text]
+    chunks = []
+    current = []
+    length = 0
+    in_code = False
+
+    def add(line):
+        nonlocal length
+        current.append(line)
+        length += len(line) + (1 if len(current) > 1 else 0)
+
+    def flush():
+        nonlocal current, length
+        if in_code:
+            current.append("```")
+        chunks.append("\n".join(current))
+        current = ["```"] if in_code else []
+        length = 3 if in_code else 0
+
+    for raw in text.splitlines():
+        line = raw
+        fence = line.startswith("```")
+        while True:
+            reserve = 4 if in_code and not fence else 0
+            if current:
+                room = limit - length - 1 - reserve
+            else:
+                room = limit - reserve
+            if room < 1:
+                flush()
+                continue
+            if len(line) <= room:
+                add(line)
+                break
+            if current:
+                flush()
+                continue
+            piece, line = line[:room], line[room:]
+            add(piece)
+            flush()
+        if fence:
+            in_code = not in_code
+    if current:
+        chunks.append("\n".join(current))
+    return chunks
+
+
+def read_token():
+    token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    if token:
+        return token
+    try:
+        with open(ENV_FILE, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("DISCORD_BOT_TOKEN="):
+                    return line.split("=", 1)[1].strip()
+    except FileNotFoundError:
+        pass
+    return ""
+
+
+def privacy_filter(text):
+    if not os.path.exists(PRIVACY_FILTER):
+        return text
+    proc = subprocess.run(
+        [sys.executable, PRIVACY_FILTER],
+        input=text,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError("blocked by privacy filter")
+    return proc.stdout
+
+
+def post_discord(channel_id, token, text):
+    for chunk in split_message(text):
+        body = json.dumps({"content": chunk, "allowed_mentions": {"parse": []}}).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://discord.com/api/v10/channels/{channel_id}/messages",
+            data=body,
+            headers={
+                "Authorization": f"Bot {token}",
+                "Content-Type": "application/json",
+                "User-Agent": "jarvis-claude-usage-notify/1",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=30) as response:
+            if response.status >= 300:
+                raise RuntimeError(f"discord post failed: HTTP {response.status}")
+
+
+def fetch_quota(fixture, max_age):
+    if fixture:
+        return load_json(fixture, {})
+    quota_axi = os.environ.get("QUOTA_AXI_BIN") or "quota-axi"
+    proc = subprocess.run(
+        [quota_axi, "--provider", "claude", "--json", "--max-age", max_age],
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip()[:300] or f"quota-axi exited {proc.returncode}")
+    return json.loads(proc.stdout)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true", help="print message instead of posting")
+    parser.add_argument("--quota-json", help="read quota payload from a fixture file")
+    parser.add_argument("--max-age", default="4m", help="quota-axi cache max age (default 4m)")
+    parser.add_argument("--channel", help="override Discord channel id from config")
+    parser.add_argument("--state-file", default=STATE_FILE)
+    args = parser.parse_args(argv)
+
+    config = load_json(CONFIG_FILE, {})
+    state = load_json(args.state_file, {})
+    try:
+        payload = fetch_quota(args.quota_json, args.max_age)
+    except Exception as exc:
+        print(f"claude-usage-notify: quota fetch failed: {exc}", file=sys.stderr)
+        return 0
+    provider = extract_claude(payload)
+    if not provider:
+        print("claude-usage-notify: no claude provider in quota output", file=sys.stderr)
+        return 0
+    if not is_fresh(provider):
+        print("claude-usage-notify: claude quota stale; skipping", file=sys.stderr)
+        return 0
+    windows = current_windows(provider)
+    if not windows:
+        print("claude-usage-notify: no claude usage windows", file=sys.stderr)
+        return 0
+
+    new_state, changes = plan_update(state, windows)
+    if not changes:
+        return 0
+    message = privacy_filter(compose_message(windows, changes)).strip()
+    if not message:
+        return 0
+    if args.dry_run:
+        print(message)
+    else:
+        channel_id = args.channel or config.get("channelId")
+        token = read_token()
+        if not channel_id or not token:
+            print("claude-usage-notify: missing channelId config or bot token", file=sys.stderr)
+            return 1
+        post_discord(channel_id, token, message)
+    write_json(args.state_file, new_state)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
