@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""⏱️ Report completed model/API running time per source for one local calendar day.
+
+Run `ai-usage [--date YYYY-MM-DD] [--timezone TZ] [--json] [--plain]`.
+Sources: OpenCode (Go), Z.ai, OpenCode free and Claude Code. Read-only: OpenCode's
+SQLite database is opened with mode=ro and Claude transcripts are only streamed.
+Only timing and model metadata are read; message text is never printed.
+
+Metrics: OpenCode time.streamed - time.created per completed assistant turn,
+included by time.created. Claude totalAPIDuration from the latest cost-state per
+transcript, included by that entry's startTime. Output is emoji-decorated; use
+--plain or CLI_PLAIN=1 for ASCII. --json is always plain machine output.
+Python 3.9+ standard library only, no sudo.
+"""
+from datetime import datetime, time, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+import argparse
+import json
+import os
+import sqlite3
+import sys
+
+FIXED_SOURCES = ('OpenCode', 'Z.ai', 'OpenCode free', 'Claude Code')
+PROVIDERS = {'opencode-go': 'OpenCode', 'zai-coding-plan': 'Z.ai'}
+DEFAULT_DB = Path.home() / '.local/share/opencode/opencode.db'
+DEFAULT_CLAUDE = Path.home() / '.claude/projects'
+
+
+class ReportError(Exception):
+    """A problem the user can fix; printed as 'error: ...' with exit status 2."""
+
+
+def decorate(glyph, text, plain):
+    return text if plain else f'{glyph} {text}'
+
+
+def is_plain(argv):
+    return '--plain' in argv or os.environ.get('CLI_PLAIN') == '1'
+
+
+def is_ms(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def plural(count, word):
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def default_timezone_name():
+    name = os.environ.get('TZ')
+    if not name:
+        try:
+            target = os.path.realpath('/etc/localtime')
+            name = target.split('zoneinfo/', 1)[1] if 'zoneinfo/' in target else None
+        except OSError:
+            name = None
+    if name:
+        try:
+            ZoneInfo(name)
+            return name
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    raise ReportError('cannot detect the machine timezone; pass --timezone, e.g. America/Toronto')
+
+
+def day_window(date_text, timezone_name, now=None):
+    """Return aware [local midnight, next local midnight) datetimes for the calendar day."""
+    try:
+        tz = ZoneInfo(timezone_name or default_timezone_name())
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ReportError(f'unknown timezone {timezone_name!r}; use an IANA name such as America/Toronto')
+    if date_text is None:
+        day = (now or datetime.now(tz)).astimezone(tz).date()
+    else:
+        try:
+            day = datetime.strptime(date_text, '%Y-%m-%d').date()
+        except ValueError:
+            raise ReportError(f'invalid --date {date_text!r}; use YYYY-MM-DD')
+    return (datetime.combine(day, time.min, tzinfo=tz),
+            datetime.combine(day + timedelta(days=1), time.min, tzinfo=tz))
+
+
+def window_ms(start, end):
+    return round(start.timestamp() * 1000), round(end.timestamp() * 1000)
+
+
+def provider_label(provider, model_id):
+    if provider in PROVIDERS:
+        return PROVIDERS[provider]
+    if provider == 'opencode' and isinstance(model_id, str) and model_id.endswith('-free'):
+        return 'OpenCode free'
+    return f'OpenCode ({provider or "unknown"})'
+
+
+def open_readonly(path):
+    return sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro', uri=True)
+
+
+def opencode_usage(db_path, start_ms, end_ms):
+    """Return ({label: (sessions, millis)}, notes) for assistant turns created in the window.
+
+    A turn counts only when time.completed exists and time.streamed is valid; its duration is
+    time.streamed - time.created (model output time, excluding tool execution).
+    """
+    db_path = Path(db_path)
+    if not db_path.is_file():
+        raise ReportError(f'OpenCode database not found: {db_path} (pass --opencode-db)')
+    totals, sessions = {}, {}
+    incomplete = unstreamed = malformed = 0
+    try:
+        con = open_readonly(db_path)
+        try:
+            if not con.execute("select 1 from sqlite_master where name = 'session_message'").fetchone():
+                raise ReportError(f'{db_path} has no session_message table; is it an OpenCode database?')
+            # shortcut: scans every assistant row, fine for ~10k rows; add a time_created prefilter if it grows
+            for session_id, data in con.execute("select session_id, data from session_message where type = 'assistant'"):
+                try:
+                    body = json.loads(data)
+                    stamps, model = body['time'], body.get('model') or {}
+                    created = stamps['created']
+                    if not is_ms(created):
+                        raise ValueError
+                except (ValueError, KeyError, TypeError):
+                    malformed += 1
+                    continue
+                if not start_ms <= created < end_ms:
+                    continue
+                completed, streamed = stamps.get('completed'), stamps.get('streamed')
+                if not is_ms(completed):
+                    incomplete += 1
+                elif not is_ms(streamed) or streamed < created:
+                    unstreamed += 1
+                else:
+                    label = provider_label(model.get('providerID'), model.get('id'))
+                    totals[label] = totals.get(label, 0) + streamed - created
+                    sessions.setdefault(label, set()).add(session_id)
+        finally:
+            con.close()
+    except sqlite3.DatabaseError as error:
+        raise ReportError(f'cannot read OpenCode database {db_path}: {error}')
+    notes = []
+    if incomplete:
+        notes.append(f'{plural(incomplete, "incomplete assistant turn")} excluded (no time.completed)')
+    if unstreamed:
+        notes.append(f'{plural(unstreamed, "completed turn")} without a valid streamed time excluded '
+                     '(not estimated from time.completed)')
+    if malformed:
+        notes.append(f'{plural(malformed, "malformed OpenCode message row")} skipped')
+    return {label: (len(sessions[label]), totals[label]) for label in totals}, notes
+
+
+def latest_cost_state(path):
+    """Stream one transcript; return (latest usable entry, latest entry of any kind, malformed lines)."""
+    usable = last = None
+    malformed = 0
+    with open(path, encoding='utf-8', errors='replace') as handle:
+        for line in handle:
+            if '"cost-state"' not in line:
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                malformed += 1
+                continue
+            if not isinstance(entry, dict) or entry.get('type') != 'cost-state' or not is_ms(entry.get('startTime')):
+                continue
+            last = entry
+            api = entry.get('totalAPIDuration')
+            if is_ms(api) and api >= 0:
+                usable = entry
+    return usable, last, malformed
+
+
+def claude_usage(root, start_ms, end_ms):
+    """Return (sessions, millis, notes): latest totalAPIDuration per transcript, by latest startTime."""
+    root = Path(root)
+    if not root.is_dir():
+        raise ReportError(f'Claude projects directory not found: {root} (pass --claude-projects)')
+    sessions = millis = 0
+    zero = missing = no_state = malformed = unreadable = 0
+    files = sorted(root.glob('*/*.jsonl')) + sorted(root.glob('*/*/subagents/agent-*.jsonl'))
+    for path in files:
+        try:
+            usable, last, bad = latest_cost_state(path)
+            mtime = round(path.stat().st_mtime * 1000)
+        except OSError:
+            unreadable += 1
+            continue
+        anchor = (usable or last or {}).get('startTime', mtime)
+        if not start_ms <= anchor < end_ms:
+            continue
+        malformed += bad
+        if usable is None:
+            if last is None:
+                no_state += 1
+            else:
+                missing += 1
+        elif usable['totalAPIDuration'] == 0:
+            zero += 1
+        else:
+            sessions += 1
+            millis += usable['totalAPIDuration']
+    notes = []
+    if zero:
+        notes.append(f'{plural(zero, "Claude transcript")} excluded: totalAPIDuration is 0')
+    if missing:
+        notes.append(f'{plural(missing, "Claude transcript")} excluded: cost-state missing totalAPIDuration '
+                     '(totalDuration not substituted)')
+    if no_state:
+        notes.append(f'{plural(no_state, "Claude transcript")} {"has" if no_state == 1 else "have"} no cost-state entry; '
+                     'attributed by file modification date for this note only')
+    if malformed:
+        notes.append(f'{plural(malformed, "malformed cost-state line")} skipped')
+    if unreadable:
+        notes.append(f'{plural(unreadable, "Claude transcript")} could not be read')
+    return sessions, millis, notes
+
+
+def build_report(window, opencode, claude, notes):
+    """window=(date, timezone); opencode={label: (sessions, ms)}; claude=(sessions, ms)."""
+    start, end = day_window(*window)
+    rows = {**opencode, 'Claude Code': claude}
+    extras = sorted(label for label in rows if label not in FIXED_SOURCES)
+    sources = []
+    for label in (*FIXED_SOURCES, *extras):
+        count, millis = rows.get(label, (0, 0))
+        sources.append({'source': label, 'sessions': count, 'duration_seconds': millis / 1000})
+    return {'window': {'date': window[0], 'timezone': window[1],
+                       'start': start.isoformat(), 'end': end.isoformat()},
+            'sources': sources, 'diagnostics': list(notes)}
+
+
+def format_duration(seconds):
+    minutes, second = divmod(max(0, int(seconds)), 60)
+    hours, minute = divmod(minutes, 60)
+    if hours:
+        return f'{hours}h{minute:02}m{second:02}s'
+    return f'{minute}m{second:02}s' if minute else f'{second}s'
+
+
+def format_table(report, plain=False):
+    window = report['window']
+    rows = [(s['source'], str(s['sessions']), format_duration(s['duration_seconds'])) for s in report['sources']]
+    name_w = max(len('Source'), *(len(r[0]) for r in rows))
+    count_w = max(len('Sessions'), *(len(r[1]) for r in rows))
+    time_w = max(len('Running time'), *(len(r[2]) for r in rows))
+    lines = [decorate('\u23f1\ufe0f', f"AI usage for {window['date']} ({window['timezone']})", plain), '',
+             f"{'Source':<{name_w}}  {'Sessions':>{count_w}}  {'Running time':>{time_w}}"]
+    lines += [f'{a:<{name_w}}  {b:>{count_w}}  {c:>{time_w}}' for a, b, c in rows]
+    if report['diagnostics']:
+        lines.append('')
+        lines += [decorate('\u26a0\ufe0f', f'note: {note}', plain) for note in report['diagnostics']]
+    return '\n'.join(lines) + '\n'
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(
+        prog='ai-usage',
+        description=decorate('\u23f1\ufe0f', 'Completed model/API running time by source for one local day.',
+                             is_plain(argv)))
+    parser.add_argument('--date', help='local calendar day, YYYY-MM-DD (default: today)')
+    parser.add_argument('--timezone', help='IANA timezone (default: machine timezone)')
+    parser.add_argument('--json', action='store_true', help='print JSON instead of a table')
+    parser.add_argument('--plain', action='store_true', help='ASCII output without emoji (or set CLI_PLAIN=1)')
+    parser.add_argument('--opencode-db', default=DEFAULT_DB, help=f'OpenCode SQLite path (default: {DEFAULT_DB})')
+    parser.add_argument('--claude-projects', default=DEFAULT_CLAUDE,
+                        help=f'Claude projects directory (default: {DEFAULT_CLAUDE})')
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    args = parse_args(argv)
+    plain = args.plain or is_plain(argv)
+    try:
+        tz_name = args.timezone or default_timezone_name()
+        start, end = day_window(args.date, tz_name)
+        lo, hi = window_ms(start, end)
+        opencode, notes = opencode_usage(args.opencode_db, lo, hi)
+        sessions, millis, claude_notes = claude_usage(args.claude_projects, lo, hi)
+    except ReportError as error:
+        print(decorate('\u274c', f'error: {error}', plain), file=sys.stderr)
+        return 2
+    report = build_report((start.date().isoformat(), tz_name), opencode, (sessions, millis), notes + claude_notes)
+    sys.stdout.write(json.dumps(report, indent=2) + '\n' if args.json else format_table(report, plain))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
