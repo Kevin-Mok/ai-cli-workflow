@@ -125,9 +125,9 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 terse caveman read-back (`read:` the instruction, then harness, model, effort,
 and workdir) before it is queued. Every harness turn is prompted to start its
 reply with a one-line `🪨 understood:` paraphrase of the task, so the visible
-answer shows understanding instead of only echoing the prompt. After the turn, a separate message posts the
+answer shows understanding instead of only echoing the prompt. After the turn, a separate message contains only the
 copy-paste resume command for the session (`claude --resume <id>` or
-`opencode run -s <id> -m <model>#<effort> "continue"`). Sending `wsg` returns a
+`opencode run -s <id> -m <model>#<effort> "continue"`), with no label or code fence, so the whole message can be copied. Sending `wsg` returns a
 check-in with the chat's run state, queue counts, and resume command. Queued
 prompts are persisted to `pending.json` and replayed after a bridge restart; a
 restart still kills the in-flight turn, so make `jarvis restart` the last action

@@ -27,7 +27,8 @@ once the turn finishes. Also make the free DeepSeek Flash variant selectable as
    paraphrase>`; no bridge-side summarizer call (supersedes an earlier
    free-flash summary experiment).
 2. Resume command is a separate follow-up message after the turn, because the
-   session id only exists then.
+   session id only exists then. That message holds only the command (no label
+   or code fence) so it can be copied whole.
 3. `1214-free` alias maps to `opencode/deepseek-v4.1-flash-free`; `/model`
    autocomplete lists only short aliases (`1214`, `1214-free`, `glm`) plus all
    Claude models (`sonnet`, `opus`, `haiku`, `fable`), never raw OpenCode or ZAI ids.

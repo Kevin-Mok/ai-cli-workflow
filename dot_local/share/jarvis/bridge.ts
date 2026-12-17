@@ -913,7 +913,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       const sessionId = next?.session_id ?? parsed.session_id;
       if (sessionId) {
         const cmd = resumeCommand(state.harness, sessionId, state);
-        await sendOutbound(channel, "↩ resume:\n```\n" + cmd + "\n```");
+        await sendOutbound(channel, cmd);
       }
       if (parsed.denied.length) {
         const id = createApproval(approvals, chatId, prompt);

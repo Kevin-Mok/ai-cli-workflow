@@ -173,9 +173,9 @@ describe("e2e bridge: caveman read-back and session resume", () => {
       expect(sent[0].content).toContain("opencode-go/deepseek-v4.1-flash#low");
       expect(sent[0].content).toContain(repo);
       expect(sent[1].content).toBe("heard caveman: fix the flaky test\nignore this second line");
-      expect(sent[2].content).toContain("↩ resume:");
-      expect(sent[2].content).toContain(`cd ${repo} && opencode run -s ses_e2e_1`);
-      expect(sent[2].content).toContain('opencode-go/deepseek-v4.1-flash#low "continue"');
+      expect(sent[2].content).toBe(
+        `cd ${repo} && opencode run -s ses_e2e_1 -m opencode-go/deepseek-v4.1-flash#low "continue"`,
+      );
 
       await onMessage!(userMessage("chan-1", "now show the resume works", channel));
       await waitFor(() => sent.length >= 6, "second ack, reply, and resume messages");
@@ -224,8 +224,9 @@ describe("e2e bridge: no silent drop in Discord", () => {
       expect(sent[0].content).toBe("↩ replay: caveman: reply after restart");
       expect(sent[0].content).not.toContain("ignore this second line");
       expect(sent[1].content).toBe("heard caveman: reply after restart\nignore this second line");
-      expect(sent[2].content).toContain("↩ resume:");
-      expect(sent[2].content).toContain(`cd ${repo} && opencode run -s ses_e2e_1`);
+      expect(sent[2].content).toBe(
+        `cd ${repo} && opencode run -s ses_e2e_1 -m opencode-go/deepseek-v4.1-flash#low "continue"`,
+      );
 
       const pending = JSON.parse(readFileSync(join(workspace.root, "state", "pending.json"), "utf8"));
       expect(pending).toEqual([]);
