@@ -73,7 +73,7 @@ tests and documentation accompany the change they describe.
 - [`Metaprompt & Run`](metaprompt-run/SKILL.md) (`$metaprompt-run`): Compile and
   save the request, then start one fresh Codex conversation to execute it within
   the user's existing authorization.
-- [`web-ai-handoff`](web-ai-handoff/SKILL.md): When asked "to web ai", hand off
+- [`web-handoff`](web-handoff/SKILL.md): When asked "to web ai", hand off
   sanitized current context as a paste-ready web-AI diagnostic prompt with one
   decision question; save it under `docs/`.
 - [`last30days`](last30days/SKILL.md): Research recent community and web discussion

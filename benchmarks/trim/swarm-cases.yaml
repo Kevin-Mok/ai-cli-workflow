@@ -398,10 +398,10 @@
       ]
     },
     {
-      "id": "web-ai-handoff-prompt",
+      "id": "web-handoff-prompt",
       "prompt": "Send this usage snapshot to web AI and draft a paste-ready Gemini diagnostic prompt asking whether I need another plan.",
       "expected": [
-        "web-ai-handoff"
+        "web-handoff"
       ]
     }
   ]

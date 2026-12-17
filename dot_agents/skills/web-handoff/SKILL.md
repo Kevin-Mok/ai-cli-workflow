@@ -1,9 +1,9 @@
 ---
-name: web-ai-handoff
+name: web-handoff
 description: Use when asked "to web ai" to hand off context or a diagnostic to a web AI (Gemini, ChatGPT, Claude web) and draft a paste-ready prompt with one decision question.
 ---
 
-# Web AI Handoff
+# Web Handoff
 
 Turn current, sanitized context into a paste-ready prompt for a web AI that
 answers one specific decision. Save it as a Markdown doc under `docs/` and give

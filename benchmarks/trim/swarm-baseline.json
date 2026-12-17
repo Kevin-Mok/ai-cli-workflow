@@ -2,8 +2,8 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "fe1e332069f1917a1370ffd36f256ed6300a2aa01cb050f7c1510167a09adfa2",
-  "catalog_sha256": "3cc735c3dc0e4e74bd1bd5d2355b4361a0be24b2ea12efa53eb803054d2fce7d",
+  "cases_sha256": "482ca16258332fff687bcbbc28afdde2083a25109515dcede2a83bfe27b0441c",
+  "catalog_sha256": "c96e6c4936353edeff34ef4db060c5e3714946578f5b134a247964b75f1cb969",
   "case_count": 62,
   "exact_matches": 55,
   "exact_match_accuracy": 0.8870967741935484,
@@ -256,7 +256,7 @@
       "exact_match": true
     },
     {
-      "id": "web-ai-handoff-prompt",
+      "id": "web-handoff-prompt",
       "exact_match": true
     }
   ],

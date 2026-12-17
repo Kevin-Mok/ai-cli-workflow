@@ -62,7 +62,7 @@ were not individually ranked and do not create extra rows here.
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
 | existing:cli-output | 4 | 2 | 155 | 2117 | 92 | 10.91 | Unique CLI/script output UX | 2026-12-14 ai-pace UX miss | none |
-| existing:web-ai-handoff | 4 | 2 | 163 | 2112 | 94 | 10.69 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
+| existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
@@ -639,8 +639,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:web-ai-handoff": {
-      "candidate": "existing:web-ai-handoff",
+    "repo:web-handoff": {
+      "candidate": "existing:web-handoff",
       "description": "Use when asked \"to web ai\" to hand off context or a diagnostic to a web AI (Gemini, ChatGPT, Claude web) and draft a paste-ready prompt with one decision question.",
       "description_sha256": "7e7b443e5b4568be203eb20fedeb0f0c57bd00ca62b9726ebbc7cabbe0587100",
       "job": "Turn current sanitized context into a paste-ready web-AI diagnostic prompt with one decision question.",

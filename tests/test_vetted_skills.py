@@ -25,7 +25,7 @@ scroll-world review-animations redesign-existing-projects quieter polish overdri
 optimize openai-docs onboard normalize minimalist-ui metaprompt-alxve imagegen
 high-end-visual-design harden full-output-enforcement extract distill design-system
 design delight critique colorize clarify brand bolder banner-design audit arrange
-animate adapt 21st-registry 21st-design-sync 21st-cli-use 21st-ai cli-output web-ai-handoff'''.split())
+animate adapt 21st-registry 21st-design-sync 21st-cli-use 21st-ai cli-output web-handoff'''.split())
 PROPOSED = {
     'pr-12:grok-cli-handoff', 'pr-16:caveman', 'pr-25:canvas-ui',
     'pr-33:skill-eval', 'pr-34:anthropic-frontend-design',
