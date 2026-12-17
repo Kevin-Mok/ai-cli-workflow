@@ -39,17 +39,22 @@ from pathlib import Path
 MARKER = re.compile(r"<!-- fm-(author|reviewer) rev=(\d+) -->")
 VERDICT = re.compile(r"^VERDICT: (ACCEPT|CHANGES)\s*$", re.M)
 SCORE = re.compile(r"Score: (10|[0-9])/10\s*[·:-]?\s*(.*)")
+# A hedged number ("about 85%", "~85%", "roughly 85%") or the word "about" anywhere fails the build.
+HEDGE = re.compile(r"\babout\b|[~∼]\s*\d|\b(?:approx(?:\.|imately)?|roughly|nearly|around)\s+\d", re.I)
 
 REVIEW_ASK = """You are a harsh technical recruiter reviewing this résumé against the posting.
 Line 1 must be exactly: Score: N/10 · <one-sentence summary>
 Then 3 to 6 numbered findings, each with a concrete fix.
 The last line must be exactly VERDICT: ACCEPT or VERDICT: CHANGES.
 Never ask to delete or replace a confirmed number. If its baseline is unclear, flag [NEEDS SCOPE] and ask for
-a short factual qualifier that keeps the number."""
+a short factual qualifier that keeps the number.
+Never suggest "about", "~" or another approximation word: numbers stay bare."""
 
 AUTHOR_PROMPT = """Résumé revision slice. Read review.md (numbered feedback), posting.txt, bank.md and resume.tex.
 Edit resume.tex to address the feedback. Use only claims and numbers found in bank.md or already in resume.tex,
 keep every confirmed number, keep the LaTeX structure and keep it to one Letter page.
+Write every number bare: a bank value like ~85% appears as 85% on the page. Never put "about", "~", "roughly",
+"approximately", "nearly" or "around" before a number, and never use the word "about" anywhere; the build fails on any of them.
 A baseline, comparison, sample size or scope qualifier is a claim. Add one only when bank.md states it as fact for
 that same bullet; bank examples, "would verify" suggestions and unmeasured notes are not facts. Feedback asking for an
 unsupported qualifier gets no résumé change: leave the metric wording and answer "baseline not in bank".
@@ -98,7 +103,7 @@ def next_step(items):
 
 
 def build(work):
-    """One-page gate: compile, check Pages == 1, render the preview and text."""
+    """One-page and hedge gate: compile, check Pages == 1, render the preview and text, reject hedged numbers."""
     (work / "build").mkdir(exist_ok=True)
     latex = ["pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
              "-output-directory", "build", "resume.tex"]
@@ -110,6 +115,9 @@ def build(work):
         sys.exit(f"one-page gate failed: Pages = {pages[1] if pages else '?'}")
     run(["pdftoppm", "-png", "-r", "200", "-singlefile", str(pdf), str(png.with_suffix(""))])
     run(["pdftotext", "-layout", str(pdf), str(txt)])
+    hedges = sorted({m[0].strip().lower() for m in HEDGE.finditer(txt.read_text())})
+    if hedges:
+        sys.exit(f"hedge gate failed: write numbers bare; found {', '.join(hedges)}")
     return pdf, png, txt
 
 

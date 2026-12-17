@@ -19,8 +19,9 @@ def load(name):
 class Fake:
     """Stands in for gh, the author model, LaTeX and the Claude reviewer."""
 
-    def __init__(self, comments, reviews, verdict="CHANGES", pages=1):
+    def __init__(self, comments, reviews, verdict="CHANGES", pages=1, text="resume text"):
         self.comments, self.reviews, self.verdict, self.pages = list(comments), list(reviews), verdict, pages
+        self.text = text
         self.posted, self.puts, self.put_paths, self.authored = [], [], [], 0
         self.models = []
 
@@ -44,7 +45,7 @@ class Fake:
         elif cmd[0] == "pdftoppm":
             Path(cmd[-1] + ".png").write_bytes(b"\x89PNG")
         elif cmd[0] == "pdftotext":
-            Path(cmd[-1]).write_text("resume text")
+            Path(cmd[-1]).write_text(self.text)
         elif cmd[0] == "fm-plan-review":
             assert "--mode" not in cmd, cmd
             out = f"Score: 8/10 · fine\n\n1. Point.\n\nVERDICT: {self.verdict}\n"
@@ -157,6 +158,22 @@ class PheedLoopReplayTest(Base):
         self.assertEqual(self.run_loop(fake)[0], 1)
         self.assertEqual((fake.posted, fake.puts), ([], []))
         self.assertEqual((self.work / "resume.tex").read_bytes(), before)
+
+    def test_hedged_number_fails_build_and_restores_source(self):
+        fake = self.fake(text="cut load time by about 85%")
+        before = (self.work / "resume.tex").read_bytes()
+        self.assertEqual(self.run_loop(fake)[0], 1)
+        self.assertEqual((fake.posted, fake.puts), ([], []))
+        self.assertEqual((self.work / "resume.tex").read_bytes(), before)
+
+    def test_hedge_pattern_and_prompts(self):
+        for hedged in ("about 85%", "~85%", "∼85%", "roughly 60%", "approx. 70%", "approximately 9",
+                       "nearly 90%", "around 3 services", "questions about totals"):
+            self.assertTrue(self.m.HEDGE.search(hedged), hedged)
+        for clean in ("cut load time by 85%", "around the clock", "Aboutface", "roughly-cut"):
+            self.assertIsNone(self.m.HEDGE.search(clean), clean)
+        self.assertIn('never use the word "about"', self.m.AUTHOR_PROMPT)
+        self.assertIn('Never suggest "about"', self.m.REVIEW_ASK)
 
     def test_replayed_delivery_runs_once(self):
         fake = self.fake()
