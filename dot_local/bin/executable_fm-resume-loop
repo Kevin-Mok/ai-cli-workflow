@@ -25,7 +25,7 @@ saved under <workdir>/previews/rev-N.png.
 Exit status: 0 accepted or nothing to do, 3 held at the round cap, 1 failure.
 """
 import argparse
-import base64
+import base64, difflib
 import fcntl
 import hashlib
 import json
@@ -121,11 +121,29 @@ def build(work):
     return pdf, png, txt
 
 
+EVIDENCE = "<!-- fm-evidence -->"
+
+
+def evidence(work, rev, shot_url):
+    """Review footer: full-page screenshot plus a fenced diff of resume.tex against the previous revision."""
+    prev = work / "previews" / f"rev-{rev - 1}.tex"
+    old = prev.read_text().splitlines() if prev.is_file() else []
+    now = (work / "previews" / f"rev-{rev}.tex").read_text().splitlines()
+    diff = "\n".join(difflib.unified_diff(old, now, f"rev-{rev - 1}/resume.tex", f"rev-{rev}/resume.tex",
+                                          lineterm="", n=2)) or "No change from the previous revision."
+    if len(diff) > 20000:
+        diff = diff[:20000] + "\n... diff truncated"
+    shot = f"![Revision {rev} full page]({shot_url})" if shot_url else "Full-page screenshot stays local."
+    return (f"\n\n{EVIDENCE}\n### Full page, revision {rev}\n\n{shot}\n\n"
+            f"<details><summary>resume.tex changes, revision {rev - 1} to {rev}</summary>\n\n"
+            f"```diff\n{diff}\n```\n</details>")
+
+
 def author(work, review, model=None):
     """Fresh model process edits resume.tex; restore it if the page gate fails."""
     tex = work / "resume.tex"
     backup = tex.read_bytes()
-    (work / "review.md").write_text(review)
+    (work / "review.md").write_text(review.split(EVIDENCE)[0].rstrip() + "\n")
     (work / "answers.md").unlink(missing_ok=True)
     ok = False
     try:
@@ -182,7 +200,7 @@ def record(repo, pr, branch, rev, pdf, png):
     return json.loads(gh(f"repos/{repo}/contents/{path}", body, "PUT"))["commit"]["sha"]
 
 
-def review_page(repo, pr, work, rev, head, png, txt):
+def review_page(repo, pr, work, rev, head, png, txt, shot_url=None):
     reply = run(["fm-plan-review", "--prompt", REVIEW_ASK, "--file", str(work / "posting.txt"),
                  "--file", str(txt), "--image", str(png)]).strip()
     first, _, rest = reply.partition("\n")
@@ -190,7 +208,7 @@ def review_page(repo, pr, work, rev, head, png, txt):
     if not score or not verdicts:
         sys.exit(f"reviewer reply lacks Score/VERDICT lines; nothing posted: {reply[:300]}")
     body = (f"<!-- fm-reviewer rev={rev} -->\n**Claude Sonnet medium · Revision {rev} · {score[1]}/10 · "
-            f"{score[2].strip().strip('*')}**\n\n{rest.strip()}")
+            f"{score[2].strip().strip('*')}**\n\n{rest.strip()}" + evidence(work, rev, shot_url))
     gh(f"repos/{repo}/pulls/{pr}/reviews", {"event": "COMMENT", "commit_id": head, "body": body})
     print(f"posted reviewer revision {rev}: {score[1]}/10 {verdicts[-1]}")
     return body
@@ -230,6 +248,8 @@ def loop(args, state):
             _, png, txt = build(work)
             (work / "previews").mkdir(exist_ok=True)
             shutil.copyfile(png, work / "previews" / f"rev-{rev}.png")
+            shutil.copyfile(work / "resume.tex", work / "previews" / f"rev-{rev}.tex")
+            preview_url = upload_preview(repo, pr, pull["head"]["ref"], rev, png)[1] if args.attach_previews else None
         else:
             if role == "start":
                 (pdf, png, txt), answers = build(work), "Current page, unchanged. Opening the loop."
@@ -237,6 +257,7 @@ def loop(args, state):
                 (pdf, png, txt), answers = author(work, review, args.author_model)
             (work / "previews").mkdir(exist_ok=True)
             shutil.copyfile(png, work / "previews" / f"rev-{rev}.png")
+            shutil.copyfile(work / "resume.tex", work / "previews" / f"rev-{rev}.tex")
             preview_url = None
             if args.attach_previews:
                 _, preview_url = upload_preview(repo, pr, pull["head"]["ref"], rev, png)
@@ -248,7 +269,7 @@ def loop(args, state):
                 f"<!-- fm-author rev={rev} -->\n**Author · Revision {rev}**\n\n{answers}\n\n"
                 f"{preview}PNG SHA-256: `{digest}`")})
             print(f"posted author revision {rev}")
-        review = review_page(repo, pr, work, rev, head, png, txt)
+        review = review_page(repo, pr, work, rev, head, png, txt, preview_url)
         used = state["rounds"][key] = used + 1
         save(args.state, state)
         if VERDICT.findall(review)[-1] == "ACCEPT":

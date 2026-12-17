@@ -36,6 +36,8 @@ class Fake:
         elif cmd[0] == "opencode":
             self.authored += 1
             self.models.append(cmd[cmd.index("-m") + 1])
+            tex = Path(kw["cwd"], "resume.tex")
+            tex.write_text(tex.read_text() + f"% edit {self.authored}\n")
             Path(kw["cwd"], "answers.md").write_text("1. Added a baseline qualifier.\n")
         elif cmd[0] == "pdflatex":
             build = Path(kw["cwd"], "build")
@@ -174,6 +176,18 @@ class PheedLoopReplayTest(Base):
             self.assertIsNone(self.m.HEDGE.search(clean), clean)
         self.assertIn('never use the word "about"', self.m.AUTHOR_PROMPT)
         self.assertIn('Never suggest "about"', self.m.REVIEW_ASK)
+
+    def test_review_body_has_screenshot_and_formatted_tex_diff(self):
+        fake = self.fake()
+        self.run_loop(fake, "--attach-previews", "--author-model", "m", "--rounds", "2")
+        reviews = [b["body"] for p, b in fake.posted if p.endswith("/reviews")]
+        self.assertTrue(reviews)
+        for body in reviews:
+            self.assertRegex(body, r"!\[Revision \d+ full page\]\(https://github.com/o/r/blob/")
+            self.assertIn("<details><summary>resume.tex changes", body)
+            self.assertIn("```diff\n", body)
+        self.assertIn("+% edit 1", "\n".join(reviews))
+        self.assertNotIn(self.m.EVIDENCE, (self.work / "review.md").read_text())
 
     def test_replayed_delivery_runs_once(self):
         fake = self.fake()
