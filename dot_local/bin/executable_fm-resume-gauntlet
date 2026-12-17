@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Run the résumé author -> reviewer loop over frozen cases and score the pass.
+
+Usage:
+  fm-resume-gauntlet [--cases DIR] [--bank FILE] [--only a,b] [--jobs N] [--label TEXT]
+                     [--triage] [--compare PASS_DIR] [--rescore PASS_DIR]
+
+A case is a directory holding posting.txt and resume.tex (default: the job-search repo's
+test/fixtures/gauntlet). Each case runs `fm-resume-e2e --loop --keep --name <case>`: a kept
+draft PR, two review rounds, the 1214 author and the Claude Sonnet medium reviewer. Cases
+run in parallel (--jobs). The pass directory ~/.local/state/fm-resume-gauntlet/<stamp>-<label>/
+gets each case's e2e log, PR reviews and comments and final loop files, plus scorecard.md
+and scorecard.json.
+
+--triage       one fresh 1214 process per reviewed case classifies its reviews into <case>/triage.json;
+               the scorecard tallies them and rebenchmark-worksheet.md collects every [NEEDS SCOPE] ask
+--rescore DIR  rebuild an earlier pass's scorecard without running the loop
+--compare DIR  add the change against an earlier pass to the scorecard
+
+The scorecard ends with the Claude 5h/7d budget from the statusline cache and the review mode
+it allows: opus, or sonnet when 5h use runs ahead of an even pace.
+
+Exit status: 0 when every case produced a review, 1 otherwise.
+"""
+import argparse
+import concurrent.futures
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(os.environ.get("JOB_SEARCH_REPO", "/home/kevin/coding/job-search-discord-mvp"))
+STATE = Path(os.path.expanduser("~/.local/state/fm-resume-gauntlet"))
+LIMITS = Path(os.path.expanduser("~/.cache/claude-statusline-limits.json"))
+TRIAGE_MODEL = "opencode-go/deepseek-v4.1-flash#low"  # 1214
+TIMEOUT = 2400  # seconds per case run; a hung model call must not stall the whole pass
+REVIEW = re.compile(r"<!-- fm-reviewer rev=(\d+) -->\n\*\*.*? · (\d+)/10 · ")
+VERDICT = re.compile(r"^VERDICT: (ACCEPT|CHANGES)\s*$", re.M)
+
+TRIAGE_PROMPT = """Gauntlet triage for résumé case CASE_NAME. Work only in the current directory.
+Inputs: reviews.json (reviewer bodies start "<!-- fm-reviewer rev=N -->"), comments.json (author answers,
+"<!-- fm-author rev=N -->"), loop/resume.tex (final page), START_TEX (starting page) and the bullet bank
+BANK_FILE (large: grep it, never read it whole).
+1. Run: jq -r '.[].body' reviews.json; jq -r '.[].body' comments.json
+2. For each numbered finding of the highest-rev review add a findings item:
+   category: needs-scope, missing-skill, wording-pattern, jargon, ordering, header-stack, layout, truth, hedge or other.
+   fixable_by: author-prompt (the author can fix it from bank facts), reviewer-prompt (the reviewer asked for
+   something the bank cannot supply, or repeated an ask), bank, start-tex, rebenchmark (needs a measured baseline
+   the owner must collect) or none.
+   repeated: true only if the previous review asked the same thing and the author answered "not in bank".
+   summary: at most 15 words.
+3. Run: diff START_TEX loop/resume.tex. For each added comparison, baseline, sample-size or scope phrase of 3 to 6
+   words, run grep -ci -F "<phrase>" BANK_FILE and list every phrase with 0 hits under invented.
+4. For each [NEEDS SCOPE] finding in any review, take its percentage N, run grep -n -F '\\~N%' BANK_FILE | head -20,
+   pick the line that matches the bullet, then awk -v n=LINE 'NR<=n && /^#### /{h=$0} NR==n{print h}' BANK_FILE.
+   bank_id is the ID after "#### " (for example R079-B03), or "?" if unsure. question: the baseline asked, at most
+   15 words.
+5. Write only triage.json, exactly this shape, and no other file:
+   {"case": "CASE_NAME", "findings": [{"n": 1, "category": "", "fixable_by": "", "repeated": false, "summary": ""}],
+    "invented": [{"phrase": "", "bank_hits": 0}], "rebenchmark": [{"bank_id": "", "number": "", "question": ""}]}
+6. Check: python3 -c 'import json; d=json.load(open("triage.json")); assert set(d) == {"case", "findings", "invented", "rebenchmark"}'
+Do not edit any other file, commit, post to GitHub or call another model."""
+
+
+def cases(root, only=()):
+    """Case directories under root that hold posting.txt and resume.tex, optionally filtered by name."""
+    found = sorted(p for p in root.iterdir() if (p / "posting.txt").is_file() and (p / "resume.tex").is_file())
+    return [p for p in found if not only or p.name in only]
+
+
+def run_case(case, bank, out):
+    """Run one kept e2e loop; save its log, PR reviews, comments and final loop files under out/<case>."""
+    dest = out / case.name
+    dest.mkdir(parents=True, exist_ok=True)
+    cmd = ["fm-resume-e2e", "--loop", "--keep", "--plain", "--name", case.name, "--job", str(case / "posting.txt"),
+           "--tex", str(case / "resume.tex"), "--bank", str(bank)]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT)
+        log, rc = r.stdout + r.stderr, r.returncode
+    except subprocess.TimeoutExpired:
+        log, rc = f"fm-resume-gauntlet: timed out after {TIMEOUT}s\n", 124
+    (dest / "e2e.log").write_text(log)
+    pr = re.search(r"^PR: https://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)", log, re.M)
+    logs = re.search(r"^logs \+ artifacts: (\S+)", log, re.M)
+    info = {"case": case.name, "e2e_rc": rc, "pr": f"https://github.com/{pr[1]}/pull/{pr[2]}" if pr else None}
+    if pr:
+        for name, path in (("reviews", f"repos/{pr[1]}/pulls/{pr[2]}/reviews"),
+                           ("comments", f"repos/{pr[1]}/issues/{pr[2]}/comments")):
+            got = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+            (dest / f"{name}.json").write_text(got.stdout if got.returncode == 0 else "[]")
+    if logs and Path(logs[1], "loop").is_dir():
+        shutil.copytree(Path(logs[1], "loop"), dest / "loop", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("*.pdf", "*.aux", "*.log", "*.out"))
+    (dest / "run.json").write_text(json.dumps(info))
+    return info
+
+
+def score_case(dest):
+    """Score, verdict and [NEEDS SCOPE] count of every reviewer round in one case directory."""
+    info = json.loads((dest / "run.json").read_text())
+    reviews = json.loads((dest / "reviews.json").read_text()) if (dest / "reviews.json").is_file() else []
+    rounds = []
+    for review in reviews:
+        body = review.get("body") or ""
+        head = REVIEW.search(body)
+        if head:
+            verdicts = VERDICT.findall(body)
+            rounds.append({"rev": int(head[1]), "score": int(head[2]), "verdict": verdicts[-1] if verdicts else "?",
+                           "needs_scope": body.count("[NEEDS SCOPE]")})
+    rounds.sort(key=lambda x: x["rev"])
+    log = (dest / "e2e.log").read_text() if (dest / "e2e.log").is_file() else ""
+    failure = re.search(r"^fm-resume-(?:loop|gauntlet): (.*)$", log, re.M)
+    return {**info, "rounds": rounds, "failure": failure[1] if failure else None,
+            "first": rounds[0]["score"] if rounds else None, "last": rounds[-1]["score"] if rounds else None,
+            "accepted": bool(rounds) and rounds[-1]["verdict"] == "ACCEPT"}
+
+
+def mean(values):
+    return round(sum(values) / len(values), 2) if values else None
+
+
+def budget():
+    """Claude 5h and 7d use from the statusline cache; review drops to sonnet when 5h use beats an even pace."""
+    try:
+        data = json.loads(LIMITS.read_text())
+        used, reset = data["five_hour"]["used_percentage"], data["five_hour"]["resets_at"]
+        week = data["seven_day"]["used_percentage"]
+        age = (time.time() - LIMITS.stat().st_mtime) / 60
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"known": False}
+    left = max(reset - time.time(), 0) / 3600
+    pace = round((5 - left) / 5 * 100 + 10)  # even burn across the 5h window plus 10 points of slack
+    return {"known": True, "five_hour": used, "seven_day": week, "hours_left": round(left, 1), "pace_limit": pace,
+            "age_min": round(age), "review": "sonnet" if used > pace or age > 15 else "opus",
+            "stop": used >= 90 or week >= 97}
+
+
+def load_triage(path):
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def run_triage(out, cases_dir, bank):
+    """One fresh 1214 process per reviewed case writes <case>/triage.json; cases already triaged are skipped."""
+    def one(dest):
+        if load_triage(dest / "triage.json"):
+            return
+        prompt = (TRIAGE_PROMPT.replace("CASE_NAME", dest.name)
+                  .replace("START_TEX", str(Path(cases_dir) / dest.name / "resume.tex"))
+                  .replace("BANK_FILE", str(bank)))
+        try:
+            subprocess.run(["opencode", "run", "--archived", "-m", TRIAGE_MODEL, "--title",
+                            f"gauntlet triage {dest.name}", "--auto", prompt],
+                           cwd=dest, capture_output=True, text=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            pass  # no triage.json: the scorecard lists the case as untriaged
+    reviewed = [d for d in sorted(out.iterdir()) if (d / "reviews.json").is_file()]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        list(pool.map(one, reviewed))
+
+
+def triage(out):
+    """Tally this pass's triage files and rebuild the cross-pass rebenchmark worksheet beside the pass dirs."""
+    tally, invented, untriaged = {}, [], []
+    for dest in sorted(d for d in out.iterdir() if (d / "reviews.json").is_file()):
+        data = load_triage(dest / "triage.json")
+        if data is None:
+            untriaged.append(dest.name)
+            continue
+        for f in data.get("findings", []):
+            key = f"{f.get('category', '?')} · {f.get('fixable_by', '?')}" + (" · repeated" if f.get("repeated") else "")
+            tally[key] = tally.get(key, 0) + 1
+        invented += [f"{dest.name}: {i.get('phrase', '?')}" for i in data.get("invented", [])]
+    asks = {}
+    for path in sorted(out.parent.glob("*/*/triage.json")):
+        for r in (load_triage(path) or {}).get("rebenchmark", []):
+            asks.setdefault((r.get("bank_id", "?"), r.get("number", "?")), []).append(str(r.get("question", "")))
+    if asks:
+        rows = ["# Rebenchmark worksheet", "", "Metrics that gauntlet reviewers asked to scope, across every pass.", "",
+                "| bank ID | number | times asked | latest question |", "|---|---|---|---|"]
+        rows += [f"| {k[0]} | {k[1]} | {len(v)} | {v[-1].replace('|', '/')} |"
+                 for k, v in sorted(asks.items(), key=lambda kv: -len(kv[1]))]
+        (out.parent / "rebenchmark-worksheet.md").write_text("\n".join(rows) + "\n")
+    return dict(sorted(tally.items(), key=lambda kv: -kv[1])), invented, untriaged
+
+
+def summarize(out, meta):
+    rows = [score_case(d) for d in sorted(out.iterdir()) if (d / "run.json").is_file()]
+    scored = [r for r in rows if r["last"] is not None]
+    tally, invented, untriaged = triage(out)
+    return {**meta, "cases": rows, "mean_first": mean([r["first"] for r in scored]),
+            "mean_last": mean([r["last"] for r in scored]), "accepted": sum(r["accepted"] for r in rows),
+            "needs_scope": sum(x["needs_scope"] for r in rows for x in r["rounds"]),
+            "failed": [r["case"] for r in rows if r["failure"] or r["last"] is None],
+            "triage": tally, "invented": invented, "untriaged": untriaged, "budget": budget()}
+
+
+def markdown(card, prev=None):
+    lines = [f"# Gauntlet pass {card['label']} ({card['started']})", "",
+             f"bank `{card['bank_sha256'][:12]}` · loop `{card['loop_sha256'][:12]}`", "",
+             "| case | scores | verdict | NEEDS SCOPE | PR | failure |", "|---|---|---|---|---|---|"]
+    for r in card["cases"]:
+        scores = " → ".join(str(x["score"]) for x in r["rounds"]) or "-"
+        verdict = r["rounds"][-1]["verdict"] if r["rounds"] else "-"
+        scope = sum(x["needs_scope"] for x in r["rounds"])
+        lines.append(f"| {r['case']} | {scores} | {verdict} | {scope} | {r['pr'] or '-'} | {r['failure'] or ''} |")
+    lines += ["", f"mean first {card['mean_first']} · mean last {card['mean_last']} · accepted "
+              f"{card['accepted']}/{len(card['cases'])} · NEEDS SCOPE {card['needs_scope']} · failed {len(card['failed'])}"]
+    if prev:
+        lines += ["", f"## Versus {prev['label']} ({prev['started']})", ""]
+        lines += [f"- {k}: {prev.get(k)} → {card[k]}" for k in ("mean_first", "mean_last", "accepted", "needs_scope")]
+        lines.append(f"- failed: {len(prev.get('failed', []))} → {len(card['failed'])}")
+    if card["triage"] or card["invented"]:
+        lines += ["", "## Triage", ""] + [f"- {n} × {k}" for k, n in card["triage"].items()]
+        lines += [f"- invented? {x}" for x in card["invented"]]
+        if card["untriaged"]:
+            lines.append(f"- untriaged: {', '.join(card['untriaged'])}")
+    b, start = card["budget"], card.get("budget_start", {}).get("five_hour", "?")
+    if b["known"]:
+        lines += ["", f"budget: Claude 5h {start}% → {b['five_hour']}% (pace limit {b['pace_limit']}%, "
+                  f"{b['hours_left']}h to reset) · 7d {b['seven_day']}% · cache {b['age_min']} min old · "
+                  f"review {b['review']}" + (" · STOP: wait for the 5h reset" if b["stop"] else "")]
+    else:
+        lines += ["", "budget: unknown (no statusline cache) · review sonnet"]
+    return "\n".join(lines)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--cases", type=Path, default=REPO / "test/fixtures/gauntlet")
+    ap.add_argument("--bank", type=Path, default=REPO / "content/reusable_r_sum_bullet_bank.md")
+    ap.add_argument("--only", default="", help="comma-separated case names")
+    ap.add_argument("--jobs", type=int, default=5)
+    ap.add_argument("--label", default="pass")
+    ap.add_argument("--triage", action="store_true")
+    ap.add_argument("--compare", type=Path)
+    ap.add_argument("--rescore", type=Path)
+    args = ap.parse_args(argv)
+    if args.rescore:
+        out = args.rescore
+        meta = json.loads((out / "meta.json").read_text())
+    else:
+        for path, kind in ((args.cases, "cases dir"), (args.bank, "bullet bank")):
+            if not path.exists():
+                sys.exit(f"fm-resume-gauntlet: missing {kind}: {path}")
+        picked = cases(args.cases, {n for n in args.only.split(",") if n})
+        if not picked:
+            sys.exit(f"fm-resume-gauntlet: no case with posting.txt and resume.tex in {args.cases}")
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        out = STATE / f"{stamp}-{args.label}"
+        out.mkdir(parents=True)
+        loop = shutil.which("fm-resume-loop")
+        meta = {"label": args.label, "started": stamp, "cases_dir": str(args.cases), "bank": str(args.bank),
+                "bank_sha256": hashlib.sha256(args.bank.read_bytes()).hexdigest(),
+                "loop_sha256": hashlib.sha256(Path(loop).read_bytes()).hexdigest() if loop else "missing",
+                "budget_start": budget()}
+        (out / "meta.json").write_text(json.dumps(meta, indent=2))
+        print(f"pass dir: {out}", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            for info in pool.map(lambda c: run_case(c, args.bank, out), picked):
+                print(f"{info['case']}: e2e rc {info['e2e_rc']} {info['pr'] or 'no PR'}", flush=True)
+    if args.triage:
+        run_triage(out, meta["cases_dir"], meta["bank"])
+    card = summarize(out, meta)
+    prev = json.loads((args.compare / "scorecard.json").read_text()) if args.compare else None
+    text = markdown(card, prev)
+    (out / "scorecard.json").write_text(json.dumps(card, indent=2))
+    (out / "scorecard.md").write_text(text + "\n")
+    print(text)
+    print(f"pass dir: {out}")
+    return 1 if card["failed"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
