@@ -171,29 +171,11 @@ def human_duration(seconds):
     return "%dm" % m
 
 
-def format_reset_clock(ts, now):
-    """Claude-style local reset label: 6pm, 6pm tmr, Thu 12pm, Dec 24 6pm."""
-    local = datetime.fromtimestamp(ts, TORONTO)
-    now_local = datetime.fromtimestamp(now, TORONTO)
-    hour12 = local.hour % 12 or 12
-    clock = "%d%s" % (
-        hour12, ":%02d" % local.minute if local.minute else "")
-    clock += "am" if local.hour < 12 else "pm"
-    days = (local.date() - now_local.date()).days
-    if days <= 0:
-        return clock
-    if days == 1:
-        return clock + " tmr"
-    if days < 7:
-        return local.strftime("%a") + " " + clock
-    return "%s %d %s" % (local.strftime("%b"), local.day, clock)
-
-
 def reset_display(metric, now):
-    if (metric["id"] not in SESSION_IDS and metric.get("resets_ts")
-            and metric["resets_in"] != "\u2014"):
-        return format_reset_clock(metric["resets_ts"], now)
-    return metric["resets_in"] if metric["resets_in"] != "\u2014" else "\u2014"
+    text = metric["resets_in"]
+    if text == "\u2014":
+        return text
+    return text[3:] if text.startswith("in ") else text
 
 
 def window_metric(win, label, pool, unit, now):
@@ -1343,7 +1325,7 @@ def render(state, plain=False, color=True, details=False, debug=False):
             "best": best_lines,
             "use": ["ds-1214-free" if is_free else "\u2014"],
             "left": left_lines,
-            "resets": [("in " + pool["resets_in"]) if pool.get("resets_in")
+            "resets": [pool["resets_in"] if pool.get("resets_in")
                        else "\u2014"],
             "pace": pace_lines,
             "pace_burn": None, "left_min": 100 if is_free else 0,

@@ -167,7 +167,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
             self.assertIn("5h 0%", go)
             self.assertIn("7d 100%", go)
             self.assertIn("30d 59%", go)
-            self.assertIn("in 5h", go)
+            self.assertIn("5h 0m", go)
+            self.assertNotIn("in 5h", go)
             self.assertEqual([line for line in output.splitlines() if len(line) > 120], [])
 
 
@@ -193,15 +194,7 @@ class AiPaceResetClockTest(unittest.TestCase):
         sep = next(i for i, line in enumerate(lines) if line.strip().startswith("-----"))
         return lines[sep + 1:]
 
-    def test_reset_clock_labels_use_toronto_local_day(self):
-        fmt = self.mod["format_reset_clock"]
-        # 2026-12-14 17:00 UTC is 12:00pm in Toronto.
-        self.assertEqual(fmt(self.ts("2026-12-14T23:30:00+00:00"), self.now), "6:30pm")
-        self.assertEqual(fmt(self.ts("2026-12-15T23:00:00+00:00"), self.now), "6pm tmr")
-        self.assertEqual(fmt(self.ts("2026-12-17T17:00:00+00:00"), self.now), "Thu 12pm")
-        self.assertEqual(fmt(self.ts("2026-12-24T23:00:00+00:00"), self.now), "Dec 24 6pm")
-
-    def test_table_uses_clock_for_7d_reset_and_duration_for_5h(self):
+    def test_table_always_uses_duration_for_resets(self):
         def resets(iso):
             return iso
         quota = {"providers": [
@@ -224,9 +217,11 @@ class AiPaceResetClockTest(unittest.TestCase):
         table = self.quota_table(self.mod, state)
         claude = next(line for line in table if "Claude Pro" in line)
         zai = next(line for line in table if "Z.ai Lite" in line)
-        self.assertIn("6pm tmr", claude)
-        self.assertNotIn("1d 6h", claude)
-        self.assertIn("in 30m", zai)
+        self.assertIn("1d 6h", claude)
+        self.assertNotIn("in 1d 6h", claude)
+        self.assertNotIn("6pm tmr", claude)
+        self.assertIn("30m", zai)
+        self.assertNotIn("in 30m", zai)
         self.assertNotIn("Thu 12pm", zai)
         window = next(w for lane in state["lanes"]
                       if lane["provider"] == "claude"
@@ -986,7 +981,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(pool["until_iso"], "2026-12-14T17:29:00+00:00")
         free_line = next(line for line in self.quota_table(mod, state)
                          if "OpenCode Free" in line)
-        self.assertIn("in 29m", free_line)
+        self.assertIn("29m", free_line)
+        self.assertNotIn("in 29m", free_line)
         self.assertIn("24h 0%", free_line)
         self.assertNotIn("buffer", free_line)
         details = mod["render"](state, plain=True, details=True)
@@ -1017,7 +1013,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
                         "reason": "buffer", "quota": quota})
         free_line = next(line for line in self.quota_table(mod, state)
                          if "OpenCode Free" in line)
-        self.assertIn("in 23h 20m", free_line)
+        self.assertIn("23h 20m", free_line)
+        self.assertNotIn("in 23h 20m", free_line)
 
     def test_free_24h_buffer_respects_step_limit_when_tokens_are_small(self):
         mod = runpy.run_path(str(SCRIPT))
