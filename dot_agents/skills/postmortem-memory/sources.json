@@ -8233,6 +8233,28 @@
    "sources": [
     "9f0fbde018a8ceafac8cb9f1bbd76deb7dbaf319d25f916a5e4ab8bbc6561da3"
    ]
+  },
+  {
+   "id": "local-opencode-glm54-limit-compaction-loop",
+   "reference": "references/operational-drift.md#local-opencode-glm54-limit-compaction-loop",
+   "status": "verified_fix",
+   "confidence": "supported",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "An OpenCode session runs an automatic compaction after nearly every step, assistant text never appears, and the session ends idle as failed with compaction.failed: Compaction summary reached the output token limit."
+   ],
+   "applicability": "OpenCode sessions on a provider model whose configured limit.context and limit.output are smaller than the session's base context, with compaction.auto enabled and a reasoning-heavy variant active.",
+   "diagnostics": [
+    "Run opencode session export <id> and count compaction messages with their reason and error fields.",
+    "Compare the failed compaction's output plus reasoning tokens with the model's limit.output; in this incident 1118 + 6882 equals the 8000 limit.",
+    "Check provider.<id>.models.<model>.limit and compaction.reserved in dot_config/opencode/opencode.json and review their git history."
+   ],
+   "remedy": "Raise the provider model limits to the real model window (zai-coding-plan/glm-5.4: context 1000000, input 872000, output 128000 in commit 0ea5860), reload the config, and re-run the task in a fresh session.",
+   "verification": "Post-fix session ses_d75631ea8ffeRo22M3WvYOVsjB on the same model and variant ran 39 assistant steps at about 99000 average context tokens with 0 compaction messages and delivered the prompt; a paired archived check with and without 4 inline images showed no compaction under the fixed config.",
+   "limitations": "The compaction threshold arithmetic (context minus reserved minus output) is inferred from usage numbers, not from OpenCode source, and no controlled reproduction under the old limits was run. Models with a small limit.output remain exposed whenever compaction does run.",
+   "sources": [
+    "d1215e186c55be96df5ba128df1414a210ff1ad3611c29420a9c36c0a70bcb67"
+   ]
   }
  ],
  "reports": [
@@ -16875,6 +16897,16 @@
    "reviewed_on": "2026-12-17",
    "findings": [
     "local-claude-usage-notify-reset-drift-repeat"
+   ]
+  },
+  {
+   "sha256": "d1215e186c55be96df5ba128df1414a210ff1ad3611c29420a9c36c0a70bcb67",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-18-opencode-compaction-loop-no-output.md"
+   ],
+   "reviewed_on": "2026-12-18",
+   "findings": [
+    "local-opencode-glm54-limit-compaction-loop"
    ]
   }
  ],

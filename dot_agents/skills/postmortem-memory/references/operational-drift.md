@@ -595,3 +595,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: drift regression test failed before the fix and passed after; `python3 -m unittest tests.test_claude_usage_notify -v` -> 10 tests OK; live run and subsequent dry-run emitted no alert and state moved to latest `resetsAt`; targeted live copy matched source.
 - Limitations: A genuine reset shifting `resetsAt` by less than one hour without crossing usage thresholds is treated as the same window.
 - Source: [Claude usage notifier repeats the same Discord message](../../../../docs/postmortem/2026-12-17-claude-usage-notify-repeat.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-opencode-glm54-limit-compaction-loop
+
+- Status: **verified_fix**; root-cause confidence: **supported**; verification scope: **runtime**.
+- Symptoms: An OpenCode session runs an automatic compaction after nearly every step, assistant text never appears, and the session ends idle as failed with `compaction.failed: Compaction summary reached the output token limit`.
+- Applicability: OpenCode sessions on a provider model whose configured `limit.context` and `limit.output` are smaller than the session's base context, with `compaction.auto` enabled and a reasoning-heavy variant active.
+- Diagnostics: Run `opencode session export <id>` and count `compaction` messages with their `reason` and `error` fields; compare the failed compaction's output plus reasoning tokens with the model's `limit.output` (here 1118 + 6882 equals the 8000 limit); check `provider.<id>.models.<model>.limit` and `compaction.reserved` in `dot_config/opencode/opencode.json` and review their git history.
+- Remedy: Raise the provider model limits to the real model window (`zai-coding-plan/glm-5.4`: context 1000000, input 872000, output 128000 in commit `0ea5860`), reload the config, and re-run the task in a fresh session.
+- Verification evidence: Post-fix session `ses_d75631ea8ffeRo22M3WvYOVsjB` on the same model and variant ran 39 assistant steps at about 99000 average context tokens with 0 compaction messages and delivered the prompt; a paired archived check with and without 4 inline images showed no compaction under the fixed config.
+- Limitations: The compaction threshold arithmetic (context minus reserved minus output) is inferred from usage numbers, not from OpenCode source, and no controlled reproduction under the old limits was run. Models with a small `limit.output` remain exposed whenever compaction does run.
+- Source: [OpenCode plan session compacted every step and ended with no output](../../../../docs/postmortem/2026-12-18-opencode-compaction-loop-no-output.md); reviewed hash and aliases in [sources.json](../sources.json).
