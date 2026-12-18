@@ -45,10 +45,11 @@ Scope boundaries:
 
 ## Assumptions and decisions already settled
 
-- Scope: chat is an opt-in `chat` capability. For now it is granted on one
-  channel in guild hevin. More channels are added by editing the private
-  `access.json` policy; a channel policy replaces the guild-inherited set, so
-  carry over the existing capabilities.
+- Scope: chat is an opt-in `chat` capability. It is granted on one hevin
+  tweet channel during rollout C, plus the owner's `「」jarvis` channel
+  (`1582846931049128007`) after a live report. More channels are added by
+  editing the private `access.json` policy; a channel policy replaces the
+  guild-inherited set, so carry over the existing capabilities.
 - Voice: JARVIS. The caveman skill is not loaded for chat. Task channels keep
   the existing persona and task turns; `chat` is never granted there.
 - Identity data moves out of tracked source: `reminders.ts` hardcodes two
@@ -231,6 +232,14 @@ Manual:
   `tests/test_pre_commit_privacy_gate.py` remains 73 tests with only the two
   known unrelated failures; `bash tests/scripts/executable_jarvis_test.sh`
   passed. Protected dirty files remain unstaged.
+- 2026-12-18 Follow-up live channel: message `1583610801808220272` was a bare
+  `<@Jarvis>` mention (no text) in hevin channel `「」jarvis`
+  (`1582846931049128007`), which had no channel policy and inherited only
+  `remind`; empty-after-mention is ignored by spec. Per user request, backed up
+  `access.json` and added a private channel policy
+  `{"capabilities":["remind","chat"]}` for that channel, restarted the bridge
+  (active), confirmed resolved caps `remind,chat`, and `jarvis doctor --plain`
+  passes 20/20. The owner must include text after the ping.
 - 2026-12-18 Final unresolved risks: public chat messages can contain prompt
   injection, mitigated by denied tools and isolated config (blast radius is
   reply text); model extraction may miss a fact (live e2e tolerates one retry);
