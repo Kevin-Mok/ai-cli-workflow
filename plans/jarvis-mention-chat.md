@@ -123,7 +123,7 @@ branch at a time with full tests, then removes the worktree.
 - [x] Admit and add the AGENTS.md rule for saved plans and metaprompts.
 - [x] `chat-core`: `users.ts` loader, `chat.ts`, hook, capability, remove hardcoded IDs.
 - [x] `users-cli`: private `users.json` CLI and docs.
-- [ ] `persona`: persona prompt, install template, metaprompt report.
+- [x] `persona`: persona prompt, install template, metaprompt report.
 - [ ] `gate-user-info`: literal sources, fail-closed tests, docs.
 - [ ] Live rollout A: write `users.json`, `refresh-config`, `jarvis restart`, reminder pings intact.
 - [ ] `chat-e2e-docs`: offline e2e, live e2e, chat docs, smoke tests.
