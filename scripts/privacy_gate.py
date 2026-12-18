@@ -79,7 +79,10 @@ def rules_for(repo: Path, explicit: Path | None):
         resolved = path.resolve()
         if resolved.is_relative_to(repo.resolve()):
             raise GateError("Private rules must live outside the repository")
-    rules = scanner.load_rules(path)
+    try:
+        rules = scanner.expand_literal_sources(scanner.load_rules(path), repo)
+    except scanner.AuditError as error:
+        raise GateError(str(error)) from error
     identities = []
     if path:
         payload = json.loads(path.read_text())
@@ -153,9 +156,9 @@ def lfs_payload(repo: Path, content: bytes) -> bytes:
 
 def literal_categories(content: bytes, location: str, rules):
     return {
-        category for value, category, ignore_case, locations in rules
-        if location in locations and (
-            value.lower() in content.lower() if ignore_case else value in content
+        category for value, category, ignore_case, locations, collapse_whitespace in rules
+        if location in locations and scanner.literal_matches(
+            content, value, ignore_case, collapse_whitespace
         )
     }
 
@@ -194,9 +197,11 @@ def value_records(content: bytes, path: str, categories, literals, source: str):
                 for match in pattern.finditer(content):
                     if category in scanner.scan_content(match.group(0), location_type):
                         hits.add((category, match.start(), match.group(0)))
-        for value, rule_category, ignore_case, locations in literals:
+        for value, rule_category, ignore_case, locations, collapse_whitespace in literals:
             if rule_category == category and location_type in locations:
-                for match in re.finditer(re.escape(value), content, re.I if ignore_case else 0):
+                for match in scanner.literal_occurrences(
+                    content, value, ignore_case, collapse_whitespace
+                ):
                     hits.add((category, match.start(), match.group(0)))
         if category == "sensitive_path":
             hits.add((category, 0, os.fsencode(path)))
@@ -383,6 +388,7 @@ PLACEHOLDERS = {
     "runtime_identifier": ("00000000-0000-0000-0000-000000000000", "session/runtime UUID",
                            "your own session/runtime id if the tool needs one (often safe to leave)"),
     "private_literal": ("<PRIVATE_VALUE>", "value matched by your private local rules", "your own private value"),
+    "private_user_info": ("<private-user-info>", "value loaded from a private literal source", "nothing; keep this value private and out of public files"),
 }
 PEM_BLOCK_RE = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.S)
 
@@ -423,9 +429,14 @@ def redact(content: bytes, literals) -> tuple[bytes, set[str]]:
     text = sub(scanner.EMAIL_RE, "email", text, keep=scanner.is_safe_email_match)
     text = sub(scanner.HOME_RE, "home_path", text, 0, lambda m: m.group(1).lower() in scanner.SAFE_HOME_USERS)
     text = sub(scanner.IPV4_RE, "ip_address", text, keep=scanner.is_safe_ip_match)
-    for value, _category, ignore_case, locations in literals:
-        if "blob" in locations:
-            text = sub(re.compile(re.escape(value), re.I if ignore_case else 0), "private_literal", text)
+    for value, category, ignore_case, locations, collapse_whitespace in literals:
+        if "blob" not in locations:
+            continue
+        pattern = scanner.literal_pattern(value, ignore_case, collapse_whitespace)
+        if pattern is None:
+            continue
+        placeholder_category = category if category in PLACEHOLDERS else "private_literal"
+        text = sub(pattern, placeholder_category, text)
     return text, used
 
 SANITIZED_HEADER = """# Sanitized files
@@ -635,7 +646,7 @@ def main() -> int:
                       "review, then `privacy-gate sanitize --apply` only if allowed. Do not bypass the gate or skip the push.")
                 for category in sorted({item[0] for item in findings}):
                     # Private policy category names are untrusted; never echo them.
-                    safe = category if category in {"provider_token", "credential", "private_key", "email", "home_path", "ip_address", "runtime_identifier", "sensitive_path"} else "private_literal"
+                    safe = category if category in {"provider_token", "credential", "private_key", "email", "home_path", "ip_address", "runtime_identifier", "sensitive_path", "private_user_info"} else "private_literal"
                     print(f"{prefix}Category: {safe}")
                 if args.details:
                     for _, location in findings:

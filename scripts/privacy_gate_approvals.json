@@ -653,7 +653,7 @@
     },
     {
       "path_ref": "cdd930b181a3",
-      "content_sha256": "5438e9deeabebf17f3a12db16b8e199541bad848e2d514c54500e0a03e5fbf4f",
+      "content_sha256": "cec07628b13971d09a7d0eb5c383b374d5d92dad760a1e9005b636741b163f8d",
       "categories": [
         "credential"
       ],
@@ -661,7 +661,7 @@
     },
     {
       "path_ref": "969555c9ca40",
-      "content_sha256": "90f003f89ec112c8dec6607825029885995f2ace65d6920acea627f57499d063",
+      "content_sha256": "f33438b03aedb59009b5f07c572259d9f1c17d392832010153b44f19604b14d2",
       "categories": [
         "credential"
       ],

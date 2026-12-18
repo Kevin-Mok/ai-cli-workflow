@@ -5,6 +5,7 @@ Only obviously fake synthetic values are used; captured output is never attached
 to assertion messages.
 """
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -153,6 +154,30 @@ class SanitizeTests(unittest.TestCase):
         self.assertEqual(sum("`config.env.sh.example`" in r for r in rows), 5)
         self.assertEqual(doc.count("## How to restore"), 1)
 
+
+    def test_sanitize_uses_private_user_info_placeholder(self):
+        identifier = "918273645546372819"
+        base = Path(self.directory.name)
+        source = base / "jarvis-users.json"
+        source.write_text(json.dumps({"users": {identifier: {"name": "Synthetic"}}}), encoding="utf-8")
+        source.chmod(0o600)
+        rules = base / "private-rules.json"
+        rules.write_text(json.dumps({"forbidden_literals": [], "forbidden_path_globs": [], "forbidden_literal_sources": [{"label_prefix": "USER", "category": "private_user_info", "kind": "keys", "path": str(source), "pointer": "/users"}]}))
+        rules.chmod(0o600)
+        self.git("config", "privacyGate.rules", str(rules))
+        self.write("profile.txt", "Contact user " + identifier + "\n")
+        self.git("add", "profile.txt")
+        result = self.gate("sanitize", "--apply")
+        self.assert_no_secrets(result.stdout + result.stderr)
+        self.assertNotIn(identifier, result.stdout + result.stderr)
+        self.assertEqual(result.returncode, 0)
+        example = (self.repo / "profile.txt.example").read_text()
+        self.assertIn("<private-user-info>", example)
+        self.assertNotIn(identifier, example)
+        mapping = (self.repo / "SANITIZED.md").read_text()
+        self.assertIn("<private-user-info>", mapping)
+        self.assertNotIn(identifier, mapping)
+        self.assertEqual(self.gate("check").returncode, 0)
 
 if __name__ == "__main__":
     unittest.main()

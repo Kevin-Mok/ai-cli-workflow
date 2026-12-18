@@ -621,12 +621,26 @@ arbitrary file content remains checked.
 
 Optional private policy uses `--rules PATH` or local Git config `privacyGate.rules`.
 Keep that mode-`0600` JSON file outside the repository. It accepts the history
-auditor's `forbidden_literals` and `forbidden_path_globs`; the gate deliberately
-ignores `allowed_paths` so private policy cannot weaken built-in restrictions.
-The legacy `approved_public_identities` array remains accepted and validated
-for compatibility, but identity metadata no longer requires it. Explicit forbidden
+auditor's `forbidden_literals`, `forbidden_path_globs`, and
+`forbidden_literal_sources`; the gate deliberately ignores `allowed_paths` so
+private policy cannot weaken built-in restrictions. The legacy
+`approved_public_identities` array remains accepted and validated for
+compatibility, but identity metadata no longer requires it. Explicit forbidden
 literals and path globs still take precedence. Keep private literals and policy
 files out of tracked documentation.
+
+`forbidden_literal_sources` expands local private JSON into literals on every
+gate check and history audit. A `keys` source reads object keys at a JSON
+pointer from a mode-`0600` file; a `fields` source reads string values and arrays
+of strings under the listed field names in every `*.json` below a mode-`0600`
+directory, skipping values shorter than `min_length`. Field matches ignore case
+and collapse whitespace; key matches are exact. Both scan staged blobs, commit
+messages, and stored identities. Source paths must be absolute, have no group or
+other permission bits, and stay outside the repository. Missing, unreadable,
+non-`0600`, malformed, malformed-spec, or in-repository sources fail closed with
+exit 2; diagnostics never echo source paths or contents. Loaded values report
+category `private_user_info`, which is never approvable and sanitizes to
+`<private-user-info>`.
 
 Every candidate blob, including binary raw bytes, is checked. LFS pointers require
 a readable local payload with matching size and SHA-256; nothing is fetched.

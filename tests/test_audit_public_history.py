@@ -428,5 +428,26 @@ class PublicHistoryAuditTests(unittest.TestCase):
         self.assertTrue(secret not in result.stdout + result.stderr, "fixture value leaked")
 
 
+    def test_private_literal_sources_gate_history_without_echoing(self) -> None:
+        identifier = "918273645546372819"
+        base = self.repo.parent
+        source = base / "audit-users.json"
+        source.write_text(json.dumps({"users": {identifier: {"name": "Synthetic"}}}), encoding="utf-8")
+        source.chmod(0o600)
+        (self.repo / "safe.txt").write_text("safe public text\n", encoding="utf-8")
+        self.commit("contact " + identifier)
+        rules = base / "audit-rules.json"
+        rules.write_text(json.dumps({"forbidden_literals": [], "forbidden_path_globs": [], "forbidden_literal_sources": [{"label_prefix": "USER", "category": "private_user_info", "kind": "keys", "path": str(source), "pointer": "/users"}]}), encoding="utf-8")
+        rules.chmod(0o600)
+
+        completed = self.run_audit("--rules", str(rules))
+
+        self.assertEqual(completed.returncode, 1, completed.stderr)
+        report = json.loads(completed.stdout)
+        self.assertEqual(report["summary"]["categories"], {"private_user_info": 1})
+        self.assertEqual(report["findings"][0]["location_type"], "commit")
+        for value in (identifier, str(source), str(rules)):
+            self.assertNotIn(value, completed.stdout + completed.stderr)
+
 if __name__ == "__main__":
     unittest.main()

@@ -124,7 +124,7 @@ branch at a time with full tests, then removes the worktree.
 - [x] `chat-core`: `users.ts` loader, `chat.ts`, hook, capability, remove hardcoded IDs.
 - [x] `users-cli`: private `users.json` CLI and docs.
 - [x] `persona`: persona prompt, install template, metaprompt report.
-- [ ] `gate-user-info`: literal sources, fail-closed tests, docs.
+- [x] `gate-user-info`: literal sources, fail-closed tests, docs.
 - [ ] Live rollout A: write `users.json`, `refresh-config`, `jarvis restart`, reminder pings intact.
 - [ ] `chat-e2e-docs`: offline e2e, live e2e, chat docs, smoke tests.
 - [ ] Live rollout C: grant `chat` on the one channel, `refresh-config`, `jarvis restart`, probes, live e2e.

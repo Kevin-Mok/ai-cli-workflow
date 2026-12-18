@@ -156,6 +156,22 @@ or make a test commit in this checkout. Installation alone creates no commit.
   current index. Malformed records fail closed. The prior hook receives unchanged
   remote arguments/stdin only after privacy checks, and its exit code is preserved.
 
+- Action: In a disposable repository with mode-`0600` private rules, add a
+  `forbidden_literal_sources` `keys` source outside the repository holding a
+  synthetic id and a `fields` source directory holding a synthetic fact. Stage
+  the id, the fact (with different case and whitespace), and a value below
+  `min_length`.
+  Expected: The id and fact are blocked; `--details` names
+  `private_user_info`; the short value passes; paths and values never appear in
+  output. Missing, non-`0600`, malformed JSON, malformed spec, and in-repository
+  sources exit 2 safely; `sanitize --apply` replaces the id with
+  `<private-user-info>` and the staged candidate rescans clean.
+- Action: For the installed gate, configure the same private rules plus
+  `forbidden_path_globs` covering `**/.config/jarvis/**` and
+  `**/.local/state/jarvis/**`, then run `check --plain --details`.
+  Expected: Check exits 0 for the safe current candidate without printing the
+  configured values or paths.
+
 ### Resolving privacy-gate findings
 
 - Action: After updating the scanner or reviewed-content policy, repeat

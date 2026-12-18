@@ -882,5 +882,101 @@ exec python3 "$hookdir/privacy-gate.d/executable_privacy-gate" pre-push --hook-a
             self.no_leak(result, secret, str(self.repo), "Traceback", "privacy_gate_approvals.json")
 
 
+
+    def source_rules(self, source):
+        rules = self.base / "private-rules.json"
+        rules.write_text(json.dumps({"forbidden_literals": [], "forbidden_path_globs": [], "forbidden_literal_sources": [source]}))
+        rules.chmod(0o600)
+        self.git("config", "privacyGate.rules", str(rules))
+        return rules
+
+    def test_source_keys_block_private_ids_without_echoing(self):
+        identifier = "918273645546372819"
+        users = self.base / "private-state" / "users.json"
+        users.parent.mkdir(mode=0o700)
+        users.write_text(json.dumps({"users": {identifier: {"name": "Synthetic"}}}), encoding="utf-8")
+        users.chmod(0o600)
+        rules = self.source_rules({"label_prefix": "USER", "category": "private_user_info", "kind": "keys", "path": str(users), "pointer": "/users"})
+        self.stage("profile.txt", "owner " + identifier + "\n")
+        result = self.gate("check", "--details")
+        self.assertEqual(result.returncode, 1, "private source keys must block")
+        self.assertIn(b"Category: private_user_info", result.stdout, "--details must name the source category")
+        self.no_leak(result, identifier, str(users), "users.json", str(rules))
+        self.install()
+        self.blocked(identifier, str(users), "users.json", "private-state")
+
+    def test_source_fields_match_case_and_whitespace_and_respect_min_length(self):
+        fact = "Synthetic fact for whitespace regression"
+        thread = "Another long memory thread value"
+        memory = self.base / "memory"
+        memory.mkdir(mode=0o700)
+        users = memory / "users"
+        users.mkdir(mode=0o700)
+        records = users / "user.json"
+        records.write_text(json.dumps({"facts": [{"text": "tiny fact"}, {"text": fact}], "open_loops": [thread]}), encoding="utf-8")
+        records.chmod(0o600)
+        self.source_rules({"label_prefix": "MEMORY", "category": "private_user_info", "kind": "fields", "path": str(memory), "fields": ["text", "open_loops"], "min_length": 12})
+        self.stage("short.txt", "tiny fact\n")
+        self.assertEqual(self.gate("check").returncode, 0, "values under min_length must be ignored")
+        self.stage("profile.txt", "SYNTHETIC   fact for\nwhitespace regression\n")
+        result = self.gate("check", "--details")
+        self.assertEqual(result.returncode, 1, "source fields must match case-insensitively after whitespace collapse")
+        self.assertIn(b"Category: private_user_info", result.stdout)
+        self.no_leak(result, fact, "SYNTHETIC", str(memory), "user.json")
+        self.stage("profile.txt", "safe public text with " + thread + "\n")
+        result = self.gate("check", "--details")
+        self.assertEqual(result.returncode, 1, "source field arrays of strings must be scanned")
+        self.no_leak(result, thread, str(memory), "user.json")
+        self.install()
+        self.blocked(thread, str(memory), "user.json")
+
+    def test_source_keys_block_commit_message_on_pre_push(self):
+        self.baseline()
+        identifier = "918273645546372819"
+        users = self.base / "private-state" / "users.json"
+        users.parent.mkdir(mode=0o700)
+        users.write_text(json.dumps({"users": {identifier: {"name": "Synthetic"}}}), encoding="utf-8")
+        users.chmod(0o600)
+        self.source_rules({"label_prefix": "USER", "category": "private_user_info", "kind": "keys", "path": str(users), "pointer": "/users"})
+        remote_oid = self.git("rev-parse", "HEAD").stdout.strip()
+        self.stage("safe.txt", "safe updated public text\n")
+        self.git("commit", "-qm", "contact " + identifier)
+        self.install()
+        oid = self.git("rev-parse", "HEAD").stdout.strip()
+        result = self.pre_push(self.push_record(oid, remote_oid))
+        self.assertEqual(result.returncode, 1, "private source keys must block commit messages on push")
+        self.no_leak(result, identifier, str(users), "users.json", str(self.base / "private-rules.json"))
+
+    def test_literal_source_failures_exit_two_without_echoing(self):
+        self.baseline()
+        secret_value = "SyntheticValueShouldNotLeak"
+        valid = self.base / "valid-source.json"
+        valid.write_text(json.dumps({"users": {secret_value: {}}}), encoding="utf-8")
+        valid.chmod(0o600)
+        cases = []
+        cases.append(("missing", {"label_prefix": "X", "category": "private_user_info", "kind": "keys", "path": str(self.base / "missing-source.json"), "pointer": "/users"}, None))
+        loose = self.base / "loose-source.json"
+        loose.write_text(json.dumps({"users": {secret_value: {}}}), encoding="utf-8")
+        loose.chmod(0o640)
+        cases.append(("mode", {"label_prefix": "X", "category": "private_user_info", "kind": "keys", "path": str(loose), "pointer": "/users"}, None))
+        malformed = self.base / "malformed-source.json"
+        malformed.write_text("not-json:" + secret_value, encoding="utf-8")
+        malformed.chmod(0o600)
+        cases.append(("malformed-json", {"label_prefix": "X", "category": "private_user_info", "kind": "keys", "path": str(malformed), "pointer": "/users"}, None))
+        cases.append(("malformed-spec", {"label_prefix": "X", "category": "private_user_info", "kind": "keys", "path": str(valid), "pointer": 7}, None))
+        inside = self.repo / "inside-source.json"
+        inside.write_text(json.dumps({"users": {secret_value: {}}}), encoding="utf-8")
+        inside.chmod(0o600)
+        cases.append(("inside-repo", {"label_prefix": "X", "category": "private_user_info", "kind": "keys", "path": str(inside), "pointer": "/users"}, None))
+        self.stage("safe.txt", "public example\n")
+        for name, source, _ in cases:
+            with self.subTest(case=name):
+                rules = self.source_rules(source)
+                result = self.gate("check", "--details")
+                self.assertEqual(result.returncode, 2, "unsafe private source must fail closed")
+                self.assertIn(b"Privacy gate ERROR:", result.stdout + result.stderr)
+                self.no_leak(result, secret_value, str(valid), str(loose), str(malformed), str(inside), "inside-source", "private-rules", "Traceback")
+
+
 if __name__ == "__main__":
     unittest.main()

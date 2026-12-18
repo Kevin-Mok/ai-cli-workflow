@@ -11,6 +11,7 @@ import fnmatch
 import hashlib
 import ipaddress
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -456,10 +457,37 @@ def is_binary_content(content: bytes) -> bool:
     return b"\0" in content[:8000]
 
 
+def literal_pattern(value: bytes, ignore_case: bool, collapse_whitespace: bool):
+    if collapse_whitespace:
+        parts = value.split()
+        if not parts:
+            return None
+        source = rb"\s+".join(re.escape(part) for part in parts)
+    else:
+        source = re.escape(value)
+    return re.compile(source, re.IGNORECASE if ignore_case else 0)
+
+
+def literal_occurrences(
+    content: bytes, value: bytes, ignore_case: bool, collapse_whitespace: bool
+):
+    pattern = literal_pattern(value, ignore_case, collapse_whitespace)
+    if pattern is None:
+        return iter(())
+    return pattern.finditer(content)
+
+
+def literal_matches(
+    content: bytes, value: bytes, ignore_case: bool, collapse_whitespace: bool
+) -> bool:
+    pattern = literal_pattern(value, ignore_case, collapse_whitespace)
+    return bool(pattern and pattern.search(content))
+
+
 def scan_content(
     content: bytes,
     location_type: str,
-    literal_rules: tuple[tuple[bytes, str, bool, frozenset[str]], ...] = (),
+    literal_rules: tuple[tuple[bytes, str, bool, frozenset[str], bool], ...] = (),
 ) -> set[str]:
     categories: set[str] = set()
     # The nil UUID is an empty placeholder, including inside nested JSON strings.
@@ -498,17 +526,10 @@ def scan_content(
         if not is_safe_ip_match(match):
             categories.add("ip_address")
             break
-    lowered_content: bytes | None = None
-    for value, category, ignore_case, locations in literal_rules:
+    for value, category, ignore_case, locations, collapse_whitespace in literal_rules:
         if location_type not in locations:
             continue
-        if ignore_case:
-            if lowered_content is None:
-                lowered_content = content.lower()
-            matched = value.lower() in lowered_content
-        else:
-            matched = value in content
-        if matched:
+        if literal_matches(content, value, ignore_case, collapse_whitespace):
             categories.add(category)
     return categories
 
@@ -525,7 +546,7 @@ def finding(category: str, location_type: str, object_id: str) -> dict[str, str]
 
 def load_rules(path: Path | None) -> dict[str, object]:
     if path is None:
-        return {"literals": (), "path_globs": (), "allowed_paths": ()}
+        return {"literals": (), "path_globs": (), "allowed_paths": (), "sources": ()}
     try:
         mode = path.stat().st_mode & 0o777
     except OSError as error:
@@ -538,7 +559,7 @@ def load_rules(path: Path | None) -> dict[str, object]:
         raise AuditError("Private rule file is invalid") from error
     if not isinstance(payload, dict):
         raise AuditError("Private rule file must contain an object")
-    literals: list[tuple[bytes, str, bool, frozenset[str]]] = []
+    literals: list[tuple[bytes, str, bool, frozenset[str], bool]] = []
     for item in payload.get("forbidden_literals", []):
         if not isinstance(item, dict):
             raise AuditError("Private literal rule is invalid")
@@ -557,8 +578,63 @@ def load_rules(path: Path | None) -> dict[str, object]:
         ):
             raise AuditError("Private literal rule is incomplete")
         literals.append(
-            (value.encode("utf-8"), category, ignore_case, frozenset(locations))
+            (value.encode("utf-8"), category, ignore_case, frozenset(locations), False)
         )
+    raw_sources = payload.get("forbidden_literal_sources", [])
+    if not isinstance(raw_sources, list):
+        raise AuditError("Private literal source rules are invalid")
+    sources: list[dict[str, object]] = []
+    for item in raw_sources:
+        if not isinstance(item, dict):
+            raise AuditError("Private literal source rule is invalid")
+        label_prefix = item.get("label_prefix")
+        category = item.get("category")
+        kind = item.get("kind")
+        source_path = item.get("path")
+        if (
+            not isinstance(label_prefix, str)
+            or not label_prefix
+            or not isinstance(category, str)
+            or not category
+            or kind not in {"keys", "fields"}
+            or not isinstance(source_path, str)
+            or not source_path
+        ):
+            raise AuditError("Private literal source rule is incomplete")
+        if kind == "keys":
+            pointer = item.get("pointer")
+            if not isinstance(pointer, str) or (pointer and not pointer.startswith("/")):
+                raise AuditError("Private literal source rule is invalid")
+            sources.append(
+                {
+                    "label_prefix": label_prefix,
+                    "category": category,
+                    "kind": kind,
+                    "path": source_path,
+                    "pointer": pointer,
+                }
+            )
+        else:
+            fields = item.get("fields")
+            min_length = item.get("min_length")
+            if (
+                not isinstance(fields, list)
+                or not fields
+                or not all(isinstance(field, str) and field for field in fields)
+                or type(min_length) is not int
+                or min_length < 1
+            ):
+                raise AuditError("Private literal source rule is invalid")
+            sources.append(
+                {
+                    "label_prefix": label_prefix,
+                    "category": category,
+                    "kind": kind,
+                    "path": source_path,
+                    "fields": tuple(fields),
+                    "min_length": min_length,
+                }
+            )
     path_globs = payload.get("forbidden_path_globs", [])
     if not isinstance(path_globs, list) or not all(
         isinstance(pattern, str) and pattern for pattern in path_globs
@@ -576,7 +652,141 @@ def load_rules(path: Path | None) -> dict[str, object]:
         "literals": tuple(literals),
         "path_globs": tuple(path_globs),
         "allowed_paths": tuple(allowed_paths),
+        "sources": tuple(sources),
     }
+
+
+def _private_source_mode(path: Path) -> None:
+    try:
+        info = path.stat()
+    except OSError as error:
+        raise AuditError("Private literal source is unavailable") from error
+    if info.st_mode & 0o077:
+        raise AuditError("Private literal source permissions are unsafe")
+
+
+def _load_private_source_json(path: Path) -> object:
+    _private_source_mode(path)
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise AuditError("Private literal source is malformed") from error
+
+
+def _json_pointer(data: object, pointer: str) -> object:
+    if not pointer:
+        return data
+    current = data
+    for raw in pointer.split("/")[1:]:
+        token = raw.replace("~1", "/").replace("~0", "~")
+        if isinstance(current, dict) and token in current:
+            current = current[token]
+        elif isinstance(current, list):
+            try:
+                index = int(token)
+            except ValueError as error:
+                raise AuditError("Private literal source is malformed") from error
+            if index < 0 or index >= len(current):
+                raise AuditError("Private literal source is malformed")
+            current = current[index]
+        else:
+            raise AuditError("Private literal source is malformed")
+    return current
+
+
+def _field_values(node: object, fields: frozenset[str]):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in fields:
+                if isinstance(value, str):
+                    yield value
+                elif isinstance(value, list):
+                    for item in value:
+                        if isinstance(item, str):
+                            yield item
+            yield from _field_values(value, fields)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _field_values(item, fields)
+
+
+def _expand_source(source: dict[str, object], repo: Path | None):
+    prefix = str(source["label_prefix"])
+    category = str(source["category"])
+    raw_path = Path(str(source["path"])).expanduser()
+    if not raw_path.is_absolute():
+        raise AuditError("Private literal source path must be absolute")
+    try:
+        resolved = raw_path.resolve(strict=True)
+    except OSError as error:
+        raise AuditError("Private literal source is unavailable") from error
+    if repo is not None:
+        root = repo.resolve()
+        if resolved == root or resolved.is_relative_to(root):
+            raise AuditError("Private literal source cannot be inside the repository")
+    literals: list[tuple[bytes, str, bool, frozenset[str], bool]] = []
+    locations = frozenset({"blob", "commit"})
+    if source["kind"] == "keys":
+        if not resolved.is_file():
+            raise AuditError("Private literal source is unavailable")
+        payload = _load_private_source_json(resolved)
+        target = _json_pointer(payload, str(source["pointer"]))
+        if not isinstance(target, dict):
+            raise AuditError("Private literal source is malformed")
+        seen: set[bytes] = set()
+        for key in target:
+            encoded = key.encode("utf-8")
+            if key and encoded not in seen:
+                seen.add(encoded)
+                literals.append((encoded, category, False, locations, False))
+    else:
+        if not resolved.is_dir():
+            raise AuditError("Private literal source is unavailable")
+        _private_source_mode(resolved)
+        fields = frozenset(source["fields"])
+        min_length = int(source["min_length"])
+        files: list[Path] = []
+        try:
+            for directory, dirnames, filenames in os.walk(resolved, followlinks=False):
+                dirnames.sort()
+                directory_path = Path(directory)
+                _private_source_mode(directory_path)
+                for name in sorted(filenames):
+                    if name.endswith(".json"):
+                        files.append(directory_path / name)
+        except OSError as error:
+            raise AuditError("Private literal source is unavailable") from error
+        seen_normalized: set[str] = set()
+        for file in files:
+            if file.is_symlink() or not file.is_file():
+                raise AuditError("Private literal source is malformed")
+            payload = _load_private_source_json(file)
+            for value in _field_values(payload, fields):
+                normalized = " ".join(value.split())
+                if len(normalized) < min_length:
+                    continue
+                key = normalized.lower()
+                if key in seen_normalized:
+                    continue
+                seen_normalized.add(key)
+                literals.append((normalized.encode("utf-8"), category, True, locations, True))
+    return tuple(literals)
+
+
+def expand_literal_sources(
+    rules: dict[str, object], repo: Path | None = None
+) -> dict[str, object]:
+    sources = rules.get("sources", ())
+    if not sources:
+        return rules
+    expanded = dict(rules)
+    literal_rules = list(rules["literals"])  # type: ignore[arg-type]
+    assert isinstance(sources, tuple)
+    for source in sources:
+        assert isinstance(source, dict)
+        literal_rules.extend(_expand_source(source, repo))
+    expanded["literals"] = tuple(literal_rules)
+    return expanded
 
 
 def audit(
@@ -584,7 +794,7 @@ def audit(
 ) -> dict[str, object]:
     if not (repo / ".git").exists() and not (repo / "HEAD").exists():
         raise AuditError("Audit target is not a Git repository")
-    rules = load_rules(rules_path)
+    rules = expand_literal_sources(load_rules(rules_path), repo)
     literal_rules = rules["literals"]
     path_globs = rules["path_globs"]
     allowed_paths = rules["allowed_paths"]
