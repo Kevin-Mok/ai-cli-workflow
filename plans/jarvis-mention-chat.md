@@ -127,9 +127,9 @@ branch at a time with full tests, then removes the worktree.
 - [x] `gate-user-info`: literal sources, fail-closed tests, docs.
 - [x] Live rollout A: write `users.json`, `refresh-config`, `jarvis restart`, reminder pings intact.
 - [x] `chat-e2e-docs`: offline e2e, live e2e, chat docs, smoke tests.
-- [ ] Live rollout C: grant `chat` on the one channel, `refresh-config`, `jarvis restart`, probes, live e2e.
-- [ ] Live rollout B: `privacy-gate install`, add sources to private rules, `check` passes.
-- [ ] Record final evidence and unresolved risks.
+- [x] Live rollout C: grant `chat` on the one channel, `refresh-config`, `jarvis restart`, probes, live e2e.
+- [x] Live rollout B: `privacy-gate install`, add sources to private rules, `check` passes.
+- [x] Record final evidence and unresolved risks.
 
 ## Risks, edge cases, rollback points, and protected dirty state
 
@@ -208,6 +208,35 @@ Manual:
   default), 0 fail; `JARVIS_LIVE=1 bun test chat.live.e2e.test.ts` 1 pass,
   0 fail with real ds-1214 against a temp state dir and synthetic identity;
   `privacy-gate check --plain --details` PASS.
+- 2026-12-18 Live rollout C: backed up private `~/.config/jarvis/access.json`
+  (mode 0600), added `chat` to one hevin channel policy while carrying over its
+  existing `tweet-unfurl` capability (resolved caps `tweet-unfurl,chat` for
+  that channel and `tweet-unfurl` for the other hevin channel), confirmed
+  deployed bridge/chat/users/CLI match repo, ran `jarvis restart` (service
+  active) and `jarvis doctor --plain` (20/20 checks pass). `jarvis test claude`
+  and `jarvis test opencode` both passed their two-turn probe with edit allowed
+  and sudo denied. `JARVIS_LIVE=1 bun test chat.live.e2e.test.ts` passed
+  (1 pass, 0 fail, 48 expect calls, 35s). Full `bun test` passed (194 pass, 1
+  skip, 0 fail).
+- 2026-12-18 Live rollout B: backed up and updated the private mode-0600 rules
+  file with `forbidden_path_globs` for `**/.config/jarvis/**` and
+  `**/.local/state/jarvis/**`, a `keys` source for the private users object
+  keys, and a `fields` source for `text`, `summary`, `open_loops`, and `user_id`
+  under private `memory/` with `min_length` 20, all reported as
+  `private_user_info`. Created `~/.local/state/jarvis/memory` mode 0700 so the
+  directory source exists; verified users file mode 0600. Ran
+  `python3 scripts/executable_privacy-gate install` and
+  `python3 scripts/executable_privacy-gate check --plain --details`: PASS,
+  exit 0; `privacy-gate status`: active with current scanner.
+  `tests/test_pre_commit_privacy_gate.py` remains 73 tests with only the two
+  known unrelated failures; `bash tests/scripts/executable_jarvis_test.sh`
+  passed. Protected dirty files remain unstaged.
+- 2026-12-18 Final unresolved risks: public chat messages can contain prompt
+  injection, mitigated by denied tools and isolated config (blast radius is
+  reply text); model extraction may miss a fact (live e2e tolerates one retry);
+  live Discord human smoke rows 63-70 in `docs/jarvis-smoke-tests.md` remain
+  manual; full `refresh-config` stays avoided while protected unrelated live
+  drift exists; no shard worktrees were needed for remaining work.
 
 ### Handoff state (2026-12-18)
 
