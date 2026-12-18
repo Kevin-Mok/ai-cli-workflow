@@ -57,7 +57,7 @@ export type TweetLink = {
  * `/<lang>` suffix. Domains: twitter, x, nitter on .com or .net.
  */
 const TWEET_LINK_RE =
-  /https?:\/\/(?:www\.|mobile\.)?(?:twitter|x|nitter)\.(?:com|net)\/([A-Za-z0-9_]+)\/status\/(\d+)(?:\/(?:video|photo)\/\d+)?(?:\/(?:\w{2}|\w{5}|original))?/gi;
+  /https?:\/\/(?:www\.|mobile\.)?(?:twitter|x|nitter)\.(?:com|net)\/([A-Za-z0-9_]+)\/status\/(\d+)(?:\/(?:video|photo)\/\d+)?(?:\/(?:\w{2}|\w{5}|original))?(?:[?#][^\s]*)?/gi;
 
 /** Distinct tweets in message order. */
 export function extractTweetLinks(content: string): TweetLink[] {

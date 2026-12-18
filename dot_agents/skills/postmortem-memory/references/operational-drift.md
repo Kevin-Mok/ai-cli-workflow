@@ -606,3 +606,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: Post-fix session `ses_d75631ea8ffeRo22M3WvYOVsjB` on the same model and variant ran 39 assistant steps at about 99000 average context tokens with 0 compaction messages and delivered the prompt; a paired archived check with and without 4 inline images showed no compaction under the fixed config.
 - Limitations: The compaction threshold arithmetic (context minus reserved minus output) is inferred from usage numbers, not from OpenCode source, and no controlled reproduction under the old limits was run. Models with a small `limit.output` remain exposed whenever compaction does run.
 - Source: [OpenCode plan session compacted every step and ended with no output](../../../../docs/postmortem/2026-12-18-opencode-compaction-loop-no-output.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-jarvis-tweet-unfurl-query-owner
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: Owner-posted X/Twitter share links with query strings or fragments in a Jarvis tweet-unfurl channel get no Jarvis reply while other unfurlers reply; link-only posts without query strings work.
+- Applicability: Jarvis Discord bridge tweet-unfurl owner-only routing where owner messages unfurl only when content is tweet links plus whitespace and the channel policy lacks agent.
+- Diagnostic checks: Reproduce extractTweetLinks and isOnlyTweetLinks against the actual X share URL including `?a=...&s=...` and check whether the regex leaves query text unmatched.; Inspect owner gating in the tweet-unfurl handler, resolved channel capabilities, and bridge fallthrough when the agent capability is absent.
+- Remedy: Extend the tweet-link regex to consume optional query/fragment suffixes without accepting trailing text, add owner-handler and real share URL regression tests, deploy the updated runtime file, and restart the bridge.
+- Verification evidence: RED tests failed with only=false and handled=false before the fix; focused tweet-unfurl tests passed 61 tests with 0 failures; full bun test passed 174 tests with 629 expectations across 6 files; deployed source matched repo and bridge was active; a live owner post of the reported query URL received a Jarvis embed reply in the smoke channel.
+- Limitations: Pre-fix messages are not backfilled; video-path query and fragment forms are covered by tests rather than separate live posts; FxEmbed availability remains an external dependency.
+- Source: [Jarvis tweet unfurl ignores owner-shared X links with query parameters](../../../../docs/postmortem/2026-12-18-jarvis-tweet-unfurl-query-params.md); reviewed hash and aliases in [sources.json](../sources.json).

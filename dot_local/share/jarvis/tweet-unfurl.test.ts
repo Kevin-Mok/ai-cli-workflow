@@ -158,6 +158,14 @@ describe("extractTweetLinks", () => {
     expect(links[0].url).toBe("https://x.com/AnkanXplorer/status/2133528211921252795");
   });
 
+  test("matches real X share URLs with query parameters and video paths", () => {
+    const links = extractTweetLinks(
+      "https://x.com/WholesomeMeme/status/2133716177658507324?a=Gx6J6sfB74e7LkMhng8&s=33 " +
+        "https://x.com/IShowSpeedHQ/status/2133800717580452341/video/1?a=FSsrt6p6fjuroONmNcU&s=33",
+    );
+    expect(links.map((link) => link.id)).toEqual(["2133716177658507324", "2133800717580452341"]);
+  });
+
   test("returns distinct tweets in message order", () => {
     const content =
       "https://twitter.com/a/status/2 https://x.com/a/status/1 https://x.com/a/status/2";
@@ -179,8 +187,19 @@ describe("isOnlyTweetLinks", () => {
     ).toBe(true);
   });
 
+  test("true for real X share links with query strings or fragments", () => {
+    expect(
+      isOnlyTweetLinks(
+        "  https://x.com/WholesomeMeme/status/2133716177658507324?a=Gx6J6sfB74e7LkMhng8&s=33\n" +
+          "https://x.com/IShowSpeedHQ/status/2133800717580452341/video/1?a=FSsrt6p6fjuroONmNcU&s=33 " +
+          "https://twitter.com/a/status/3#fragment  ",
+      ),
+    ).toBe(true);
+  });
+
   test("false with extra text or no links", () => {
     expect(isOnlyTweetLinks("https://x.com/a/status/1 hello")).toBe(false);
+    expect(isOnlyTweetLinks("https://x.com/a/status/1?a=1 hello")).toBe(false);
     expect(isOnlyTweetLinks("hello")).toBe(false);
     expect(isOnlyTweetLinks("")).toBe(false);
   });
@@ -832,6 +851,19 @@ describe("handler: gating", () => {
     const { channel, sent } = fakeChannel();
     const handled = await unfurlerFor(photoTweet(1)).handle(
       fakeMessage(`  ${link}  `, { authorId: "owner-1" }),
+      channel,
+    );
+    expect(handled).toBe(true);
+    expect(sent).toHaveLength(1);
+  });
+
+  test("owner messages with real X share query strings unfurl", async () => {
+    const { channel, sent } = fakeChannel();
+    const handled = await unfurlerFor(photoTweet(1)).handle(
+      fakeMessage(
+        "https://x.com/WholesomeMeme/status/1?a=Gx6J6sfB74e7LkMhng8&s=33",
+        { authorId: "owner-1" },
+      ),
       channel,
     );
     expect(handled).toBe(true);

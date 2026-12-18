@@ -8255,6 +8255,27 @@
    "sources": [
     "d1215e186c55be96df5ba128df1414a210ff1ad3611c29420a9c36c0a70bcb67"
    ]
+  },
+  {
+   "id": "local-jarvis-tweet-unfurl-query-owner",
+   "reference": "references/operational-drift.md#local-jarvis-tweet-unfurl-query-owner",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Owner-posted X/Twitter share links with query strings or fragments in a Jarvis tweet-unfurl channel get no Jarvis reply while other unfurlers reply; link-only posts without query strings work."
+   ],
+   "applicability": "Jarvis Discord bridge tweet-unfurl owner-only routing where owner messages unfurl only when content is tweet links plus whitespace and the channel policy lacks agent.",
+   "diagnostics": [
+    "Reproduce extractTweetLinks and isOnlyTweetLinks against the actual X share URL including ?a=...&s=... and check whether the regex leaves query text unmatched.",
+    "Inspect owner gating in the tweet-unfurl handler, resolved channel capabilities, and bridge fallthrough when the agent capability is absent."
+   ],
+   "remedy": "Extend the tweet-link regex to consume optional query/fragment suffixes without accepting trailing text, add owner-handler and real share URL regression tests, deploy the updated runtime file, and restart the bridge.",
+   "verification": "RED tests failed with only=false and handled=false before the fix; focused tweet-unfurl tests passed 61 tests with 0 failures; full bun test passed 174 tests with 629 expectations across 6 files; deployed source matched repo and bridge was active; a live owner post of the reported query URL received a Jarvis embed reply in the smoke channel.",
+   "limitations": "Pre-fix messages are not backfilled; video-path query and fragment forms are covered by tests rather than separate live posts; FxEmbed availability remains an external dependency.",
+   "sources": [
+    "4775c1d19e54bd78e5cc06a5f837c5e7eccdcc8ee71600d175cba770f47fb1f4"
+   ]
   }
  ],
  "reports": [
@@ -16907,6 +16928,16 @@
    "reviewed_on": "2026-12-18",
    "findings": [
     "local-opencode-glm54-limit-compaction-loop"
+   ]
+  },
+  {
+   "sha256": "4775c1d19e54bd78e5cc06a5f837c5e7eccdcc8ee71600d175cba770f47fb1f4",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-18-jarvis-tweet-unfurl-query-params.md"
+   ],
+   "reviewed_on": "2026-12-18",
+   "findings": [
+    "local-jarvis-tweet-unfurl-query-owner"
    ]
   }
  ],
