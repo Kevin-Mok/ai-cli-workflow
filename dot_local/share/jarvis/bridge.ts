@@ -8,7 +8,6 @@ import {
   dueReminders,
   loadReminders,
   parseReminderInput,
-  REMINDER_PING_USERS,
   reminderConfirmation,
   type ReminderStore,
 } from "./reminders";
@@ -18,6 +17,8 @@ import {
   createTweetUnfurler,
   discordUploadLimitBytes,
 } from "./tweet-unfurl";
+import { createChat, mentionsBot } from "./chat";
+import { loadUsers } from "./users";
 
 // ---------- paths / config ----------
 
@@ -86,10 +87,10 @@ export function requireOwner(access: any): string {
   return owner;
 }
 
-export const ALL_CAPABILITIES = ["remind", "commands", "agent", "approvals", "tweet-unfurl"] as const;
+export const ALL_CAPABILITIES = ["remind", "commands", "agent", "approvals", "tweet-unfurl", "chat"] as const;
 export const AUTO_APPROVE_TURNS = true;
 export type Capability = (typeof ALL_CAPABILITIES)[number];
-const OPT_IN_CAPABILITIES = new Set<Capability>(["tweet-unfurl"]);
+const OPT_IN_CAPABILITIES = new Set<Capability>(["tweet-unfurl", "chat"]);
 
 function policyCapabilities(entry: unknown): Set<Capability> {
   const caps = new Set<Capability>();
@@ -856,12 +857,21 @@ export async function startBridge(opts: { client?: any } = {}) {
   const sessions: Record<string, any> = loadJson(sessionsPath, {});
   const approvals: Record<string, Approval> = loadJson(approvalsPath, {});
   const reminders: ReminderStore = loadReminders(remindersPath);
+  const users = loadUsers(cfgDir);
   const harnesses = loadHarnesses();
   const h = harnesses;
   const opencodeModels = await loadModels(h.harnesses?.opencode?.modelsCmd);
 
   const filterPath = process.env.JARVIS_PRIVACY_FILTER ?? join(SCRIPT_DIR, "privacy-filter.py");
   const queue = new ChatQueue();
+  let chat: ReturnType<typeof createChat> | null = null;
+  const personaPath = process.env.JARVIS_PERSONA_FILE ?? join(SCRIPT_DIR, "jarvis-persona.md");
+  let persona = "";
+  try { persona = readFileSync(personaPath, "utf8"); } catch {}
+  if (!persona.trim()) {
+    persona = "";
+    console.error("chat disabled: persona file unreadable or empty");
+  }
   const sessionResets = new Map<string, number>();
   const bumpReset = (chatId: string) => sessionResets.set(chatId, (sessionResets.get(chatId) ?? 0) + 1);
   const pendingPath = join(stDir, "pending.json");
@@ -1152,7 +1162,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       }
       const parsed = parseReminderInput(parseArgs, new Date());
       if ("error" in parsed) return { state, reply: parsed.error };
-      const pingUsers = options.both === "true" ? REMINDER_PING_USERS : undefined;
+      const pingUsers = options.both === "true" ? users.reminder_ping_users : undefined;
       createReminder(reminders, chatId, parsed.text, parsed.dueAt, Date.now(), target, pingUsers);
       persistReminders();
       return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt, target, pingUsers) };
@@ -1189,6 +1199,11 @@ export async function startBridge(opts: { client?: any } = {}) {
       const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
       if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
       const caps = capabilitiesFor(access, msg.guildId ?? null, msg.channelId, parentId);
+      const botId = String(client.user?.id ?? client.application?.id ?? "");
+      if (caps.has("chat") && mentionsBot(msg.content, botId)) {
+        await chat?.handle(msg, channel);
+        return;
+      }
       if (!isOwner(msg.author.id, owner)) {
         if (!caps.has("tweet-unfurl")) return;
         await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null });
@@ -1419,6 +1434,28 @@ export async function startBridge(opts: { client?: any } = {}) {
   }
 
   await client.login(token);
+  if (persona) {
+    chat = createChat({
+      botId: String(client.user?.id ?? client.application?.id ?? ""),
+      owner,
+      users,
+      stateDir: stDir,
+      persona,
+      queue,
+      run: async ({ argv, cwd, env, timeoutMs }) => {
+        const proc = Bun.spawn(argv, {
+          cwd,
+          env,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        return collectProcess(proc, timeoutMs);
+      },
+      send: (channel, text, opts = {}) =>
+        sendOutbound(channel, text, { replyTo: opts.replyTo ?? null }),
+    });
+  }
   console.log("jarvis bridge online");
 
   if (pendingJobs.length) {

@@ -119,9 +119,9 @@ branch at a time with full tests, then removes the worktree.
 
 ## Ordered implementation checklist
 
-- [ ] Record initial state and protected pre-existing work.
-- [ ] Admit and add the AGENTS.md rule for saved plans and metaprompts.
-- [ ] `chat-core`: `users.ts` loader, `chat.ts`, hook, capability, remove hardcoded IDs.
+- [x] Record initial state and protected pre-existing work.
+- [x] Admit and add the AGENTS.md rule for saved plans and metaprompts.
+- [x] `chat-core`: `users.ts` loader, `chat.ts`, hook, capability, remove hardcoded IDs.
 - [ ] `users-cli`: private `users.json` CLI and docs.
 - [ ] `persona`: persona prompt, install template, metaprompt report.
 - [ ] `gate-user-info`: literal sources, fail-closed tests, docs.

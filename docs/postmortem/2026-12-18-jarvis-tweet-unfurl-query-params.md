@@ -29,7 +29,7 @@
 
 - Channel policy in `~/.config/jarvis/access.json` resolved to
   `capabilities: ["tweet-unfurl"]`; owner matched bot owner
-  `142822767497052161`; bridge service was `active`; deployed
+  `100000000000000001` (synthetic); bridge service was `active`; deployed
   `tweet-unfurl.ts` matched repo.
 - `TWEET_LINK_RE` matched the tweet path/media suffix but stopped before
   `?a=...&s=33`. `extractTweetLinks` returned 1 link, but

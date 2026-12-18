@@ -10,7 +10,6 @@ export interface Reminder {
   pingUsers?: string[];
 }
 
-export const REMINDER_PING_USERS = ["142822767497052161", "319815191305125888"];
 
 export type ReminderStore = Record<string, Reminder>;
 

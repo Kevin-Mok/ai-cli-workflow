@@ -648,7 +648,7 @@ describe("14. guild capability policies", () => {
   const HEVIN = "430798446723727367";
   const PC = "1582831201968980202";
   const accessWithPolicy = {
-    owner: "142822767497052161",
+    owner: "100000000000000001",
     channels: ["1582846931049128007", "1582831690252812300"],
     policies: {
       guilds: {

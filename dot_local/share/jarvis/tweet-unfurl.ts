@@ -37,7 +37,7 @@ const TRANSLATION_MODEL = "opencode-go/deepseek-v4.1-flash#low";
 const TRANSLATION_TIMEOUT_MS = 30_000;
 const TRANSLATION_INSTRUCTION =
   "Translate this X post from {language} to English. Keep line breaks, @mentions, #hashtags, URLs and emojis unchanged. Output only the translation.";
-const DENY_ALL_PERMISSIONS = JSON.stringify({
+export const DENY_ALL_PERMISSIONS = JSON.stringify({
   permissions: [{ action: "*", resource: "*", effect: "deny" }],
 });
 
