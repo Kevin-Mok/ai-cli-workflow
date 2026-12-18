@@ -70,7 +70,7 @@ describeLive("live mention chat e2e (ds-1214)", () => {
             id,
             guildId: "guild-live",
             channelId: "chan-live",
-            content: ping ? `<@${LIVE_BOT}> ${content}` : content,
+            content: ping ? `<@${LIVE_BOT}>${content ? ` ${content}` : ""}` : content,
             author: { id: LIVE_USER, username: "sam", bot: false },
           },
           channel,
@@ -106,7 +106,7 @@ describeLive("live mention chat e2e (ds-1214)", () => {
       const secondConversation = loadConversation(stateDir, LIVE_USER, "chan-live");
       expect(secondConversation.session_id).toBe(firstSession);
 
-      const step3 = await send("live-3", "bye", false);
+      const step3 = await send("live-3", "bye");
       expect(step3.replyTo).toBe("live-3");
       expect(step3.text.length).toBeGreaterThan(0);
       expect(step3.replyReq.argv.slice(-2)).toEqual(["-s", firstSession!]);

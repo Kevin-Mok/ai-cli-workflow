@@ -133,9 +133,9 @@ The `access.json` edit is machine-local (not committed), so apply it with
 | # | Test | Copy-paste command | Expected output |
 |---|---|---|---|
 | 63 | Enable test channel (terminal) | add the channel id to `channels` under `~/.config/jarvis/access.json` and add a `policies.channels.<id>` entry whose `capabilities` includes `chat` plus the channel's existing capabilities, then `refresh-config && jarvis restart` | journal includes `jarvis bridge online`; `git status` shows no `access.json` change because the file lives outside the repo |
-| 64 | Ping greeting (other account) | `<@Jarvis> hi` | Jarvis replies to the message in the channel, greeting the speaker by name in JARVIS voice; no `🪨 understood:` or resume-command message |
+| 64 | Pinged start combo (other account) | `<@Jarvis> hi` | Jarvis replies to the message in the channel, greeting the speaker by name in JARVIS voice; no `🪨 understood:` or resume-command message; a bare `<@Jarvis>` gets no reply |
 | 65 | Live follow-up without ping | `remember my favorite snack is purple moon cheese` within 5 minutes, no ping | reply acknowledges the fact in the same conversation |
-| 66 | Sign off without ping | `bye` | one short farewell; the conversation file shows `status: ended` and memory holds a summary and open threads |
+| 66 | Pinged end combo or timer | `<@Jarvis> bye` (or `bye` while live; otherwise wait 5 minutes idle) | one short farewell; the conversation file shows `status: ended` and memory holds a summary and open threads; after idle expiry the next unpinged message gets no reply |
 | 67 | Recall after goodbye needs a ping | `<@Jarvis> what did I tell you?` | new session; reply recalls `purple moon cheese` |
 | 68 | Private files and clean repo (terminal) | `stat -c '%a %n' ~/.local/state/jarvis/memory/users/*.json ~/.local/state/jarvis/memory/conversations/*/*.json; git status --short` | memory files are mode `600`; `git status` shows no memory, conversation, or identity files |
 | 69 | Channel without `chat` produces no reply | in a channel whose policy omits `chat`, post `<@Jarvis> hi` as the same non-owner account | no reply and no agent turn |

@@ -99,11 +99,12 @@ Constraints:
 `chat` is opt-in and lives in `chat.ts`; `bridge.ts` keeps the `messageCreate`
 hook. For a non-bot, non-DM message in an allowed channel whose resolved policy
 has `chat`, the hook calls `chat.handle` before the owner check and returns when
-it accepts the message. A message is accepted when it mentions the bot
-(`<@bot>` or `<@!bot>`) or continues an active conversation; a bare ping with
-no text is consumed without a model call. A channel without `chat` gets no chat
-reply, including for the owner. The `chat` capability is never granted to task
-channels.
+it accepts the message. A message is accepted when it mentions the bot with text
+(`@Jarvis hi`, `<@bot>` or `<@!bot>`) or continues an active conversation; a
+bare ping is consumed without a model call. A dedicated whole-message `bye`
+ends the conversation, whether pinged or, while live, unpinged. A channel
+without `chat` gets no chat reply, including for the owner. The `chat`
+capability is never granted to task channels.
 
 One conversation exists per `(channel, user)`, with one conversation file under
 `stateDir/memory/conversations/`. It stays active until 5 minutes idle, 40

@@ -80,9 +80,9 @@ Design details:
 - `chat.ts` hook in `messageCreate`, before the non-owner check: for a non-bot,
   non-DM message in an allowed channel whose policy has `chat`, call
   `chat.handle(msg, channel)`. It accepts a message that mentions `<@bot>` or
-  `<@!bot>`, or that continues an active conversation, and returns true so the
-  bridge stops; a bare ping is consumed without a model call. Otherwise it
-  returns false and the normal bridge path continues.
+  `<@!bot>` with text, or that continues an active conversation, and returns
+  true so the bridge stops; a bare ping is consumed without a model call.
+  Otherwise it returns false and the normal bridge path continues.
 - Memory: `memory/users/<userId>.json` holds facts, preferences, last summary,
   and open threads. `memory/conversations/<userId>/<channelId>.json` holds the
   session id, status, turn count, and the last six messages. Load validates the
@@ -262,6 +262,27 @@ Manual:
   the service active and `jarvis doctor --plain` passed 20/20. Updated
   `docs/jarvis-mention-chat.md`, `docs/jarvis.md`, `contract.md`, and smoke
   rows 64-70.
+- 2026-12-18 Follow-up bare ping: message `1583613714790351039` was a bare
+  `<@Jarvis>` ping sent after the bridge restart and produced no reply because
+  empty-after-mention was consumed. Per user request, a bare ping now enters
+  the conversation as a `Hello` greeting turn and gets a normal reply, opening
+  the 5-minute follow-up window. Empty unpinged messages and unpinged messages
+  with no active conversation still do nothing. Added offline e2e coverage and
+  updated docs, contract, and plan.
+- 2026-12-18 Follow-up invocation combos: per user request, start is the combo
+  `@Jarvis hi` (mention with text) and end is `@Jarvis bye` or, while live,
+  whole-message `bye`, with the 5-minute idle timer as the automatic end. A bare
+  ping is consumed without a model call. Added offline e2e covering bare ping
+  silence, pinged `hi` start, unpinged follow-up within the window, pinged
+  `bye` end, unpinged message ignored after end, restart with pinged `hi`, and
+  unpinged message ignored after 5 minutes idle; updated live e2e to invoke
+  start and end with the pinged combos and the docs, contract, smoke rows, and
+  plan to match. Verified: focused `chat.test.ts chat.e2e.test.ts` 17 pass,
+  0 fail, 208 expects; full `bun test` 195 pass, 1 skip, 0 fail after one
+  unrelated flaky rerun; `JARVIS_LIVE=1 bun test chat.live.e2e.test.ts` 1 pass,
+  0 fail, 48 expects, 39s; live `chat.ts` byte-equal to repo after scoped
+  apply; bridge active; `jarvis doctor --plain` 20/20; `jarvis test claude`
+  and `jarvis test opencode` PASS.
 - 2026-12-18 Final unresolved risks: public chat messages can contain prompt
   injection, mitigated by denied tools and isolated config (blast radius is
   reply text); model extraction may miss a fact (live e2e tolerates one retry);

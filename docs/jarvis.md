@@ -299,13 +299,14 @@ repo, so the change is never committed.
 
 ## Mention chat
 
-In a channel whose policy explicitly lists `chat`, pinging Jarvis
-(`<@botId>`) starts a private per-user conversation as JARVIS from Iron Man.
-While the conversation is live (5-minute idle gap, 40-turn cap), the same
-user's follow-up messages in that channel are answered without a ping; after
-goodbye or idle expiry a new ping is needed. DMs, bot authors, and channels
-without `chat` are ignored. One conversation exists per `(channel, user)`.
-Each turn
+In a channel whose policy explicitly lists `chat`, pinging Jarvis with a greeting
+(`@Jarvis hi`) starts a private per-user conversation as JARVIS from Iron Man,
+and `<@botId> bye` (or, while live, whole-message `bye`) ends it. While the
+conversation is live (5-minute idle gap, 40-turn cap), the same user's
+follow-up messages in that channel are answered without a ping; after goodbye
+or idle expiry a new ping is needed. Bare pings, DMs, bot authors, and
+channels without `chat` are ignored. One conversation exists per
+`(channel, user)`. Each turn
 makes two headless OpenCode calls on ds-1214 low (`--archived`, every tool
 denied, empty isolated `XDG_CONFIG_HOME`, persona installed as the chat home's
 `AGENTS.md`): a reply call that resumes the session while active, then a

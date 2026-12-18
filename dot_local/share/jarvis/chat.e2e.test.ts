@@ -418,13 +418,6 @@ describe("e2e mention chat with private memory", () => {
         channel,
       }),
     );
-    await onMessage!(
-      message(workspace!, {
-        id: "g5",
-        content: `<@${BOT_ID}>`,
-        channel,
-      }),
-    );
     expect(sent).toEqual([]);
     expect(noChatSent).toEqual([]);
     expect(readCalls(workspace!)).toEqual([]);
@@ -485,16 +478,26 @@ describe("e2e mention chat with private memory", () => {
     }
   });
 
-  test("active conversation accepts follow-up messages without a ping until goodbye", async () => {
+  test("pinged hi starts, unpinged follow-ups work for five minutes, and pinged bye ends", async () => {
     captureEnv();
     workspace = makeWorkspace();
     const { client, channel, sent, state } = workspace;
     await startBridge({ client: client as any });
     const onMessage = client.handlers.get("messageCreate");
 
+    await onMessage!(message(workspace!, { id: "c0", content: `<@${BOT_ID}>`, channel }));
+    expect(sent).toEqual([]);
+    expect(readCalls(workspace!)).toEqual([]);
+
     await onMessage!(message(workspace!, { id: "c1", content: `<@${BOT_ID}> hi`, channel }));
     expect(sent).toHaveLength(1);
-    const firstSession = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8")).session_id;
+    expect(sent[0].replyTo).toBe("c1");
+    expect(sent[0].content).toContain("Good evening, Sam");
+    let conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+    expect(conv.status).toBe("active");
+    expect(conv.turns).toBe(1);
+    const firstSession = conv.session_id;
+    expect(firstSession).toBeTruthy();
 
     await onMessage!(
       message(workspace!, { id: "c2", content: "remember my favorite snack is purple moon cheese", channel }),
@@ -502,23 +505,35 @@ describe("e2e mention chat with private memory", () => {
     expect(sent).toHaveLength(2);
     expect(sent[1].replyTo).toBe("c2");
     expect(sent[1].content).toContain("Noted, Sam");
-    let conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+    conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
     expect(conv.session_id).toBe(firstSession);
     expect(conv.turns).toBe(2);
     expect(conv.last_active).toBeGreaterThan(0);
     const memory = JSON.parse(readFileSync(memoryPath(state, SYNTHETIC_USER), "utf8"));
     expect(memory.facts).toEqual([{ text: "favorite snack is purple moon cheese" }]);
 
-    await onMessage!(message(workspace!, { id: "c3", content: "bye", channel }));
+    await onMessage!(message(workspace!, { id: "c3", content: `<@${BOT_ID}> bye`, channel }));
     expect(sent).toHaveLength(3);
     expect(sent[2].replyTo).toBe("c3");
     expect(sent[2].content).toContain("Goodbye, Sam");
     conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
     expect(conv.status).toBe("ended");
+    expect(readCalls(workspace!)).toHaveLength(6);
 
     await onMessage!(message(workspace!, { id: "c4", content: "what did I tell you?", channel }));
     expect(sent).toHaveLength(3);
     expect(readCalls(workspace!)).toHaveLength(6);
+
+    await onMessage!(message(workspace!, { id: "c5", content: `<@${BOT_ID}> hi`, channel }));
+    expect(sent).toHaveLength(4);
+    conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+    expect(conv.status).toBe("active");
+    expect(conv.session_id).not.toBe(firstSession);
+
+    conv.last_active = Date.now() - 5 * 60_000 - 1;
+    writeFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), JSON.stringify(conv), { mode: 0o600 });
+    await onMessage!(message(workspace!, { id: "c6", content: "are you still there?", channel }));
+    expect(sent).toHaveLength(4);
   });
 
   test("owner task turn in an agent-only channel stays on the normal agent path", async () => {

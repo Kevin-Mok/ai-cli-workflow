@@ -19,11 +19,13 @@ The MVP script, run as one user in one chat-enabled channel:
 4. Ping `what did I tell you?`: Jarvis starts a new session, injects the
    stored memory, and recalls the snack.
 
-A ping (`<@botId>` or `<@!botId>`) starts the conversation. While it is live,
-follow-up messages from that same user in that channel need no ping: they are
-added to the conversation and answered. Replies are Discord replies to the
-triggering message. Chat is not available in DMs, is ignored from bot authors,
-and never runs in a channel without `chat`.
+Ping with text (`@Jarvis hi`) to start the conversation, and a whole-message
+`bye` (`@Jarvis bye` or, while live, `bye`) to end it. While the conversation
+is live, follow-up messages from that same user in that channel need no ping:
+they are added to the conversation and answered. A bare ping has no text and
+does nothing. Replies are Discord replies to the triggering message. Chat is
+not available in DMs, is ignored from bot authors, and never runs in a channel
+without `chat`.
 
 ## Enabling a channel
 
@@ -68,8 +70,8 @@ or the persona file.
 - Messages are capped at 1,000 characters after removing the mention. Replies
   are capped at 2,000 characters. Message processing per `(channel, user)` is
   serialized through the bridge queue.
-- Empty messages, bots, DMs, unpinged messages with no active conversation,
-  and channels without `chat` are ignored without a model call.
+- Bare pings, empty messages, bots, DMs, unpinged messages with no active
+  conversation, and channels without `chat` are ignored without a model call.
 - A failed, timed-out, or empty reply sends the fixed warning
   `Jarvis is unavailable right now. Please try again shortly.` and leaves
   memory unchanged. A failed or malformed extraction logs an error and also
