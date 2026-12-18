@@ -278,11 +278,11 @@
     "2026-12-18": {
       "by_model": {
         "opencode-go/deepseek-v4.1-flash": {
-          "cached_in": 45710464,
-          "est_allowance_usd": 1.050638,
-          "out": 573669,
-          "steps": 846,
-          "uncached_in": 3795376
+          "cached_in": 46894848,
+          "est_allowance_usd": 1.089285,
+          "out": 593588,
+          "steps": 893,
+          "uncached_in": 3949664
         },
         "opencode/deepseek-v4.1-flash-free": {
           "cached_in": 9304225,
@@ -411,7 +411,7 @@
   "meta": {
     "currency_note": "USD allowance estimates: uncached_in includes input+cache_write, cached_in is cache_read, out includes output+reasoning; free/non-Go models are $0.",
     "earliest_date": "2026-12-12",
-    "last_updated_utc": "2026-12-18T22:45:12.212631+00:00",
+    "last_updated_utc": "2026-12-18T23:15:17.273098+00:00",
     "latest_date": "2026-12-18",
     "schema_version": 1,
     "total_days_recorded": 7
