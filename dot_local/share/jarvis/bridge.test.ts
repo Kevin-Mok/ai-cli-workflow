@@ -791,7 +791,7 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
       "cd /home/kevin/repo && claude --resume sess-1",
     );
     expect(resumeCommand("opencode", "ses_1", state)).toBe(
-      'cd /home/kevin/repo && opencode run -s ses_1 -m opencode-go/deepseek-v4.1-flash#low "continue"',
+      "cd /home/kevin/repo && opencode -s ses_1",
     );
     expect(resumeCommand("codex", "job-1", state)).toBe("cd /home/kevin/repo && codex resume job-1");
   });
@@ -814,7 +814,9 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
     expect(text).toContain("opencode-go/deepseek-v4.1-flash#low");
     expect(text).toContain("2 waiting");
     expect(text).toContain("1 running");
-    expect(text).toContain("opencode run -s ses_1");
+    expect(text).toContain("opencode -s ses_1");
+    expect(text).not.toContain("opencode run");
+    expect(text).not.toContain("continue");
     const idle = checkinText({ ...state, session_id: null }, 0, 0);
     expect(idle).toContain("no session yet");
   });

@@ -220,7 +220,7 @@ export function resumeCommand(
   const cd = `cd ${opts.workdir}`;
   if (harness === "claude") return `${cd} && claude --resume ${sessionId}`;
   if (harness === "opencode") {
-    return `${cd} && opencode run -s ${sessionId} -m ${opts.model}#${opts.effort} "continue"`;
+    return `${cd} && opencode -s ${sessionId}`;
   }
   return `${cd} && ${harness} resume ${sessionId}`;
 }

@@ -201,9 +201,7 @@ describe("e2e bridge: AI understanding, reply resume, task sessions", () => {
       expect(sent[0].replyTo).toBe("u-1");
       expect(sent[1].content).toBe("heard caveman: fix the flaky test\nignore this second line");
       expect(sent[1].replyTo).toBe("u-1");
-      expect(sent[2].content).toBe(
-        `cd ${repo} && opencode run -s ses_e2e_1 -m opencode-go/deepseek-v4.1-flash#low "continue"`,
-      );
+      expect(sent[2].content).toBe(`cd ${repo} && opencode -s ses_e2e_1`);
       expect(sent[2].replyTo).toBe("u-1");
 
       await onMessage!(userMessage("chan-1", "now show the resume works", channel, "u-2", sent[0].id));
@@ -212,7 +210,8 @@ describe("e2e bridge: AI understanding, reply resume, task sessions", () => {
       expect(sent[3].content).toBe("🪨 understood: now show the resume works");
       expect(sent[3].replyTo).toBe("u-2");
       expect(sent[4].content).toBe("resumed now show the resume works");
-      expect(sent[5].content).toContain("opencode run -s ses_e2e_1");
+      expect(sent[5].content).toContain("opencode -s ses_e2e_1");
+      expect(sent[5].content).not.toContain("continue");
       expect(sent.some((s) => s.content.includes("🪨 read:"))).toBe(false);
 
       const calls = readFileSync(join(workspace.root, "opencode-calls.jsonl"), "utf8")
@@ -306,9 +305,7 @@ describe("e2e bridge: no silent drop in Discord", () => {
       expect(sent[0].content).not.toContain("ignore this second line");
       expect(sent[1].content).toBe("🪨 understood: caveman: reply after restart");
       expect(sent[2].content).toBe("heard caveman: reply after restart\nignore this second line");
-      expect(sent[3].content).toBe(
-        `cd ${repo} && opencode run -s ses_e2e_1 -m opencode-go/deepseek-v4.1-flash#low "continue"`,
-      );
+      expect(sent[3].content).toBe(`cd ${repo} && opencode -s ses_e2e_1`);
 
       const pending = JSON.parse(readFileSync(join(workspace.root, "state", "pending.json"), "utf8"));
       expect(pending).toEqual([]);

@@ -77,8 +77,9 @@ message-id mappings persist in `stateDir/message-sessions.json`.
 Harness turns are prompted to start their reply with a `🪨 understood:` one-line
 task paraphrase. After the turn the bridge posts that paraphrase as a separate
 reply, then the reply body, then a separate message containing only the
-session's copy-paste resume command. Sessions queue independently, so different
-tasks in one channel run in parallel while follow-ups to one session serialize.
+session's copy-paste resume command, which reopens the existing session at its
+completed turn without sending a new prompt. Sessions queue independently, so
+different tasks in one channel run in parallel while follow-ups to one session serialize.
 `wsg` returns an immediate check-in with run state, queue counts, and the resume
 command. Pending prompts persist in `stateDir/pending.json` and replay on
 startup; the in-flight turn is not replayed.

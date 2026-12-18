@@ -125,8 +125,9 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 to start its reply with a one-line `🪨 understood:` paraphrase. The bridge posts
 that paraphrase as its own Discord reply to the user's message, then the reply
 body, then a separate message containing only the copy-paste resume command
-(`claude --resume <id>` or `opencode run -s <id> -m <model>#<effort> "continue"`),
-with no label or code fence, so the whole resume message can be copied. Each
+(`claude --resume <id>` or `opencode -s <id>`), with no label or code fence, so
+the whole resume message can be copied. Resume commands reopen the existing
+session at its completed turn without sending a new prompt. Each
 new task message starts a fresh session; replying to one of that task's user or
 bot messages continues the same session. Different tasks in one channel run in
 parallel, while follow-ups to one session serialize. Sending `wsg` returns a
