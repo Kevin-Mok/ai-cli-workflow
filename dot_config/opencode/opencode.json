@@ -92,9 +92,9 @@
       "models": {
         "glm-5.4": {
           "limit": {
-            "context": 48000,
-            "input": 40000,
-            "output": 8000
+            "context": 1000000,
+            "input": 872000,
+            "output": 128000
           },
           "options": {
             "reasoningEffort": "low"
