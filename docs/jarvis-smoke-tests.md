@@ -123,6 +123,24 @@ restart the bridge first.
 | 61 | Owner link plus text stays an agent turn | as the owner, send `Explain this tweet https://x.com/AnkanXplorer/status/2133528211921252795` in `#jarvis` (no policy: legacy four capabilities, so `agent` yes and `tweet-unfurl` no) | normal agent turn with `🪨 understood:` paraphrase and a model reply, not an unfurl: no unfurl reply and no embed. In an enabled channel whose policy lists only `tweet-unfurl`, the same message gets no reply because `agent` is not granted there |
 | 62 | Non-English video fallback (optional) | post a non-English video tweet whose MP4 variants exceed the guild upload limit; check `jarvis logs` | reply is `https://fxtwitter.com/<user>/status/<id>/en` and the journal shows `translation_fallback`; a translation error or 30 s timeout shows `translation_failed` and the embed keeps the original text |
 
+## TALK: mention chat test channel
+
+Run these in a channel whose policy explicitly lists `chat`. An explicit policy
+grants exactly its capabilities, so carry over any the channel already had.
+The `access.json` edit is machine-local (not committed), so apply it with
+`refresh-config` and restart the bridge first.
+
+| # | Test | Copy-paste command | Expected output |
+|---|---|---|---|
+| 63 | Enable test channel (terminal) | add the channel id to `channels` under `~/.config/jarvis/access.json` and add a `policies.channels.<id>` entry whose `capabilities` includes `chat` plus the channel's existing capabilities, then `refresh-config && jarvis restart` | journal includes `jarvis bridge online`; `git status` shows no `access.json` change because the file lives outside the repo |
+| 64 | Ping greeting (other account) | `<@Jarvis> hi` | Jarvis replies to the message in the channel, greeting the speaker by name in JARVIS voice; no `🪨 understood:` or resume-command message |
+| 65 | Share a fact | `<@Jarvis> remember my favorite snack is purple moon cheese` | reply acknowledges the fact in the same conversation |
+| 66 | Sign off | `<@Jarvis> bye` | one short farewell; the conversation file shows `status: ended` and memory holds a summary and open threads |
+| 67 | Recall after goodbye | `<@Jarvis> what did I tell you?` | new session; reply recalls `purple moon cheese` |
+| 68 | Private files and clean repo (terminal) | `stat -c '%a %n' ~/.local/state/jarvis/memory/users/*.json ~/.local/state/jarvis/memory/conversations/*/*.json; git status --short` | memory files are mode `600`; `git status` shows no memory, conversation, or identity files |
+| 69 | Channel without `chat` produces no reply | in a channel whose policy omits `chat`, post `<@Jarvis> hi` as the same non-owner account | no reply and no agent turn |
+| 70 | Bot, DM, and unpinged messages do not loop | wait for a Jarvis reply, or send `hi` without a ping in the chat channel | no reply to the bot's own message, no DM chat, and no reply without a ping |
+
 ## Other guild: `hevin` (reminders-only)
 
 Run these in the `hevin` guild's `#jarvis` channel.

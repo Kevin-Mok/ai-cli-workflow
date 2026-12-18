@@ -1,0 +1,515 @@
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startBridge } from "./bridge";
+import { conversationPath, memoryPath } from "./chat";
+import { usersPath } from "./users";
+import { DENY_ALL_PERMISSIONS } from "./tweet-unfurl";
+
+type Sent = {
+  id: string;
+  channelId: string;
+  content: string;
+  replyTo: string | null;
+};
+
+type OpenCodeCall = {
+  argv: string[];
+  cwd: string;
+  xdg: string;
+  config: string;
+  prompt: string;
+};
+
+const SYNTHETIC_USER = "200000000000000001";
+const BOT_ID = "900000000000000099";
+
+function fakeClient() {
+  const handlers = new Map<string, (arg: any) => any>();
+  const channels = new Map<string, any>();
+  return {
+    handlers,
+    application: null,
+    user: { id: BOT_ID },
+    channels: { cache: channels, fetch: async (id: string) => channels.get(id) ?? null },
+    on(event: string, handler: (arg: any) => any) {
+      handlers.set(event, handler);
+      return this;
+    },
+    async login() {
+      return BOT_ID;
+    },
+  };
+}
+
+function channelFor(channelId: string, sent: Sent[], name = "chat-smoke") {
+  return {
+    id: channelId,
+    name,
+    sendTyping() {},
+    isThread: () => false,
+    send: async (payload: any) => {
+      const content = typeof payload === "string" ? payload : payload.content;
+      const replyTo = typeof payload === "string" ? null : payload.reply?.messageReference ?? null;
+      const id = `bot-${sent.length + 1}`;
+      sent.push({ id, channelId, content, replyTo });
+      return { id };
+    },
+  };
+}
+
+function writeFakeChatOpencode(bin: string, logPath: string, counterPath: string): void {
+  const fakeOpencode = join(bin, "opencode");
+  writeFileSync(
+    fakeOpencode,
+    `#!/usr/bin/env bun
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+const args = process.argv.slice(2);
+if (args[0] === "models") {
+  console.log("opencode-go/deepseek-v4.1-flash");
+  console.log("opencode/deepseek-v4.1-flash-free");
+  process.exit(0);
+}
+const rawPrompt = args[args.indexOf("--standalone") + 1] ?? "";
+const isExtract = rawPrompt.startsWith("You maintain the private memory file");
+appendFileSync(${JSON.stringify(logPath)}, JSON.stringify({
+  argv: args,
+  cwd: process.cwd(),
+  xdg: process.env.XDG_CONFIG_HOME ?? "",
+  config: process.env.OPENCODE_CONFIG_CONTENT ?? "",
+  prompt: rawPrompt,
+}) + "\\n");
+const spoken = /^User said: (.*)$/m.exec(rawPrompt)?.[1] ?? "";
+if (spoken.includes("FAIL_REPLY")) {
+  console.error("synthetic model failure");
+  process.exit(1);
+}
+if (isExtract && spoken.includes("BAD_EXTRACT")) {
+  console.log(JSON.stringify({ type: "text", sessionID: "extract", part: { type: "text", text: "not json at all" } }));
+  process.exit(0);
+}
+if (isExtract) {
+  let update;
+  if (/\\bbye\\b/i.test(spoken)) {
+    update = {
+      facts_add: [],
+      facts_remove: [],
+      preferences_add: [],
+      preferences_remove: [],
+      summary: "Sam signed off after sharing a favorite snack.",
+      open_loops: ["Follow up with Sam about purple moon cheese."],
+    };
+  } else if (/favorite snack is purple moon cheese/i.test(spoken)) {
+    update = {
+      facts_add: ["favorite snack is purple moon cheese"],
+      facts_remove: [],
+      preferences_add: [],
+      preferences_remove: [],
+      summary: "Sam shared a favorite snack.",
+      open_loops: ["Remember Sam's favorite snack."],
+    };
+  } else if (/what did I tell you/i.test(spoken)) {
+    update = {
+      facts_add: [],
+      facts_remove: [],
+      preferences_add: [],
+      preferences_remove: [],
+      summary: "Sam asked what they had shared before.",
+      open_loops: [],
+    };
+  } else {
+    update = {
+      facts_add: [],
+      facts_remove: [],
+      preferences_add: [],
+      preferences_remove: [],
+      summary: "Brief greeting with Sam.",
+      open_loops: [],
+    };
+  }
+  console.log(JSON.stringify({ type: "text", sessionID: "extract", part: { type: "text", text: JSON.stringify(update) } }));
+  process.exit(0);
+}
+const sIdx = args.indexOf("-s");
+const resumed = sIdx >= 0;
+let session = resumed ? args[sIdx + 1] : "";
+if (!resumed) {
+  const n = (existsSync(${JSON.stringify(counterPath)}) ? Number(readFileSync(${JSON.stringify(counterPath)}, "utf8")) : 0) + 1;
+  writeFileSync(${JSON.stringify(counterPath)}, String(n));
+  session = "ses_chat_" + n;
+}
+const speaker = /^Speaker: ([^\\n(]+)/m.exec(rawPrompt)?.[1].trim() || "Discord user";
+let reply;
+if (/\\bbye\\b/i.test(spoken)) {
+  reply = "Goodbye, " + speaker + ". I shall be here when you return.";
+} else if (/favorite snack is purple moon cheese/i.test(spoken)) {
+  reply = "Noted, " + speaker + ". Purple moon cheese is a fine choice.";
+} else if (/what did I tell you/i.test(spoken)) {
+  reply = rawPrompt.includes("purple moon cheese")
+    ? "You told me your favorite snack is purple moon cheese."
+    : "You have not told me that yet.";
+} else if (/\\bhi\\b/i.test(spoken)) {
+  reply = "Good evening, " + speaker + ". JARVIS at your service.";
+} else {
+  reply = "Acknowledged, " + speaker + ".";
+}
+console.log(JSON.stringify({ type: "text", sessionID: session, part: { type: "text", text: reply } }));
+`,
+  );
+  chmodSync(fakeOpencode, 0o755);
+}
+
+type Workspace = {
+  root: string;
+  cfg: string;
+  state: string;
+  repo: string;
+  client: ReturnType<typeof fakeClient>;
+  channel: ReturnType<typeof channelFor>;
+  noChatChannel: ReturnType<typeof channelFor>;
+  sent: Sent[];
+  noChatSent: Sent[];
+  logPath: string;
+};
+
+function makeWorkspace(): Workspace {
+  const root = mkdtempSync(join(tmpdir(), "jarvis-chat-e2e-"));
+  const cfg = join(root, "config");
+  const state = join(root, "state");
+  const repo = join(root, "repo");
+  const bin = join(root, "bin");
+  for (const dir of [cfg, state, repo, bin]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(cfg, ".env"), "DISCORD_BOT_TOKEN=test-token\n", { mode: 0o600 });
+  writeFileSync(
+    join(cfg, "access.json"),
+    JSON.stringify({
+      owner: "owner-1",
+      channels: ["chan-chat", "chan-nochat"],
+      policies: {
+        channels: {
+          "chan-chat": { capabilities: ["chat"] },
+          "chan-nochat": { capabilities: ["agent"] },
+        },
+      },
+    }),
+    { mode: 0o600 },
+  );
+  writeFileSync(
+    join(cfg, "channels.json"),
+    JSON.stringify({
+      "chan-chat": { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low", workdir: repo },
+      "chan-nochat": { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low", workdir: repo },
+    }),
+    { mode: 0o600 },
+  );
+  writeFileSync(
+    usersPath(cfg),
+    JSON.stringify({
+      users: { [SYNTHETIC_USER]: { name: "Sam", notes: "prefers short replies" } },
+      reminder_ping_users: [],
+    }),
+    { mode: 0o600 },
+  );
+  const personaPath = join(root, "persona.md");
+  writeFileSync(personaPath, "PERSONA PROMPT FOR E2E", { mode: 0o600 });
+  const logPath = join(root, "opencode-calls.jsonl");
+  writeFakeChatOpencode(bin, logPath, join(root, "session-counter"));
+
+  process.env.JARVIS_CONFIG_DIR = cfg;
+  process.env.JARVIS_STATE_DIR = state;
+  process.env.JARVIS_PERSONA_FILE = personaPath;
+  process.env.PATH = `${bin}:${process.env.PATH ?? ""}`;
+
+  const sent: Sent[] = [];
+  const noChatSent: Sent[] = [];
+  const client = fakeClient();
+  const channel = channelFor("chan-chat", sent);
+  const noChatChannel = channelFor("chan-nochat", noChatSent, "tasks");
+  client.channels.cache.set("chan-chat", channel);
+  client.channels.cache.set("chan-nochat", noChatChannel);
+  return { root, cfg, state, repo, client, channel, noChatChannel, sent, noChatSent, logPath };
+}
+
+function message(
+  workspace: Workspace,
+  opts: {
+    id: string;
+    content: string;
+    channelId?: string;
+    channel?: any;
+    guildId?: string | null;
+    authorId?: string;
+    bot?: boolean;
+    username?: string;
+  },
+) {
+  const channelId = opts.channelId ?? "chan-chat";
+  return {
+    id: opts.id,
+    author: { id: opts.authorId ?? SYNTHETIC_USER, username: opts.username ?? "sam", bot: opts.bot ?? false },
+    guildId: opts.guildId === undefined ? "guild-1" : opts.guildId,
+    channelId,
+    content: opts.content,
+    channel: opts.channel ?? workspace.channel,
+    reference: null,
+  };
+}
+
+function readCalls(workspace: Workspace): OpenCodeCall[] {
+  if (!existsSync(workspace.logPath)) return [];
+  const raw = readFileSync(workspace.logPath, "utf8").trim();
+  if (!raw) return [];
+  return raw.split("\n").map((line) => JSON.parse(line) as OpenCodeCall);
+}
+
+let workspace: Workspace | null = null;
+let oldConfig: string | undefined;
+let oldState: string | undefined;
+let oldPersona: string | undefined;
+let oldPath: string | undefined;
+
+function captureEnv() {
+  oldConfig = process.env.JARVIS_CONFIG_DIR;
+  oldState = process.env.JARVIS_STATE_DIR;
+  oldPersona = process.env.JARVIS_PERSONA_FILE;
+  oldPath = process.env.PATH;
+}
+
+afterEach(() => {
+  if (oldConfig === undefined) delete process.env.JARVIS_CONFIG_DIR;
+  else process.env.JARVIS_CONFIG_DIR = oldConfig;
+  if (oldState === undefined) delete process.env.JARVIS_STATE_DIR;
+  else process.env.JARVIS_STATE_DIR = oldState;
+  if (oldPersona === undefined) delete process.env.JARVIS_PERSONA_FILE;
+  else process.env.JARVIS_PERSONA_FILE = oldPersona;
+  if (oldPath === undefined) delete process.env.PATH;
+  else process.env.PATH = oldPath;
+  if (workspace) rmSync(workspace.root, { recursive: true, force: true });
+  workspace = null;
+});
+
+describe("e2e mention chat with private memory", () => {
+  test(
+    "four-step script: greet, remember a fact, say goodbye, recall it in a new session",
+    async () => {
+      captureEnv();
+      workspace = makeWorkspace();
+      const { client, channel, sent, state, repo, logPath } = workspace;
+      await startBridge({ client: client as any });
+      const onMessage = client.handlers.get("messageCreate");
+      expect(onMessage).toBeTruthy();
+
+      await onMessage!(message(workspace!, { id: "m1", content: `<@${BOT_ID}> hi`, channel }));
+      expect(sent).toHaveLength(1);
+      expect(sent[0].replyTo).toBe("m1");
+      expect(sent[0].content).toContain("Sam");
+      let conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+      const firstSession = conv.session_id;
+      expect(firstSession).toBe("ses_chat_1");
+      expect(conv.status).toBe("active");
+      expect(conv.turns).toBe(1);
+      expect(conv.session_id).toBeTruthy();
+
+      await onMessage!(
+        message(workspace!, {
+          id: "m2",
+          content: `<@!${BOT_ID}> remember my favorite snack is purple moon cheese`,
+          channel,
+        }),
+      );
+      expect(sent).toHaveLength(2);
+      expect(sent[1].replyTo).toBe("m2");
+      expect(sent[1].content).toContain("Noted, Sam");
+      const memory = JSON.parse(readFileSync(memoryPath(state, SYNTHETIC_USER), "utf8"));
+      expect(memory.user_id).toBe(SYNTHETIC_USER);
+      expect(memory.facts).toEqual([{ text: "favorite snack is purple moon cheese" }]);
+      expect(memory.summary).toContain("favorite snack");
+      expect(memory.open_loops).toEqual(["Remember Sam's favorite snack."]);
+      conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+      expect(conv.session_id).toBe(firstSession);
+      expect(conv.turns).toBe(2);
+
+      await onMessage!(message(workspace!, { id: "m3", content: `<@${BOT_ID}> bye`, channel }));
+      expect(sent).toHaveLength(3);
+      expect(sent[2].replyTo).toBe("m3");
+      expect(sent[2].content).toContain("Goodbye, Sam");
+      conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+      expect(conv.status).toBe("ended");
+      const endedMemory = JSON.parse(readFileSync(memoryPath(state, SYNTHETIC_USER), "utf8"));
+      expect(endedMemory.summary).toContain("signed off");
+      expect(endedMemory.open_loops).toEqual(["Follow up with Sam about purple moon cheese."]);
+
+      await onMessage!(
+        message(workspace!, { id: "m4", content: `<@${BOT_ID}> what did I tell you?`, channel }),
+      );
+      expect(sent).toHaveLength(4);
+      expect(sent[3].replyTo).toBe("m4");
+      expect(sent[3].content).toContain("purple moon cheese");
+      conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+      expect(conv.session_id).toBe("ses_chat_2");
+      expect(conv.session_id).not.toBe(firstSession);
+      expect(conv.status).toBe("active");
+      expect(conv.turns).toBe(1);
+
+      const calls = readCalls(workspace!);
+      expect(calls).toHaveLength(8);
+      expect(calls[0].cwd).toBe(join(state, "chat-home"));
+      expect(calls[1].cwd).toBe(join(state, "chat-extract-home"));
+      expect(calls[0].argv).not.toContain("-s");
+      expect(calls[2].argv.slice(-2)).toEqual(["-s", firstSession]);
+      expect(calls[4].argv.slice(-2)).toEqual(["-s", firstSession]);
+      expect(calls[6].argv).not.toContain("-s");
+      for (const call of calls) {
+        expect(call.argv).not.toContain("--auto");
+        expect(call.argv).toContain("--archived");
+        expect(call.xdg).toBe(join(state, "chat-config"));
+        expect(call.config).toBe(DENY_ALL_PERMISSIONS);
+      }
+      expect(calls[6].prompt).toContain("favorite snack is purple moon cheese");
+
+      const homeAgents = join(state, "chat-home", "AGENTS.md");
+      expect(readFileSync(homeAgents, "utf8")).toBe("PERSONA PROMPT FOR E2E");
+      expect(statSync(homeAgents).mode & 0o777).toBe(0o600);
+      expect(statSync(memoryPath(state, SYNTHETIC_USER)).mode & 0o777).toBe(0o600);
+      expect(statSync(conversationPath(state, SYNTHETIC_USER, "chan-chat")).mode & 0o777).toBe(0o600);
+      expect(readdirSync(repo)).toEqual([]);
+      expect(statSync(logPath).isFile()).toBe(true);
+    },
+    30_000,
+  );
+
+  test("gates by chat policy, ping, bot author, DM, and empty mention", async () => {
+    captureEnv();
+    workspace = makeWorkspace();
+    const { client, channel, noChatChannel, sent, noChatSent } = workspace;
+    await startBridge({ client: client as any });
+    const onMessage = client.handlers.get("messageCreate");
+
+    await onMessage!(
+      message(workspace!, {
+        id: "g1",
+        content: `<@${BOT_ID}> hi`,
+        channelId: "chan-nochat",
+        channel: noChatChannel,
+        authorId: "200000000000000002",
+      }),
+    );
+    await onMessage!(
+      message(workspace!, {
+        id: "g2",
+        content: `<@${BOT_ID}> hi`,
+        channel,
+        bot: true,
+      }),
+    );
+    await onMessage!(
+      message(workspace!, {
+        id: "g3",
+        content: `<@${BOT_ID}> hi`,
+        channel,
+        guildId: null,
+      }),
+    );
+    await onMessage!(
+      message(workspace!, {
+        id: "g4",
+        content: "hi without a ping",
+        channel,
+      }),
+    );
+    await onMessage!(
+      message(workspace!, {
+        id: "g5",
+        content: `<@${BOT_ID}>`,
+        channel,
+      }),
+    );
+    expect(sent).toEqual([]);
+    expect(noChatSent).toEqual([]);
+    expect(readCalls(workspace!)).toEqual([]);
+
+    const longMessage = `<@${BOT_ID}> ` + "x".repeat(1200);
+    await onMessage!(
+      message(workspace!, {
+        id: "g6",
+        content: longMessage,
+        channel,
+      }),
+    );
+    expect(sent).toHaveLength(1);
+    const calls = readCalls(workspace!);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].prompt).toContain(`User said: ${"x".repeat(1000)}`);
+    expect(calls[0].prompt).not.toContain("x".repeat(1001));
+  });
+
+  test("model failure sends fixed warning; bad extraction leaves memory unchanged", async () => {
+    captureEnv();
+    workspace = makeWorkspace();
+    const { client, channel, sent, state } = workspace;
+    await startBridge({ client: client as any });
+    const onMessage = client.handlers.get("messageCreate");
+
+    const spy = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await onMessage!(
+        message(workspace!, {
+          id: "f1",
+          content: `<@${BOT_ID}> FAIL_REPLY`,
+          channel,
+        }),
+      );
+      expect(sent).toHaveLength(1);
+      expect(sent[0].replyTo).toBe("f1");
+      expect(sent[0].content).toBe("Jarvis is unavailable right now. Please try again shortly.");
+      expect(existsSync(memoryPath(state, SYNTHETIC_USER))).toBe(false);
+      expect(existsSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"))).toBe(false);
+
+      await onMessage!(
+        message(workspace!, {
+          id: "b1",
+          content: `<@${BOT_ID}> remember BAD_EXTRACT`,
+          channel,
+        }),
+      );
+      expect(sent).toHaveLength(2);
+      expect(sent[1].replyTo).toBe("b1");
+      expect(sent[1].content.length).toBeGreaterThan(0);
+      expect(existsSync(memoryPath(state, SYNTHETIC_USER))).toBe(false);
+      const conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+      expect(conv.status).toBe("active");
+      expect(conv.turns).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("owner task turn in an agent-only channel stays on the normal agent path", async () => {
+    captureEnv();
+    workspace = makeWorkspace();
+    const { client, noChatChannel, noChatSent, state } = workspace;
+    await startBridge({ client: client as any });
+    const onMessage = client.handlers.get("messageCreate");
+
+    await onMessage!(
+      message(workspace!, {
+        id: "o1",
+        content: "fix the build",
+        channelId: "chan-nochat",
+        channel: noChatChannel,
+        authorId: "owner-1",
+      }),
+    );
+    const deadline = Date.now() + 10_000;
+    while (noChatSent.length === 0 && Date.now() < deadline) await Bun.sleep(25);
+    expect(noChatSent.length).toBeGreaterThan(0);
+    expect(noChatSent[0].replyTo).toBe("o1");
+    expect(noChatSent.every((m) => m.channelId === "chan-nochat")).toBe(true);
+    expect(existsSync(memoryPath(state, "owner-1"))).toBe(false);
+    expect(existsSync(join(state, "chat-home", "AGENTS.md"))).toBe(false);
+    const calls = readCalls(workspace!);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => !c.prompt.includes("You are JARVIS"))).toBe(true);
+  });
+});

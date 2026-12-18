@@ -157,7 +157,7 @@ chat (mentioning the target user in guild channels) through the privacy filter.
 
 **Guild capabilities:** `~/.config/jarvis/access.json` can include a
 `policies` object to limit guilds or channels to specific capabilities:
-`remind`, `commands`, `agent`, `approvals`, and `tweet-unfurl`. Example
+`remind`, `commands`, `agent`, `approvals`, `tweet-unfurl`, and `chat`. Example
 reminders-only guild (for example `hevin`, guild `430798446723727367`):
 
 ```json
@@ -171,15 +171,15 @@ reminders-only guild (for example `hevin`, guild `430798446723727367`):
 Channel policies override guild policies, threads inherit the parent channel
 policy, and an explicit policy grants exactly its listed capabilities. A guild
 or channel with no policy keeps the legacy four capabilities (`remind`,
-`commands`, `agent`, `approvals`) and excludes `tweet-unfurl` until a policy
-lists it. Unknown capability names are ignored; an empty capability list denies
-everything. In a reminders-only guild the owner can use `!r`/`!remind` and
+`commands`, `agent`, `approvals`) and excludes `tweet-unfurl` and `chat` until a
+policy lists them. Unknown capability names are ignored; an empty capability
+list denies everything. In a reminders-only guild the owner can use `!r`/`!remind` and
 `/remind`; on start the bridge syncs each policy guild's slash commands from its
 capabilities (reminders-only guilds get only `remind`/`r`, without admin-only
 visibility). Plain messages and other commands get no agent turn, approval, or
 PC control. The PC `Jarvis` guild (`1582831201968980202`) is controlled by its
 configured policy: it keeps full control over the capabilities listed there and
-gains `tweet-unfurl` only if its policy explicitly lists it.
+gains `tweet-unfurl` or `chat` only if its policy explicitly lists them.
 
 
 ## Tweet unfurling
@@ -297,6 +297,30 @@ repo, so the change is never committed.
 - Tweet and translation caches live per process, so a restart refetches.
 - NSFW handling relies on the Discord channel's age-restriction flag.
 
+## Mention chat
+
+In a channel whose policy explicitly lists `chat`, pinging Jarvis
+(`<@botId>`) starts a private per-user conversation as JARVIS from Iron Man.
+Every message needs a ping; DMs, bot authors, unpinged messages, and channels
+without `chat` are ignored. One conversation exists per `(channel, user)` and
+ends after 30 minutes idle, 40 turns, or a whole-message goodbye. Each turn
+makes two headless OpenCode calls on ds-1214 low (`--archived`, every tool
+denied, empty isolated `XDG_CONFIG_HOME`, persona installed as the chat home's
+`AGENTS.md`): a reply call that resumes the session while active, then a
+stateless memory-extraction call after the reply posts. The caveman skill is
+not loaded for chat, and task channels never get the `chat` capability. A
+failed reply sends a fixed unavailable warning; extraction failures leave
+memory unchanged.
+
+User identity lives in private `~/.config/jarvis/users.json` (0600), managed
+with `jarvis users add <userId> <name> [--notes <text>] [--ping]` and listed
+with masked IDs by `jarvis users list`. Memory lives outside the repository
+under `~/.local/state/jarvis/memory/users/` and
+`~/.local/state/jarvis/memory/conversations/`, with 0600 atomic writes; the
+privacy gate blocks identity and memory literals from entering Git. Channel
+policy example, storage details, limits, rollback, and tests are in
+[Jarvis mention chat with private memory](jarvis-mention-chat.md).
+
 ## `jarvis` CLI
 
 | Subcommand | What it does |
@@ -344,7 +368,11 @@ to temp directories.
 | `~/.local/state/jarvis/pending.json` | 0600 | bridge | Queued and in-flight prompts waiting for a turn; replayed on restart |
 | `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` seeding the `caveman` and `discord-output` skills |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
-| `~/.local/state/jarvis/memory/` | 0600 files | bridge chat | Per-user facts, preferences, summaries, open threads, and per-channel conversation state; private, never committed |
+| `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | bridge chat | Private per-user facts, preferences, summary, and open threads; never committed |
+| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | bridge chat | Private conversation session, status, turns, and last 6 messages; never committed |
+| `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | bridge chat | Isolated reply workdir with the installed JARVIS persona `AGENTS.md` |
+| `~/.local/state/jarvis/chat-extract-home/` | dir | bridge chat | Empty isolated workdir for stateless memory extraction |
+| `~/.local/state/jarvis/chat-config/` | dir | bridge chat | Empty `XDG_CONFIG_HOME` for chat subprocesses |
 
 Channel keys: `jarvis lc tasks approvals bts pr-ready ci night-runs quota
 health incidents capture digest`. A webhook env name is `JARVIS_WEBHOOK_` plus
@@ -438,9 +466,14 @@ After `rf` and setup, confirm:
 - [ ] `jarvis ping quota --plain` posts a test line and `jarvis test opencode`
       (then `claude` as needed) passes both scoped-profile turns with the probe
       file created and the probe `sudo` command denied.
+- [ ] Mention chat in a `chat`-policy channel: ping `hi`, share a fact, ping
+      `bye`, then ping `what did I tell you?`; replies address the speaker and
+      recall the fact, memory files are 0600, and `git status` shows no memory
+      or identity files.
 - [ ] Rollback works: `jarvis stop && fm-firstmate-channels start`.
 
 See also `plans/jarvis-discord-bridge.md` for the full design,
+[Jarvis mention chat with private memory](jarvis-mention-chat.md),
 `prompts/firstmate-harness-agnostic-bridge-review.md` for the brief review, and
 [Jarvis Discord bridge smoke tests](jarvis-smoke-tests.md) for the live
 model-by-model checklist with expected replies.

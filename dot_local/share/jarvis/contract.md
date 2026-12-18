@@ -18,6 +18,11 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` (`target` is optional user id; absent defaults to owner) |
 | `~/.local/state/jarvis/home/` | dir | launcher | neutral default workdir with a tiny `AGENTS.md` + `CLAUDE.md` |
+| `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | bridge chat | private per-user memory: `facts`/`preferences` `{text}` entries, `summary`, `open_loops` |
+| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | bridge chat | private per-channel conversation: `session_id`, `status`, `turns`, `last_active`, last 6 `{role,text}` messages |
+| `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | bridge chat | isolated reply workdir whose `AGENTS.md` is the JARVIS persona |
+| `~/.local/state/jarvis/chat-extract-home/` | dir | bridge chat | empty isolated workdir for stateless memory extraction |
+| `~/.local/state/jarvis/chat-config/` | dir | bridge chat | empty `XDG_CONFIG_HOME` for chat subprocesses |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | configured guild snowflake |
 
 All override roots come from env: `JARVIS_CONFIG_DIR` (default `~/.config/jarvis`),
@@ -31,8 +36,9 @@ Owner id: `access.json.owner`. When absent, setup seeds it from
 `access.json.policies` optionally limits what a guild or channel can do.
 Capabilities: `remind` (reminder commands), `commands` (other slash and `!`
 commands), `agent` (normal agent replies), `approvals` (`APPROVE`/`DENY`,
-`/approve`, `/deny`, approval buttons), and `tweet-unfurl` (SaucyBot-style
-X/Twitter link embeds). Shape:
+`/approve`, `/deny`, approval buttons), `tweet-unfurl` (SaucyBot-style
+X/Twitter link embeds), and `chat` (opt-in mention chat with private memory).
+Shape:
 
 ```json
 {
@@ -45,8 +51,8 @@ X/Twitter link embeds). Shape:
 
 Resolution precedence is channel id, thread parent channel id, guild id, then
 the legacy four capabilities (`remind`, `commands`, `agent`, `approvals`) when
-no policy matches (backwards-compatible); `tweet-unfurl` is excluded unless a
-policy explicitly lists it. An explicit policy grants exactly its listed
+no policy matches (backwards-compatible); `tweet-unfurl` and `chat` are
+excluded unless a policy explicitly lists them. An explicit policy grants exactly its listed
 capabilities. Unknown capability names are ignored; an explicit empty or invalid
 capability list denies everything. Threads inherit the parent channel policy. A
 reminders-only guild uses `["remind"]`: `!r`/`!remind` work, while plain
@@ -87,6 +93,39 @@ Constraints:
   cookies.
 - Non-English tweets are translated on the 1214 low path with a one-shot,
   tool-less `opencode run`; translation failures fail open to the original text.
+
+## Mention chat
+
+`chat` is opt-in and lives in `chat.ts`; `bridge.ts` keeps the `messageCreate`
+hook. For a non-bot, non-DM message in an allowed channel whose resolved policy
+has `chat` and whose content mentions the bot (`<@bot>` or `<@!bot>`), the hook
+runs `chat.handle` before the owner check and returns; every chat message needs
+a ping. A channel without `chat` gets no chat reply, including for the owner.
+The `chat` capability is never granted to task channels.
+
+One conversation exists per `(channel, user)`, with one conversation file under
+`stateDir/memory/conversations/`. It stays active until 30 minutes idle, 40
+turns, or a whole-message goodbye; then the next ping starts a new session.
+Each turn makes two headless `opencode run` calls on ds-1214 low
+(`opencode-go/deepseek-v4.1-flash#low`): a reply call that resumes the session
+with `-s` while active, and a stateless extraction call after the reply posts.
+Both use `--archived`, never `--auto`, deny every tool through
+`OPENCODE_CONFIG_CONTENT`, and isolate config with `XDG_CONFIG_HOME=chat-config`.
+The reply runs in `chat-home/` where `AGENTS.md` is the JARVIS persona; the
+extraction runs in empty `chat-extract-home/`. The caveman skill is not loaded
+for chat. A failed/timed-out/empty reply sends the fixed warning
+`Jarvis is unavailable right now. Please try again shortly.`; failed or invalid
+extraction leaves memory unchanged.
+
+Private memory paths and modes are in the Paths table. Entries are capped at 50
+facts, 20 preferences, 5 open loops, 200 characters each, and 400 characters
+for summary; memory and conversation writes are atomic 0600 temp-renames. Loads
+validate schema and start fresh with a warning on drift. `users.json` supplies
+speaker name/notes/owner marker and reminder pings; unknown users fall back to
+their Discord username. Identity and memory must never enter the repository;
+the privacy gate blocks them through private `forbidden_literal_sources` rules
+and `private_user_info` (not approvable, `<private-user-info>` placeholder).
+See `docs/jarvis-mention-chat.md` for the full contract.
 
 ## Channel keys
 

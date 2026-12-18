@@ -1,0 +1,163 @@
+# Jarvis mention chat with private memory
+
+Jarvis can hold a private, per-user conversation in an opted-in Discord
+channel. A user pings the bot; Jarvis replies in that channel as JARVIS from
+Iron Man, keeps durable notes about that user outside the repository, and
+recalls them in later conversations. The feature is off unless a channel's
+private policy explicitly grants the `chat` capability.
+
+## Observable behavior
+
+The MVP script, run as one user in one chat-enabled channel:
+
+1. Ping `hi`: Jarvis greets the speaker by name in a new OpenCode session.
+2. Ping `remember my favorite snack is purple moon cheese`: Jarvis replies in
+   the same session and the durable fact is stored privately.
+3. Ping `bye`: Jarvis gives a short farewell, marks the conversation ended,
+   and stores the summary and open threads.
+4. Ping `what did I tell you?`: Jarvis starts a new session, injects the stored
+   memory, and recalls the snack.
+
+Every chat message must contain a ping (`<@botId>` or `<@!botId>`). Replies are
+Discord replies to the triggering message. Chat is not available in DMs, is
+ignored from bot authors, and never runs in a channel without `chat`.
+
+## Enabling a channel
+
+Chat is an opt-in capability alongside `tweet-unfurl`. Edit the machine-local
+`~/.config/jarvis/access.json`; it is not committed to this repository. Add the
+channel ID to `channels` and add a channel policy whose `capabilities` list
+contains `chat` plus any other capabilities that channel should keep, because
+an explicit policy replaces the guild-inherited set:
+
+```json
+{
+  "channels": ["<channelId>"],
+  "policies": {
+    "channels": {
+      "<channelId>": {
+        "capabilities": ["remind", "commands", "agent", "approvals", "chat"]
+      }
+    }
+  }
+}
+```
+
+Run `refresh-config` (`rf`) and `jarvis restart`. A channel with no policy
+keeps the legacy four capabilities (`remind`, `commands`, `agent`,
+`approvals`) and excludes `chat`. Restart the bridge after changing the policy
+or the persona file.
+
+## Conversation lifecycle
+
+- One conversation per `(channel, user)`. Messages from the same user in
+  different channels have separate conversations.
+- A conversation is active until a 30-minute idle gap, 40 turns, or a whole
+  message goodbye (`bye`, `goodbye`, `good bye`, `bye bye`, `cya`, `see ya`,
+  `see you`, `gtg`, `gotta go`, `goodnight`, `good night`, `ttyl`). A goodbye
+  sentence with extra text is not a goodbye.
+- Each turn makes two headless model calls. The first generates the reply and
+  continues the stored session while the conversation is active. The second is
+  a stateless memory extraction after the reply posts; it is not affected by
+  the conversation session and cannot change the reply.
+- Messages are capped at 1,000 characters after removing the mention. Replies
+  are capped at 2,000 characters. Message processing per `(channel, user)` is
+  serialized through the bridge queue.
+- Empty messages after the mention, bots, DMs, non-pinged messages, and
+  channels without `chat` are ignored without a model call.
+- A failed, timed-out, or empty reply sends the fixed warning
+  `Jarvis is unavailable right now. Please try again shortly.` and leaves
+  memory unchanged. A failed or malformed extraction logs an error and also
+  leaves memory unchanged.
+
+## Model, persona, and isolation
+
+Chat turns use the 1214 low path (`opencode-go/deepseek-v4.1-flash#low`) with
+`opencode run --standalone ... --format json --archived --title ...`; replies
+resume with `-s <sessionId>`. Chat never uses `--auto`. The subprocess runs
+with every OpenCode tool denied through `OPENCODE_CONFIG_CONTENT` and with
+`XDG_CONFIG_HOME` pointed at an empty private `chat-config/` directory, so
+global instructions do not load.
+
+The reply subprocess runs in `chat-home/`, whose `AGENTS.md` is the JARVIS
+persona from `prompts/jarvis-iron-man-persona.md` (installed beside the bridge
+by chezmoi). The extraction subprocess runs in the empty `chat-extract-home/`.
+The caveman skill is not loaded for chat; task channels keep their existing
+persona and their `chat` capability is never granted. See
+[JARVIS persona metaprompt](jarvis-persona-metaprompt.md) and
+`prompts/jarvis-iron-man-persona.md`.
+
+## Private storage
+
+All identity, preference, and conversation data lives outside the repository
+under `JARVIS_STATE_DIR` (default `~/.local/state/jarvis`) and
+`JARVIS_CONFIG_DIR` (default `~/.config/jarvis`):
+
+| Path | Mode | Content |
+|---|---|---|
+| `~/.config/jarvis/users.json` | 0600 | `users.<id>.{name, notes}` and `reminder_ping_users`; managed by `jarvis users add/list` |
+| `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | User memory: `facts` (`{text}` objects), `preferences` (`{text}` objects), `summary`, and `open_loops`; capped at 50 facts, 20 preferences, 5 open loops, 200 characters per entry, and 400 characters for summary |
+| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | One conversation: `session_id`, `status`, `turns`, `last_active`, and the last 6 `{role, text}` messages |
+| `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | Isolated reply home with the JARVIS persona |
+| `~/.local/state/jarvis/chat-extract-home/` | dir | Empty isolated extraction home |
+| `~/.local/state/jarvis/chat-config/` | dir | Empty `XDG_CONFIG_HOME` for chat subprocesses |
+
+Writes are atomic temp-file renames with mode 0600; directories are created
+0700. Loads validate the schema and caps. A malformed or drifted memory or
+conversation file logs a warning and starts fresh rather than crashing the
+bridge. Unknown users fall back to their Discord username and still get their
+own memory file.
+
+The private `users.json` file is the identity source for chat speaker names,
+notes, owner marker, and reminder pings. `jarvis users add <userId> <name>
+[--notes <text>] [--ping]` upserts it with mode 0600; `jarvis users list`
+masks IDs to the first 4 and last 4 digits. `jarvis doctor` prints a
+non-fatal `WARN` when `users.json` is missing or not 0600.
+
+## Privacy gate
+
+The private pre-commit/privacy-gate rules use `forbidden_literal_sources` so
+saved user memory and identities cannot be committed:
+
+- A `keys` source reads the user IDs from `users.json` `users` object keys.
+- A `fields` source reads `text`, `summary`, `open_loops`, and `user_id` under
+  `memory/` with a minimum length (20 characters in the live rule), so durable
+  facts and conversation excerpts are blocked while short generic values do
+  not flood findings.
+- Private path globs cover `**/.config/jarvis/**` and
+  `**/.local/state/jarvis/**`.
+
+Sources fail closed (exit 2) when missing, non-0600, unreadable, malformed,
+inside the repository, or invalid, and never echo the path or contents. The
+`private_user_info` category is reported by name, is not approvable, and
+sanitizes to `<private-user-info>`. Live setup details are in
+[the privacy-gate smoke checklist](smoke-tests.md#local-pre-commit-privacy-gate).
+Never stage private identity, memory, or conversation files.
+
+## Tests and verification
+
+- Offline end-to-end: `cd dot_local/share/jarvis && bun test chat.e2e.test.ts`
+  uses a fake Discord transport and fake `opencode` to prove the four-step
+  script, session reuse/reset, 0600 storage, prompt injection of stored facts,
+  tool denial, config isolation, and policy/bot/DM/ping/empty/length gating.
+- Unit coverage: `chat.test.ts`, `users.test.ts`, and `bridge.test.ts` cover
+  parsers, caps, drift recovery, identity masking, capability resolution, and
+  the bridge hook.
+- Live model check: `JARVIS_LIVE=1 bun test chat.live` runs the four-step
+  script against real ds-1214 through OpenCode with a temporary state
+  directory and synthetic identity; it tolerates one extraction retry for the
+  snack fact.
+- Full suite: `cd dot_local/share/jarvis && bun test`.
+- Manual Discord smoke rows: [Jarvis Discord bridge smoke tests](jarvis-smoke-tests.md#talk-mention-chat-test-channel).
+
+Rollback: remove `chat` from the channel policy (or set it to an empty list)
+and run `jarvis restart`. To remove saved data, delete the private
+`memory/users/` and `memory/conversations/` files; they are outside Git.
+Removing the `forbidden_literal_sources` key from the private rules and
+re-running `privacy-gate install` turns the gate rule off.
+
+## Deferred
+
+Reply-to-continue without a ping, group conversations, DMs, memory
+forget/list commands, and chat enable/disable CLI commands are out of scope
+for this version.

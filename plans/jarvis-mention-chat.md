@@ -126,7 +126,7 @@ branch at a time with full tests, then removes the worktree.
 - [x] `persona`: persona prompt, install template, metaprompt report.
 - [x] `gate-user-info`: literal sources, fail-closed tests, docs.
 - [x] Live rollout A: write `users.json`, `refresh-config`, `jarvis restart`, reminder pings intact.
-- [ ] `chat-e2e-docs`: offline e2e, live e2e, chat docs, smoke tests.
+- [x] `chat-e2e-docs`: offline e2e, live e2e, chat docs, smoke tests.
 - [ ] Live rollout C: grant `chat` on the one channel, `refresh-config`, `jarvis restart`, probes, live e2e.
 - [ ] Live rollout B: `privacy-gate install`, add sources to private rules, `check` passes.
 - [ ] Record final evidence and unresolved risks.
@@ -198,6 +198,16 @@ Manual:
   `data/usage-history.json`. `jarvis restart` left the service active and
   `jarvis doctor --plain` passed all 20 checks. Reminder ping unit coverage
   stays green in `bun test` later in this record.
+- 2026-12-18 `chat-e2e-docs`: added offline bridge e2e (`chat.e2e.test.ts`:
+  four-step script, session reuse/reset, 0600 files, prompt injection, tool
+  denial, config isolation, policy/ping/bot/DM/empty/length gating, model
+  failure warning, bad extraction JSON, and owner task turn unchanged in an
+  agent-only channel), gated live e2e (`chat.live.e2e.test.ts`), chat docs,
+  smoke rows, contract rows, and the `docs/jarvis.md` chat section. Verified:
+  `cd dot_local/share/jarvis && bun test` 192 pass, 1 skip (live skipped by
+  default), 0 fail; `JARVIS_LIVE=1 bun test chat.live.e2e.test.ts` 1 pass,
+  0 fail with real ds-1214 against a temp state dir and synthetic identity;
+  `privacy-gate check --plain --details` PASS.
 
 ### Handoff state (2026-12-18)
 
