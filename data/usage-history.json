@@ -198,34 +198,121 @@
     "2026-12-16": {
       "by_model": {
         "opencode-go/deepseek-v4.1-flash": {
-          "cached_in": 133945856,
-          "est_allowance_usd": 3.187254,
-          "out": 1738864,
-          "steps": 2398,
-          "uncached_in": 11614019
+          "cached_in": 192923904,
+          "est_allowance_usd": 4.58952,
+          "out": 2464119,
+          "steps": 3445,
+          "uncached_in": 16881869
+        },
+        "opencode-go/deepseek-v4.1-flash-fast": {
+          "cached_in": 659072,
+          "est_allowance_usd": 0.0,
+          "out": 10613,
+          "steps": 18,
+          "uncached_in": 47657
+        },
+        "opencode/deepseek-v4.1-flash-free": {
+          "cached_in": 1353728,
+          "est_allowance_usd": 0.0,
+          "out": 18358,
+          "steps": 33,
+          "uncached_in": 84521
         },
         "zai-coding-plan/glm-5.4": {
-          "cached_in": 20096,
+          "cached_in": 1055744,
           "est_allowance_usd": 0.0,
-          "out": 91,
-          "steps": 2,
-          "uncached_in": 21366
+          "out": 33003,
+          "steps": 61,
+          "uncached_in": 342915
+        }
+      },
+      "free_pool": {
+        "exhaustion_hits": 5,
+        "fallback_minutes": 273.37,
+        "steps": 33,
+        "tokens": 1456607
+      },
+      "quota_eod": {
+        "claude_5h_pct": 100.0,
+        "claude_7d_pct": 51.0,
+        "codex_30d_pct": 79.0,
+        "go_30d_pct": 51.0,
+        "go_5h_pct": 100.0,
+        "go_7d_pct": 39.0,
+        "zai_7d_pct": 58.0
+      }
+    },
+    "2026-12-17": {
+      "by_model": {
+        "opencode-go/deepseek-v4.1-flash": {
+          "cached_in": 63294848,
+          "est_allowance_usd": 1.717068,
+          "out": 1005650,
+          "steps": 1298,
+          "uncached_in": 6158638
+        },
+        "opencode/deepseek-v4.1-flash-free": {
+          "cached_in": 16706176,
+          "est_allowance_usd": 0.0,
+          "out": 143129,
+          "steps": 281,
+          "uncached_in": 880774
         }
       },
       "free_pool": {
         "exhaustion_hits": 3,
-        "fallback_minutes": 134.15,
-        "steps": 0,
-        "tokens": 0
+        "fallback_minutes": 72.02,
+        "steps": 278,
+        "tokens": 17528662
       },
       "quota_eod": {
-        "claude_5h_pct": 63.0,
-        "claude_7d_pct": 58.0,
+        "claude_5h_pct": 100.0,
+        "claude_7d_pct": 100.0,
         "codex_30d_pct": 79.0,
-        "go_30d_pct": 52.0,
-        "go_5h_pct": 83.0,
-        "go_7d_pct": 42.0,
-        "zai_7d_pct": 59.0
+        "go_30d_pct": 48.0,
+        "go_5h_pct": 100.0,
+        "go_7d_pct": 34.0,
+        "zai_7d_pct": 58.0
+      }
+    },
+    "2026-12-18": {
+      "by_model": {
+        "opencode-go/deepseek-v4.1-flash": {
+          "cached_in": 45710464,
+          "est_allowance_usd": 1.050638,
+          "out": 573669,
+          "steps": 846,
+          "uncached_in": 3795376
+        },
+        "opencode/deepseek-v4.1-flash-free": {
+          "cached_in": 9304225,
+          "est_allowance_usd": 0.0,
+          "out": 141549,
+          "steps": 181,
+          "uncached_in": 872766
+        },
+        "zai-coding-plan/glm-5.4": {
+          "cached_in": 13715072,
+          "est_allowance_usd": 0.0,
+          "out": 262254,
+          "steps": 103,
+          "uncached_in": 579026
+        }
+      },
+      "free_pool": {
+        "exhaustion_hits": 4,
+        "fallback_minutes": 74.22,
+        "steps": 178,
+        "tokens": 10122111
+      },
+      "quota_eod": {
+        "claude_5h_pct": 100.0,
+        "claude_7d_pct": 100.0,
+        "codex_30d_pct": 79.0,
+        "go_30d_pct": 47.0,
+        "go_5h_pct": 95.0,
+        "go_7d_pct": 32.0,
+        "zai_7d_pct": 47.0
       }
     }
   },
@@ -265,14 +352,68 @@
       "free_tokens_before_hit": 0,
       "retry_after_ms": 4040000,
       "timestamp_utc": "2026-12-16T18:15:14.394000+00:00"
+    },
+    {
+      "free_steps_before_hit": 0,
+      "free_tokens_before_hit": 0,
+      "retry_after_ms": 3953000,
+      "timestamp_utc": "2026-12-16T22:49:28.497000+00:00"
+    },
+    {
+      "free_steps_before_hit": 0,
+      "free_tokens_before_hit": 0,
+      "retry_after_ms": 4400000,
+      "timestamp_utc": "2026-12-17T00:12:59.306000+00:00"
+    },
+    {
+      "free_steps_before_hit": 238,
+      "free_tokens_before_hit": 14790197,
+      "retry_after_ms": 3871000,
+      "timestamp_utc": "2026-12-17T19:55:06.128000+00:00"
+    },
+    {
+      "free_steps_before_hit": 238,
+      "free_tokens_before_hit": 14790197,
+      "retry_after_ms": 3712000,
+      "timestamp_utc": "2026-12-17T20:04:53.915000+00:00"
+    },
+    {
+      "free_steps_before_hit": 238,
+      "free_tokens_before_hit": 14790197,
+      "retry_after_ms": 3703000,
+      "timestamp_utc": "2026-12-17T20:05:24.500000+00:00"
+    },
+    {
+      "free_steps_before_hit": 178,
+      "free_tokens_before_hit": 10122111,
+      "retry_after_ms": 4453000,
+      "timestamp_utc": "2026-12-18T21:46:36.125000+00:00"
+    },
+    {
+      "free_steps_before_hit": 178,
+      "free_tokens_before_hit": 10122111,
+      "retry_after_ms": 4064000,
+      "timestamp_utc": "2026-12-18T21:46:37.428000+00:00"
+    },
+    {
+      "free_steps_before_hit": 178,
+      "free_tokens_before_hit": 10122111,
+      "retry_after_ms": 3889000,
+      "timestamp_utc": "2026-12-18T21:46:38.119000+00:00"
+    },
+    {
+      "free_steps_before_hit": 178,
+      "free_tokens_before_hit": 10122111,
+      "retry_after_ms": 4372000,
+      "timestamp_utc": "2026-12-18T21:46:43.940000+00:00"
     }
   ],
   "meta": {
     "currency_note": "USD allowance estimates: uncached_in includes input+cache_write, cached_in is cache_read, out includes output+reasoning; free/non-Go models are $0.",
     "earliest_date": "2026-12-12",
-    "last_updated_utc": "2026-12-16T21:25:14.153513+00:00",
-    "latest_date": "2026-12-16",
+    "last_updated_utc": "2026-12-18T22:45:12.212631+00:00",
+    "latest_date": "2026-12-18",
     "schema_version": 1,
-    "total_days_recorded": 5
+    "total_days_recorded": 7
   }
 }
