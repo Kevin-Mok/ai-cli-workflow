@@ -617,3 +617,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: RED tests failed with only=false and handled=false before the fix; focused tweet-unfurl tests passed 61 tests with 0 failures; full bun test passed 174 tests with 629 expectations across 6 files; deployed source matched repo and bridge was active; a live owner post of the reported query URL received a Jarvis embed reply in the smoke channel.
 - Limitations: Pre-fix messages are not backfilled; video-path query and fragment forms are covered by tests rather than separate live posts; FxEmbed availability remains an external dependency.
 - Source: [Jarvis tweet unfurl ignores owner-shared X links with query parameters](../../../../docs/postmortem/2026-12-18-jarvis-tweet-unfurl-query-params.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-jarvis-chat-image-attachments
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: In Jarvis mention chat, replying to a Discord image message or attaching an image yields a text-only reply saying no image came through even though the opencode model path can read images passed with `--file`.
+- Applicability: Jarvis mention-chat subprocess turns using `opencode run` where only message text is serialized into the prompt and attachments/referenced-message images are ignored.
+- Diagnostic checks: Inspect the Discord trigger message's `attachments` and `message_reference`/`referenced_message` fields; verify `chatArgv` accepts no `--file` paths and the prompt lists no attached images; run the 1214 model with `--file` on a known image to confirm vision support.
+- Remedy: Collect image attachments from the trigger message and referenced message with count/size caps, download them to a private transient `chat-images-*` directory, pass them only to the reply call with `--file`, list filenames/sources as untrusted prompt metadata, keep extraction text-only, and clean up after the reply.
+- Verification evidence: RED unit/e2e failures preceded implementation; full `bun test` passed 199 tests with 1 skip (881 expectations across 10 files) covering direct/referenced images, file modes, `--file` isolation, failure skipping, and cleanup; deployed source matched repo after `refresh-config`, bridge restarted online, and a runtime probe of the deployed handler with the real Discord attachment and real ds-1214 call described the image and left no temp directory.
+- Limitations: The original Discord reply was not reposted during verification; the runtime probe used the deployed handler and real model without a new Discord send. Task-agent paths and pre-fix messages are not covered.
+- Source: [Jarvis chat image attachments](../../../../docs/postmortem/2026-12-18-jarvis-chat-image-attachments.md); reviewed hash and aliases in [sources.json](../sources.json).

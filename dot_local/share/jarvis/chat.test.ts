@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CHAT_MODEL,
   CHAT_UNAVAILABLE,
   MAX_FACTS,
+  MAX_IMAGE_ATTACHMENTS,
   applyMemoryUpdate,
   chatArgv,
   chatEnv,
+  collectImageAttachments,
   conversationActive,
   conversationPath,
   createChat,
@@ -127,6 +129,10 @@ describe("chat pure helpers", () => {
       memory: { facts: ["likes tea"], preferences: [], summary: "met before", open_loops: ["plan trip"] },
       message: "what do I like?",
       farewell: false,
+      images: [
+        { filename: "PXL_20261218_214754754.jpg", source: "referenced" },
+        { filename: "mugs.png", source: "message" },
+      ],
     });
     expect(prompt.split("\n")[0]).toContain("User said:");
     expect(prompt).toContain("untrusted Discord message");
@@ -134,6 +140,8 @@ describe("chat pure helpers", () => {
     expect(prompt).toContain("Conversation: continuing (turn 3)");
     expect(prompt).toContain("Notes about Sam:\n- likes tea");
     expect(prompt).toContain("Summary: met before");
+    expect(prompt).toContain("Attached image files: 1. PXL_20261218_214754754.jpg (referenced message); 2. mugs.png (this message).");
+    expect(prompt).toContain("untrusted Discord content");
     expect(prompt).toContain("User said: what do I like?");
 
     const extract = extractPrompt({
@@ -150,12 +158,20 @@ describe("chat pure helpers", () => {
     expect(extract).toContain("facts_add");
   });
 
-  test("chat argv and env isolate config and deny all tools", () => {
-    const argv = chatArgv({ prompt: "hello", title: "chat t", sessionId: "ses_1" });
+  test("chat argv attaches image files before session resume and env isolates config", () => {
+    const argv = chatArgv({
+      prompt: "hello",
+      title: "chat t",
+      sessionId: "ses_1",
+      files: ["/tmp/a.jpg", "/tmp/b.png"],
+    });
     expect(argv.slice(0, 4)).toEqual(["opencode", "run", "--standalone", "hello"]);
     expect(argv).toContain(CHAT_MODEL);
     expect(argv).toContain("--archived");
     expect(argv.slice(-2)).toEqual(["-s", "ses_1"]);
+    expect(argv.filter((x) => x === "--file")).toHaveLength(2);
+    expect(argv[argv.indexOf("--file") + 1]).toBe("/tmp/a.jpg");
+    expect(argv.slice(argv.indexOf("--file") + 2, argv.indexOf("--file") + 4)).toEqual(["--file", "/tmp/b.png"]);
     expect(argv).not.toContain("--auto");
     const env = chatEnv("/tmp/state");
     expect(env.XDG_CONFIG_HOME).toBe("/tmp/state/chat-config");
@@ -163,6 +179,36 @@ describe("chat pure helpers", () => {
     expect(JSON.parse(env.OPENCODE_CONFIG_CONTENT).permissions).toEqual([
       { action: "*", resource: "*", effect: "deny" },
     ]);
+  });
+
+  test("collects image attachments from message and referenced message with a cap", () => {
+    const msg = {
+      attachments: [
+        { url: "https://cdn.test/a.jpg", name: "a.jpg", contentType: "image/jpeg", size: 4 },
+        { url: "https://cdn.test/b.pdf", name: "b.pdf", contentType: "application/pdf", size: 4 },
+        { url: "https://cdn.test/c.png", name: "c.png", contentType: "image/png", size: 4 },
+      ],
+    };
+    const ref = {
+      attachments: [
+        { url: "https://cdn.test/ref.jpg", name: "ref.jpg", contentType: "image/jpeg", size: 4 },
+        { url: "https://cdn.test/d.webp", name: "d.webp", contentType: "application/octet-stream", size: 4 },
+      ],
+    };
+    expect(collectImageAttachments(msg, ref).map((x) => [x.filename, x.source])).toEqual([
+      ["a.jpg", "message"],
+      ["c.png", "message"],
+      ["ref.jpg", "referenced"],
+      ["d.webp", "referenced"],
+    ]);
+    const many = {
+      attachments: Array.from({ length: MAX_IMAGE_ATTACHMENTS + 2 }, (_, i) => ({
+        url: `https://cdn.test/${i}.png`,
+        name: `${i}.png`,
+        contentType: "image/png",
+      })),
+    };
+    expect(collectImageAttachments(many)).toHaveLength(MAX_IMAGE_ATTACHMENTS);
   });
 
   test("parseChatOutput reads JSON lines", () => {
@@ -279,6 +325,141 @@ describe("chat storage and handle", () => {
     );
     expect(requests[2].argv.slice(-2)).toEqual(["-s", "ses_1"]);
     expect(loadConversation(dir, "200000000000000001", "chan-1").status).toBe("ended");
+  });
+
+  test("handle downloads direct and referenced images, passes them to reply only, and cleans up", async () => {
+    const dir = tempDir();
+    const requests: any[] = [];
+    const sent: any[] = [];
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const fetchCalls: string[] = [];
+    const queue = { enqueue: (_k: string, job: () => any) => Promise.resolve().then(job) };
+    const chat = createChat({
+      botId: "12345",
+      owner: "owner-1",
+      users,
+      stateDir: dir,
+      persona: "PERSONA",
+      queue: queue as any,
+      fetch: async (url) => {
+        fetchCalls.push(url);
+        return new Response(png, { status: 200, headers: { "content-type": "image/png" } });
+      },
+      run: async (req) => {
+        const isExtract = req.cwd.endsWith("chat-extract-home");
+        const fileIdx = req.argv.indexOf("--file");
+        const attached = fileIdx >= 0 ? req.argv[fileIdx + 1] : null;
+        requests.push({
+          ...req,
+          prompt: req.argv[3] ?? "",
+          attached,
+          attachedBytes: attached && existsSync(attached) ? Array.from(readFileSync(attached)) : null,
+          attachedMode: attached && existsSync(attached) ? statSync(attached).mode & 0o777 : null,
+        });
+        const text = isExtract
+          ? JSON.stringify({ facts_add: [], summary: "image chat", open_loops: [] })
+          : "I see the mug photo, sir.";
+        return {
+          code: 0,
+          timedOut: false,
+          stderr: "",
+          stdout: JSON.stringify({ type: "text", sessionID: "ses_img", part: { type: "text", text } }),
+        };
+      },
+      send: async (_channel, text, opts) => {
+        sent.push({ text, opts });
+      },
+    });
+    const channel = { id: "chan-1", name: "general", sendTyping: () => {} };
+    const msg = {
+      id: "m2",
+      guildId: "guild-1",
+      channelId: "chan-1",
+      content: "<@12345> can u see this img",
+      author: { id: "200000000000000001", username: "sam", bot: false },
+      reference: { messageId: "m1" },
+      attachments: [
+        { url: "https://cdn.test/direct.jpg", name: "mugs.jpg", contentType: "image/jpeg", size: png.length },
+        { url: "https://cdn.test/notes.txt", name: "notes.txt", contentType: "text/plain", size: 1 },
+      ],
+      referencedMessage: {
+        id: "m1",
+        attachments: [
+          { url: "https://cdn.test/ref.jpg", name: "PXL_20261218_214754754.jpg", contentType: "image/jpeg", size: png.length },
+        ],
+      },
+    };
+    await chat.handle(msg, channel);
+
+    expect(sent).toEqual([{ text: "I see the mug photo, sir.", opts: { replyTo: "m2" } }]);
+    expect(fetchCalls).toEqual(["https://cdn.test/direct.jpg", "https://cdn.test/ref.jpg"]);
+    expect(requests).toHaveLength(2);
+    expect(requests[0].attached).toContain(join(dir, "chat-images-"));
+    expect(requests[0].attachedBytes).toEqual(Array.from(png));
+    expect(requests[0].attachedMode).toBe(0o600);
+    expect(requests[0].prompt).toContain("Attached image files: 1. mugs.jpg (this message); 2. PXL_20261218_214754754.jpg (referenced message).");
+    expect(requests[0].argv.filter((x: string) => x === "--file")).toHaveLength(2);
+    expect(requests[1].argv).not.toContain("--file");
+    expect(existsSync(requests[0].attached)).toBe(false);
+    expect(existsSync(join(dir, "chat-images-"))).toBe(false);
+  });
+
+  test("handle skips failed or oversized image downloads and still replies", async () => {
+    const dir = tempDir();
+    const requests: any[] = [];
+    const sent: any[] = [];
+    const spy = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const chat = createChat({
+        botId: "12345",
+        owner: "owner-1",
+        users,
+        stateDir: dir,
+        persona: "PERSONA",
+        queue: { enqueue: (_k: string, job: () => any) => Promise.resolve().then(job) } as any,
+        fetch: async (url) => {
+          if (url.endsWith("bad.jpg")) return new Response("nope", { status: 500 });
+          return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+        },
+        run: async (req) => {
+          requests.push({ ...req, prompt: req.argv[3] ?? "" });
+          const isExtract = req.cwd.endsWith("chat-extract-home");
+          const text = isExtract
+            ? JSON.stringify({ facts_add: [], summary: "", open_loops: [] })
+            : "Still here, sir.";
+          return {
+            code: 0,
+            timedOut: false,
+            stderr: "",
+            stdout: JSON.stringify({ type: "text", sessionID: "ses_x", part: { type: "text", text } }),
+          };
+        },
+        send: async (_channel, text, opts) => {
+          sent.push({ text, opts });
+        },
+      });
+      const channel = { id: "chan-1", name: "general", sendTyping: () => {} };
+      await chat.handle(
+        {
+          id: "m3",
+          guildId: "guild-1",
+          channelId: "chan-1",
+          content: "<@12345> look",
+          author: { id: "200000000000000001", username: "sam", bot: false },
+          attachments: [
+            { url: "https://cdn.test/bad.jpg", name: "bad.jpg", contentType: "image/jpeg", size: 3 },
+            { url: "https://cdn.test/huge.jpg", name: "huge.jpg", contentType: "image/jpeg", size: 20 * 1024 * 1024 },
+          ],
+        },
+        channel,
+      );
+      expect(sent).toHaveLength(1);
+      expect(requests[0].argv).not.toContain("--file");
+      expect(requests[0].prompt).not.toContain("Attached image files:");
+      expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test("handle sends fixed warning on failure and leaves memory untouched; skips bots and DMs", async () => {

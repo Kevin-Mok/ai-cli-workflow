@@ -8276,6 +8276,28 @@
    "sources": [
     "4775c1d19e54bd78e5cc06a5f837c5e7eccdcc8ee71600d175cba770f47fb1f4"
    ]
+  },
+  {
+   "id": "local-jarvis-chat-image-attachments",
+   "reference": "references/operational-drift.md#local-jarvis-chat-image-attachments",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "In Jarvis mention chat, replying to a Discord image message or attaching an image yields a text-only reply saying no image came through even though the opencode model path can read images passed with --file."
+   ],
+   "applicability": "Jarvis mention-chat subprocess turns using opencode run where only message text is serialized into the prompt and attachments/referenced-message images are ignored.",
+   "diagnostics": [
+    "Inspect the Discord trigger message's attachments and message_reference/referenced_message fields.",
+    "Verify chatArgv accepts no --file paths and the prompt lists no attached images.",
+    "Run the 1214 model with --file on a known image to confirm vision support."
+   ],
+   "remedy": "Collect image attachments from the trigger message and referenced message with count/size caps, download them to a private transient chat-images-* directory, pass them only to the reply call with --file, list filenames/sources as untrusted prompt metadata, keep extraction text-only, and clean up after the reply.",
+   "verification": "RED unit/e2e failures preceded implementation; full bun test passed 199 tests with 1 skip (881 expectations across 10 files) covering direct/referenced images, file modes, --file isolation, failure skipping, and cleanup; deployed source matched repo after refresh-config, bridge restarted online, and a runtime probe of the deployed handler with the real Discord attachment and real ds-1214 call described the image and left no temp directory.",
+   "limitations": "The original Discord reply was not reposted during verification; the runtime probe used the deployed handler and real model without a new Discord send. Task-agent paths and pre-fix messages are not covered.",
+   "sources": [
+    "8b552edeefd5600882b0da10d1ff0d647fc8d1757420089f65aee4ec79f7db8e"
+   ]
   }
  ],
  "reports": [
@@ -16948,6 +16970,16 @@
    "reviewed_on": "2026-12-18",
    "findings": [],
    "decision": "No new generalized finding: the canonical policy already requires validating persisted output and matching test budgets; the operational fix was recording the rule admission in skill-admissions-notes.md and keeping the structured ledger under 20,000 bytes."
+  },
+  {
+   "sha256": "8b552edeefd5600882b0da10d1ff0d647fc8d1757420089f65aee4ec79f7db8e",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-18-jarvis-chat-image-attachments.md"
+   ],
+   "reviewed_on": "2026-12-18",
+   "findings": [
+    "local-jarvis-chat-image-attachments"
+   ]
   }
  ],
  "review": {

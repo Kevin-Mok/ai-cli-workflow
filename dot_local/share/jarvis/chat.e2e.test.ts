@@ -20,6 +20,7 @@ type OpenCodeCall = {
   xdg: string;
   config: string;
   prompt: string;
+  files: Array<{ path: string; bytes: string | null }>;
 };
 
 const SYNTHETIC_USER = "200000000000000001";
@@ -73,12 +74,19 @@ if (args[0] === "models") {
 }
 const rawPrompt = args[args.indexOf("--standalone") + 1] ?? "";
 const isExtract = rawPrompt.startsWith("You maintain the private memory file");
+const files = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "--file" && args[i + 1]) {
+    files.push({ path: args[i + 1], bytes: existsSync(args[i + 1]) ? readFileSync(args[i + 1]).toString("base64") : null });
+  }
+}
 appendFileSync(${JSON.stringify(logPath)}, JSON.stringify({
   argv: args,
   cwd: process.cwd(),
   xdg: process.env.XDG_CONFIG_HOME ?? "",
   config: process.env.OPENCODE_CONFIG_CONTENT ?? "",
   prompt: rawPrompt,
+  files,
 }) + "\\n");
 const spoken = /^User said: (.*)$/m.exec(rawPrompt)?.[1] ?? "";
 if (spoken.includes("FAIL_REPLY")) {
@@ -149,6 +157,10 @@ if (/\\bbye\\b/i.test(spoken)) {
   reply = rawPrompt.includes("purple moon cheese")
     ? "You told me your favorite snack is purple moon cheese."
     : "You have not told me that yet.";
+} else if (/can u see this img/i.test(spoken)) {
+  reply = files.length && rawPrompt.includes("Attached image files:")
+    ? "Yes sir, I can see the attached image."
+    : "No image has come through on my end, sir.";
 } else if (/\\bhi\\b/i.test(spoken)) {
   reply = "Good evening, " + speaker + ". JARVIS at your service.";
 } else {
@@ -242,6 +254,9 @@ function message(
     authorId?: string;
     bot?: boolean;
     username?: string;
+    attachments?: any[];
+    reference?: any;
+    referencedMessage?: any;
   },
 ) {
   const channelId = opts.channelId ?? "chan-chat";
@@ -252,7 +267,9 @@ function message(
     channelId,
     content: opts.content,
     channel: opts.channel ?? workspace.channel,
-    reference: null,
+    reference: opts.reference ?? null,
+    attachments: opts.attachments ?? [],
+    ...(opts.referencedMessage ? { referencedMessage: opts.referencedMessage } : {}),
   };
 }
 
@@ -534,6 +551,46 @@ describe("e2e mention chat with private memory", () => {
     writeFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), JSON.stringify(conv), { mode: 0o600 });
     await onMessage!(message(workspace!, { id: "c6", content: "are you still there?", channel }));
     expect(sent).toHaveLength(4);
+  });
+
+  test("referenced Discord image passes to the 1214 reply turn as --file and is cleaned up", async () => {
+    captureEnv();
+    workspace = makeWorkspace();
+    const { client, channel, sent, state } = workspace;
+    await startBridge({ client: client as any });
+    const onMessage = client.handlers.get("messageCreate");
+    const pngBase64 = "iVBORw0KGgo=";
+    await onMessage!(
+      message(workspace!, {
+        id: "img-reply",
+        content: `<@${BOT_ID}> can u see this img`,
+        channel,
+        reference: { messageId: "img-source" },
+        referencedMessage: {
+          id: "img-source",
+          attachments: [
+            {
+              url: `data:image/png;base64,${pngBase64}`,
+              name: "mugs.png",
+              contentType: "image/png",
+              size: 8,
+            },
+          ],
+        },
+      }),
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0].replyTo).toBe("img-reply");
+    expect(sent[0].content).toBe("Yes sir, I can see the attached image.");
+    const calls = readCalls(workspace!);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].files).toHaveLength(1);
+    expect(calls[0].files[0].path).toContain(join(state, "chat-images-"));
+    expect(calls[0].files[0].bytes).toBe(pngBase64);
+    expect(calls[0].prompt).toContain("Attached image files: 1. mugs.png (referenced message).");
+    expect(calls[1].argv).not.toContain("--file");
+    expect(calls[1].files).toEqual([]);
+    expect(readdirSync(state).filter((name) => name.startsWith("chat-images-"))).toEqual([]);
   });
 
   test("owner task turn in an agent-only channel stays on the normal agent path", async () => {

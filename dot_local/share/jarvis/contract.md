@@ -23,6 +23,7 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | bridge chat | isolated reply workdir whose `AGENTS.md` is the JARVIS persona |
 | `~/.local/state/jarvis/chat-extract-home/` | dir | bridge chat | empty isolated workdir for stateless memory extraction |
 | `~/.local/state/jarvis/chat-config/` | dir | bridge chat | empty `XDG_CONFIG_HOME` for chat subprocesses |
+| `~/.local/state/jarvis/chat-images-<random>/` | dir 0700, files 0600 | bridge chat | transient downloaded direct/referenced chat images for one reply turn; removed after the reply call |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | configured guild snowflake |
 
 All override roots come from env: `JARVIS_CONFIG_DIR` (default `~/.config/jarvis`),
@@ -118,7 +119,10 @@ Both use `--archived`, never `--auto`, deny every tool through
 `OPENCODE_CONFIG_CONTENT`, and isolate config with `XDG_CONFIG_HOME=chat-config`.
 The reply runs in `chat-home/` where `AGENTS.md` is the JARVIS persona; the
 extraction runs in empty `chat-extract-home/`. The caveman skill is not loaded
-for chat. A failed/timed-out/empty reply sends the fixed warning
+for chat. Image attachments on the triggering message or its referenced message
+(up to 4 images, 10 MiB each) are downloaded to a private transient directory
+and passed only to the reply call with `--file`; extraction is text-only. A
+failed/timed-out/empty reply sends the fixed warning
 `Jarvis is unavailable right now. Please try again shortly.`; failed or invalid
 extraction leaves memory unchanged.
 

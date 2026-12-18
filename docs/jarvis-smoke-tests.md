@@ -140,6 +140,7 @@ The `access.json` edit is machine-local (not committed), so apply it with
 | 68 | Private files and clean repo (terminal) | `stat -c '%a %n' ~/.local/state/jarvis/memory/users/*.json ~/.local/state/jarvis/memory/conversations/*/*.json; git status --short` | memory files are mode `600`; `git status` shows no memory, conversation, or identity files |
 | 69 | Channel without `chat` produces no reply | in a channel whose policy omits `chat`, post `<@Jarvis> hi` as the same non-owner account | no reply and no agent turn |
 | 70 | Bot, DM, and expired-conversation messages do not loop | wait for a Jarvis reply; in a chat channel with no active conversation (after `bye` or 5 minutes idle), send `hi` without a ping | no reply to the bot's own message, no DM chat, and no reply to an unpinged message once the conversation is inactive |
+| 71 | Image attachment digest | in a chat channel, post an image message, then reply to it with `<@Jarvis> can u see this img`; also ping Jarvis with an image attached directly | Jarvis describes the image content rather than saying no image came through; journal has no image download errors; `ls ~/.local/state/jarvis/chat-images-*` finds no leftover directories after the turn |
 
 ## Other guild: `hevin` (reminders-only)
 

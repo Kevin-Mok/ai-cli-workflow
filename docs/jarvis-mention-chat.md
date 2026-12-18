@@ -72,6 +72,15 @@ or the persona file.
   serialized through the bridge queue.
 - Bare pings, empty messages, bots, DMs, unpinged messages with no active
   conversation, and channels without `chat` are ignored without a model call.
+- Image attachments on the triggering message and on the Discord message it
+  replies to are downloaded at turn time and passed to the reply subprocess
+  with `--file <path>`. Discord image content types (`image/*`) and image
+  filename extensions (for `application/octet-stream` or missing content type)
+  are accepted; up to 4 images per turn and 10 MiB per image. The reply prompt
+  lists each attached filename and whether it came from this message or the
+  referenced message, framed as untrusted Discord content. The memory
+  extraction call stays text-only and receives no files. Failed, empty, or
+  oversized downloads are logged and skipped without failing the reply.
 - A failed, timed-out, or empty reply sends the fixed warning
   `Jarvis is unavailable right now. Please try again shortly.` and leaves
   memory unchanged. A failed or malformed extraction logs an error and also
@@ -108,6 +117,7 @@ under `JARVIS_STATE_DIR` (default `~/.local/state/jarvis`) and
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | Isolated reply home with the JARVIS persona |
 | `~/.local/state/jarvis/chat-extract-home/` | dir | Empty isolated extraction home |
 | `~/.local/state/jarvis/chat-config/` | dir | Empty `XDG_CONFIG_HOME` for chat subprocesses |
+| `~/.local/state/jarvis/chat-images-<random>/` | dir 0700, files 0600 | Transient downloaded chat images for one reply turn; removed after the reply call |
 
 Writes are atomic temp-file renames with mode 0600; directories are created
 0700. Loads validate the schema and caps. A malformed or drifted memory or
@@ -146,7 +156,8 @@ Never stage private identity, memory, or conversation files.
 - Offline end-to-end: `cd dot_local/share/jarvis && bun test chat.e2e.test.ts`
   uses a fake Discord transport and fake `opencode` to prove the four-step
   script, session reuse/reset, 0600 storage, prompt injection of stored facts,
-  tool denial, config isolation, and policy/bot/DM/ping/empty/length gating.
+  referenced-image download and `--file` handoff, tool denial, config
+  isolation, and policy/bot/DM/ping/empty/length gating.
 - Unit coverage: `chat.test.ts`, `users.test.ts`, and `bridge.test.ts` cover
   parsers, caps, drift recovery, identity masking, capability resolution, and
   the bridge hook.
