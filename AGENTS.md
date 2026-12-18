@@ -119,7 +119,10 @@ Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Ad
   test instructions, known risks, and relevant plans in the same change.
 - When asked to create a prompt, write it to a concise kebab-case Markdown file
   under `prompts/`, not only in chat. For web AI prompts (e.g. Gemini), write
-  them as concise kebab-case Markdown docs under `docs/` instead.
+  them as concise kebab-case Markdown docs under `docs/` instead. Plan-mode
+  plans, metaprompts, and similar prompt or plan artifacts are also saved under
+  `plans/`, `prompts/`, or `docs/`, never only in chat or a harness plan
+  directory.
   When a prompt for an external model (e.g. GPT or Grok) needs attachments,
   place the compiled prompt, required files, and an upload note together in a
   temporary Git-ignored directory under `prompts/upload-temp/`. Provide the

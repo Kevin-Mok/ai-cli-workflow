@@ -16939,6 +16939,15 @@
    "findings": [
     "local-jarvis-tweet-unfurl-query-owner"
    ]
+  },
+  {
+   "sha256": "090a38d21c4d6f5fc230d953badeefd0dbefedcdf60a3c212189a1a8a7eb1dfa",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-18-skill-admissions-invalid-json.md"
+   ],
+   "reviewed_on": "2026-12-18",
+   "findings": [],
+   "decision": "No new generalized finding: the canonical policy already requires validating persisted output and matching test budgets; the operational fix was recording the rule admission in skill-admissions-notes.md and keeping the structured ledger under 20,000 bytes."
   }
  ],
  "review": {

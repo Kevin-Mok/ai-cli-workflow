@@ -331,3 +331,5 @@
 
 - 2026-12-16 - Concurrent sessions share the index: a `git rm` staged early was swept into another session's unrelated commit (cf32001). Stage only at commit time, in the same command as `git commit`.
 - 2026-12-18: When an OpenCode session compacts after nearly every step and ends with `Compaction summary reached the output token limit`, check the provider model's `limit.context` and `limit.output` in `dot_config/opencode/opencode.json` before blaming attachments or skills. A 48,000/8,000 limit put the compaction threshold under the session's base context, and the `high` variant spent 6,882 of the 8,000 output tokens on reasoning. Diagnose with `opencode session export <id>`. See [the compaction loop postmortem](../docs/postmortem/2026-12-18-opencode-compaction-loop-no-output.md).
+
+- 2026-12-18: Validate generated JSON before writing it and check the ledger byte budget before appending. Rule admissions belong in docs/skill-admissions-notes.md; the structured ledger stays under 20,000 bytes. See [skill admissions append postmortem](../docs/postmortem/2026-12-18-skill-admissions-invalid-json.md).

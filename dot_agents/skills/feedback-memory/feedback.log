@@ -81,3 +81,5 @@
 2026-12-16 - Use postmortem-memory for failures and always apply the live fix as well as recording/updating the living postmortem and ledger; never stop at diagnosis.
 
 2026-12-18 - Keep status updates shorter: one simple paragraph, no bullet sprawl.
+
+2026-12-18 - Plans written in harness Plan mode (OpenCode, Claude Code), metaprompts, and similar prompt or plan artifacts are saved in the tracked repo under plans/, prompts/, or docs/, never only in chat or a harness plan directory.
