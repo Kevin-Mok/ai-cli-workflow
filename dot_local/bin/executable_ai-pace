@@ -47,6 +47,8 @@ TORONTO = ZoneInfo("America/Toronto")
 HOME = os.path.expanduser("~")
 LC = os.path.join(HOME, "linux-config")
 STATE_DIR = os.path.join(HOME, ".cache", "ai-pace")
+USAGE_HISTORY_FILE = os.path.join(HOME, ".local", "state", "ai-pace",
+                                  "usage-history.json")
 STATE_FILE = os.path.join(STATE_DIR, "routing-state.json")
 AUTO_FILE = os.path.join(STATE_DIR, "auto.json")
 HISTORY_FILE = os.path.join(STATE_DIR, "history.jsonl")
@@ -1886,7 +1888,7 @@ def main():
     ap.add_argument("--history", action="store_true")
     ap.add_argument("--revert", action="store_true")
     ap.add_argument("--export-history", nargs="?", dest="export_history",
-                    const=os.path.join(LC, "data", "usage-history.json"))
+                    const=USAGE_HISTORY_FILE)
     args = ap.parse_args()
 
     if args.watch is not None and args.once:

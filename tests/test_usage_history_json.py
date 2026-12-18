@@ -295,6 +295,25 @@ class UsageHistoryJsonTest(unittest.TestCase):
         self.assertEqual(data["meta"]["total_days_recorded"], 4)
         self.assertIn("usage-history", stdout.getvalue())
 
+    def test_cli_default_export_uses_local_state_path(self):
+        out = self.root / "state" / "usage-history.json"
+        proc = unittest.mock.Mock(stdout=json.dumps(quota_payload()), returncode=0,
+                                  stderr="")
+        argv = ["ai-pace", "--export-history"]
+        with unittest.mock.patch.dict(os.environ, {
+                "AI_PACE_OPENCODE_DB": str(self.db_path)}), \
+                unittest.mock.patch.dict(self.mod["main"].__globals__, {
+                    "USAGE_HISTORY_FILE": str(out)}), \
+                unittest.mock.patch.object(self.mod["subprocess"], "run",
+                                           return_value=proc), \
+                unittest.mock.patch.object(self.mod["sys"], "argv", argv), \
+                contextlib.redirect_stdout(io.StringIO()):
+            rc = self.mod["main"]()
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.exists())
+        self.assertEqual(json.loads(out.read_text())["meta"]["total_days_recorded"], 4)
+        self.assertFalse((self.root / "data" / "usage-history.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
