@@ -102,6 +102,27 @@ Trigger challenges from the `#jarvis` thread, then handle them in `#approvals`.
 |---|---|---|---|
 | 48 | Webhook ping (terminal) | `jarvis ping digest --plain` | terminal prints `OK sent test ping to digest`; `#digest` receives `jarvis ping test digest` (no LLM reply) |
 
+## TALK: tweet unfurl test channel
+
+Run these in a channel whose policy explicitly lists `tweet-unfurl`. An
+explicit policy grants exactly its capabilities; a channel with no policy keeps
+only the legacy four capabilities and excludes `tweet-unfurl`. The `access.json`
+edit is machine-local (not committed), so apply it with `refresh-config` and
+restart the bridge first.
+
+| # | Test | Copy-paste command | Expected output |
+|---|---|---|---|
+| 53 | Enable test channel (terminal) | add the channel id to `channels` and `{"capabilities": ["tweet-unfurl"]}` under `policies.channels` in `~/.config/jarvis/access.json`, then `refresh-config && jarvis restart` | journal includes `jarvis bridge online`; `git status` shows no `access.json` change because the file lives outside the repo |
+| 54 | English video uses link reply | post `https://x.com/AnkanXplorer/status/2133528211921252795` | Jarvis thread-replies with `https://fxtwitter.com/AnkanXplorer/status/2133528211921252795`; Discord renders the playable video, text, and stats; no agent turn and no `🪨 understood:` reply |
+| 55 | Quote photo embed | post `https://x.com/dilophosaurid/status/2133598420334223462` | one thread reply with one photo embed: `Quoting` block, photo, Replies/Retweets/Likes/Views inline fields, `Twitter` footer |
+| 56 | Spanish video translated embed | post `https://x.com/lau__almaraz/status/2133594531492929788` | one thread reply embed whose italic first line is `Translated from Spanish`, translated English text with no Spanish left, and a playable attached video |
+| 57 | 8-photo tweet partitions | post a link to a tweet with 8 photos | two thread replies of four embeds each, in photo order; each message carries at most 4 embeds |
+| 58 | Owner link-only still unfurls | as the owner, post only `https://x.com/AnkanXplorer/status/2133528211921252795` in the enabled channel | same link reply as row 54; no agent turn |
+| 59 | Disabled channel produces no reply | in a channel whose policy omits `tweet-unfurl` (for example `{"capabilities": ["commands"]}`), post a tweet link | no reply and no embed; the policy grants exactly its listed capabilities, so neither the unfurl nor an agent turn is available there |
+| 60 | Bot-authored message does not loop | wait for a Jarvis reply from row 54, or post a `https://fxtwitter.com/...` link through a webhook | no reply, no second reply, and no further posts triggered by Jarvis's own message |
+| 61 | Owner link plus text stays an agent turn | as the owner, send `Explain this tweet https://x.com/AnkanXplorer/status/2133528211921252795` in `#jarvis` (no policy: legacy four capabilities, so `agent` yes and `tweet-unfurl` no) | normal agent turn with `🪨 understood:` paraphrase and a model reply, not an unfurl: no unfurl reply and no embed. In an enabled channel whose policy lists only `tweet-unfurl`, the same message gets no reply because `agent` is not granted there |
+| 62 | Non-English video fallback (optional) | post a non-English video tweet whose MP4 variants exceed the guild upload limit; check `jarvis logs` | reply is `https://fxtwitter.com/<user>/status/<id>/en` and the journal shows `translation_fallback`; a translation error or 30 s timeout shows `translation_failed` and the embed keeps the original text |
+
 ## Other guild: `hevin` (reminders-only)
 
 Run these in the `hevin` guild's `#jarvis` channel.

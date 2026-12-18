@@ -153,8 +153,8 @@ chat (mentioning the target user in guild channels) through the privacy filter.
 
 **Guild capabilities:** `~/.config/jarvis/access.json` can include a
 `policies` object to limit guilds or channels to specific capabilities:
-`remind`, `commands`, `agent`, and `approvals`. Example reminders-only guild
-(for example `hevin`, guild `430798446723727367`):
+`remind`, `commands`, `agent`, `approvals`, and `tweet-unfurl`. Example
+reminders-only guild (for example `hevin`, guild `430798446723727367`):
 
 ```json
 "policies": {
@@ -165,15 +165,133 @@ chat (mentioning the target user in guild channels) through the privacy filter.
 ```
 
 Channel policies override guild policies, threads inherit the parent channel
-policy, and guilds without a policy keep all capabilities. Unknown capability
-names are ignored; an empty capability list denies everything. In a
-reminders-only guild the owner can use `!r`/`!remind` and `/remind`; on start
-the bridge syncs each policy guild's slash commands from its capabilities
-(reminders-only guilds get only `remind`/`r`, without admin-only visibility).
-Plain messages and other commands get no agent turn, approval, or PC control.
-The PC `Jarvis` guild
-(`1582831201968980202`) keeps full control with all four capabilities.
+policy, and an explicit policy grants exactly its listed capabilities. A guild
+or channel with no policy keeps the legacy four capabilities (`remind`,
+`commands`, `agent`, `approvals`) and excludes `tweet-unfurl` until a policy
+lists it. Unknown capability names are ignored; an empty capability list denies
+everything. In a reminders-only guild the owner can use `!r`/`!remind` and
+`/remind`; on start the bridge syncs each policy guild's slash commands from its
+capabilities (reminders-only guilds get only `remind`/`r`, without admin-only
+visibility). Plain messages and other commands get no agent turn, approval, or
+PC control. The PC `Jarvis` guild (`1582831201968980202`) is controlled by its
+configured policy: it keeps full control over the capabilities listed there and
+gains `tweet-unfurl` only if its policy explicitly lists it.
 
+
+## Tweet unfurling
+
+In channels granted the `tweet-unfurl` capability, a posted X/Twitter status
+link gets a Jarvis reply that reproduces SaucyBot's FxTwitter embeds, plus an
+English translation inside the embed when the tweet is not in English. The
+reply never starts an agent turn. It is opt-in per channel: `capabilitiesFor`
+returns `tweet-unfurl` only when the resolved policy explicitly lists it, and a
+channel with no policy keeps only the legacy four capabilities.
+
+**Link patterns.** A message matches
+`https?://(www\.|mobile\.)?(twitter|x|nitter)\.(com|net)/<user>/status/<id>`,
+ignoring optional `/video/N`, `/photo/N`, and `/<lang>` suffixes. Each distinct
+tweet in a message is answered once, in message order.
+
+**What Jarvis replies with:**
+
+| Tweet content | Reply |
+|---|---|
+| Video or gif | One text message, `https://fxtwitter.com/<user>/status/<id>`; Discord renders the playable video, text, and stats |
+| Photos only | One embed per photo, at most 4 embeds per message, so 8 photos become 2 replies |
+| No media, quoted tweet has a video or gif | The link reply above |
+| No media, quoted tweet has photos | Photo embeds built from the quoted tweet |
+| No media in either tweet | One embed of the same shape without an image |
+
+**Embeds.** Each photo embed links to the tweet, uses color `#1DA1F2` and the
+tweet timestamp, and carries an author line `"{name} (@{screen_name})"` with the
+avatar as icon and a link to the profile, four inline fields (Replies,
+Retweets, Likes, Views), the photo URL with `name=orig`, and a `Twitter` footer
+with SaucyBot's Twitter icon. Description text linkifies `@mentions` and
+`#hashtags` to `twitter.com` URLs, then escapes Discord markdown. With a quoted
+tweet the description gains a blank line, `> **Quoting {name} (@{handle})**`,
+and the quoted text with every line prefixed by `> `. A description over 4,096
+characters falls back to the link reply; a message whose embeds would exceed
+6,000 characters in total uses fewer embeds per message.
+
+**Safety and replies.** When `possibly_sensitive` is true and the channel is not
+age-restricted (a thread checks its parent), Jarvis sends nothing. Every reply is
+a thread reply to the original message with `allowedMentions` parsing nothing, so
+it never pings the replied user.
+
+**Data source.** FxEmbed is the only tweet source:
+`GET https://api.fxtwitter.com/<user>/status/<id>`, with an identifying
+`User-Agent`, a content-type check before parsing, a 15 s timeout, 3 attempts,
+and an in-memory cache. Jarvis holds no X credentials and does no scraping or
+logged-in cookie use. JSON `code` values `401` (`PRIVATE_TWEET`), `404`
+(`NOT_FOUND`), and `500` (`API_FAIL`), and HTML error bodies, produce no reply.
+
+**Translation.** When `tweet.lang` is present and is neither `en` nor `und`,
+Jarvis translates into English on the 1214 low path: a one-shot `opencode run`
+with `--archived` and no tools, whose prompt holds only the instruction and the
+tweet text, with a 30 s timeout. The embed shows the translation in place of the
+original under one italic first line `Translated from {Language}`, using the
+English language name from `Intl.DisplayNames`; quoted text follows the same
+rule when `quote.lang` is not English. Translation fails open: a timeout, a
+privacy-filter block, or a model error sends the embed with the original text
+and logs `translation_failed`. Translation output passes `safeOutbound` before
+it enters an embed, and translations are cached by tweet ID for the life of the
+process.
+
+A non-English video tweet cannot use the link reply, because Discord renders the
+unfurl text. Jarvis builds the translated embed instead and attaches the largest
+MP4 variant whose size fits the guild's boost tier:
+
+| Boost tier | Upload limit |
+|---|---|
+| 0, 1 | 10 MB |
+| 2 | 50 MB |
+| 3 | 100 MB |
+
+When no variant fits, Jarvis replies with
+`https://fxtwitter.com/<user>/status/<id>/en` and logs `translation_fallback`.
+
+**Who gets unfurled.** A non-owner, non-bot message in an enabled channel gets
+the unfurl reply and no agent turn; other non-owner messages stay ignored. A
+bot-authored message never triggers a reply, so a posted `fxtwitter.com` link
+cannot loop. The owner gets an unfurl only when the message content is tweet
+links and whitespace and nothing else; any other owner message keeps today's
+agent turn, which still needs the `agent` capability.
+
+### Enabling a channel
+
+1. Add the channel ID to `channels` in `~/.config/jarvis/access.json`.
+2. Add a channel policy under `policies.channels` whose `capabilities` contains
+   only `tweet-unfurl`:
+
+   ```json
+   "policies": {
+     "channels": {
+       "1555750085101494272": { "capabilities": ["tweet-unfurl"] }
+     }
+   }
+   ```
+
+3. Run `refresh-config` (`rf`), then `jarvis restart`.
+
+An explicit capability list grants exactly the capabilities it names, so a
+policy that omits `tweet-unfurl` denies it, and a policy containing only
+`tweet-unfurl` denies `agent`, `commands`, `approvals`, and `remind` in that
+channel. A channel with no policy keeps the legacy four capabilities and
+excludes `tweet-unfurl`; enabled channels must list `tweet-unfurl` explicitly.
+The `access.json` edit is machine-local: `~/.config/jarvis` is not part of this
+repo, so the change is never committed.
+
+### Known risks
+
+- Translation depends on the 1214 low path; provider failures and 30 s timeouts
+  fail open to the original text.
+- FxEmbed availability and rate limits are outside Jarvis control; failures
+  produce no reply.
+- Video uploads can fail when no MP4 variant fits the boost tier or the upload
+  itself fails; the `/en` link is the fallback.
+- The privacy filter can block a translation, which falls back to the original.
+- Tweet and translation caches live per process, so a restart refetches.
+- NSFW handling relies on the Discord channel's age-restriction flag.
 
 ## `jarvis` CLI
 

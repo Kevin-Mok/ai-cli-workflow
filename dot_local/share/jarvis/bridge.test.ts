@@ -661,9 +661,26 @@ describe("14. guild capability policies", () => {
     },
   };
 
-  test("no policy defaults to all capabilities for backwards compatibility", () => {
+  test("no policy defaults to legacy capabilities and keeps tweet-unfurl opt-in", () => {
     const caps = capabilitiesFor({ owner: "o", channels: [] }, PC, "any");
-    expect([...caps].sort()).toEqual([...ALL_CAPABILITIES].sort());
+    expect([...caps].sort()).toEqual(["agent", "approvals", "commands", "remind"]);
+    expect(caps.has("tweet-unfurl")).toBe(false);
+    expect(ALL_CAPABILITIES.includes("tweet-unfurl")).toBe(true);
+  });
+
+  test("tweet-unfurl is granted only when a policy explicitly lists it", () => {
+    const access = {
+      policies: {
+        guilds: { g: { capabilities: ["remind"] } },
+        channels: {
+          c: { capabilities: ["tweet-unfurl"] },
+          parent: { capabilities: ["agent", "tweet-unfurl"] },
+        },
+      },
+    };
+    expect([...capabilitiesFor(access, "g", "c")]).toEqual(["tweet-unfurl"]);
+    expect([...capabilitiesFor(access, "g", "thread", "parent")].sort()).toEqual(["agent", "tweet-unfurl"]);
+    expect([...capabilitiesFor(access, "g", "other")]).toEqual(["remind"]);
   });
 
   test("hevin guild resolves to reminders only", () => {

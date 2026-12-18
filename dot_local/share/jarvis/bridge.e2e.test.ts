@@ -1,10 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startBridge } from "./bridge";
 
-type Sent = { id: string; channelId: string; content: string; replyTo: string | null };
+type Sent = {
+  id: string;
+  channelId: string;
+  content: string;
+  replyTo: string | null;
+  embeds?: any[];
+  files?: any[];
+  allowedMentions?: any;
+};
 
 function fakeClient() {
   const handlers = new Map<string, (arg: any) => any>();
@@ -33,7 +41,15 @@ function channelFor(channelId: string, sent: Sent[]) {
       const content = typeof payload === "string" ? payload : payload.content;
       const replyTo = typeof payload === "string" ? null : payload.reply?.messageReference ?? null;
       const id = `bot-${sent.length + 1}`;
-      sent.push({ id, channelId, content, replyTo });
+      sent.push({
+        id,
+        channelId,
+        content,
+        replyTo,
+        embeds: typeof payload === "string" ? undefined : payload.embeds,
+        files: typeof payload === "string" ? undefined : payload.files,
+        allowedMentions: typeof payload === "string" ? undefined : payload.allowedMentions,
+      });
       return { id };
     },
   };
@@ -45,10 +61,12 @@ function userMessage(
   channel: any,
   id: string,
   referenceMessageId?: string,
+  authorId = "owner-1",
+  bot = false,
 ) {
   return {
     id,
-    author: { id: "owner-1", bot: false },
+    author: { id: authorId, bot },
     guildId: null,
     channelId,
     content,
@@ -133,7 +151,7 @@ type Workspace = {
   sent: Sent[];
 };
 
-function makeWorkspace(pending?: unknown): Workspace {
+function makeWorkspace(pending?: unknown, accessOverride?: unknown): Workspace {
   const root = mkdtempSync(join(tmpdir(), "jarvis-bridge-e2e-"));
   const cfg = join(root, "config");
   const st = join(root, "state");
@@ -142,7 +160,10 @@ function makeWorkspace(pending?: unknown): Workspace {
   for (const dir of [cfg, st, repo, bin]) mkdirSync(dir, { recursive: true });
 
   writeFileSync(join(cfg, ".env"), "DISCORD_BOT_TOKEN=test-token\n", { mode: 0o600 });
-  writeFileSync(join(cfg, "access.json"), JSON.stringify({ owner: "owner-1", channels: ["chan-1"] }));
+  writeFileSync(
+    join(cfg, "access.json"),
+    JSON.stringify(accessOverride ?? { owner: "owner-1", channels: ["chan-1"] }),
+  );
   writeFileSync(
     join(cfg, "channels.json"),
     JSON.stringify({
@@ -375,6 +396,184 @@ describe("e2e bridge: no silent drop in Discord", () => {
 
       const pending = JSON.parse(readFileSync(join(workspace.root, "state", "pending.json"), "utf8"));
       expect(pending).toEqual([]);
+    },
+    30_000,
+  );
+});
+
+
+describe("e2e bridge: tweet unfurling", () => {
+  const ENABLED_ACCESS = {
+    owner: "owner-1",
+    channels: ["chan-1"],
+    policies: { channels: { "chan-1": { capabilities: ["tweet-unfurl"] } } },
+  };
+  const PHOTO_TWEET = {
+    id: "900000000000000001",
+    url: "https://x.com/photouser/status/900000000000000001",
+    text: "photos",
+    created_timestamp: 1797507739,
+    author: {
+      name: "Photo User",
+      screen_name: "photouser",
+      avatar_url: "https://pbs.twimg.com/profile_images/x.jpg",
+      url: "https://x.com/photouser",
+    },
+    replies: 1,
+    retweets: 2,
+    likes: 3,
+    views: 4,
+    possibly_sensitive: false,
+    lang: "en",
+    media: {
+      all: [{ type: "photo", url: "https://pbs.twimg.com/media/photo0.jpg?name=small" }],
+      photos: [{ type: "photo", url: "https://pbs.twimg.com/media/photo0.jpg?name=small" }],
+    },
+  };
+
+  function jsonTweet(tweet: unknown, counter?: { n: number }): Response {
+    if (counter) counter.n += 1;
+    return new Response(JSON.stringify({ code: 200, message: "OK", tweet }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
+
+  test(
+    "non-owner tweet link in an enabled channel unfurls without enqueuing an agent turn",
+    async () => {
+      captureEnv();
+      workspace = makeWorkspace(undefined, ENABLED_ACCESS);
+      const { client, channel, sent, root } = workspace;
+      await startBridge({ client: client as any });
+      const onMessage = client.handlers.get("messageCreate");
+      const originalFetch = globalThis.fetch;
+      const fetches = { n: 0 };
+      globalThis.fetch = (async () => jsonTweet(PHOTO_TWEET, fetches)) as any;
+      try {
+        await onMessage!(
+          userMessage(
+            "chan-1",
+            "https://x.com/photouser/status/900000000000000001",
+            channel,
+            "u-tweet",
+            undefined,
+            "other-user",
+          ),
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+      expect(fetches.n).toBe(1);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].embeds).toHaveLength(1);
+      expect(sent[0].embeds![0].description).toBe("photos");
+      expect(sent[0].replyTo).toBe("u-tweet");
+      expect(sent[0].allowedMentions).toEqual({ parse: [], repliedUser: false });
+      expect(existsSync(join(root, "opencode-calls.jsonl"))).toBe(false);
+    },
+    30_000,
+  );
+
+  test(
+    "non-owner tweet link in a channel without the capability gets no reply",
+    async () => {
+      captureEnv();
+      workspace = makeWorkspace();
+      const { client, channel, sent } = workspace;
+      await startBridge({ client: client as any });
+      const onMessage = client.handlers.get("messageCreate");
+      const originalFetch = globalThis.fetch;
+      const fetches = { n: 0 };
+      globalThis.fetch = (async () => jsonTweet(PHOTO_TWEET, fetches)) as any;
+      try {
+        await onMessage!(
+          userMessage(
+            "chan-1",
+            "https://x.com/photouser/status/900000000000000001",
+            channel,
+            "u-disabled",
+            undefined,
+            "other-user",
+          ),
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+      expect(fetches.n).toBe(0);
+      expect(sent).toHaveLength(0);
+    },
+    30_000,
+  );
+
+  test(
+    "bot-authored fxtwitter.com message does not loop",
+    async () => {
+      captureEnv();
+      workspace = makeWorkspace(undefined, ENABLED_ACCESS);
+      const { client, channel, sent } = workspace;
+      await startBridge({ client: client as any });
+      const onMessage = client.handlers.get("messageCreate");
+      const originalFetch = globalThis.fetch;
+      const fetches = { n: 0 };
+      globalThis.fetch = (async () => jsonTweet(PHOTO_TWEET, fetches)) as any;
+      try {
+        await onMessage!(
+          userMessage(
+            "chan-1",
+            "https://fxtwitter.com/photouser/status/900000000000000001",
+            channel,
+            "u-bot",
+            undefined,
+            "bot-user",
+            true,
+          ),
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+      expect(fetches.n).toBe(0);
+      expect(sent).toHaveLength(0);
+    },
+    30_000,
+  );
+
+  test(
+    "owner prompt with a tweet link plus other text still runs an agent turn and does not unfurl",
+    async () => {
+      captureEnv();
+      workspace = makeWorkspace(undefined, {
+        owner: "owner-1",
+        channels: ["chan-1"],
+        policies: {
+          channels: { "chan-1": { capabilities: ["tweet-unfurl", "agent"] } },
+        },
+      });
+      const { client, channel, sent, root } = workspace;
+      await startBridge({ client: client as any });
+      const onMessage = client.handlers.get("messageCreate");
+      const originalFetch = globalThis.fetch;
+      const fetches = { n: 0 };
+      globalThis.fetch = (async () => jsonTweet(PHOTO_TWEET, fetches)) as any;
+      try {
+        await onMessage!(
+          userMessage(
+            "chan-1",
+            "https://x.com/photouser/status/900000000000000001 what do you think?",
+            channel,
+            "u-owner",
+          ),
+        );
+        await waitFor(() => sent.length >= 3, "owner agent summary, reply, and resume");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+      expect(fetches.n).toBe(0);
+      expect(sent).toHaveLength(3);
+      expect(sent.every((entry) => !entry.embeds)).toBe(true);
+      expect(sent[0].content).toContain("understood:");
+      expect(sent[0].replyTo).toBe("u-owner");
+      expect(existsSync(join(root, "opencode-calls.jsonl"))).toBe(true);
     },
     30_000,
   );

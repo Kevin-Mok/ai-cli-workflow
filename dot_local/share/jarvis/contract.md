@@ -30,7 +30,8 @@ Owner id: `access.json.owner`. When absent, setup seeds it from
 `access.json.policies` optionally limits what a guild or channel can do.
 Capabilities: `remind` (reminder commands), `commands` (other slash and `!`
 commands), `agent` (normal agent replies), `approvals` (`APPROVE`/`DENY`,
-`/approve`, `/deny`, approval buttons). Shape:
+`/approve`, `/deny`, approval buttons), and `tweet-unfurl` (SaucyBot-style
+X/Twitter link embeds). Shape:
 
 ```json
 {
@@ -41,15 +42,50 @@ commands), `agent` (normal agent replies), `approvals` (`APPROVE`/`DENY`,
 }
 ```
 
-Resolution precedence is channel id, thread parent channel id, guild id,
-then default all capabilities when no policy matches (backwards-compatible).
-Unknown capability names are ignored; an explicit empty or invalid capability
-list denies everything. Threads inherit the parent channel policy. A
+Resolution precedence is channel id, thread parent channel id, guild id, then
+the legacy four capabilities (`remind`, `commands`, `agent`, `approvals`) when
+no policy matches (backwards-compatible); `tweet-unfurl` is excluded unless a
+policy explicitly lists it. An explicit policy grants exactly its listed
+capabilities. Unknown capability names are ignored; an explicit empty or invalid
+capability list denies everything. Threads inherit the parent channel policy. A
 reminders-only guild uses `["remind"]`: `!r`/`!remind` work, while plain
 messages, other commands, and approvals are ignored or refused. On startup the
 bridge syncs slash commands for guilds listed under `policies.guilds`, filtered
 by that guild's capabilities; restricted guilds omit admin-only command
 visibility so the owner can see them.
+
+## Tweet unfurl
+
+`tweet-unfurl` is opt-in. `capabilitiesFor` returns it only when the resolved
+policy explicitly lists it. A guild or channel with no policy keeps the legacy
+four capabilities and excludes `tweet-unfurl`; an explicit policy grants exactly
+the capabilities it names, so a policy listing only `tweet-unfurl` denies
+`agent`, `commands`, `approvals`, and `remind` there, and a policy that omits
+`tweet-unfurl` denies it. Enabled channels must list `tweet-unfurl` explicitly.
+
+The feature lives in `tweet-unfurl.ts`; `bridge.ts` keeps a few hook lines. In
+`messageCreate`, before the owner check, a non-owner, non-bot message in a
+channel with the capability is answered once per distinct tweet in message
+order and then returns. Bot-authored messages never trigger it, so a posted
+`fxtwitter.com` link cannot loop. An owner message unfurls only when its
+content is tweet links and whitespace; anything else keeps the normal agent
+turn.
+
+Constraints:
+
+- The unfurl never enqueues an agent turn and does not touch the owner
+  agent-turn path, `ChatQueue`, approvals, or reminders.
+- Every reply is a thread reply to the source message with `allowedMentions`
+  parsing nothing.
+- Replies carry at most 4 embeds per message and at most 6,000 characters of
+  embed content per message; a description over 4,096 characters falls back to
+  the `fxtwitter.com` link reply.
+- A `possibly_sensitive` tweet in a channel that is not age-restricted (thread:
+  parent channel) produces no reply, as do FxEmbed errors.
+- FxEmbed is the only data source: no X credentials, no scraping, no login
+  cookies.
+- Non-English tweets are translated on the 1214 low path with a one-shot,
+  tool-less `opencode run`; translation failures fail open to the original text.
 
 ## Channel keys
 

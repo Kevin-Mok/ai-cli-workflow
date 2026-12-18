@@ -12,6 +12,12 @@ import {
   reminderConfirmation,
   type ReminderStore,
 } from "./reminders";
+import {
+  createFxTwitterClient,
+  createTranslator,
+  createTweetUnfurler,
+  discordUploadLimitBytes,
+} from "./tweet-unfurl";
 
 // ---------- paths / config ----------
 
@@ -80,9 +86,10 @@ export function requireOwner(access: any): string {
   return owner;
 }
 
-export const ALL_CAPABILITIES = ["remind", "commands", "agent", "approvals"] as const;
+export const ALL_CAPABILITIES = ["remind", "commands", "agent", "approvals", "tweet-unfurl"] as const;
 export const AUTO_APPROVE_TURNS = true;
 export type Capability = (typeof ALL_CAPABILITIES)[number];
+const OPT_IN_CAPABILITIES = new Set<Capability>(["tweet-unfurl"]);
 
 function policyCapabilities(entry: unknown): Set<Capability> {
   const caps = new Set<Capability>();
@@ -117,7 +124,9 @@ export function capabilitiesFor(
     entry = policies.guilds[guildId];
     configured = true;
   }
-  if (!configured) return new Set<Capability>(ALL_CAPABILITIES);
+  if (!configured) {
+    return new Set<Capability>(ALL_CAPABILITIES.filter((cap) => !OPT_IN_CAPABILITIES.has(cap)));
+  }
   return policyCapabilities(entry);
 }
 
@@ -918,6 +927,20 @@ export async function startBridge(opts: { client?: any } = {}) {
     return ids;
   }
 
+  const tweetFxClient = createFxTwitterClient();
+  const tweetTranslator = createTranslator();
+  const tweetUnfurler = createTweetUnfurler({
+    isOwner: (userId) => isOwner(userId, owner),
+    fetchTweet: (screenName, id) => tweetFxClient.getTweet(screenName, id),
+    translate: tweetTranslator,
+    safeOutbound,
+    log: (event, data) => console.error(`tweet-unfurl ${event}`, JSON.stringify(data ?? {})),
+    maxUploadBytes: (guildId) => {
+      const guild = guildId ? (client as any).guilds?.cache?.get?.(guildId) : null;
+      return discordUploadLimitBytes(guild?.premiumTier);
+    },
+  });
+
   function persistSessions() {
     writeJson0600(sessionsPath, sessions);
   }
@@ -1161,12 +1184,17 @@ export async function startBridge(opts: { client?: any } = {}) {
   client.on("messageCreate", async (msg) => {
     try {
       if (msg.author.bot) return;
-      if (!isOwner(msg.author.id, owner)) return;
       const isDM = !msg.guildId;
       const channel: any = msg.channel;
       const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
       if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
       const caps = capabilitiesFor(access, msg.guildId ?? null, msg.channelId, parentId);
+      if (!isOwner(msg.author.id, owner)) {
+        if (!caps.has("tweet-unfurl")) return;
+        await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null });
+        return;
+      }
+      if (caps.has("tweet-unfurl") && (await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null }))) return;
       const content = stripOptionalAddress(msg.content);
       if (!content) return;
 
