@@ -1126,7 +1126,10 @@ this.
   output. `ai-pace` shows those limits plus the 24h free-track status, token
   counts, and limit hits from prior limit-hit capacity and recent burn in
   `--details`; the main quota table keeps the `OpenCode Free` row to one line
-  with `no tokens` under `Pace tok/24h` (and `$0 · on track` when on track).
+  with the summed 24h token usage under `Pace tok/24h`, always shown as
+  used/limit (for example `12.2M/23.4M`) whenever a limit estimate exists,
+  even while exhausted or on an unknown track, and otherwise as a total such
+  as `12.2M tok/24h` (and `$0 · on track` when on track).
   It reserves an estimated 30-minute turn buffer before routing to paid Go so a
   prompt can finish.
   Run `ai` (the Fish shortcut for `ai-pace`) in a terminal to open the live

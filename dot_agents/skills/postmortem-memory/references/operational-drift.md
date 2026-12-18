@@ -504,6 +504,18 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: The post-deployment failover event path was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; `--standalone` sessions are uncovered.
 - Source: [Free Flash failover and routing lag](../../../../docs/postmortem/2026-12-15-free-flash-failover-and-routing-lag.md).
 
+## local-ai-pace-free-table-token-regression
+
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: `ai-pace` Quota table shows `no tokens` under `Pace tok/24h` for the `OpenCode Free` row while `--json`/`--details` report non-zero 24h free-Flash tokens summed across multiple OpenCode sessions.
+- Applicability: `ai-pace` rendering of the `OpenCode Free` pool row from `free_pool` state.
+- Diagnostics: Compare the table cell with `ai-pace --json` `.free_pool.tokens_24h` and `--details` `OpenCode Free pool`; check whether `render()` hardcodes the pace cell instead of calling `free_table_pace`.
+- Remedy: Render summed 24h usage in the one-line free row: always `used/limit` when a 24h limit estimate exists regardless of track or exhaustion status, `N tok/24h` with usage alone, or `—` when unchecked. Keep aggregation across all OpenCode sessions in the session DB.
+- Verification evidence: Multi-session DB regression failed on hardcoded `no tokens` then passed after restoring `free_table_pace`; `python3 -m unittest tests.test_ai_pace_lanes` -> 80 OK with only the unrelated pre-existing `opencode.json` deletion error; live deployed `ai-pace --plain` showed `16.2M/16.2M` under `Pace tok/24h` even while exhausted.
+- Limitations: Counts only successful free-Flash `session_message` rows for model id `deepseek-v4.1-flash-free`; other models and failed rows are excluded.
+- Source: [ai-pace free tokens hidden](../../../../docs/postmortem/2026-12-17-ai-pace-free-tokens-hidden.md).
+
 ## local-ai-pace-daily-allowance-semantics
 
 

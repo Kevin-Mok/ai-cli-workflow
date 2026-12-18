@@ -115,7 +115,7 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertNotIn("$/day", text)
         self.assertNotIn("track:", text)
         free_line = next(line for line in table if "OpenCode Free" in line)
-        self.assertIn("no tokens", free_line)
+        self.assertNotIn("no tokens", free_line)
         self.assertNotIn("  Item", output)
         # Column headers are left aligned in their own columns and wrap.
         lines = output.splitlines()
@@ -736,7 +736,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         rendered = mod["render"](state, plain=True)
         self.assertNotIn("no published rate cap", rendered)
         self.assertNotIn("200k ctx / 32k out", rendered)
-        self.assertIn("no tokens", rendered)
+        self.assertNotIn("no tokens", rendered)
         details = mod["render"](state, plain=True, details=True)
         self.assertIn("200k ctx / 32k out", details)
         self.assertIn("no published rate cap", details)
@@ -777,7 +777,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         table = "\n".join(rows)
         self.assertIn("Exhausted", table)
         self.assertIn("1h 0m", table)
-        self.assertIn("no tokens", table)
+        self.assertIn("45k tok/24h", table)
         self.assertNotIn("1214 Flash", table)
         self.assertNotIn("200k ctx / 32k out", table)
         self.assertNotIn("hits/24h", table)
@@ -785,7 +785,6 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertNotIn("fallback", table)
         free_lines = [line for line in rows if "OpenCode Free" in line]
         self.assertEqual(len(free_lines), 1)
-        self.assertNotIn("45k tok/24h", table)
         self.assertIn("Free pool: empty", mod["context_block"](state))
         details = mod["render"](state, plain=True, details=True)
         self.assertIn("OpenCode Free pool", details)
@@ -794,7 +793,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         rendered = mod["render"](state, plain=True)
         self.assertNotIn("Informational", rendered)
         self.assertIn("Exhausted", rendered)
-        self.assertNotIn("45k tok/24h", rendered)
+        self.assertIn("45k tok/24h", rendered)
         self.assertEqual([l for l in rendered.splitlines() if len(l) > 120], [])
 
     def test_exhausted_free_pool_is_fenced_below_throttled_lanes(self):
@@ -912,8 +911,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertNotIn("track:", rendered)
         table = "\n".join(self.quota_table(mod, state))
         self.assertIn("$0 · on track", table)
-        self.assertIn("no tokens", table)
-        self.assertNotIn("2k/10k", table)
+        self.assertIn("2k/10k", table)
+        self.assertNotIn("no tokens", table)
         self.assertIn("on track", mod["context_block"](state))
         details = mod["render"](state, plain=True, details=True)
         self.assertIn("OpenCode Free 24h track", details)
@@ -947,8 +946,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("9k / 10k tok 24h used", details)
         table = "\n".join(self.quota_table(mod, state))
         self.assertIn("$0 daily driver", table)
-        self.assertIn("no tokens", table)
-        self.assertNotIn("9k/10k", table)
+        self.assertIn("9k/10k", table)
+        self.assertNotIn("no tokens", table)
         top, bottom = table.split("Back off", 1)
         self.assertNotIn("OpenCode Free", top)
         self.assertIn("OpenCode Free", bottom)
@@ -1154,6 +1153,51 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(quota["tokens_24h"], 1500)
         self.assertEqual(quota["hits_24h"], 1)
         self.assertIn("last_hit_iso", quota)
+
+    def test_free_pool_table_shows_24h_tokens_across_sessions(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now_ms = int(self.now * 1000)
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "opencode.db"
+            db = sqlite3.connect(db_path)
+            db.execute(
+                "CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT,"
+                " time_created INTEGER, time_updated INTEGER, data TEXT)")
+            db.executemany(
+                "INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)",
+                [("m1", "ses_a", "assistant", now_ms - 7200_000,
+                  now_ms - 7200_000,
+                  self.free_success(now_ms - 7200_000, "tool-calls", 1500)),
+                 ("m2", "ses_b", "assistant", now_ms - 3600_000,
+                  now_ms - 3600_000,
+                  self.free_success(now_ms - 3600_000, "stop", 1500))])
+            db.commit()
+            db.close()
+            status = mod["free_flash_guard"](
+                self.now, cache_path=str(Path(tmp) / "free-flash.json"),
+                fetcher=lambda url: self.free_payload(), db_path=str(db_path))
+            state = mod["build"](
+                self.now, self.local, quota_with_cursor(), free_flash=status)
+            self.assertEqual(state["free_pool"]["tokens_24h"], 3000)
+            table = "\n".join(self.quota_table(mod, state))
+            self.assertIn("3k tok/24h", table)
+            self.assertNotIn("no tokens", table)
+
+    def test_free_pool_table_always_shows_tokens_out_of_known_limit(self):
+        mod = runpy.run_path(str(SCRIPT))
+        status = {"enabled": False, "source": "quota",
+                  "reason": "free Flash quota exhausted",
+                  "quota": {"exhausted": True, "until": self.now + 3600,
+                            "until_iso": "2026-12-14T18:00:00+00:00",
+                            "steps_24h": 3, "tokens_24h": 45000,
+                            "hits_24h": 1, "checked": True, "track": "UNKNOWN",
+                            "limit_estimate": {"tokens_24h": 60000,
+                                               "steps_24h": 10}}}
+        state = mod["build"](self.now, self.local, quota_with_cursor(),
+                             free_flash=status)
+        table = "\n".join(self.quota_table(mod, state))
+        self.assertIn("45k/60k", table)
+        self.assertNotIn("no tokens", table)
 
     def test_free_quota_ordering_is_independent_of_paid_go_quota(self):
         mod = runpy.run_path(str(SCRIPT))

@@ -8046,6 +8046,27 @@
   ]
  },
   {
+   "id": "local-ai-pace-free-table-token-regression",
+   "reference": "references/operational-drift.md#local-ai-pace-free-table-token-regression",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "ai-pace Quota table shows no tokens under Pace tok/24h for the OpenCode Free row despite active free-Flash usage across multiple OpenCode sessions."
+   ],
+   "applicability": "ai-pace rendering of the OpenCode Free pool row from free_pool state.",
+   "diagnostics": [
+    "Compare the table cell with ai-pace --json .free_pool.tokens_24h and --details OpenCode Free pool.",
+    "Check whether render() hardcodes the pace cell instead of calling free_table_pace."
+   ],
+   "remedy": "Render summed 24h usage in the one-line free row: always used/limit when a 24h limit estimate exists regardless of track or exhaustion status, N tok/24h with usage alone, or - when unchecked. Keep aggregation across all OpenCode sessions in the session DB.",
+   "verification": "Multi-session DB regression failed on hardcoded no tokens then passed after restoring free_table_pace; python3 -m unittest tests.test_ai_pace_lanes -> 80 OK with only the unrelated pre-existing opencode.json deletion error; live deployed ai-pace --plain showed 16.2M/16.2M under Pace tok/24h even while exhausted.",
+   "limitations": "Counts only successful free-Flash session_message rows for model id deepseek-v4.1-flash-free; other models and failed rows are excluded.",
+   "sources": [
+    "679da44b2f6d5ae77803b07ab1f7287955823ec8fcf81febe1755ff1d7bec19b"
+   ]
+  },
+  {
    "id": "local-ai-pace-daily-allowance-semantics",
    "reference": "references/operational-drift.md#local-ai-pace-daily-allowance-semantics",
    "status": "verified_fix",
@@ -16834,6 +16855,16 @@
    "reviewed_on": "2026-12-17",
    "findings": [
     "local-jarvis-bridge-restart-drops-queued-prompts"
+   ]
+  },
+  {
+   "sha256": "679da44b2f6d5ae77803b07ab1f7287955823ec8fcf81febe1755ff1d7bec19b",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-17-ai-pace-free-tokens-hidden.md"
+   ],
+   "reviewed_on": "2026-12-17",
+   "findings": [
+    "local-ai-pace-free-table-token-regression"
    ]
   },
   {

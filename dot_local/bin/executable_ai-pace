@@ -444,6 +444,7 @@ def free_pool_summary(free_flash, now):
         "steps_24h": quota.get("steps_24h", 0),
         "tokens_24h": quota.get("tokens_24h", 0),
         "hits_24h": quota.get("hits_24h", 0),
+        "checked": bool(quota.get("checked", False)),
         "last_hit_iso": quota.get("last_hit_iso"),
         "reason": free_flash.get("reason"),
     }
@@ -464,6 +465,21 @@ def free_track_line(pool):
             _fmt_tokens_short(pool.get("buffer_tokens_30m")),
             pool.get("buffer_steps_30m", 0))
     return text
+
+
+def free_table_pace(pool):
+    """Show 24h free-Flash token usage summed across OpenCode sessions.
+
+    Always show used/limit tokens when a 24h limit estimate exists, regardless
+    of track or exhaustion status; otherwise show the used total alone.
+    """
+    used = _fmt_tokens_short(pool.get("tokens_24h", 0))
+    est = pool.get("limit_estimate")
+    if isinstance(est, dict) and est.get("tokens_24h") is not None:
+        return "%s/%s" % (used, _fmt_tokens_short(est.get("tokens_24h")))
+    if not pool.get("tokens_24h") and not pool.get("checked", False):
+        return "\u2014"
+    return "%s tok/24h" % used
 
 
 def free_pool_line(pool):
@@ -1319,7 +1335,7 @@ def render(state, plain=False, color=True, details=False, debug=False):
                        "24h 0%" if pool["status"] in ("EXHAUSTED", "BUFFER") else
                        "off")
         left_lines = [left_status]
-        pace_lines = ["no tokens"]
+        pace_lines = [free_table_pace(pool)]
         free_row = {
             "lane": {"name": "OpenCode Free", "provider": "opencode-free"},
             "best": best_lines,
