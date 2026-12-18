@@ -75,10 +75,12 @@ Bot messages use Discord reply references to the originating user message, and
 message-id mappings persist in `stateDir/message-sessions.json`.
 
 Harness turns are prompted to start their reply with a `🪨 understood:` one-line
-task paraphrase. After the turn the bridge posts that paraphrase as a separate
-reply, then the reply body, then a separate message containing only the
-session's copy-paste resume command, which reopens the existing session at its
-completed turn without sending a new prompt. Sessions queue independently, so
+task paraphrase. For OpenCode JSON-lines output, the bridge posts that
+paraphrase as soon as the first leading `text` event arrives, before the turn
+finishes; other harnesses post it after the turn. Then the bridge posts the
+reply body, then a separate message containing only the session's copy-paste
+resume command, which reopens the existing session at its completed turn
+without sending a new prompt. Sessions queue independently, so
 different tasks in one channel run in parallel while follow-ups to one session serialize.
 `wsg` returns an immediate check-in with run state, queue counts, and the resume
 command. Pending prompts persist in `stateDir/pending.json` and replay on

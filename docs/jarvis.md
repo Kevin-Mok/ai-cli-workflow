@@ -123,8 +123,9 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 
 **Plain messages:** no read-back echo is posted. Every harness turn is prompted
 to start its reply with a one-line `🪨 understood:` paraphrase. The bridge posts
-that paraphrase as its own Discord reply to the user's message, then the reply
-body, then a separate message containing only the copy-paste resume command
+that paraphrase as its own Discord reply to the user's message — for OpenCode
+as soon as its first leading text event arrives, before the turn finishes — then
+the reply body, then a separate message containing only the copy-paste resume command
 (`claude --resume <id>` or `opencode -s <id>`), with no label or code fence, so
 the whole resume message can be copied. Resume commands reopen the existing
 session at its completed turn without sending a new prompt. Each

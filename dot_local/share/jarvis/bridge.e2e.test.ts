@@ -98,6 +98,22 @@ const label = prompt.split("\\n")[0];
 appendFileSync(${JSON.stringify(eventsPath)}, "start " + label + "\\n");
 if (prompt.includes("slow")) await Bun.sleep(250);
 console.log(JSON.stringify({ type: "step_start", sessionID: session }));
+if (prompt.includes("deferred")) {
+  console.log(JSON.stringify({
+    type: "text",
+    sessionID: session,
+    part: { type: "text", text: "🪨 understood: " + label },
+  }));
+  appendFileSync(${JSON.stringify(eventsPath)}, "understood " + label + "\\n");
+  await Bun.sleep(1500);
+  console.log(JSON.stringify({
+    type: "text",
+    sessionID: session,
+    part: { type: "text", text: "late body" },
+  }));
+  appendFileSync(${JSON.stringify(eventsPath)}, "end " + label + "\\n");
+  process.exit(0);
+}
 console.log(JSON.stringify({
   type: "text",
   sessionID: session,
@@ -226,6 +242,33 @@ describe("e2e bridge: AI understanding, reply resume, task sessions", () => {
       );
       expect(calls[1].slice(-2)).toEqual(["-s", "ses_e2e_1"]);
       expect(calls[1][calls[1].indexOf("--standalone") + 1]).toEndWith("now show the resume works");
+    },
+    30_000,
+  );
+
+  test(
+    "OpenCode understanding reply posts before a slow turn finishes",
+    async () => {
+      captureEnv();
+      workspace = makeWorkspace();
+      const { client, channel, sent, repo } = workspace;
+      await startBridge({ client: client as any });
+
+      const onMessage = client.handlers.get("messageCreate");
+      const started = Date.now();
+      const handled = onMessage!(userMessage("chan-1", "deferred task omega", channel, "u-deferred"));
+      await waitFor(() => sent.length >= 1, "early understanding reply", 1200);
+      expect(Date.now() - started).toBeLessThan(1200);
+      expect(sent[0].content).toBe("🪨 understood: deferred task omega");
+      expect(sent[0].replyTo).toBe("u-deferred");
+      expect(sent.length).toBe(1);
+
+      await handled;
+      await waitFor(() => sent.length >= 3, "late body and resume command");
+      expect(sent[1].content).toBe("late body");
+      expect(sent[1].replyTo).toBe("u-deferred");
+      expect(sent[2].content).toBe(`cd ${repo} && opencode -s ses_e2e_1`);
+      expect(sent.filter((s) => s.content.startsWith("🪨 understood:"))).toHaveLength(1);
     },
     30_000,
   );

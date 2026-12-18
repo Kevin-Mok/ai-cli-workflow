@@ -191,6 +191,23 @@ export function splitUnderstanding(text: string): { summary: string | null; body
   return { summary, body };
 }
 
+export function understandingFromOutputLine(line: string): string | null {
+  let ev: any;
+  try {
+    ev = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (!ev || typeof ev !== "object") return null;
+  let text: string | null = null;
+  if (ev.part && ev.part.type === "text" && typeof ev.part.text === "string") text = ev.part.text;
+  else if (typeof ev.text === "string") text = ev.text;
+  if (!text) return null;
+  const match = /^\s*🪨\s*understood:\s*([^\n]*)(?:\n|$)/i.exec(text);
+  if (!match) return null;
+  return `🪨 understood: ${match[1].trim()}`;
+}
+
 export function resolveSessionKey(
   aliases: Record<string, string>,
   msg: { id?: string | null; channelId: string; reference?: { messageId?: string | null } | null; channel?: any },
@@ -700,8 +717,44 @@ export function pickSessionUpdate(
 export async function collectProcess(
   proc: any,
   timeoutMs = 600_000,
+  onStdoutLine?: (line: string) => void,
 ): Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }> {
-  const stdoutP = new Response(proc.stdout as ReadableStream).text();
+  const decoder = new TextDecoder();
+  let stdout = "";
+  let pending = "";
+  const emitLine = (line: string) => {
+    if (!onStdoutLine) return;
+    try {
+      onStdoutLine(line.replace(/\r$/, ""));
+    } catch {}
+  };
+  const stdoutP = (async () => {
+    const reader = (proc.stdout as ReadableStream<Uint8Array>).getReader();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = typeof value === "string" ? value : decoder.decode(value, { stream: true });
+        stdout += chunk;
+        if (onStdoutLine) {
+          pending += chunk;
+          let idx: number;
+          while ((idx = pending.indexOf("\n")) >= 0) {
+            const line = pending.slice(0, idx);
+            pending = pending.slice(idx + 1);
+            emitLine(line);
+          }
+        }
+      }
+      const tail = decoder.decode();
+      stdout += tail;
+      if (onStdoutLine) {
+        pending += tail;
+        if (pending.length) emitLine(pending);
+      }
+    } catch {}
+    return stdout;
+  })();
   const stderrP = new Response(proc.stderr as ReadableStream).text();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<"timeout">((resolve) => {
@@ -950,7 +1003,20 @@ export async function startBridge(opts: { client?: any } = {}) {
         stdout: "pipe",
         stderr: "pipe",
       });
-      const res = await collectProcess(proc, 600_000);
+      let earlySummary: string | null = null;
+      let earlySummarySent: Promise<void> | null = null;
+      const onStdoutLine =
+        state.harness === "opencode"
+          ? (line: string) => {
+              if (earlySummary) return;
+              const summary = understandingFromOutputLine(line);
+              if (!summary) return;
+              earlySummary = summary;
+              earlySummarySent = sendSession(summary);
+            }
+          : undefined;
+      const res = await collectProcess(proc, 600_000, onStdoutLine);
+      if (earlySummarySent) await earlySummarySent;
       if (res.timedOut) {
         await sendSession("agent timed out after 600s");
         return;
@@ -965,7 +1031,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       const next = pickSessionUpdate(current, snapshot, resetToken(), parsed.session_id);
       if (next) saveState(sessionKey, next);
       const { summary, body } = splitUnderstanding(parsed.text);
-      if (summary) await sendSession(summary);
+      if (summary && !earlySummary) await sendSession(summary);
       if (body) await sendSession(body);
       else if (!summary && !parsed.denied.length) await sendSession("(empty reply)");
       const sessionId = next?.session_id ?? parsed.session_id;

@@ -40,6 +40,7 @@ import {
   resolveAlias,
   modelChoices,
   checkinText,
+  understandingFromOutputLine,
 } from "./bridge";
 
 const H = loadHarnesses();
@@ -751,6 +752,17 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
       summary: "🪨 understood: only summary",
       body: "",
     });
+  });
+
+  test("understandingFromOutputLine extracts only a leading opencode text understanding", () => {
+    const event = (text: string) =>
+      JSON.stringify({ type: "text", sessionID: "s", part: { type: "text", text } });
+    expect(understandingFromOutputLine(event("🪨 understood: fix the flaky test\n\nDone."))).toBe(
+      "🪨 understood: fix the flaky test",
+    );
+    expect(understandingFromOutputLine(event("plain body\n🪨 understood: late"))).toBeNull();
+    expect(understandingFromOutputLine("not json")).toBeNull();
+    expect(understandingFromOutputLine(JSON.stringify({ type: "step_start", sessionID: "s" }))).toBeNull();
   });
 
   test("resolveSessionKey continues referenced sessions and starts new task keys", () => {
