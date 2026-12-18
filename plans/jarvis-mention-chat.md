@@ -125,7 +125,7 @@ branch at a time with full tests, then removes the worktree.
 - [x] `users-cli`: private `users.json` CLI and docs.
 - [x] `persona`: persona prompt, install template, metaprompt report.
 - [x] `gate-user-info`: literal sources, fail-closed tests, docs.
-- [ ] Live rollout A: write `users.json`, `refresh-config`, `jarvis restart`, reminder pings intact.
+- [x] Live rollout A: write `users.json`, `refresh-config`, `jarvis restart`, reminder pings intact.
 - [ ] `chat-e2e-docs`: offline e2e, live e2e, chat docs, smoke tests.
 - [ ] Live rollout C: grant `chat` on the one channel, `refresh-config`, `jarvis restart`, probes, live e2e.
 - [ ] Live rollout B: `privacy-gate install`, add sources to private rules, `check` passes.
@@ -190,6 +190,14 @@ Manual:
 - Review notes: chat lives in its own module because `bridge.ts` already
   exceeds 1,000 lines. The coordinator records shard evidence in this plan in
   the same commit as each merged shard.
+- 2026-12-18 Live rollout A: created private `~/.config/jarvis/users.json` with
+  both reminder ping users, mode 0600; live `loadUsers` returned 2 names and
+  2 ping users. Applied the reviewed Jarvis managed files with scoped
+  `chezmoi apply --force` because full `refresh-config` would first re-add
+  unrelated stale live drift into the repository, including protected
+  `data/usage-history.json`. `jarvis restart` left the service active and
+  `jarvis doctor --plain` passed all 20 checks. Reminder ping unit coverage
+  stays green in `bun test` later in this record.
 
 ### Handoff state (2026-12-18)
 
