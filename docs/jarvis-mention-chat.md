@@ -11,16 +11,19 @@ private policy explicitly grants the `chat` capability.
 The MVP script, run as one user in one chat-enabled channel:
 
 1. Ping `hi`: Jarvis greets the speaker by name in a new OpenCode session.
-2. Ping `remember my favorite snack is purple moon cheese`: Jarvis replies in
-   the same session and the durable fact is stored privately.
-3. Ping `bye`: Jarvis gives a short farewell, marks the conversation ended,
-   and stores the summary and open threads.
-4. Ping `what did I tell you?`: Jarvis starts a new session, injects the stored
-   memory, and recalls the snack.
+2. Send `remember my favorite snack is purple moon cheese` without a ping
+   within 5 minutes: Jarvis replies in the same session and stores the durable
+   fact privately.
+3. Send `bye` without a ping: Jarvis gives a short farewell, marks the
+   conversation ended, and stores the summary and open threads.
+4. Ping `what did I tell you?`: Jarvis starts a new session, injects the
+   stored memory, and recalls the snack.
 
-Every chat message must contain a ping (`<@botId>` or `<@!botId>`). Replies are
-Discord replies to the triggering message. Chat is not available in DMs, is
-ignored from bot authors, and never runs in a channel without `chat`.
+A ping (`<@botId>` or `<@!botId>`) starts the conversation. While it is live,
+follow-up messages from that same user in that channel need no ping: they are
+added to the conversation and answered. Replies are Discord replies to the
+triggering message. Chat is not available in DMs, is ignored from bot authors,
+and never runs in a channel without `chat`.
 
 ## Enabling a channel
 
@@ -52,10 +55,12 @@ or the persona file.
 
 - One conversation per `(channel, user)`. Messages from the same user in
   different channels have separate conversations.
-- A conversation is active until a 30-minute idle gap, 40 turns, or a whole
+- A conversation is active until a 5-minute idle gap, 40 turns, or a whole
   message goodbye (`bye`, `goodbye`, `good bye`, `bye bye`, `cya`, `see ya`,
   `see you`, `gtg`, `gotta go`, `goodnight`, `good night`, `ttyl`). A goodbye
-  sentence with extra text is not a goodbye.
+  sentence with extra text is not a goodbye. While active, unpinged messages
+  from the same user in the same channel continue the conversation. After
+  goodbye or idle expiry, the next message needs a ping.
 - Each turn makes two headless model calls. The first generates the reply and
   continues the stored session while the conversation is active. The second is
   a stateless memory extraction after the reply posts; it is not affected by
@@ -63,8 +68,8 @@ or the persona file.
 - Messages are capped at 1,000 characters after removing the mention. Replies
   are capped at 2,000 characters. Message processing per `(channel, user)` is
   serialized through the bridge queue.
-- Empty messages after the mention, bots, DMs, non-pinged messages, and
-  channels without `chat` are ignored without a model call.
+- Empty messages, bots, DMs, unpinged messages with no active conversation,
+  and channels without `chat` are ignored without a model call.
 - A failed, timed-out, or empty reply sends the fixed warning
   `Jarvis is unavailable right now. Please try again shortly.` and leaves
   memory unchanged. A failed or malformed extraction logs an error and also
@@ -158,6 +163,5 @@ re-running `privacy-gate install` turns the gate rule off.
 
 ## Deferred
 
-Reply-to-continue without a ping, group conversations, DMs, memory
-forget/list commands, and chat enable/disable CLI commands are out of scope
-for this version.
+Group conversations, DMs, memory forget/list commands, and chat
+enable/disable CLI commands are out of scope for this version.

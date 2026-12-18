@@ -87,8 +87,8 @@ describe("chat pure helpers", () => {
     expect(() => parseConversation({ status: "weird" })).toThrow();
     const conv = { session_id: "ses", status: "active" as const, turns: 1, last_active: 1000, recent: [] };
     const loaded = parseConversation({ ...conv, recent: [{ role: "user", text: "hi" }] });
-    expect(conversationActive(loaded, 1000 + 60_000)).toBe(true);
-    expect(conversationActive(loaded, 1000 + 31 * 60_000)).toBe(false);
+    expect(conversationActive(loaded, 1000 + 4 * 60_000)).toBe(true);
+    expect(conversationActive(loaded, 1000 + 5 * 60_000 + 1)).toBe(false);
     expect(conversationActive({ ...loaded, turns: 40 }, 1000)).toBe(false);
     const recent = pushRecent([], { role: "user", text: "a" });
     expect(pushRecent(recent, { role: "assistant", text: "b" }).length).toBe(2);

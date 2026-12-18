@@ -65,9 +65,11 @@ Scope boundaries:
   quoted the rule.
 - The bot cannot post as a human, so automated end-to-end tests use a fake
   Discord transport. Real Discord is a manual smoke test.
-- Each message needs a ping. One conversation per (channel, user). "bye" as a
-  whole message or 30 minutes idle ends it. Two model calls per turn: reply,
-  then a stateless memory extraction after the reply posts.
+- A ping starts or resumes a conversation. One conversation per (channel,
+  user). While active, the same user's follow-ups in that channel are answered
+  without a ping; "bye" as a whole message or 5 minutes idle ends it. Two
+  model calls per turn: reply, then a stateless memory extraction after the
+  reply posts.
 - The persona prompt is written with the metaprompt skill and saved under
   `prompts/`. A one-line chezmoi template installs it beside the bridge.
 - Plans from Plan mode, metaprompts, and similar artifacts are saved in the
@@ -75,9 +77,12 @@ Scope boundaries:
 
 Design details:
 
-- `chat.ts` hook in `messageCreate`, before the non-owner check: not a bot,
-  not a DM, allowed channel, content has `<@bot>` or `<@!bot>`, policy has
-  `chat`. Then `chat.handle(msg, channel)` and return.
+- `chat.ts` hook in `messageCreate`, before the non-owner check: for a non-bot,
+  non-DM message in an allowed channel whose policy has `chat`, call
+  `chat.handle(msg, channel)`. It accepts a message that mentions `<@bot>` or
+  `<@!bot>`, or that continues an active conversation, and returns true so the
+  bridge stops; a bare ping is consumed without a model call. Otherwise it
+  returns false and the normal bridge path continues.
 - Memory: `memory/users/<userId>.json` holds facts, preferences, last summary,
   and open threads. `memory/conversations/<userId>/<channelId>.json` holds the
   session id, status, turn count, and the last six messages. Load validates the
@@ -240,6 +245,23 @@ Manual:
   `{"capabilities":["remind","chat"]}` for that channel, restarted the bridge
   (active), confirmed resolved caps `remind,chat`, and `jarvis doctor --plain`
   passes 20/20. The owner must include text after the ping.
+- 2026-12-18 Follow-up live conversation window: message `1583611692603150550`
+  (`who am i`, sent 13s after a ping reply) was ignored because the bridge sent
+  only pinged messages to chat. Per user request, chat now keeps a conversation
+  live for a 5-minute idle gap (was 30 minutes) or until a whole-message
+  goodbye, and accepts the same user's unpinged follow-up messages in that
+  channel into the conversation and replies to them. After goodbye or expiry,
+  the next message needs a ping; empty messages and inactive unpinged messages
+  stay ignored. Added offline e2e and updated live e2e to send fact and goodbye
+  without pings; updated `chat.test.ts` 5-minute boundary. Verified:
+  `cd dot_local/share/jarvis && bun test` 195 pass, 1 skip, 0 fail;
+  `JARVIS_LIVE=1 bun test chat.live.e2e.test.ts` 1 pass, 0 fail, 48 expects,
+  35s; `bash tests/scripts/executable_jarvis_test.sh` passed. Applied
+  `chat.ts` and `bridge.ts` to the live managed tree with scoped
+  `chezmoi apply --force` and confirmed byte equality; `jarvis restart` left
+  the service active and `jarvis doctor --plain` passed 20/20. Updated
+  `docs/jarvis-mention-chat.md`, `docs/jarvis.md`, `contract.md`, and smoke
+  rows 64-70.
 - 2026-12-18 Final unresolved risks: public chat messages can contain prompt
   injection, mitigated by denied tools and isolated config (blast radius is
   reply text); model extraction may miss a fact (live e2e tolerates one retry);

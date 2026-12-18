@@ -8,7 +8,7 @@ import type { KnownUser, UsersFile } from "./users";
 export const CHAT_MODEL = "opencode-go/deepseek-v4.1-flash#low";
 export const REPLY_TIMEOUT_MS = 120_000;
 export const EXTRACT_TIMEOUT_MS = 60_000;
-export const IDLE_MS = 30 * 60 * 1000;
+export const IDLE_MS = 5 * 60 * 1000;
 export const MAX_TURNS = 40;
 export const MAX_INPUT_CHARS = 1000;
 export const MAX_FACTS = 50;
@@ -495,6 +495,7 @@ export function parseChatOutput(stdout: string): { text: string; session_id: str
 
 export function createChat(opts: ChatOptions) {
   const { botId, owner, users, stateDir, persona, queue, run, send } = opts;
+  const pending = new Map<string, number>();
 
   async function callModel(req: ChatRunRequest): Promise<ChatRunResult> {
     try {
@@ -504,18 +505,50 @@ export function createChat(opts: ChatOptions) {
     }
   }
 
-  async function handle(msg: any, channel: any): Promise<void> {
+  async function handle(msg: any, channel: any): Promise<boolean> {
     try {
-      if (!msg || msg.author?.bot) return;
-      if (!msg.guildId) return;
+      if (!msg || msg.author?.bot) return false;
+      if (!msg.guildId) return false;
       const channelId = String(msg.channelId ?? channel?.id ?? "");
       const userId = String(msg.author?.id ?? "");
-      if (!channelId || !userId) return;
+      if (!channelId || !userId) return false;
+      const pinged = mentionsBot(String(msg.content ?? ""), botId);
       const message = stripBotMention(String(msg.content ?? ""), botId).slice(0, MAX_INPUT_CHARS);
-      if (!message) return;
+      if (!message) return pinged;
 
       const key = `chat:${channelId}:${userId}`;
-      await queue.enqueue(key, async () => {
+      const activePending = (pending.get(key) ?? 0) > 0;
+      if (!pinged && !activePending) {
+        const previous = loadConversation(stateDir, userId, channelId);
+        if (!conversationActive(previous, Date.now())) return false;
+      }
+      const release = () => {
+        const count = (pending.get(key) ?? 1) - 1;
+        if (count > 0) pending.set(key, count);
+        else pending.delete(key);
+      };
+      pending.set(key, (pending.get(key) ?? 0) + 1);
+      let released = false;
+      const releaseOnce = () => {
+        if (released) return;
+        released = true;
+        release();
+      };
+      try {
+        await queue.enqueue(key, async () => {
+          try {
+            await handleTurn();
+          } finally {
+            releaseOnce();
+          }
+        });
+      } catch (err) {
+        releaseOnce();
+        throw err;
+      }
+      return true;
+
+      async function handleTurn(): Promise<void> {
         const now = Date.now();
         const home = ensureChatHome(stateDir, persona);
         const env: Record<string, string> = { ...(process.env as Record<string, string>), ...chatEnv(stateDir) };
@@ -600,9 +633,10 @@ export function createChat(opts: ChatOptions) {
           return;
         }
         saveMemory(stateDir, userId, applyMemoryUpdate(memory, update));
-      });
+      }
     } catch (err: any) {
       console.error(`chat handler error: ${String(err?.message ?? err)}`);
+      return false;
     }
   }
 

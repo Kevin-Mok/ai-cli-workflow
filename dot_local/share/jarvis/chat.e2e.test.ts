@@ -485,6 +485,42 @@ describe("e2e mention chat with private memory", () => {
     }
   });
 
+  test("active conversation accepts follow-up messages without a ping until goodbye", async () => {
+    captureEnv();
+    workspace = makeWorkspace();
+    const { client, channel, sent, state } = workspace;
+    await startBridge({ client: client as any });
+    const onMessage = client.handlers.get("messageCreate");
+
+    await onMessage!(message(workspace!, { id: "c1", content: `<@${BOT_ID}> hi`, channel }));
+    expect(sent).toHaveLength(1);
+    const firstSession = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8")).session_id;
+
+    await onMessage!(
+      message(workspace!, { id: "c2", content: "remember my favorite snack is purple moon cheese", channel }),
+    );
+    expect(sent).toHaveLength(2);
+    expect(sent[1].replyTo).toBe("c2");
+    expect(sent[1].content).toContain("Noted, Sam");
+    let conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+    expect(conv.session_id).toBe(firstSession);
+    expect(conv.turns).toBe(2);
+    expect(conv.last_active).toBeGreaterThan(0);
+    const memory = JSON.parse(readFileSync(memoryPath(state, SYNTHETIC_USER), "utf8"));
+    expect(memory.facts).toEqual([{ text: "favorite snack is purple moon cheese" }]);
+
+    await onMessage!(message(workspace!, { id: "c3", content: "bye", channel }));
+    expect(sent).toHaveLength(3);
+    expect(sent[2].replyTo).toBe("c3");
+    expect(sent[2].content).toContain("Goodbye, Sam");
+    conv = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+    expect(conv.status).toBe("ended");
+
+    await onMessage!(message(workspace!, { id: "c4", content: "what did I tell you?", channel }));
+    expect(sent).toHaveLength(3);
+    expect(readCalls(workspace!)).toHaveLength(6);
+  });
+
   test("owner task turn in an agent-only channel stays on the normal agent path", async () => {
     captureEnv();
     workspace = makeWorkspace();

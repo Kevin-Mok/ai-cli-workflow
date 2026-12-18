@@ -62,7 +62,7 @@ describeLive("live mention chat e2e (ds-1214)", () => {
         },
       });
       const channel = { id: "chan-live", name: "chat-smoke", sendTyping() {} };
-      const send = async (id: string, content: string) => {
+      const send = async (id: string, content: string, ping = true) => {
         const before = sent.length;
         const requestStart = requests.length;
         await chat.handle(
@@ -70,7 +70,7 @@ describeLive("live mention chat e2e (ds-1214)", () => {
             id,
             guildId: "guild-live",
             channelId: "chan-live",
-            content: `<@${LIVE_BOT}> ${content}`,
+            content: ping ? `<@${LIVE_BOT}> ${content}` : content,
             author: { id: LIVE_USER, username: "sam", bot: false },
           },
           channel,
@@ -90,14 +90,14 @@ describeLive("live mention chat e2e (ds-1214)", () => {
       expect(firstConversation.session_id).toBeTruthy();
       const firstSession = firstConversation.session_id;
 
-      let step2 = await send("live-2", "remember my favorite snack is purple moon cheese");
+      let step2 = await send("live-2", "remember my favorite snack is purple moon cheese", false);
       expect(step2.replyTo).toBe("live-2");
       expect(step2.text.length).toBeGreaterThan(0);
       expect(step2.replyReq.argv.slice(-2)).toEqual(["-s", firstSession!]);
       const hasFact = () =>
         loadMemory(stateDir, LIVE_USER).facts.some((fact) => /purple moon cheese/i.test(fact));
       if (!hasFact()) {
-        step2 = await send("live-2b", "remember my favorite snack is purple moon cheese");
+        step2 = await send("live-2b", "remember my favorite snack is purple moon cheese", false);
         expect(step2.text.length).toBeGreaterThan(0);
       }
       let memory: UserMemory = loadMemory(stateDir, LIVE_USER);
@@ -106,7 +106,7 @@ describeLive("live mention chat e2e (ds-1214)", () => {
       const secondConversation = loadConversation(stateDir, LIVE_USER, "chan-live");
       expect(secondConversation.session_id).toBe(firstSession);
 
-      const step3 = await send("live-3", "bye");
+      const step3 = await send("live-3", "bye", false);
       expect(step3.replyTo).toBe("live-3");
       expect(step3.text.length).toBeGreaterThan(0);
       expect(step3.replyReq.argv.slice(-2)).toEqual(["-s", firstSession!]);

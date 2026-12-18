@@ -17,7 +17,7 @@ import {
   createTweetUnfurler,
   discordUploadLimitBytes,
 } from "./tweet-unfurl";
-import { createChat, mentionsBot } from "./chat";
+import { createChat } from "./chat";
 import { loadUsers } from "./users";
 
 // ---------- paths / config ----------
@@ -1199,11 +1199,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
       if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
       const caps = capabilitiesFor(access, msg.guildId ?? null, msg.channelId, parentId);
-      const botId = String(client.user?.id ?? client.application?.id ?? "");
-      if (caps.has("chat") && mentionsBot(msg.content, botId)) {
-        await chat?.handle(msg, channel);
-        return;
-      }
+      if (caps.has("chat") && (await chat?.handle(msg, channel))) return;
       if (!isOwner(msg.author.id, owner)) {
         if (!caps.has("tweet-unfurl")) return;
         await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null });

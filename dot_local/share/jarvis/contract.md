@@ -98,14 +98,18 @@ Constraints:
 
 `chat` is opt-in and lives in `chat.ts`; `bridge.ts` keeps the `messageCreate`
 hook. For a non-bot, non-DM message in an allowed channel whose resolved policy
-has `chat` and whose content mentions the bot (`<@bot>` or `<@!bot>`), the hook
-runs `chat.handle` before the owner check and returns; every chat message needs
-a ping. A channel without `chat` gets no chat reply, including for the owner.
-The `chat` capability is never granted to task channels.
+has `chat`, the hook calls `chat.handle` before the owner check and returns when
+it accepts the message. A message is accepted when it mentions the bot
+(`<@bot>` or `<@!bot>`) or continues an active conversation; a bare ping with
+no text is consumed without a model call. A channel without `chat` gets no chat
+reply, including for the owner. The `chat` capability is never granted to task
+channels.
 
 One conversation exists per `(channel, user)`, with one conversation file under
-`stateDir/memory/conversations/`. It stays active until 30 minutes idle, 40
-turns, or a whole-message goodbye; then the next ping starts a new session.
+`stateDir/memory/conversations/`. It stays active until 5 minutes idle, 40
+turns, or a whole-message goodbye; while active, unpinged follow-up messages
+from the same user in that channel are added and answered. After it ends, the
+next message needs a ping and starts a new session.
 Each turn makes two headless `opencode run` calls on ds-1214 low
 (`opencode-go/deepseek-v4.1-flash#low`): a reply call that resumes the session
 with `-s` while active, and a stateless extraction call after the reply posts.
