@@ -475,3 +475,10 @@ This document records delivery milestones and verification for completed reposit
 - Verified: focused watch tests 6/6 and `tests.test_ai_pace_lanes` 71/72 (one pre-existing missing `private_opencode.json` error) passed; `py_compile` and `git diff --check` clean; live/source SHA-256 match after scoped chezmoi apply; PTY `ai-pace --plain` refreshed twice, restored alternate screen, and Ctrl-C exited 130; `--once` and piped runs produced one frame; invalid `--watch` combinations exited 2.
 - Manual check: run `ai` in a terminal, wait 5 seconds for the timestamp/rates to refresh, then press Ctrl-C to restore the previous screen.
 - Rollback: remove watch helpers/args and docs lines, restore the prior `dot_local/bin/executable_ai-pace`, apply the scoped chezmoi target, and rerun focused tests.
+
+## Usage notify repeat — fix(usage): ignore reset timestamp drift
+
+- Scope: `claude-usage-notify` treats `resetsAt` drift within one hour as same window instead of reposting an unchanged alert.
+- Verified: drift regression RED then 10 notifier tests GREEN; live script deployed and live run/dry-run emitted no alert; targeted postmortem ledger check passed.
+- Rollback: restore exact `resetsAt` comparison in the notifier and redeploy the script.
+- Delivery: focused commit and push to `origin/main`; unrelated dirty work excluded.

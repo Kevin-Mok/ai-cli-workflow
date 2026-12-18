@@ -8191,6 +8191,27 @@
    "sources": [
     "efdd30938a9e456698500eaeeaf1458a51c60a260d4e8758b93a10ff0485cfaf"
    ]
+  },
+  {
+   "id": "local-claude-usage-notify-reset-drift-repeat",
+   "reference": "references/operational-drift.md#local-claude-usage-notify-reset-drift-repeat",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "usage-notify posts the same Discord quota alert every few minutes while quota usage and reset window are unchanged."
+   ],
+   "applicability": "claude-usage-notify state comparisons for quota providers whose resetsAt timestamp drifts slightly between polls.",
+   "diagnostics": [
+    "Compare saved provider resetsAt with fresh quota-axi --json output.",
+    "Check whether the alert reason is new window despite unchanged bucket and used percentage."
+   ],
+   "remedy": "Treat parsed resetsAt differences within a 1-hour tolerance as the same window while still updating stored resetsAt; keep exact comparison for unparseable timestamps.",
+   "verification": "Drift regression test failed before the fix and passed after; python3 -m unittest tests.test_claude_usage_notify -v passed 10 tests; live run and subsequent dry-run emitted no alert and state moved to latest resetsAt.",
+   "limitations": "A genuine reset shifting resetsAt by less than one hour without crossing usage thresholds is treated as the same window.",
+   "sources": [
+    "9f0fbde018a8ceafac8cb9f1bbd76deb7dbaf319d25f916a5e4ab8bbc6561da3"
+   ]
   }
  ],
  "reports": [
@@ -16813,6 +16834,16 @@
    "reviewed_on": "2026-12-17",
    "findings": [
     "local-jarvis-bridge-restart-drops-queued-prompts"
+   ]
+  },
+  {
+   "sha256": "9f0fbde018a8ceafac8cb9f1bbd76deb7dbaf319d25f916a5e4ab8bbc6561da3",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-17-claude-usage-notify-repeat.md"
+   ],
+   "reviewed_on": "2026-12-17",
+   "findings": [
+    "local-claude-usage-notify-reset-drift-repeat"
    ]
   }
  ],

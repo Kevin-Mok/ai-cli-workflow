@@ -108,6 +108,31 @@ def current_windows(provider):
     return result
 
 
+RESET_DRIFT_TOLERANCE_SECONDS = 3600
+
+
+def parses_as_time(value):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def reset_changed(old_value, new_value):
+    if old_value == new_value:
+        return False
+    old_dt = parses_as_time(old_value)
+    new_dt = parses_as_time(new_value)
+    if old_dt is None or new_dt is None:
+        return True
+    try:
+        return abs((new_dt - old_dt).total_seconds()) > RESET_DRIFT_TOLERANCE_SECONDS
+    except TypeError:
+        return True
+
+
 def plan_update(prev_state, windows):
     prev = prev_state.get("windows") or {}
     changes = []
@@ -116,7 +141,7 @@ def plan_update(prev_state, windows):
         old = prev.get(wid)
         if not isinstance(old, dict):
             changes.append((wid, window, "initial"))
-        elif old.get("resetsAt") != window["resetsAt"]:
+        elif reset_changed(old.get("resetsAt"), window["resetsAt"]):
             changes.append((wid, window, "new window"))
         elif window["bucket"] > int(old.get("bucket", -1)):
             changes.append((wid, window, f"hit {window['bucket'] * 10}% used"))

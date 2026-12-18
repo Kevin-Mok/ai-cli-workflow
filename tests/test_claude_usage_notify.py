@@ -88,6 +88,31 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         self.assertEqual(changes, [])
         self.assertEqual(new_state["windows"]["five_hour"]["bucket"], 4)
 
+    def test_plan_update_ignores_small_reset_time_drift(self):
+        prev = {
+            "windows": {
+                "window:720h": {
+                    "bucket": 2,
+                    "resetsAt": "2027-01-11T16:14:51.000Z",
+                    "used": 21,
+                }
+            }
+        }
+        windows = {
+            "window:720h": {
+                "bucket": 2,
+                "resetsAt": "2027-01-11T16:14:52.000Z",
+                "used": 21,
+                "label": "720h window",
+            }
+        }
+        new_state, changes = self.mod.plan_update(prev, windows)
+        self.assertEqual(changes, [])
+        self.assertEqual(
+            new_state["windows"]["window:720h"]["resetsAt"],
+            "2027-01-11T16:14:52.000Z",
+        )
+
     def test_compose_message_follows_discord_ux(self):
         windows = {
             "five_hour": {"used": 57, "resetsAt": "2026-12-17T21:20:00+00:00"},

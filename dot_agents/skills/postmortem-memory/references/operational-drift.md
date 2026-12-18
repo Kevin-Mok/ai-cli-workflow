@@ -572,3 +572,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: Bridge tests passed 102 tests across 5 files including e2e read-back, resume, and restart-replay cases; launcher shell tests passed; caveman harness unit test passed; OpenCode and Claude live adapter probes passed; refresh-config deployed matching files and jarvis restart brought the bridge online with commands synced.
 - Limitations: The in-flight turn is still lost on restart; live Discord mid-queue restart replay was not manually exercised in this session.
 - Source: [Jarvis dropped queued Discord messages](../../../../docs/postmortem/2026-12-17-jarvis-dropped-discord-messages.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-claude-usage-notify-reset-drift-repeat
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: usage-notify posts the same Discord quota alert every few minutes while quota usage and reset window are unchanged.
+- Applicability: `claude-usage-notify` state comparisons for quota providers whose `resetsAt` timestamp drifts slightly between polls.
+- Diagnostics: Compare saved provider `resetsAt` with fresh `quota-axi --json` output; inspect title text for repeated `reset`/`new window`; confirm bucket and used percentage did not change.
+- Remedy: Treat parsed `resetsAt` differences within a 1-hour tolerance as the same window while still updating stored `resetsAt`; keep exact comparison for unparseable timestamps.
+- Verification evidence: drift regression test failed before the fix and passed after; `python3 -m unittest tests.test_claude_usage_notify -v` -> 10 tests OK; live run and subsequent dry-run emitted no alert and state moved to latest `resetsAt`; targeted live copy matched source.
+- Limitations: A genuine reset shifting `resetsAt` by less than one hour without crossing usage thresholds is treated as the same window.
+- Source: [Claude usage notifier repeats the same Discord message](../../../../docs/postmortem/2026-12-17-claude-usage-notify-repeat.md); reviewed hash and aliases in [sources.json](../sources.json).
