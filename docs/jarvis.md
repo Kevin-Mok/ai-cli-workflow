@@ -41,6 +41,10 @@ a CLI adapter rather than hard-coded logic.
    `jarvis-bridge.service` user unit, reload systemd, enable it on login, and
    start or restart it. No `sudo` needed. `--check` validates without changes.
 3. Run `jarvis setup`.
+4. Add the owner and ping identities to the private users file, for example
+   `jarvis users add <userId> "<name>" --notes "<short note>" --ping`. It
+   writes `~/.config/jarvis/users.json` (0600) and feeds chat identity and
+   reminder pings; keep real IDs out of the repository.
 
 `jarvis setup` is idempotent and never deletes. There are exactly two manual
 steps, both about 30 seconds, one time:
@@ -304,13 +308,15 @@ repo, so the change is never committed.
 | `jarvis setup [--guild <id>] [--dry-run]` | Idempotent Discord server and config setup |
 | `jarvis post <key> [--ping]` | Posts stdin to a webhook channel by channel key (e.g. `quota`), after the privacy filter |
 | `jarvis bridge` | Runs the bridge foreground process (used by the service) |
-| `jarvis doctor [--plain]` | One-shot health table: token file/mode, owner, guild id, service, legacy plugin, `bun`/`opencode`/`claude`, privacy filter, GET-only webhook checks, and recent journal online line; exits nonzero on failures |
+| `jarvis doctor [--plain]` | One-shot health table: token file/mode, owner, guild id, users file/mode, service, legacy plugin, `bun`/`opencode`/`claude`, privacy filter, GET-only webhook checks, and recent journal online line; exits nonzero on failures (missing or non-0600 `users.json` prints a `WARN` line) |
 | `jarvis healthcheck` | Runs `doctor`; silent and exit 0 when healthy, otherwise posts the `FAIL` lines plus an owner ping to the server `#health` webhook and exits 1. Run daily at 16:00 America/Toronto by `jarvis-healthcheck.timer` (enable with `systemctl --user enable --now jarvis-healthcheck.timer`); replaces the retired Firstmate `fm-discord-healthcheck.timer` owner DM |
 | `jarvis test [opencode\|claude] [--plain]` | Live adapter round-trip without Discord: two scoped-profile turns with session resume, allowed probe-file creation, and denied probe `sudo`; progress goes to stderr |
 | `jarvis logs [-f] [--plain]` | Wraps `journalctl --user -u jarvis-bridge.service`; `-f` follows |
 | `jarvis sessions [--reset <chat>] [--plain]` | Lists saved sessions from `sessions.json`; `--reset` removes one chat (0600) and warns when the active bridge needs a restart |
 | `jarvis approvals [--plain]` | Lists approval ids with derived `pending`/`used`/`expired` status (24 h TTL), chat, created time, and prompt |
 | `jarvis ping <key> [--plain]` | Sends a test line to a webhook channel through the privacy-filtered `post` path |
+| `jarvis users add <userId> <name> [--notes <text>] [--ping]` | Upserts a private user in `users.json` (id 5-25 digits, name 1-32 chars, notes up to 120), atomic 0600 write; `--ping` adds the id to reminder pings |
+| `jarvis users list [--plain]` | Lists configured users with masked ids (first 4 and last 4 digits), notes, and ping status |
 
 All operator commands support `--plain` (ASCII, no color, no emoji). Default
 output uses an emoji-headed view with aligned columns; ANSI color appears only
@@ -330,6 +336,7 @@ to temp directories.
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": [...]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
+| `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity data, never committed |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id"}}`; channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
 | `~/.local/state/jarvis/message-sessions.json` | 0600 | bridge | `{"<discordMessageId>": "<sessionKey>"}` for reply-based continuation of a task session |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
@@ -337,6 +344,7 @@ to temp directories.
 | `~/.local/state/jarvis/pending.json` | 0600 | bridge | Queued and in-flight prompts waiting for a turn; replayed on restart |
 | `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` seeding the `caveman` and `discord-output` skills |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
+| `~/.local/state/jarvis/memory/` | 0600 files | bridge chat | Per-user facts, preferences, summaries, open threads, and per-channel conversation state; private, never committed |
 
 Channel keys: `jarvis lc tasks approvals bts pr-ready ci night-runs quota
 health incidents capture digest`. A webhook env name is `JARVIS_WEBHOOK_` plus

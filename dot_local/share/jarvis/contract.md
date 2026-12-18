@@ -12,6 +12,7 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": ["remind"]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
+| `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id"}}`; keys are channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
 | `~/.local/state/jarvis/message-sessions.json` | 0600 | bridge | `{"<discordMessageId>": "<sessionKey>"}` mapping user and bot messages to their task session for reply-based follow-ups |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
@@ -132,8 +133,12 @@ harness; no approval challenge is shown.
 
 ## Operator CLI
 
-`jarvis doctor`, `test`, `logs`, `sessions`, `approvals`, and `ping` inspect or
-exercise the bridge from a terminal without Discord. `jarvis test` runs two
+`jarvis doctor`, `test`, `logs`, `sessions`, `approvals`, `users`, and `ping`
+inspect or exercise the bridge from a terminal without Discord. `jarvis users
+add <userId> <name> [--notes <text>] [--ping]` upserts the private identity
+file with mode 0600; `jarvis users list [--plain]` masks ids to first 4 and
+last 4 digits. `jarvis doctor` prints a `WARN` line when `users.json` is
+missing or not 0600. `jarvis test` runs two
 safe-profile adapter turns in a temp workdir through `probe.ts` (reusing
 `buildArgv`, `buildEnv`, and `parseOutput`) and must observe the project edit
 allowed (probe file created) while the probe `sudo` command is denied. The safe

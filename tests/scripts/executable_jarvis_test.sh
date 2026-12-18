@@ -662,6 +662,133 @@ else
   fail "healthcheck posts failures to health webhook with owner ping (rc=$rc)"
 fi
 
+
+# 16. users add validates input, writes 0600 atomically, upserts and preserves entries
+users_path="${config_dir}/users.json"
+rm -f "$users_path"
+if run_jarvis users add 123456789012345678 Alex --notes "prefers short replies" --ping > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && [[ "$(stat -c '%a' "$users_path")" == "600" ]] &&
+  jq -e '.users["123456789012345678"].name == "Alex" and .users["123456789012345678"].notes == "prefers short replies" and .reminder_ping_users == ["123456789012345678"]' "$users_path" >/dev/null; then
+  pass "users add creates 0600 file with notes and ping"
+else
+  fail "users add creates 0600 file with notes and ping (rc=$rc)"
+fi
+
+if run_jarvis users add 123456789012345678 Alexander > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] &&
+  jq -e '.users["123456789012345678"].name == "Alexander" and .users["123456789012345678"].notes == "prefers short replies"' "$users_path" >/dev/null; then
+  pass "users add upserts name and preserves notes"
+else
+  fail "users add upserts name and preserves notes (rc=$rc)"
+fi
+
+if run_jarvis users add 223456789012345678 Sam > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] &&
+  jq -e '(.users | length) == 2 and .users["123456789012345678"].name == "Alexander" and .users["223456789012345678"].name == "Sam"' "$users_path" >/dev/null; then
+  pass "users add keeps other entries"
+else
+  fail "users add keeps other entries (rc=$rc)"
+fi
+
+for bad in "abc Alex" "1234 Alex" "123456789012345678 $(printf 'x%.0s' {1..33})"; do
+  if run_jarvis users add $bad > "${fixture}/out" 2> "${fixture}/err"; then
+    rc=0
+  else
+    rc=$?
+  fi
+  if [[ $rc -eq 2 ]] && [[ -s "${fixture}/err" ]]; then
+    pass "users add rejects invalid input: ${bad:0:20}"
+  else
+    fail "users add rejects invalid input: ${bad:0:20} (rc=$rc)"
+  fi
+done
+
+if run_jarvis users add 123456789012345678 Alex --notes "$(printf 'y%.0s' {1..121})" > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 2 ]] && [[ -s "${fixture}/err" ]]; then
+  pass "users add rejects overlong notes"
+else
+  fail "users add rejects overlong notes (rc=$rc)"
+fi
+
+# 17. users list masks ids and shows notes/ping flag
+if run_jarvis users list --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq '1234...5678' "${fixture}/out" &&
+  grep -Fq '2234...5678' "${fixture}/out" &&
+  grep -Fq 'Alexander' "${fixture}/out" &&
+  grep -Fq 'prefers short replies' "${fixture}/out" &&
+  ! grep -Fq '123456789012345678' "${fixture}/out" &&
+  ! grep -Fq '223456789012345678' "${fixture}/out"; then
+  pass "users list masks ids and shows entries"
+else
+  fail "users list masks ids and shows entries (rc=$rc)"
+fi
+
+if run_jarvis users list > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Fq '👥' "${fixture}/out" && grep -Fq '1234...5678' "${fixture}/out"; then
+  pass "users list default output has emoji heading"
+else
+  fail "users list default output has emoji heading (rc=$rc)"
+fi
+
+# 18. doctor reports users file and warns when missing or wrong mode
+if run_jarvis doctor --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Eq 'OK +users +present, mode 0600' "${fixture}/out"; then
+  pass "doctor reports valid users file"
+else
+  fail "doctor reports valid users file (rc=$rc)"
+fi
+
+chmod 644 "$users_path"
+if run_jarvis doctor --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Eq 'WARN +users +mode 644, expected 0600' "${fixture}/out"; then
+  pass "doctor warns on users file mode"
+else
+  fail "doctor warns on users file mode (rc=$rc)"
+fi
+rm -f "$users_path"
+if run_jarvis doctor --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] && grep -Eq 'WARN +users +missing' "${fixture}/out"; then
+  pass "doctor warns on missing users file"
+else
+  fail "doctor warns on missing users file (rc=$rc)"
+fi
+
 if [[ $failures -gt 0 ]]; then
   printf '%d test(s) failed\n' "$failures" >&2
   exit 1

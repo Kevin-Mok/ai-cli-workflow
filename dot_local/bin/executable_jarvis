@@ -28,6 +28,9 @@ Commands:
   sessions [--reset <chat>] [--plain]
                          List saved sessions or reset one chat
   approvals [--plain]    List approval requests and their status
+  users add <id> <name> [--notes <text>] [--ping]
+                         Add or update a private Jarvis user
+  users list [--plain]   List configured users with masked ids
   ping <key> [--plain]   Send a test line to a webhook channel
   help                   Show this help
 
@@ -268,6 +271,26 @@ cmd_doctor() {
     report false "guild" "missing $STATE_DIR/guild-id"
   fi
 
+  local users_file users_mode users_ok="true" users_detail=""
+  users_file="$CONFIG_DIR/users.json"
+  if [[ ! -f "$users_file" ]]; then
+    users_ok="false"; users_detail="missing $users_file (run 'jarvis users add')"
+  else
+    users_mode="$(stat -c '%a' "$users_file" 2>/dev/null || echo unknown)"
+    if [[ "$users_mode" != "600" ]]; then
+      users_ok="false"; users_detail="mode $users_mode, expected 0600"
+    elif ! jq -e 'type == "object" and (.users | type == "object") and (.reminder_ping_users | type == "array")' "$users_file" >/dev/null 2>&1; then
+      users_ok="false"; users_detail="invalid JSON shape"
+    else
+      users_detail="present, mode 0600"
+    fi
+  fi
+  if [[ "$users_ok" == "true" ]]; then
+    report true "users" "$users_detail"
+  else
+    printf 'WARN   %-15s %s\n' "users" "$users_detail"
+  fi
+
   local service_state=""
   service_state="$(systemctl --user is-active "$UNIT" 2>/dev/null || true)"
   if [[ "$service_state" == "active" ]]; then
@@ -461,6 +484,151 @@ cmd_sessions() {
   done <<<"$entries"
 }
 
+users_file() {
+  printf '%s/users.json' "$CONFIG_DIR"
+}
+
+cmd_users() {
+  local sub="${1:-}"
+  if [[ -n "$sub" ]]; then shift; fi
+  local file
+  file="$(users_file)"
+  case "$sub" in
+    add)
+      local id="" name="" notes="" have_notes="false" ping="false" arg
+      local positionals=()
+      while [[ $# -gt 0 ]]; do
+        case "$1" in
+          --notes)
+            if [[ $# -lt 2 ]]; then
+              echo "error: usage: jarvis users add <userId> <name> [--notes <text>] [--ping]" >&2
+              exit 2
+            fi
+            notes="$2"; have_notes="true"; shift 2
+            ;;
+          --notes=*)
+            notes="${1#--notes=}"; have_notes="true"; shift
+            ;;
+          --ping) ping="true"; shift ;;
+          -*) echo "error: unknown option: $1" >&2; exit 2 ;;
+          *) positionals+=("$1"); shift ;;
+        esac
+      done
+      if [[ ${#positionals[@]} -ne 2 ]]; then
+        echo "error: usage: jarvis users add <userId> <name> [--notes <text>] [--ping]" >&2
+        exit 2
+      fi
+      id="${positionals[0]}"
+      name="${positionals[1]}"
+      if [[ ! "$id" =~ ^[0-9]{5,25}$ ]]; then
+        echo "error: invalid user id (expected 5-25 digits)" >&2
+        exit 2
+      fi
+      if [[ ${#name} -lt 1 || ${#name} -gt 32 ]]; then
+        echo "error: invalid name (expected 1-32 characters)" >&2
+        exit 2
+      fi
+      if [[ -z "${name//[[:space:]]/}" ]]; then
+        echo "error: invalid name (expected non-blank)" >&2
+        exit 2
+      fi
+      if [[ ${#notes} -gt 120 ]]; then
+        echo "error: notes too long (maximum 120 characters)" >&2
+        exit 2
+      fi
+      mkdir -p "$CONFIG_DIR"
+      local base='{"users":{},"reminder_ping_users":[]}'
+      if [[ -f "$file" ]]; then
+        if ! jq -e 'type == "object" and (.users | type == "object") and (.reminder_ping_users | type == "array")' "$file" >/dev/null 2>&1; then
+          echo "error: invalid users file at $file" >&2
+          exit 1
+        fi
+        base="$(cat "$file")"
+      fi
+      local tmp
+      tmp="$(mktemp "$CONFIG_DIR/users.json.tmp.XXXXXX")"
+      chmod 600 "$tmp"
+      if ! jq -n \
+        --argjson base "$base" \
+        --arg id "$id" \
+        --arg name "$name" \
+        --arg notes "$notes" \
+        --argjson have_notes "$have_notes" \
+        --argjson ping "$ping" '
+        $base
+        | .users[$id] = (
+            (.users[$id] // {})
+            + {name: $name}
+            + (if $have_notes then {notes: $notes} else {} end)
+            | if (has("notes") and .notes == "") then del(.notes) else . end
+          )
+        | .reminder_ping_users = (
+            if $ping then ((.reminder_ping_users // []) + [$id] | unique)
+            else (.reminder_ping_users // []) end
+          )
+      ' > "$tmp"; then
+        rm -f "$tmp"
+        echo "error: could not write users file" >&2
+        exit 1
+      fi
+      chmod 600 "$tmp"
+      mv "$tmp" "$file"
+      if plain_mode; then
+        printf 'OK saved user %s\n' "$name"
+      else
+        printf '✅ Saved user %s\n' "$name"
+      fi
+      ;;
+    list)
+      local arg
+      for arg in "$@"; do
+        case "$arg" in
+          --plain) PLAIN="true" ;;
+          *) echo "error: unknown option: $arg (usage: jarvis users list [--plain])" >&2; exit 2 ;;
+        esac
+      done
+      if [[ ! -f "$file" ]]; then
+        if plain_mode; then printf 'No users configured.\n'; else printf '👥 Jarvis users\nNo users configured.\n'; fi
+        return 0
+      fi
+      if ! jq -e 'type == "object" and (.users | type == "object") and (.reminder_ping_users | type == "array")' "$file" >/dev/null 2>&1; then
+        echo "error: invalid users file at $file" >&2
+        exit 1
+      fi
+      local entries=""
+      entries="$(jq -r --argjson pings "$(jq -c '.reminder_ping_users' "$file")" '
+        .users | to_entries[] |
+        .key as $k |
+        [
+          (($k[0:4]) + "..." + ($k[-4:])),
+          (.value.name // ""),
+          (.value.notes // ""),
+          (if ($pings | index($k)) != null then "yes" else "no" end)
+        ] | @tsv
+      ' "$file" 2>/dev/null || true)"
+      if [[ -z "$entries" ]]; then
+        if plain_mode; then printf 'No users configured.\n'; else printf '👥 Jarvis users\nNo users configured.\n'; fi
+        return 0
+      fi
+      if ! plain_mode; then printf '👥 Jarvis users\n'; fi
+      printf '%-16s  %-24s  %-32s  %-4s\n' MASKED NAME NOTES PING
+      local masked uname unotes uping
+      while IFS=$'\t' read -r masked uname unotes uping; do
+        printf '%-16s  %-24s  %-32s  %-4s\n' \
+          "$masked" "${uname:0:24}" "${unotes:0:32}" "$uping"
+      done <<<"$entries"
+      ;;
+    ""|-h|--help)
+      echo "error: usage: jarvis users <add|list> ..." >&2
+      exit 2
+      ;;
+    *)
+      echo "error: unknown users command: $sub (usage: jarvis users <add|list> ...)" >&2
+      exit 2
+      ;;
+  esac
+}
+
 cmd_approvals() {
   local arg
   for arg in "$@"; do
@@ -565,6 +733,7 @@ case "$cmd" in
   logs) cmd_logs "$@" ;;
   sessions) cmd_sessions "$@" ;;
   approvals) cmd_approvals "$@" ;;
+  users) cmd_users "$@" ;;
   ping) cmd_ping "$@" ;;
   help|-h|--help) usage ;;
   *) echo "error: unknown command: $cmd" >&2; usage >&2; exit 2 ;;
