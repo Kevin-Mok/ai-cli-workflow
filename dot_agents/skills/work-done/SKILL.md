@@ -46,12 +46,13 @@ total.
 ## Summarize
 
 Lead with the period, timezone and totals ("12 commits across 4 repos"). Group
-by repository, newest first. Under each repo, combine related commits into 1-3
-plain-language outcomes with the short SHA/commit link and PR number when
-present; keep important names and counts exact. Do not paste raw commit dumps
-or Conventional Commit prefixes unless the user asks for a list. Preserve
-co-authorship facts if relevant. If zero commits match, say so and note the
-scope searched.
+by repository, newest first. Write short, plain-language prose as if telling a
+teammate what shipped: one or two paragraphs per repo or feature, not bullet
+dumps or per-commit lists. Merge related commits into one clear outcome and
+link a few representative short SHAs (and PR number when present); keep
+important names and counts exact. Do not paste raw commit dumps or Conventional
+Commit prefixes unless the user asks for a list. Preserve co-authorship facts
+if relevant. If zero commits match, say so and note the scope searched.
 
 ## Output
 

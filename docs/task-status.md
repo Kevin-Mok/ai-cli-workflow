@@ -2,6 +2,14 @@
 
 This document records delivery milestones and verification for completed repository work.
 
+## work-done concise summaries — docs(skills): make work-done summaries succinct prose
+
+- Updated `work-done` Summarize rules: 1-2 plain-language paragraphs per repo or feature, no per-commit bullet dumps, few representative short SHA links.
+- Rewrote the current `docs/work-done/20261213T000000->20261219T172519.md` report to match.
+- Verified: focused skill tests pass; live `~/.agents/skills/work-done/SKILL.md` matches source.
+- Rollback: restore prior wording in skill and report.
+- Delivery: focused commit and push to `origin/main`.
+
 ## work-done output path — docs(skills): save work-done reports under docs/work-done
 
 - Added an Output section to `work-done` requiring `docs/work-done/<begin>-><end>.md` using simplified local timestamps.
