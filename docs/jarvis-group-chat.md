@@ -53,9 +53,12 @@ explicit policy replaces the guild-inherited set:
 }
 ```
 
-Run `refresh-config` (`rf`) and `jarvis restart`. A channel with no policy keeps
-the legacy four capabilities (`remind`, `commands`, `agent`, `approvals`) and
-excludes `tweet-unfurl`, `chat`, and `group-chat`. Use `chat` for private
+Run `jarvis restart` to reload the policy; `access.json` is read at bridge
+startup and is not managed by `chezmoi`. If you also need to apply updated
+managed runtime files, apply them from the repository source before running
+`refresh-config` so stale local copies are not imported back. A channel with no
+policy keeps the legacy four capabilities (`remind`, `commands`, `agent`,
+`approvals`) and excludes `tweet-unfurl`, `chat`, and `group-chat`. Use `chat` for private
 per-user chat or `group-chat` for shared channel chat. If a policy lists both,
 `group-chat` takes precedence and the bridge logs one warning at startup.
 
@@ -137,7 +140,7 @@ committing the private rules file.
   [Jarvis Discord bridge smoke tests](jarvis-smoke-tests.md#talk-group-chat-test-channel).
 
 Rollback: remove `group-chat` from the channel policy (or list only the prior
-capabilities), run `refresh-config` and `jarvis restart`. To remove group state,
+capabilities) and run `jarvis restart`. To remove group state,
 delete `~/.local/state/jarvis/memory/conversations/group/`. Private chat
 storage and behavior are untouched, so no migration or rollback script is
 needed.

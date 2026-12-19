@@ -90,8 +90,7 @@ unchanged.
   sanitization in a new `dot_local/share/jarvis/group-chat.ts`; keep orchestration
   in `createChat` and avoid growing `chat.ts` beyond roughly 1,000 lines.
 - No new slash commands or CLI subcommands. Setup is machine-local
-  `~/.config/jarvis/access.json` policy plus `refresh-config` and
-  `jarvis restart`.
+  `~/.config/jarvis/access.json` policy plus `jarvis restart`.
 - Non-goals: DMs, per-channel group summaries beyond per-user memories plus
   recent messages, group memory forget/list commands, changing private chat,
   changing task agent turns, or adding role/`@everyone` mention support.
@@ -157,7 +156,7 @@ unchanged.
   existing guild policies still sync the same commands after adding
   `group-chat`, or adjust the check without weakening authorization.
 - Rollback: remove `group-chat` from the channel policy (or list only prior
-  capabilities), run `refresh-config` and `jarvis restart`; delete
+  capabilities), run `jarvis restart`; delete
   `memory/conversations/group/` to remove group state. Private chat storage and
   behavior are untouched, so no data migration or rollback script is needed.
 - Protected dirty state: untracked root files `os`, `subprocess`, `sys` are not
@@ -182,10 +181,9 @@ unchanged.
 
 ## Progress, Evidence, And Review Notes
 
-- Status: implementation, automated verification, docs, and live adapter
-  probes complete. Manual Discord smoke through an opted-in test channel is
-  still pending because local `~/.config/jarvis/access.json` has `chat` on two
-  channels and no `group-chat` channel yet.
+- Status: implementation, automated verification, docs, live adapter probes,
+  and live deployment complete. Manual Discord smoke through the freshly
+  opted-in test channel remains pending until human participants send messages.
 - Evidence:
   - Pre-existing dirty state captured: untracked root `os`, `subprocess`, `sys`
     left untouched. Local `access.json` inspected read-only; private privacy
@@ -209,9 +207,18 @@ unchanged.
     manifest/history fixture checks unrelated to this change; index blobs were
     untouched by this unstaged work). Group paths remain covered by private
     path globs and local field extraction.
-  - Manual Discord smoke rows added as 72–82 in `docs/jarvis-smoke-tests.md`;
-    runtime smoke not run because no test channel currently opts into
-    `group-chat`, and mutating/live Discord policy remains a user step.
+  - Manual Discord smoke rows added as 72–82 in `docs/jarvis-smoke-tests.md`.
+  - Live deployment (2026-12-18): live `~/.local/share/jarvis` was missing
+    `group-chat.ts` and held older `chat.ts`/`bridge.ts`, while the tested
+    channel policy granted `chat` only. Backed up `~/.config/jarvis/access.json`
+    (0600), changed that channel policy from `chat` to `group-chat` while
+    preserving `remind`, and applied the three repo runtime files with targeted
+    `chezmoi apply` to avoid `refresh-config` re-importing stale local copies.
+    `jarvis restart` exited 0; `jarvis status --plain` reported active; logs
+    showed `jarvis bridge online` without the chat/group-chat conflict warning;
+    `jarvis doctor --plain` passed all 20 checks. Group conversation directory
+    remains absent until first live group turn; manual Discord smoke is still
+    pending human messages in the enabled test channel.
 - Review notes: design decisions captured from user answers: per-user stored
   memories/chats remain per-user with a shared in-flow group reply, user
   memories are shared in group context, participants may tag each other only
