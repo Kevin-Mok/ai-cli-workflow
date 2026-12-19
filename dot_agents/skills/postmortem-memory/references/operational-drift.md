@@ -585,6 +585,17 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: The in-flight turn is still lost on restart; live Discord mid-queue restart replay was not manually exercised in this session.
 - Source: [Jarvis dropped queued Discord messages](../../../../docs/postmortem/2026-12-17-jarvis-dropped-discord-messages.md); reviewed hash and aliases in [sources.json](../sources.json).
 
+## local-claude-usage-notify-null-zero-reset-alerts
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: `#usage-alert` posts Claude `reset` messages at 0%/1% used once with `reset unknown` and again when the session reset timestamp reappears, with no usage change.
+- Applicability: `claude-usage-notify` handling of `resetsAt` values that become or stop being `null` for idle/unstarted windows, and bare resets when prior usage is zero.
+- Diagnostics: Match journal run times to Discord post times; compare saved `resetsAt`/`used` with fresh `quota-axi --json` output; check whether alert status is `reset` while bucket and used percentage stay at zero/low.
+- Remedy: Treat missing `resetsAt` values as not a reset transition, update state silently, and emit `new window` only when prior `used` is above zero; retain normal 10% threshold alerts and resets after real usage.
+- Verification evidence: Two new regression tests failed before the fix; `python3 -m unittest tests.test_claude_usage_notify -v` passed 13 tests; `refresh-config` completed and live script matched source; live `--dry-run` exited 0 with no message.
+- Limitations: Genuine resets from 0% used are silent until a 10% crossing; a new window already above a threshold after 0% usage reports an update rather than a reset.
+- Source: [Claude usage notifier alerts on idle null-reset transitions at 0% used](../../../../docs/postmortem/2026-12-19-claude-usage-null-reset-alerts.md); reviewed hash and aliases in [sources.json](../sources.json).
+
 ## local-claude-usage-notify-reset-drift-repeat
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.

@@ -423,11 +423,13 @@ minutes) reads all quota providers through `quota-axi --json --max-age 4m`
 windows) and posts to the channel in
 `~/.config/jarvis/claude-usage-notify.json` (`{"channelId": "..."}`) using the
 bot token. For each provider it announces the first reading, each new reset
-window, and every 10% used crossing (10, 20, ..., 100) across every quota
-window, including session, week, month, rolling, and long windows. Stale quota
-readings are skipped without changing state; last-seen buckets live per
-provider in `~/.local/state/jarvis/claude-usage-notify.json`. Legacy
-Claude-only state is migrated automatically.
+window with prior usage, and every 10% used crossing (10, 20, ..., 100) across
+every quota window, including session, week, month, rolling, and long windows.
+Idle windows whose `resetsAt` is missing, and bare resets from 0% used, update
+state silently instead of alerting. Stale quota readings are skipped without
+changing state; last-seen buckets live per provider in
+`~/.local/state/jarvis/claude-usage-notify.json`. Legacy Claude-only state is
+migrated automatically.
 
 ## Privacy filter
 

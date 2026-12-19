@@ -47,3 +47,9 @@ routing logic.
 - `refresh-config`: complete; live script and unit descriptions updated.
 - `systemctl --user start claude-usage-notify.service`: exit 0; live state now
   contains providers `claude`, `codex`, `cursor`, `opencode-go`, `zai`.
+
+## Follow-up 2026-12-19
+
+- Suppressed `resetsAt` `null <-> timestamp` transitions and zero-usage bare
+  resets; added regression tests (13 total) and updated `docs/jarvis.md`.
+- See `docs/postmortem/2026-12-19-claude-usage-null-reset-alerts.md`.

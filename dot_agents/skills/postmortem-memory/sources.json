@@ -8319,6 +8319,28 @@
    "sources": [
     "1908c21677678918916e8e41a148b514499015c3d76842b4e46e9bbf0863aa1e"
    ]
+  },
+  {
+   "id": "local-claude-usage-notify-null-zero-reset-alerts",
+   "reference": "references/operational-drift.md#local-claude-usage-notify-null-zero-reset-alerts",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "#usage-alert posts Claude reset messages at 0%/1% used once with reset unknown and again when the session reset timestamp reappears, with no usage change."
+   ],
+   "applicability": "claude-usage-notify handling of resetsAt values that become or stop being null for idle/unstarted windows, and bare resets when prior usage is zero.",
+   "diagnostics": [
+    "Match journal run times to Discord post times.",
+    "Compare saved resetsAt/used with fresh quota-axi --json output.",
+    "Check whether alert status is reset while bucket and used percentage stay at zero/low."
+   ],
+   "remedy": "Treat missing resetsAt values as not a reset transition, update state silently, and emit new window only when prior used is above zero; retain normal 10% threshold alerts and resets after real usage.",
+   "verification": "Two new regression tests failed before the fix; python3 -m unittest tests.test_claude_usage_notify -v passed 13 tests; refresh-config completed and live script matched source; live --dry-run exited 0 with no message.",
+   "limitations": "Genuine resets from 0% used are silent until a 10% crossing; a new window already above a threshold after 0% usage reports an update rather than a reset.",
+   "sources": [
+    "9c24805baf9ae6907b2c4c4370c51f1aacebba7720d89330dfed1e6815c77f89"
+   ]
   }
  ],
  "reports": [
@@ -17010,6 +17032,16 @@
    "reviewed_on": "2026-12-18",
    "findings": [
     "local-jarvis-tweet-unfurl-original-embed"
+   ]
+  },
+  {
+   "sha256": "9c24805baf9ae6907b2c4c4370c51f1aacebba7720d89330dfed1e6815c77f89",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-19-claude-usage-null-reset-alerts.md"
+   ],
+   "reviewed_on": "2026-12-19",
+   "findings": [
+    "local-claude-usage-notify-null-zero-reset-alerts"
    ]
   }
  ],

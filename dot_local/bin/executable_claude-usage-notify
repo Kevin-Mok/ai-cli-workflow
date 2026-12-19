@@ -123,6 +123,9 @@ def parses_as_time(value):
 def reset_changed(old_value, new_value):
     if old_value == new_value:
         return False
+    # A missing resetsAt means the window is idle/unstarted, not a reset.
+    if not old_value or not new_value:
+        return False
     old_dt = parses_as_time(old_value)
     new_dt = parses_as_time(new_value)
     if old_dt is None or new_dt is None:
@@ -141,10 +144,13 @@ def plan_update(prev_state, windows):
         old = prev.get(wid)
         if not isinstance(old, dict):
             changes.append((wid, window, "initial"))
-        elif reset_changed(old.get("resetsAt"), window["resetsAt"]):
-            changes.append((wid, window, "new window"))
-        elif window["bucket"] > int(old.get("bucket", -1)):
-            changes.append((wid, window, f"hit {window['bucket'] * 10}% used"))
+        else:
+            reset = reset_changed(old.get("resetsAt"), window["resetsAt"])
+            old_used = int(old.get("used", 0))
+            if reset and old_used > 0:
+                changes.append((wid, window, "new window"))
+            elif window["bucket"] > int(old.get("bucket", -1)):
+                changes.append((wid, window, f"hit {window['bucket'] * 10}% used"))
         new_windows[wid] = {
             "bucket": window["bucket"],
             "resetsAt": window["resetsAt"],

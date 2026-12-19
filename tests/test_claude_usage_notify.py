@@ -113,6 +113,82 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             "2027-01-11T16:14:52.000Z",
         )
 
+    def test_plan_update_ignores_resets_at_null_transitions(self):
+        prev = {
+            "windows": {
+                "five_hour": {
+                    "bucket": 0,
+                    "resetsAt": "2026-12-19T04:00:00+00:00",
+                    "used": 0,
+                }
+            }
+        }
+        windows = {
+            "five_hour": {
+                "bucket": 0,
+                "resetsAt": None,
+                "used": 0,
+                "label": "session",
+            }
+        }
+        new_state, changes = self.mod.plan_update(prev, windows)
+        self.assertEqual(changes, [])
+        self.assertIsNone(new_state["windows"]["five_hour"]["resetsAt"])
+
+        windows["five_hour"]["resetsAt"] = "2026-12-19T23:10:00+00:00"
+        new_state, changes = self.mod.plan_update(new_state, windows)
+        self.assertEqual(changes, [])
+        self.assertEqual(
+            new_state["windows"]["five_hour"]["resetsAt"],
+            "2026-12-19T23:10:00+00:00",
+        )
+
+    def test_plan_update_suppresses_reset_when_old_usage_is_zero(self):
+        prev = {
+            "windows": {
+                "five_hour": {
+                    "bucket": 0,
+                    "resetsAt": "2026-12-19T04:00:00+00:00",
+                    "used": 0,
+                }
+            }
+        }
+        windows = {
+            "five_hour": {
+                "bucket": 0,
+                "resetsAt": "2026-12-19T23:10:00+00:00",
+                "used": 0,
+                "label": "session",
+            }
+        }
+        _new_state, changes = self.mod.plan_update(prev, windows)
+        self.assertEqual(changes, [])
+
+        windows["five_hour"].update({"bucket": 2, "used": 20})
+        _new_state, changes = self.mod.plan_update(prev, windows)
+        self.assertEqual(changes, [("five_hour", windows["five_hour"], "hit 20% used")])
+
+    def test_plan_update_keeps_real_reset_after_usage(self):
+        prev = {
+            "windows": {
+                "five_hour": {
+                    "bucket": 5,
+                    "resetsAt": "2026-12-19T04:00:00+00:00",
+                    "used": 55,
+                }
+            }
+        }
+        windows = {
+            "five_hour": {
+                "bucket": 0,
+                "resetsAt": "2026-12-19T09:00:00+00:00",
+                "used": 0,
+                "label": "session",
+            }
+        }
+        _new_state, changes = self.mod.plan_update(prev, windows)
+        self.assertEqual(changes, [("five_hour", windows["five_hour"], "new window")])
+
     def test_compose_message_follows_discord_ux(self):
         windows = {
             "five_hour": {"used": 57, "resetsAt": "2026-12-17T21:20:00+00:00"},
