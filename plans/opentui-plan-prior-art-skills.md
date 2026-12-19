@@ -93,19 +93,19 @@ lines.
 - [x] 5. Run `scripts/sync-vetted-skills`, update the calibration counts and
   bump the tests.
 - [x] 6. Append the 3 `feedback.log` entries (append-only).
-- [ ] 7. Save Appendix C to
+- [x] 7. Save Appendix C to
   `prompts/tortui-opentui-vpn-torrent-client.md`. Check for a name collision
   first; never overwrite.
-- [ ] 8. Run `refresh-config` (`rf`). Check that the
+- [x] 8. Run `refresh-config` (`rf`). Check that the
   `~/.claude/skills/{plan,gh-prior-repos}` symlinks exist.
-- [ ] 9. Run the checks below. Record the evidence in the plan doc.
-- [ ] 10. Make focused commits, pushing after each (fetch, rebase, push):
+- [x] 9. Run the checks below. Record the evidence in the plan doc.
+- [x] 10. Make focused commits, pushing after each (fetch, rebase, push):
   - `feat(skills): prefer OpenTUI for TUIs in cli-output` (with the plan doc and
     the OpenTUI feedback entry)
   - `feat(skills): add plan skill for worker-ready repo plans`
   - `feat(skills): add gh-prior-repos skill`
   - `docs(prompts): add tortui OpenTUI VPN torrent client prompt`
-- [ ] 11. Reply with the metaprompt 8-section package and
+- [x] 11. Reply with the metaprompt 8-section package and
   `Saved: prompts/tortui-opentui-vpn-torrent-client.md`. Add the files table
   and the 3 proof commands.
 
@@ -316,26 +316,73 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
 - [x] 2026-12-19: commit 3 landed the `gh-prior-repos` skill, its admission PASS
   record, frozen case, catalog/ledger/calibration/tests updates and feedback
   entry.
-- [ ] Remaining: saved prompt, final full-tree checks and commit 4.
+- [x] 2026-12-19: commit 4 saved `prompts/tortui-opentui-vpn-torrent-client.md`
+  verbatim from Appendix C and recorded final verification evidence below.
+- [x] 2026-12-19: `refresh-config` and the Claude skill symlink step ran;
+  symlinks for `plan` and `gh-prior-repos` exist.
 
 ## Verification evidence
 
 - Lean gate refresh for `cli-output`: PASS as an existing skill update.
   Description 194B, body 3637B; cost 139.425, score 7.172
   (`docs/skill-admissions-cli-output.md`).
-- Frozen `cli-output-tui` case added; stage baseline 66 cases, 60 exact.
+- Frozen `cli-output-tui` case added; HEAD `533958c` baseline 65 cases, 59
+  exact, rising to stage baseline 66 cases, 60 exact.
 - Lean gate for `plan`: PASS. Value 4, uniqueness 1, description 147B, body
   2466B; cost 98.400, score 9.146; precedents `coordinated-plan`,
   `context-handoff`, `long-task-harness`; distinct repo-plan card contract
   (`docs/skill-admissions-plan.md`).
-- Frozen `plan-worker-repo` case added; stage baseline 67 cases, 61 exact.
+- `plan-worker-repo` frozen; stage baseline 67 cases, 61 exact.
 - Lean gate for `gh-prior-repos`: PASS. Value 4, uniqueness 2, description
   187B, body 1324B; cost 79.850, score 12.523; precedents `last30days`,
   `find-skills`, `mattpocock research`; and no existing survivor owns GitHub
   prior-art repo/code lookup (`docs/skill-admissions-gh-prior-repos.md`).
-- Frozen `gh-prior-repos-search` case added; stage baseline 68 cases, 62 exact.
-- Remaining non-task dirty files were left untracked and untouched.
-- Final full-tree checks are recorded when commit 4 closes the plan.
+- `gh-prior-repos-search` frozen; final tree baseline 68 cases, 62 exact
+  (HEAD `533958c` already includes concurrent `discord-msg`'s 65/59 corpus;
+  this task's three cases bring it to 68/62).
+- Final checks on the committed tree (68 cases, 62 exact):
+  - `python3 -m unittest discover -s tests -p 'test_skill_admissions.py'`:
+    7 tests OK, exit 0.
+  - `python3 -m unittest discover -s tests -p 'test_trigger_eval.py'`:
+    18 tests OK, exit 0.
+  - `scripts/trigger-eval --check --plain`: exact-set 62/68 (91.18%),
+    micro P/R/F1 94.55%, accuracy gate PASS, exit 0.
+  - `scripts/trim-benchmark --plain`: loaded bytes 38810 -> 34834
+    (-10.24%), descriptions 13891 -> 6428 (-53.73%), bodies 436570 -> 245369
+    (-43.80%), skills 61 -> 38 (-37.70%), exit 0.
+  - Historical pre-edit snapshot was 56/63 exact before the concurrent
+    `reusable-script` and `discord-msg` commits changed the corpus. The active
+    frozen 68/62 baseline is authoritative and `--check` passes; no shared
+    decline is present.
+  - `python3 -m unittest discover -s tests -p 'test_vetted_skills.py'`:
+    pre-existing stale failures relative to HEAD (missing plugin/inventory
+    entries, stale `repo:coordinated-plan` description and stale overlap
+    assertions); no new failure is caused by the task entries. Pristine HEAD
+    extraction reproduced these failures.
+  - `scripts/sync-vetted-skills --check`: reports unrelated missing/stale
+    inventory entries, none from the task's active entries. Pristine HEAD
+    extraction reproduced the drift.
+  - `bash tests/test_claude_skill_links.sh`: pre-existing fixture failure
+    because the rendered fixture calls a missing
+    `$fixture_root/home/scripts/link-claude-skills`; pristine HEAD reproduced
+    it.
+- `refresh-config`: exit 0. `scripts/executable_link-claude-skills` run;
+  `~/.claude/skills/plan` and `~/.claude/skills/gh-prior-repos` symlinks exist.
+- Name collision check: `claude -p --model haiku` skill listing includes
+  `plan`, `coordinated-plan`, `commit-plan`, `commit-plan-push` and
+  `gh-prior-repos`; `claude -p --model haiku "/plan"` exits 0 and asks for a
+  task, so the skill does not break `/plan`. Interactive `/plan` toggling
+  itself was not directly exercised.
+- Prompt dry check: `prompts/tortui-opentui-vpn-torrent-client.md` is 254 lines
+  and 10661 bytes, matches Appendix C verbatim, has no `{{...}}` placeholders
+  or secret patterns, and all 8 `gh api repos/<r>` paths resolve.
+- Privacy gate repair: initial staging blocked the private `10.200.200.x` veth
+  addresses as non-documentation IPs; Appendix C and the saved prompt now use
+  RFC 5737 `198.51.100.1/30` to `.2`, preserving the veth RPC design. The gate
+  passed for commits 1-3, and this prompt version is the staged candidate.
+- Protected non-task dirty changes (`D dot_config/opencode/opencode.json`;
+  `?? dot_config/opencode/private_opencode.json`, `os`, `subprocess`, `sys`)
+  were never touched or staged.
 
 ## Review notes
 
@@ -349,8 +396,13 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
   frozen trigger case, test/baseline bump and feedback entry.
 - Commit 3 scope: `gh-prior-repos` skill and admission record, catalog/ledger/
   calibration rows, frozen case, test/baseline bump and feedback entry.
-- Trigger/baseline/test files are intentionally progressive across the four
-  commits: 66/60, 67/61, then 68/62 on the final tree.
+- Commit 4 scope: saved tortui prompt and final plan evidence; no skill or
+  catalog changes.
+- Known pre-existing/stale checks (`test_vetted_skills.py`,
+  `sync-vetted-skills --check`, `test_claude_skill_links.sh`) and host drift
+  were left out of scope and are recorded above rather than hidden.
+- Rollback remains per-commit revert of the four focused commits, followed by
+  `rf` to remove the two skill symlinks.
 
 ---
 
