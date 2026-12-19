@@ -2,6 +2,13 @@
 
 This document records delivery milestones and verification for completed repository work.
 
+## work-done output path — docs(skills): save work-done reports under docs/work-done
+
+- Added an Output section to `work-done` requiring `docs/work-done/<begin>-><end>.md` using simplified local timestamps.
+- Verified: skill admission tests pass; refreshed work-done admission cost; live `~/.agents/skills/work-done/SKILL.md` applied via scoped chezmoi apply. Unrelated dirty work excluded.
+- Rollback: revert the skill, README, admission ledger/reference and task status changes.
+- Delivery: focused commit and push to `origin/main`.
+
 ## c4d-gemini wallpaper — fix(i3): use c4d-gemini at startup
 
 - Scope: use `dim/editing/c4d-gemini.jpeg` in shared `ubuntu-start` path for i3 login and `ubs`; preserve all other startup actions.
@@ -482,3 +489,10 @@ This document records delivery milestones and verification for completed reposit
 - Verified: drift regression RED then 10 notifier tests GREEN; live script deployed and live run/dry-run emitted no alert; targeted postmortem ledger check passed.
 - Rollback: restore exact `resetsAt` comparison in the notifier and redeploy the script.
 - Delivery: focused commit and push to `origin/main`; unrelated dirty work excluded.
+
+## xqc swarm brief propagation — feat(xqc-swarm): pass active slang and directives to subagents
+
+- Scope: `dot_agents/skills/xqc-swarm/SKILL.md` brief rule now includes active user directives/slang; `docs/skill-admissions-current-main.json` refreshes xqc-swarm body cost and score.
+- Verified: skill-admissions unittest 7/7 OK; trigger-eval accuracy gate PASS (63/69 unchanged, description untouched); scoped chezmoi apply live file byte-matches source.
+- Rollback: remove the directives/slang clause from the brief rule, restore prior cost numbers, and reapply the skill.
+- Delivery: focused commit and push to `origin/main`; pre-existing dirty opencode.json and untracked files excluded.
