@@ -4,7 +4,7 @@ This document records delivery milestones and verification for completed reposit
 
 ## work-done concise summaries — docs(skills): make work-done summaries succinct prose
 
-- Updated `work-done` Summarize rules: 1-2 plain-language paragraphs per repo or feature, no per-commit bullet dumps, few representative short SHA links.
+- Updated `work-done` Summarize rules: short high-level bullet points per repo, plain language, avoid low-level technical detail, few representative short SHA links.
 - Rewrote the current `docs/work-done/20261213T000000->20261219T172519.md` report to match.
 - Verified: focused skill tests pass; live `~/.agents/skills/work-done/SKILL.md` matches source.
 - Rollback: restore prior wording in skill and report.
