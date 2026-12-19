@@ -1,12 +1,14 @@
-# Build tortui: OpenTUI torrent client over transmission-daemon, VPN-only
+# Build tortui: OpenTUI torrent client over transmission-daemon with toggleable VPN
 
 ## Goal
 
 Build `tortui` at `~/coding/tortui` (new local git repo): a lightweight
 Transmission-style torrent client for the terminal. It shows what Transmission
 GTK shows (reference below), drives a headless `transmission-daemon` over RPC,
-and the daemon's peer traffic can leave only through a user-supplied VPN tunnel
-(network-namespace kill switch). Done = every Acceptance check passes, run
+and the daemon's peer traffic defaults to a user-supplied VPN tunnel
+(network-namespace kill switch). VPN on is the default and tunnel failure never
+falls back; an explicit toggle switches the daemon to a direct host connection
+when the user wants full speed. Done = every Acceptance check passes, run
 fresh, with output recorded in the plan.
 
 ## Fixed decisions (do not revisit)
@@ -20,12 +22,23 @@ fresh, with output recorded in the plan.
 - VPN: provider-agnostic. The user supplies a WireGuard (or OpenVPN) config;
   the daemon runs in a network namespace whose only route out is that tunnel.
   Tunnel down means peer traffic stops; it never falls back to the host
-  interface.
+  interface. VPN on is the default. An explicit `tortui vpn off` (or TUI `v`
+  with confirmation) stops the netns daemon and starts the daemon on host
+  loopback for direct traffic; `tortui vpn on` restarts the netns daemon. It
+  never auto-falls back on tunnel loss.
   - Free-tier note: Proton, Windscribe and hide.me free block P2P.
   - PrivadoVPN free allows P2P with a 10 GB/month cap.
   - Confirm current policy on each provider's own page before documenting it.
-- CLI: `tortui list|add|start|stop|remove|status` with `--json` and `--plain`.
-  Bare `tortui` on a TTY opens the TUI. Human output follows the `cli-output`
+- Speed: tortui adds no rate limit. Do not set Transmission global down/up
+  limits, alt-speed presets, or `tc`/qdisc shaping, and prefer kernel
+  WireGuard over OpenVPN when both are available. The netns wraps only
+  `transmission-daemon`, so host traffic keeps the host path. Peer traffic
+  exits directly through the tunnel interface; the veth pair carries only RPC
+  and control. If the provider throttles, the explicit VPN off toggle uses the
+  full host connection. Global speed limits and alt-speed start disabled.
+- CLI: `tortui list|add|start|stop|remove|status|vpn` with `--json` and
+  `--plain`; `tortui vpn on|off|status --config <conf>` switches mode. Bare
+  `tortui` on a TTY opens the TUI. Human output follows the `cli-output`
   skill.
 - Workers: 3 parallel subagents on 1214 =
   `opencode-go/deepseek-v4.1-flash#low`.
@@ -41,6 +54,8 @@ fresh, with output recorded in the plan.
   - full-width green progress bar
   - `Seeding to 1 of 8 connected peers - 235 kB/s ▲`
 - **Footer:** alt-speed (turtle) toggle, `235 kB/s ▲`, `Ratio: 0.56`.
+- **VPN state:** footer also shows `VPN on`, `VPN off (direct)`, or `VPN down`.
+  Direct mode is visibly marked and never styled like protected VPN mode.
 
 The 5 seeding rows:
 
@@ -117,12 +132,15 @@ opencode run -m 'opencode-go/deepseek-v4.1-flash#low' "Read plans/tortui-mvp.md.
 
 ### RPC
 
-- POST to `http://127.0.0.1:9091/transmission/rpc`. Override it with
-  `--rpc <url>`.
+- Direct mode posts to `http://127.0.0.1:9091/transmission/rpc`. VPN mode uses
+  the veth endpoint reported by `scripts/tortui-vpn status`. Override the URL
+  with `--rpc <url>` for tests.
+- After a VPN on/off toggle, reconnect to the new status-reported endpoint
+  within one 2 s poll.
 - On a 409, read `X-Transmission-Session-Id` and retry once.
 - Time out after 5 s.
 - Every error is one actionable line, for example `daemon not reachable at
-  <url>; start it: scripts/tortui-vpn up --config <file>`.
+  <url>; start it: scripts/tortui-vpn on --config <file>`.
 
 ### Polling
 
@@ -143,6 +161,9 @@ Call `torrent-get` every 2 s with only these fields: `id`, `name`, `status`,
 - Tab: cycle the status filter.
 - Enter: details (files, peers, trackers).
 - `t`: alt-speed.
+- `v`: toggle VPN on/off. Confirming off stops the netns daemon and starts the
+  direct host-loopback daemon; on restarts VPN mode with the saved config path.
+  Show a one-line warning before direct mode. The footer updates from status.
 - `q`: quit.
 
 ### Units
@@ -151,7 +172,16 @@ Call `torrent-get` every 2 s with only these fields: `id`, `name`, `status`,
 - Ratio to 2 decimals.
 - `uploadRatio` -1 shows `None`; -2 shows `∞`.
 
-### `scripts/tortui-vpn up|down|status --config <conf> [--dry-run]`
+### `scripts/tortui-vpn on|off|status --config <conf> [--dry-run]`
+
+`on` (default) starts the daemon inside the VPN netns kill switch and serves
+RPC on the veth. `off` is the explicit direct toggle: stop the netns daemon,
+tear down the tunnel/netns, and start the daemon on host loopback
+(`127.0.0.1:9091`, whitelist loopback only). `status` prints `on`, `off
+(direct)`, or `down`, plus the netns public IP next to the host public IP; it
+must never print `on`/OK when they match. Tunnel loss while `on` reports `down`
+and stops peer traffic; it must never auto-run `off`. Run only one daemon at a
+time and guard against the Debian system daemon on port 9091.
 
 Prefer vopono:
 
@@ -160,8 +190,10 @@ vopono exec --custom <conf> --protocol wireguard -f 9091 \
   transmission-daemon --foreground --config-dir ~/.config/tortui/daemon
 ```
 
-Use `--protocol openvpn` for `.ovpn` files. Without vopono, fall back to a
-plain netns:
+Use `--protocol openvpn` only for `.ovpn` files; WireGuard is the default for
+speed. Forward RPC port 9091 and peer port 51413 with vopono's port-forward
+flags when the provider supports it (read `vopono exec --help`); without an
+inbound peer port, seeding is slow. Without vopono, fall back to a plain netns:
 
 1. `ip netns add tortui`.
 2. Create the wg interface in the root ns, then move it into `tortui`.
@@ -171,17 +203,21 @@ plain netns:
 6. Write `/etc/netns/tortui/resolv.conf` from the config's DNS.
 7. Add a veth pair `198.51.100.1/30` to `.2`, used for RPC only. Set the
    daemon's `rpc-bind-address` to `198.51.100.2` and its whitelist to
-   `198.51.100.1`.
-
-`status` prints the netns public IP next to the host public IP. It must never
-print OK when they match.
+   `198.51.100.1`. Peer sockets must bind the wg interface, never the veth.
+8. On `off`, delete the netns/veth/wg interface and start the daemon in the
+   host namespace bound to `127.0.0.1` only; remove the veth so no netns peer
+   socket can remain. On `on`, stop the host daemon first.
 
 ### Daemon config
 
 - Config dir: `~/.config/tortui/daemon`.
 - `download-dir`: `~/Downloads`.
 - `peer-port`: 51413.
-- RPC whitelist: loopback and veth only.
+- RPC whitelist: loopback only when direct; veth only when VPN is on.
+- No throttling: `speed-limit-down-enabled: false`,
+  `speed-limit-up-enabled: false`, `alt-speed-enabled: false`, and no
+  alt-speed schedules. Do not add `tc`, qdisc, or wrapper rate caps. Alt-speed
+  changes only when the user presses `t`.
 
 ### `scripts/tortui-import-gtk`
 
@@ -212,6 +248,9 @@ Never:
 - Modify `~/.config/transmission`. Reading it and backing it up are allowed.
 - Run code from cloned prior-art repos.
 - Copy GPL or unlicensed code.
+- Toggle VPN off without an explicit user action, describe direct mode as
+  protected/VPN on, or fall back to direct automatically on tunnel loss or an
+  IP leak.
 
 Commit locally per card. Push only after the user approves a remote.
 
@@ -237,13 +276,28 @@ Run every check fresh. Record the command, output and exit code in the plan.
    - `--plain` output has no ANSI codes and no emoji.
    - Every line is 120 display columns or fewer.
 5. Live, after user approval:
-   - `scripts/tortui-vpn status` shows the netns IP differs from the host IP.
+   - `scripts/tortui-vpn status` shows `on` and the netns IP differs from the
+     host IP.
    - `sudo ip netns exec tortui ss -tunap | grep transmission` shows peer
-     sockets.
-   - Bring the tunnel down. `tortui status` reports VPN down.
+     sockets; veth carries only RPC connections.
+   - Bring the tunnel down. `tortui status` reports `VPN down`, peer traffic
+     stops, and mode stays `on` without auto-falling back to direct.
    - `ss -tunap | grep transmission` in the root ns is then empty.
    - A legal test magnet, such as an Ubuntu ISO, downloads and then seeds.
-6. After import, the GTK torrents appear with the same ratios as the
+6. No-throttle and VPN toggle, live after user approval:
+   - `session-get` shows `speed-limit-down-enabled` false,
+     `speed-limit-up-enabled` false and `alt-speed-enabled` false; generated
+     scripts/config contain no `tc`, qdisc, or wrapper rate limit.
+   - `tortui vpn off` (and TUI `v` plus confirm) stops the netns daemon and
+     starts direct mode: `tortui status` says `VPN off (direct)`, RPC works on
+     `127.0.0.1:9091`, no transmission socket remains in the netns, and a
+     transfer proceeds.
+   - `tortui vpn on --config <file>` restores `VPN on`, the kill switch,
+     and netns peer sockets; the TUI reconnects within one poll.
+   - With VPN on, peer traffic speed is not capped by tortui or the wrapper
+     (provider-side throttling is external; use `v` to switch direct for full
+     host speed).
+7. After import, the GTK torrents appear with the same ratios as the
    reference.
 
 ## Report
