@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# Install an AppImage as a named CLI command by extracting it.
+# Usage: appimage-add <AppImage> <name> [--force] [--plain] [--details]
+set -euo pipefail
+
+PLAIN="${CLI_PLAIN:-0}"
+FORCE=0
+DETAILS=0
+HELP=0
+ARGS=()
+
+emoji() {
+  [ "$PLAIN" = 1 ] || printf '%s ' "$1"
+}
+
+usage() {
+  local out=${1:-1}
+  if [ "$out" = 2 ]; then
+    exec 3>&2
+  else
+    exec 3>&1
+  fi
+  {
+    emoji '📖'
+    cat <<'USAGE'
+Usage:
+  appimage-add <AppImage> <name> [options]
+
+Extract the AppImage into ~/.local/share/appimages/<name>/ and create the
+command ~/.local/bin/<name> that runs its AppRun with any arguments you pass.
+Extraction avoids FUSE and AppImageLauncher binfmt failures.
+
+Options:
+  --force      Replace an existing installed app directory or command wrapper
+  --plain      ASCII output (or set CLI_PLAIN=1)
+  --details    Show installed paths and PATH lookup diagnostics
+  -h, --help   Show this help
+
+Example:
+  appimage-add ~/Downloads/opencode-desktop-linux-x86_64.AppImage opencode-gui
+USAGE
+  } >&3
+  exec 3>&-
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --force) FORCE=1 ;;
+    --plain) PLAIN=1 ;;
+    --details) DETAILS=1 ;;
+    -h|--help) HELP=1 ;;
+    -*) emoji '❌' >&2; printf 'Unknown option: %s\n' "$arg" >&2; exit 2 ;;
+    *) ARGS+=("$arg") ;;
+  esac
+done
+
+if [ "$HELP" = 1 ]; then
+  usage
+  exit 0
+fi
+
+if [ "${#ARGS[@]}" -ne 2 ]; then
+  emoji '❌' >&2
+  printf 'Expected <AppImage> and <name>.\n' >&2
+  usage 2
+  exit 2
+fi
+
+src=${ARGS[0]}
+name=${ARGS[1]}
+
+if [[ ! "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
+  emoji '❌' >&2
+  printf 'Invalid command name: %s (use letters, digits, ., _, +, -)\n' "$name" >&2
+  exit 2
+fi
+
+if [ ! -f "$src" ]; then
+  emoji '❌' >&2
+  printf 'AppImage not found or not a regular file: %s\n' "$src" >&2
+  exit 1
+fi
+
+if [ ! -r "$src" ]; then
+  emoji '❌' >&2
+  printf 'AppImage is not readable: %s\n' "$src" >&2
+  exit 1
+fi
+
+if [ ! -s "$src" ]; then
+  emoji '❌' >&2
+  printf 'AppImage is empty: %s\n' "$src" >&2
+  exit 1
+fi
+
+magic=$(head -c 4 -- "$src" | od -An -tx1 | tr -d ' \n')
+if [ "$magic" != "7f454c46" ]; then
+  emoji '❌' >&2
+  printf 'Not an AppImage (missing ELF header): %s\n' "$src" >&2
+  exit 1
+fi
+
+if ! command -v unsquashfs >/dev/null 2>&1; then
+  emoji '❌' >&2
+  printf 'unsquashfs not found; install squashfs-tools and retry.\n' >&2
+  exit 1
+fi
+
+src_abs=$(readlink -f -- "$src")
+data_root="${XDG_DATA_HOME:-$HOME/.local/share}"
+app_dir="$data_root/appimages"
+install_dir="$app_dir/$name"
+bin_dir="$HOME/.local/bin"
+wrapper="$bin_dir/$name"
+
+if [ -e "$install_dir" ] && [ "$FORCE" != 1 ]; then
+  emoji '❌' >&2
+  printf 'Already installed: %s\n' "$install_dir" >&2
+  printf 'Use --force to replace it.\n' >&2
+  exit 1
+fi
+
+if [ -e "$wrapper" ] || [ -L "$wrapper" ]; then
+  if [ -L "$wrapper" ] || ! grep -Fqx -- "# Managed by appimage-add: $name" "$wrapper" 2>/dev/null; then
+    if [ "$FORCE" != 1 ]; then
+      emoji '❌' >&2
+      printf 'Command already exists and is not managed by appimage-add: %s\n' "$wrapper" >&2
+      printf 'Use --force to replace it.\n' >&2
+      exit 1
+    fi
+  fi
+fi
+
+offset=""
+while IFS=: read -r candidate _; do
+  if unsquashfs -s -o "$candidate" "$src_abs" >/dev/null 2>&1; then
+    offset=$candidate
+    break
+  fi
+done < <(LC_ALL=C grep -abo 'hsqs' "$src_abs" || true)
+
+if [ -z "$offset" ]; then
+  emoji '❌' >&2
+  printf 'No readable squashfs image found inside: %s\n' "$src_abs" >&2
+  exit 1
+fi
+
+emoji '📦'
+if [ "$PLAIN" = 1 ]; then
+  printf 'Extracting %s as %s\n' "$src_abs" "$name"
+else
+  printf 'Extracting AppImage as %s\n' "$name"
+fi
+
+mkdir -p "$app_dir" "$bin_dir"
+tmp_dir="$app_dir/.$name.tmp.$$"
+tmp_appdir="$tmp_dir/appdir"
+trap 'rm -rf -- "$tmp_dir"' EXIT
+mkdir -p "$tmp_appdir"
+
+unsquashfs -no-progress -d "$tmp_appdir" -o "$offset" "$src_abs" >/dev/null
+
+if [ ! -x "$tmp_appdir/AppRun" ]; then
+  emoji '❌' >&2
+  printf 'Extracted AppImage has no executable AppRun: %s\n' "$tmp_appdir" >&2
+  exit 1
+fi
+
+if [ -e "$install_dir" ]; then
+  rm -rf -- "$install_dir"
+fi
+if [ "$FORCE" = 1 ]; then
+  rm -f -- "$app_dir/$name.AppImage"
+fi
+mv -- "$tmp_appdir" "$install_dir"
+trap - EXIT
+rm -rf -- "$tmp_dir"
+
+tmp_wrapper="$wrapper.tmp.$$"
+trap 'rm -f -- "$tmp_wrapper"' EXIT
+{
+  printf '#!/usr/bin/env bash\n'
+  printf '# Managed by appimage-add: %s\n' "$name"
+  printf 'exec %q "$@"\n' "$install_dir/AppRun"
+} >"$tmp_wrapper"
+chmod 0755 -- "$tmp_wrapper"
+mv -f -- "$tmp_wrapper" "$wrapper"
+trap - EXIT
+
+emoji '✅'
+if [ "$PLAIN" = 1 ]; then
+  printf 'Installed command: %s\n' "$name"
+else
+  printf 'Command installed: %s\n' "$name"
+fi
+
+if [ "$DETAILS" = 1 ]; then
+  printf 'AppDir: %s\n' "$install_dir"
+  printf 'Wrapper: %s\n' "$wrapper"
+  if command -v "$name" >/dev/null 2>&1; then
+    printf 'PATH lookup: %s\n' "$(command -v "$name")"
+  else
+    printf 'PATH lookup: not found; ensure %s is on PATH\n' "$bin_dir"
+  fi
+fi
