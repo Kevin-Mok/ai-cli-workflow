@@ -61,7 +61,7 @@ were not individually ranked and do not create extra rows here.
 | existing:readme-recruiter-sync | 4 | 2 | 237 | 5461 | 195 | 5.11 | Effective; narrow broad trigger | L110/F109; public READMEs; overfires observed | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
-| existing:cli-output | 4 | 2 | 155 | 2117 | 92 | 10.91 | Unique CLI/script output UX | 2026-12-14 ai-pace UX miss | none |
+| existing:cli-output | 4 | 2 | 194 | 3637 | 139 | 7.17 | Unique CLI/TUI output UX | 2026-12-14 ai-pace UX miss | none |
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 206 | 3246 | 133 | 7.54 | Unique script engineering contract | 2026-12-19 user requested any-script skill | none |
@@ -664,9 +664,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:cli-output": {
       "candidate": "existing:cli-output",
-      "description": "Use when creating, changing or reviewing any script or CLI that prints human-facing output, to apply emoji hierarchy, aligned labels and actionable errors.",
-      "description_sha256": "4990d671d126528c5dcae1d8d9e80fa12a1aa5c76f48a9bc957cd573f602768f",
-      "job": "Guide human-facing CLI/script output UX, emoji hierarchy and --plain/--details.",
+      "description": "Use when asked to build, create, change or review any script, CLI or TUI that prints human-facing output, to apply emoji hierarchy, aligned labels and actionable errors; prefer OpenTUI for TUIs.",
+      "description_sha256": "74f83074072174bb43b665ed744bdf1a4791b9deecef2d1ca4009764aedfe736",
+      "job": "Guide human-facing CLI/TUI/script output UX with emoji hierarchy, OpenTUI preference, aligned labels and --plain/--details.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

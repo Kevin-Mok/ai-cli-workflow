@@ -9,7 +9,8 @@ and handoff workflows instead of removing their safeguards.
 ## Instruction Quality And Memory
 
 - [`cli-output`](cli-output/SKILL.md): Apply emoji hierarchy, aligned labels,
-  `--plain`/`--details` and progress to human-facing script and CLI output.
+  `--plain`/`--details` and progress to human-facing script, CLI and TUI output;
+  prefer OpenTUI for new terminal UIs.
 - [`reusable-script`](reusable-script/SKILL.md): Build scripts with usage/help,
   safe arguments, defaults, dry-run, exit codes, dependency checks and smoke tests.
 - [`discord-output`](discord-output/SKILL.md): Shape Discord bot replies,

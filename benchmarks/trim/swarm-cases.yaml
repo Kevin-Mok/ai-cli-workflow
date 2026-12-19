@@ -419,6 +419,13 @@
       ]
     },
     {
+      "id": "cli-output-tui",
+      "prompt": "build a TUI for X",
+      "expected": [
+        "cli-output"
+      ]
+    },
+    {
       "id": "discord-msg-friends",
       "prompt": "make a short discord message for friends summarizing this",
       "expected": [

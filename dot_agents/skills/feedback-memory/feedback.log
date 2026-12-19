@@ -83,3 +83,5 @@
 2026-12-18 - Keep status updates shorter: one simple paragraph, no bullet sprawl.
 
 2026-12-18 - Plans written in harness Plan mode (OpenCode, Claude Code), metaprompts, and similar prompt or plan artifacts are saved in the tracked repo under plans/, prompts/, or docs/, never only in chat or a harness plan directory.
+
+2026-12-19 - New full-screen or interactive terminal UIs should use OpenTUI (`@opentui/core` + `@opentui/react` on Bun) unless the project already uses another toolkit or its language rules OpenTUI out; keep `--json`/`--plain` paths and verify the TUI headless through tmux.
