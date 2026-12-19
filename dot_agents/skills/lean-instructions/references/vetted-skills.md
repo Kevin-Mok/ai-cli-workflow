@@ -65,6 +65,7 @@ were not individually ranked and do not create extra rows here.
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 206 | 3246 | 133 | 7.54 | Unique script engineering contract | 2026-12-19 user requested any-script skill | none |
+| existing:plan | 4 | 1 | 147 | 2466 | 98 | 9.15 | Decision-complete repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request | none |
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
@@ -174,7 +175,7 @@ KEEP until the approved replacement actually lands.
 
 ## Current inventory and removal history
 
-The JSON below is the machine-readable companion to the 94 scored entries.
+The JSON below is the machine-readable companion to the 95 scored entries.
 `active` means enabled by current repo sources/configuration, not merely present
 in a home directory. Its current public descriptions and hashes detect trigger drift and make
 overlap searchable. Private installed descriptions are not calibration evidence;
@@ -687,6 +688,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when creating any script file (shell, Python, Node/JS/TS, PowerShell), including application script files, to add usage/help, safe args, defaults, dry-run, exit codes, dependency checks and a smoke run.",
       "description_sha256": "f23cfda5e6ce76e48f3430c5ef46dc7d12012f19d75cafee2eea8bc8609e3ea4",
       "job": "Create and verify reusable standalone scripts and application script modules.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:plan": {
+      "candidate": "existing:plan",
+      "description": "Use in plan mode or when writing any implementation plan that cheaper workers (1214) will execute; write a decision-complete plan file in the repo.",
+      "description_sha256": "c96b1d7232b00a77cd54951f89a2524bfc9c74089227ab536d78d8015181cd1f",
+      "job": "Write decision-complete repo plans with worker cards for cheap 1214 executors.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

@@ -62,6 +62,9 @@ tests and documentation accompany the change they describe.
 
 - [`coordinated-plan`](coordinated-plan/SKILL.md): Prepare a joint Dot/Firstmate
   plan with checked implementation cards before assigning a Sol executor.
+- [`plan`](plan/SKILL.md): Write decision-complete repo plan files with worker
+  cards, contracts, RED/GREEN tests and done-checks so 1214 workers can execute
+  without deciding.
 - [`night`](night/SKILL.md): Run an explicitly requested unattended overnight job
   on a local branch, continue independent work around blockers, and preserve
   manual actions in the private handoff note alongside commit/push checkpoints.

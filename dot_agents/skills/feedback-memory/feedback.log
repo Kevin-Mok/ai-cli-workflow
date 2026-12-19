@@ -85,3 +85,4 @@
 2026-12-18 - Plans written in harness Plan mode (OpenCode, Claude Code), metaprompts, and similar prompt or plan artifacts are saved in the tracked repo under plans/, prompts/, or docs/, never only in chat or a harness plan directory.
 
 2026-12-19 - New full-screen or interactive terminal UIs should use OpenTUI (`@opentui/core` + `@opentui/react` on Bun) unless the project already uses another toolkit or its language rules OpenTUI out; keep `--json`/`--plain` paths and verify the TUI headless through tmux.
+2026-12-19 - A plan for cheap workers (1214 = `opencode-go/deepseek-v4.1-flash#low`) must be a repo plan file with decision-complete worker cards: one observable outcome, files, exact contracts, steps, RED-then-GREEN test, deterministic done-check, commit subject and report format; ban vague words and "TBD".

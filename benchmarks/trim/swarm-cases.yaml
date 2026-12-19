@@ -426,6 +426,13 @@
       ]
     },
     {
+      "id": "plan-worker-repo",
+      "prompt": "write the plan for X in plan mode",
+      "expected": [
+        "plan"
+      ]
+    },
+    {
       "id": "discord-msg-friends",
       "prompt": "make a short discord message for friends summarizing this",
       "expected": [

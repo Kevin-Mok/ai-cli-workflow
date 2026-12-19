@@ -311,19 +311,22 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
   `plans/opentui-plan-prior-art-skills.md`.
 - [x] 2026-12-19: commit 1 landed the `cli-output` OpenTUI preference, refreshed
   admission record, `cli-output-tui` frozen case and the OpenTUI feedback entry.
-- [ ] Remaining: `plan` and `gh-prior-repos` skills, saved prompt, final checks
-  and commits 2-4.
+- [x] 2026-12-19: commit 2 landed the `plan` skill, its admission PASS record,
+  `plan-worker-repo` frozen case and worker-plan feedback entry.
+- [ ] Remaining: `gh-prior-repos`, saved prompt, final checks and commits 3-4.
 
 ## Verification evidence
 
 - Lean gate refresh for `cli-output`: PASS as an existing skill update.
   Description 194B, body 3637B; cost 139.425, score 7.172
   (`docs/skill-admissions-cli-output.md`).
-- Frozen `cli-output-tui` case added; stage baseline 66 cases, 60 exact
-  (HEAD `533958c` already includes the concurrent `discord-msg` commit, 65/59).
-- Remaining non-task dirty files `dot_config/opencode/opencode.json`,
-  `dot_config/opencode/private_opencode.json`, `os`, `subprocess` and `sys`
-  were left untracked and untouched.
+- Frozen `cli-output-tui` case added; stage baseline 66 cases, 60 exact.
+- Lean gate for `plan`: PASS. Value 4, uniqueness 1, description 147B, body
+  2466B; cost 98.400, score 9.146; precedents `coordinated-plan`,
+  `context-handoff`, `long-task-harness`; distinct repo-plan card contract
+  (`docs/skill-admissions-plan.md`).
+- Frozen `plan-worker-repo` case added; stage baseline 67 cases, 61 exact.
+- Remaining non-task dirty files were left untracked and untouched.
 - Final full-tree checks are recorded when commit 4 closes the plan.
 
 ## Review notes
@@ -334,6 +337,8 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
   `prompts/tortui-opentui-vpn-torrent-client.md`.
 - Commit 1 scope: OpenTUI preference, its admission refresh and trigger case,
   plus the tracked plan.
+- Commit 2 scope: `plan` skill, catalog entry, ledger entry, admission record,
+  frozen trigger case, test/baseline bump and feedback entry.
 - Trigger/baseline/test files are intentionally progressive across the four
   commits: 66/60, 67/61, then 68/62 when the remaining task cases land.
 

@@ -1,0 +1,59 @@
+---
+name: plan
+description: Use in plan mode or when writing any implementation plan that cheaper workers (1214) will execute; write a decision-complete plan file in the repo.
+---
+
+# Plan
+
+The planner thinks hard once so workers think little. Spend planner effort on
+decisions, exact interfaces and checks; a 1214 worker
+(`opencode-go/deepseek-v4.1-flash#low`) should finish any card without asking.
+
+## Where
+
+- Write `plans/<task-slug>.md` in the target repo, following `.agent/PLANS.md`
+  when the repo has one. Same rule in Claude plan mode and the OpenCode/Z.ai
+  plan agent.
+- Claude plan mode allows only the harness plan file: write the full plan
+  there; the first step after approval copies it to `plans/<slug>.md`.
+- Commit the plan with the work and keep checkboxes and evidence current.
+
+## Before writing
+
+- Read the code each card touches. Name existing helpers by path.
+- Run `gh-prior-repos` for new tools or features; add a Prior art table.
+- Run every command you put in a card once, or mark it unverified.
+- Ask the user about any choice that changes scope; never leave "TBD".
+
+## Card format (one per worker slice)
+
+- **ID, goal**: one observable outcome.
+- **Files**: 1-4 files to create or edit; forbidden files.
+- **Contract**: exact types, signatures, CLI flags, file formats, quoted.
+- **Steps**: ordered; include code for any non-obvious part.
+- **RED then GREEN**: test to write first, the failure it shows, the pass.
+- **Done-check**: one deterministic command and its expected output.
+- **Commit**: Conventional Commit subject.
+- **Report**: status, files, commands with exit codes, risks.
+
+Ban vague words in cards: "appropriate", "as needed", "etc.", "handle
+errors". Write the exact behavior instead.
+
+## Swarm-ready
+
+- Shard table: shard, branch/worktree, owned files, depends-on, done-check.
+  Writers never share a file.
+- The planner or orchestrator commits contract files (types, fixtures, config)
+  first, so shards build against stable interfaces.
+- Launch each card as a fresh process inside its worktree:
+  `opencode run -m 'opencode-go/deepseek-v4.1-flash#low' "Read plans/<slug>.md. Do card <ID> only. Report status, files, commands with exit codes, risks."`
+  One card per process, under 50k tokens.
+- The orchestrator reruns each done-check, reads each diff and merges (see
+  `xqc-swarm`).
+
+## Self-check before handing off
+
+- [ ] A worker reading only this file and its card's files can finish it.
+- [ ] Every card has files, contract, done-check and commit.
+- [ ] Every sudo, network, publish or paid step is marked "ask user".
+- [ ] Acceptance checks are runnable by someone other than the model.
