@@ -45,8 +45,10 @@ total.
 
 ## Summarize
 
-Lead with the period, timezone and totals ("12 commits across 4 repos"). Group
-by repository, newest first. Under each repo, use short bullet points for high-level
+Start with simple local dates like `2026-12-13 to 2026-12-19` (keep the UTC
+conversion for the query only), then separate header lines for totals:
+`Commits: 12` and `Avg/day: 1.7` (across the window's calendar days). Group by
+repository, newest first. Under each repo, use short bullet points for high-level
 outcomes: what shipped and why it matters, in plain language a teammate can scan.
 Keep it brief and avoid low-level technical details, file names, and per-commit
 chains. Link a few representative short SHAs (and PR number when present); keep
