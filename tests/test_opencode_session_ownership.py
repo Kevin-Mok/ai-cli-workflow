@@ -54,19 +54,24 @@ const result = { p, base: p.split("/").pop() };
         self.assertNotIn("/", result["base"])
         self.assertNotIn("..", result["base"])
 
-    def test_claim_free_session_and_reject_duplicate_pid(self):
+    def test_claim_free_session_then_newest_steals_from_live_owner(self):
         result = run_js_with_dir("""
-const first = o.claimSession({ dir, sessionID: "ses-1", pid: process.pid, token: "token-1" });
+const first = o.claimSession({ dir, sessionID: "ses-1", pid: process.pid, token: "token-1", kitty: { listenOn: "unix:/tmp/kitty-a", windowID: "1" } });
 const record = JSON.parse(fs.readFileSync(o.ownerFilePath(dir, "ses-1"), "utf8"));
-const second = o.claimSession({ dir, sessionID: "ses-1", pid: 999999999, token: "token-2", isAlive: () => true });
+const second = o.claimSession({ dir, sessionID: "ses-1", pid: 999999999, token: "token-2", isAlive: () => true, kitty: { listenOn: "unix:/tmp/kitty-b", windowID: "2" } });
 const after = JSON.parse(fs.readFileSync(o.ownerFilePath(dir, "ses-1"), "utf8"));
 const result = { first, second, record, after };
 """)
-        self.assertEqual(result["first"], "claimed")
-        self.assertEqual(result["second"], "duplicate")
-        self.assertEqual(result["record"]["pid"], result["after"]["pid"])
-        self.assertEqual(result["record"]["token"], result["after"]["token"])
-        self.assertEqual(result["record"]["sessionID"], "ses-1")
+        self.assertEqual(result["first"]["state"], "claimed")
+        self.assertEqual(result["second"]["state"], "stolen")
+        self.assertEqual(result["second"]["previous"]["pid"], result["record"]["pid"])
+        self.assertEqual(result["second"]["previous"]["token"], "token-1")
+        self.assertEqual(result["second"]["previous"]["kitty"], {"listenOn": "unix:/tmp/kitty-a", "windowID": "1"})
+        self.assertEqual(result["record"]["kitty"], {"listenOn": "unix:/tmp/kitty-a", "windowID": "1"})
+        self.assertEqual(result["after"]["pid"], 999999999)
+        self.assertEqual(result["after"]["token"], "token-2")
+        self.assertEqual(result["after"]["kitty"], {"listenOn": "unix:/tmp/kitty-b", "windowID": "2"})
+        self.assertEqual(result["after"]["sessionID"], "ses-1")
 
     def test_claim_reclaims_dead_owner(self):
         result = run_js_with_dir("""
@@ -78,7 +83,7 @@ const state = o.claimSession({ dir, sessionID: "ses-dead", pid: process.pid, tok
 const record = JSON.parse(fs.readFileSync(o.ownerFilePath(dir, "ses-dead"), "utf8"));
 const result = { state, record, pid: process.pid };
 """)
-        self.assertEqual(result["state"], "claimed")
+        self.assertEqual(result["state"]["state"], "claimed")
         self.assertEqual(result["record"]["pid"], result["pid"])
         self.assertEqual(result["record"]["token"], "new")
 
@@ -89,7 +94,7 @@ const state = o.claimSession({ dir, sessionID: "ses-bad", pid: process.pid, toke
 const record = JSON.parse(fs.readFileSync(o.ownerFilePath(dir, "ses-bad"), "utf8"));
 const result = { state, record };
 """)
-        self.assertEqual(result["state"], "claimed")
+        self.assertEqual(result["state"]["state"], "claimed")
         self.assertEqual(result["record"]["token"], "new")
 
     def test_claim_reclaims_same_pid_after_plugin_reload(self):
@@ -102,7 +107,7 @@ const state = o.claimSession({ dir, sessionID: "ses-self", pid: process.pid, tok
 const record = JSON.parse(fs.readFileSync(o.ownerFilePath(dir, "ses-self"), "utf8"));
 const result = { state, record };
 """)
-        self.assertEqual(result["state"], "claimed")
+        self.assertEqual(result["state"]["state"], "claimed")
         self.assertEqual(result["record"]["token"], "new")
 
     def test_release_only_removes_matching_token(self):
@@ -142,22 +147,22 @@ const result = { args, missing, stale };
         self.assertIsNone(result.get("missing"))
         self.assertIsNone(result.get("stale"))
 
-    def test_tracker_claims_navigation_releases_previous_and_closes_duplicates(self):
+    def test_tracker_claims_navigation_releases_previous_and_takes_over_duplicates(self):
         result = run_js_with_dir("""
-const closed = [];
+const taken = [];
 const tracker = o.createOwnershipTracker({
   dir,
   pid: process.pid,
   token: "token-1",
   isAlive: () => true,
-  onDuplicate: (sessionID) => closed.push(sessionID),
+  onTakeover: (previous) => taken.push(previous),
 });
 tracker.visit("ses-a");
 const claimedA = fs.existsSync(o.ownerFilePath(dir, "ses-a"));
 tracker.visit("ses-b");
 const claimedB = fs.existsSync(o.ownerFilePath(dir, "ses-b"));
 const releasedA = !fs.existsSync(o.ownerFilePath(dir, "ses-a"));
-// Simulate another live owner taking ses-c.
+// Simulate another live owner showing ses-c.
 fs.writeFileSync(
   o.ownerFilePath(dir, "ses-c"),
   JSON.stringify({ version: 1, sessionID: "ses-c", pid: 123, token: "other" }),
@@ -166,29 +171,30 @@ tracker.visit("ses-c");
 const cRecord = JSON.parse(fs.readFileSync(o.ownerFilePath(dir, "ses-c"), "utf8"));
 const claimedC = cRecord.token === "token-1";
 tracker.visit("ses-d");
-const claimedAfterDuplicate = fs.existsSync(o.ownerFilePath(dir, "ses-d"));
+const claimedAfterTakeover = fs.existsSync(o.ownerFilePath(dir, "ses-d"));
 tracker.dispose();
 const releasedB = !fs.existsSync(o.ownerFilePath(dir, "ses-b"));
-const result = { closed, claimedA, claimedB, releasedA, claimedC, cRecord, claimedAfterDuplicate, releasedB };
+const result = { taken, claimedA, claimedB, releasedA, claimedC, cRecord, claimedAfterTakeover, releasedB };
 """)
-        self.assertEqual(result["closed"], ["ses-c"])
+        self.assertEqual([item["token"] for item in result["taken"]], ["other"])
+        self.assertEqual(result["taken"][0]["pid"], 123)
         self.assertTrue(result["claimedA"])
         self.assertTrue(result["claimedB"])
         self.assertTrue(result["releasedA"])
-        self.assertFalse(result["claimedC"])
-        self.assertEqual(result["cRecord"]["token"], "other")
-        self.assertFalse(result["claimedAfterDuplicate"])
+        self.assertTrue(result["claimedC"])
+        self.assertEqual(result["cRecord"]["token"], "token-1")
+        self.assertTrue(result["claimedAfterTakeover"])
         self.assertTrue(result["releasedB"])
 
-    def test_tracker_closes_when_closing_tab_lands_on_other_terminal(self):
+    def test_tracker_takes_over_when_closing_tab_lands_on_other_terminal(self):
         result = run_js_with_dir("""
-const closed = [];
+const taken = [];
 const tracker = o.createOwnershipTracker({
   dir,
   pid: process.pid,
   token: "token-1",
   isAlive: () => true,
-  onDuplicate: (sessionID) => closed.push(sessionID),
+  onTakeover: (previous) => taken.push(previous),
 });
 fs.writeFileSync(
   o.ownerFilePath(dir, "ses-b"),
@@ -197,11 +203,39 @@ fs.writeFileSync(
 tracker.visit("ses-a");
 tracker.visit("ses-b");
 const releasedA = !fs.existsSync(o.ownerFilePath(dir, "ses-a"));
-const result = { closed, releasedA, claimedB: JSON.parse(fs.readFileSync(o.ownerFilePath(dir, "ses-b"), "utf8")) };
+const result = { taken, releasedA, claimedB: JSON.parse(fs.readFileSync(o.ownerFilePath(dir, "ses-b"), "utf8")) };
 """)
-        self.assertEqual(result["closed"], ["ses-b"])
+        self.assertEqual([item["token"] for item in result["taken"]], ["other"])
         self.assertTrue(result["releasedA"])
-        self.assertEqual(result["claimedB"]["token"], "other")
+        self.assertEqual(result["claimedB"]["token"], "token-1")
+
+    def test_owner_termination_targets_previous_kitty_window_or_pid(self):
+        result = run_js("""
+const socketDir = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "kitty-owner-"));
+const socket = path.join(socketDir, "sock");
+fs.writeFileSync(socket, "");
+const previousKitty = {
+  version: 1,
+  sessionID: "ses-1",
+  pid: 123,
+  token: "old",
+  kitty: { listenOn: `unix:${socket}`, windowID: "7" },
+};
+const current = { dir: "/state", pid: 456, token: "new", kitty: { listenOn: `unix:${socket}`, windowID: "8" } };
+const kitty = o.ownerTerminationAction(previousKitty, current, { socketExists: (p) => fs.existsSync(p) });
+const previousPlain = { version: 1, sessionID: "ses-1", pid: 123, token: "old" };
+const signal = o.ownerTerminationAction(previousPlain, current);
+const sameWindow = o.ownerTerminationAction(previousKitty, { ...current, kitty: previousKitty.kitty }, { socketExists: (p) => fs.existsSync(p) });
+const self = o.ownerTerminationAction({ ...previousPlain, pid: 456 }, current);
+const staleSocket = o.ownerTerminationAction(previousKitty, current, { socketExists: () => false });
+const result = { kitty, signal, sameWindow, self, staleSocket };
+""")
+        self.assertEqual(result["kitty"]["kind"], "kitty")
+        self.assertEqual(result["kitty"]["args"][-3:], ["close-window", "--match", "id:7"])
+        self.assertEqual(result["signal"], {"kind": "signal", "pid": 123, "signal": "SIGTERM"})
+        self.assertEqual(result["sameWindow"], {"kind": "signal", "pid": 123, "signal": "SIGTERM"})
+        self.assertEqual(result["self"], {"kind": "none"})
+        self.assertEqual(result["staleSocket"], {"kind": "signal", "pid": 123, "signal": "SIGTERM"})
 
     def test_plugin_package_and_cli_config_are_wired(self):
         package = json.loads((PLUGIN / "package.json").read_text())

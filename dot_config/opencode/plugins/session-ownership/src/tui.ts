@@ -1,13 +1,18 @@
-// Close a duplicate OpenCode terminal when its routed session is already owned
-// by another live TUI process. This also covers closing a session tab when the
-// fallback tab is active in another terminal.
+// Let the newest OpenCode terminal take ownership of a routed session and
+// close the previous live terminal showing that session. This also covers
+// closing a session tab when the fallback tab is active in another terminal.
 import { Plugin } from "@opencode/plugin/tui"
 import { createEffect, createMemo } from "solid-js"
 import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { createOwnershipTracker, duplicateTerminalAction } from "./ownership"
+import {
+  createOwnershipTracker,
+  kittyTarget,
+  ownerTerminationAction,
+  type OwnerRecord,
+} from "./ownership"
 
 export default Plugin.define({
   id: "session-ownership.cli",
@@ -17,39 +22,37 @@ export default Plugin.define({
       process.env.XDG_STATE_HOME || join(process.env.HOME || homedir(), ".local", "state")
     const dir = join(stateHome, "opencode", "session-owners")
     const token = randomUUID()
-    let closing = false
+    const kitty = kittyTarget(process.env)
 
-    const signalSelf = () => {
+    const signalOwner = (pid: number) => {
       try {
-        process.kill(process.pid, "SIGTERM")
+        process.kill(pid, "SIGTERM")
       } catch (error) {
-        log(`failed to terminate duplicate terminal: ${String(error)}`)
-        process.exit(0)
+        log(`failed to terminate previous owner ${pid}: ${String(error)}`)
       }
     }
 
-    const closeDuplicateTerminal = (sessionID: string) => {
-      if (closing) return
-      closing = true
-      log(`session ${sessionID} is already active in another terminal; closing`)
-      const action = duplicateTerminalAction(process.env)
+    const closePreviousOwner = (previous: OwnerRecord) => {
+      const action = ownerTerminationAction(previous, { dir, pid: process.pid, token, kitty })
+      if (action.kind === "none") return
+      log(`taking over session from live owner pid ${previous.pid}; closing previous terminal`)
       if (action.kind === "kitty") {
         try {
           const child = spawn(action.command, action.args, { detached: true, stdio: "ignore" })
           child.on("error", (error) => {
-            log(`kitty close failed: ${String(error)}`)
-            signalSelf()
+            log(`kitty close of previous owner failed: ${String(error)}`)
+            signalOwner(previous.pid)
           })
           child.on("exit", (code) => {
-            if (code !== 0) signalSelf()
+            if (code !== 0) signalOwner(previous.pid)
           })
           child.unref()
           return
         } catch (error) {
-          log(`kitty close threw: ${String(error)}`)
+          log(`kitty close of previous owner threw: ${String(error)}`)
         }
       }
-      signalSelf()
+      signalOwner(previous.pid)
     }
 
     const route = createMemo(() => {
@@ -69,7 +72,8 @@ export default Plugin.define({
       dir,
       pid: process.pid,
       token,
-      onDuplicate: closeDuplicateTerminal,
+      kitty,
+      onTakeover: closePreviousOwner,
     })
 
     createEffect(() => {

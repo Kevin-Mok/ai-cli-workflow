@@ -1,5 +1,6 @@
-// Track which live OpenCode TUI process owns each routed session so the same
-// session is never displayed in two terminals at once.
+// Track which live OpenCode TUI process owns each routed session so only one
+// terminal displays a session at a time. The newest terminal to navigate to a
+// session takes ownership and closes the previous owner.
 import {
   existsSync,
   linkSync,
@@ -11,19 +12,31 @@ import {
 import { join } from "node:path"
 import { randomUUID } from "node:crypto"
 
+export type KittyTarget = {
+  listenOn: string
+  windowID: string
+}
+
 export type OwnerRecord = {
   version: 1
   sessionID: string
   pid: number
   token: string
+  kitty?: KittyTarget
 }
 
-export type ClaimState = "claimed" | "duplicate" | "error"
+export type ClaimState = "claimed" | "stolen" | "error"
+
+export type ClaimResult = {
+  state: ClaimState
+  previous?: OwnerRecord
+}
 
 export type OwnerIdentity = {
   dir: string
   pid: number
   token: string
+  kitty?: KittyTarget
   isAlive?: (pid: number) => boolean
 }
 
@@ -38,7 +51,7 @@ export type ReleaseOptions = {
 }
 
 export type TrackerOptions = OwnerIdentity & {
-  onDuplicate?: (sessionID: string) => void
+  onTakeover?: (previous: OwnerRecord) => void
 }
 
 export type OwnershipTracker = {
@@ -50,9 +63,10 @@ export type KittyCloseArgsDeps = {
   socketExists?: (socketPath: string) => boolean
 }
 
-export type DuplicateTerminalAction =
-  | { kind: "kitty"; command: string; args: string[] }
-  | { kind: "signal"; pid: "self"; signal: "SIGTERM" }
+export type OwnerTerminationAction =
+  | { kind: "kitty"; command: "kitty"; args: string[] }
+  | { kind: "signal"; pid: number; signal: "SIGTERM" }
+  | { kind: "none" }
 
 export function ownerFilePath(dir: string, sessionID: string): string {
   return join(dir, `${Buffer.from(sessionID, "utf8").toString("base64url")}.json`)
@@ -79,10 +93,36 @@ function readOwner(path: string): OwnerRecord | undefined {
     ) {
       return undefined
     }
-    return parsed as OwnerRecord
+    const owner: OwnerRecord = {
+      version: 1,
+      sessionID: parsed.sessionID,
+      pid: parsed.pid,
+      token: parsed.token,
+    }
+    const kitty = parseKitty(parsed.kitty)
+    if (kitty) owner.kitty = kitty
+    return owner
   } catch {
     return undefined
   }
+}
+
+function parseKitty(value: unknown): KittyTarget | undefined {
+  if (!value || typeof value !== "object") return undefined
+  const candidate = value as Partial<KittyTarget>
+  if (
+    typeof candidate.listenOn !== "string" ||
+    !candidate.listenOn.startsWith("unix:") ||
+    typeof candidate.windowID !== "string" ||
+    !candidate.windowID
+  ) {
+    return undefined
+  }
+  return { listenOn: candidate.listenOn, windowID: candidate.windowID }
+}
+
+export function kittyTarget(env: Record<string, string | undefined>): KittyTarget | undefined {
+  return parseKitty({ listenOn: env.KITTY_LISTEN_ON, windowID: env.KITTY_WINDOW_ID })
 }
 
 function removeIfPresent(path: string): void {
@@ -93,38 +133,46 @@ function removeIfPresent(path: string): void {
   }
 }
 
-export function claimSession(options: ClaimOptions): ClaimState {
+export function claimSession(options: ClaimOptions): ClaimResult {
   const { dir, sessionID, pid, token } = options
   const isAlive = options.isAlive ?? isProcessAlive
   const path = ownerFilePath(dir, sessionID)
+  const kitty = parseKitty(options.kitty)
   const record: OwnerRecord = { version: 1, sessionID, pid, token }
+  if (kitty) record.kitty = kitty
 
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
   } catch {
-    return "error"
+    return { state: "error" }
   }
 
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  let previous: OwnerRecord | undefined
+  let stealing = false
+  for (let attempt = 0; attempt < 10; attempt += 1) {
     const existing = readOwner(path)
     if (existing) {
       // Same process after a plugin reload: take over our own claim.
       if (existing.pid === pid) {
-        if (existing.token === token) return "claimed"
-      } else if (isAlive(existing.pid)) {
-        return "duplicate"
+        if (existing.token === token) return { state: "claimed" }
+      } else if (!isAlive(existing.pid)) {
+        // Dead owner: reclaim below.
+      } else {
+        // Live owner: newest terminal wins and the previous owner is closed.
+        if (stealing) return { state: "error" }
+        stealing = true
+        previous = existing
       }
-      // Dead owner or corrupt/mismatched record: reclaim below.
       try {
         removeIfPresent(path)
       } catch {
-        return "error"
+        return { state: "error" }
       }
     } else if (existsSync(path)) {
       try {
         removeIfPresent(path)
       } catch {
-        return "error"
+        return { state: "error" }
       }
     }
 
@@ -133,18 +181,21 @@ export function claimSession(options: ClaimOptions): ClaimState {
       writeFileSync(temp, JSON.stringify(record), { mode: 0o600 })
       linkSync(temp, path)
       removeIfPresent(temp)
-      return "claimed"
+      return previous ? { state: "stolen", previous } : { state: "claimed" }
     } catch (error) {
       try {
         removeIfPresent(temp)
       } catch {
         // Best effort temp cleanup.
       }
-      if ((error as NodeJS.ErrnoException)?.code === "EEXIST") continue
-      return "error"
+      if ((error as NodeJS.ErrnoException)?.code === "EEXIST") {
+        if (stealing) return { state: "error" }
+        continue
+      }
+      return { state: "error" }
     }
   }
-  return "error"
+  return { state: "error" }
 }
 
 export function releaseSession(options: ReleaseOptions): boolean {
@@ -162,7 +213,6 @@ export function releaseSession(options: ReleaseOptions): boolean {
 
 export function createOwnershipTracker(options: TrackerOptions): OwnershipTracker {
   let owned: string | undefined
-  let closing = false
 
   const releaseOwned = () => {
     if (!owned) return
@@ -172,7 +222,6 @@ export function createOwnershipTracker(options: TrackerOptions): OwnershipTracke
 
   return {
     visit(sessionID) {
-      if (closing) return
       if (!sessionID) {
         releaseOwned()
         return
@@ -180,12 +229,12 @@ export function createOwnershipTracker(options: TrackerOptions): OwnershipTracke
       if (sessionID === owned) return
 
       releaseOwned()
-      const state = claimSession({ ...options, sessionID })
-      if (state === "claimed") {
+      const result = claimSession({ ...options, sessionID })
+      if (result.state === "claimed" || result.state === "stolen") {
         owned = sessionID
-      } else if (state === "duplicate") {
-        closing = true
-        options.onDuplicate?.(sessionID)
+        if (result.state === "stolen" && result.previous) {
+          options.onTakeover?.(result.previous)
+        }
       }
     },
     dispose() {
@@ -208,11 +257,24 @@ export function kittyCloseArgs(
   return ["@", "--to", listenOn, "close-window", "--match", `id:${windowID}`]
 }
 
-export function duplicateTerminalAction(
-  env: Record<string, string | undefined>,
+export function ownerTerminationAction(
+  previous: OwnerRecord,
+  current: OwnerIdentity,
   deps: KittyCloseArgsDeps = {}
-): DuplicateTerminalAction {
-  const args = kittyCloseArgs(env, deps)
-  if (args) return { kind: "kitty", command: "kitty", args }
-  return { kind: "signal", pid: "self", signal: "SIGTERM" }
+): OwnerTerminationAction {
+  if (previous.pid === current.pid) return { kind: "none" }
+  if (previous.kitty) {
+    const args = kittyCloseArgs(
+      {
+        KITTY_LISTEN_ON: previous.kitty.listenOn,
+        KITTY_WINDOW_ID: previous.kitty.windowID,
+      },
+      deps
+    )
+    const sameWindow =
+      current.kitty?.listenOn === previous.kitty.listenOn &&
+      current.kitty?.windowID === previous.kitty.windowID
+    if (args && !sameWindow) return { kind: "kitty", command: "kitty", args }
+  }
+  return { kind: "signal", pid: previous.pid, signal: "SIGTERM" }
 }

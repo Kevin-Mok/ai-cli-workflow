@@ -2368,5 +2368,5 @@ Do not use real credentials for this check.
 
 ## OpenCode active session ownership
 
-- Action: After applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/session-ownership/`, restart OpenCode in Kitty, open a session, then open the same session in a second Kitty terminal. Repeat by keeping a second session tab whose fallback session is active in another terminal, then close the active tab with `Alt+Q`.
-  Expected: The duplicate terminal closes immediately instead of showing the session; the original terminal stays open and owns the session. Closing an active tab that lands on a session open in another terminal also closes this terminal. `~/.local/share/opencode/log/*.log` has no `session-ownership` load errors.
+- Action: After applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/session-ownership/`, restart OpenCode in Kitty, open a session in the first terminal, then route to that same session in a newer Kitty terminal by opening it or clicking its shared tab. Repeat by keeping a second session tab whose fallback session is active in another terminal, then close the active tab with `Alt+Q` in the newer terminal.
+  Expected: The newest terminal stays open and owns the session; the previous live terminal closes immediately through Kitty remote control, or receives SIGTERM when it has no Kitty window. Closing an active tab that lands on a session open in another terminal also closes that previous terminal. `~/.local/share/opencode/log/*.log` has no `session-ownership` load errors.
