@@ -8361,15 +8361,15 @@
    "verification": "After restart, `/api/info` included the remote tunnel URL and `pair --remote` printed an `auth/connect` link; a throwaway fresh service using the same config also returned the tunnel URL, and external HTTPS checks reached the server with `401 Unauthorized`.",
    "limitations": "Pair links expire in 5 minutes and work once; restart interrupts active sessions/clients; no restart is needed when the tunnel URL is already present.",
    "sources": [
-    "28189eb155fedff9616ac933eb887c0f00d6c5da78ad0460fe1b80f1677d0a67"
+    "d87c53e7cb76d76cffaf4fb608f3c7c9095bbc465407a446b96cfb76f1a8dc19"
    ]
   },
   {
    "id": "local-opencode-app-tunnel-safebrowse-block",
    "reference": "references/external-access-deployment.md#local-opencode-app-tunnel-safebrowse-block",
-   "status": "unresolved",
+   "status": "verified_workaround",
    "confidence": "confirmed",
-   "verification_scope": "none",
+   "verification_scope": "runtime",
    "symptoms": [
     "OpenCode app pairing fails with `SSLException` / `Couldn’t reach the OpenCode server` for `*.opentunnel.xyz`; local TLS clients report `wrong version number`."
    ],
@@ -8377,13 +8377,14 @@
    "diagnostics": [
     "Plain HTTP to a tunnel subdomain or direct edge IP with wildcard `Host` redirects to `safebrowse.io/warn.html`.",
     "TLS handshake receives non-TLS `0xff` bytes; same SNI/Host triggers the block against an unrelated IP.",
+    "Root `https://opentunnel.xyz/` works while wildcard subdomains, including nonexistent ones, are blocked.",
     "External HTTPS checks return the server `401` with TCP 443 success."
    ],
    "remedy": "Pair from cellular or a VPN without safe-browse filtering, disable Advanced Security/Safe Browsing, or whitelist `*.opentunnel.xyz`; generate a fresh `opencode pair --remote` link. Use LAN pairing as a local fallback if remote exposure is not needed.",
-   "verification": "External checks confirmed edge reachability (`401 Unauthorized`, TCP 443 success) and local Host/SNI probes confirmed safebrowse redirection and non-TLS bytes; on-phone pairing after bypass was not tested.",
-   "limitations": "Phone network conditions were not directly inspected; whether cellular or VPN avoids the block remains unverified, and LAN pairing setup was not applied.",
+   "verification": "External checks confirmed edge reachability (`401 Unauthorized`, TCP 443 success), local Host/SNI probes confirmed safebrowse redirection and non-TLS bytes, and the user confirmed on-phone pairing works after the network-bypass guidance.",
+   "limitations": "The exact phone bypass method (cellular, VPN or filter allowlist) was not recorded; the filtered local network still blocks `*.opentunnel.xyz`; LAN pairing setup was not applied.",
    "sources": [
-    "28189eb155fedff9616ac933eb887c0f00d6c5da78ad0460fe1b80f1677d0a67"
+    "d87c53e7cb76d76cffaf4fb608f3c7c9095bbc465407a446b96cfb76f1a8dc19"
    ]
   }
  ],
@@ -17089,7 +17090,7 @@
    ]
   },
   {
-   "sha256": "28189eb155fedff9616ac933eb887c0f00d6c5da78ad0460fe1b80f1677d0a67",
+   "sha256": "d87c53e7cb76d76cffaf4fb608f3c7c9095bbc465407a446b96cfb76f1a8dc19",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-19-opencode-remote-pair-safebrowse-block.md"
    ],

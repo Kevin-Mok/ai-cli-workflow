@@ -6,7 +6,7 @@ tunnel URL. It records the stale service-config load, the local safe-browse
 interception of `*.opentunnel.xyz`, and what remains unverified.
 
 - Date: 2026-12-19
-- Status: verified_fix for the stale service config; unresolved for the phone pairing workaround (2026-12-19)
+- Status: verified_fix for the stale service config; verified_workaround for the phone pairing network block (2026-12-19)
 - Root-cause confidence: confirmed
 - Component: OpenCode 2.6.4 background service; OpenTunnel remote pairing; local safe-browse network filter
 - Scope: Remote pairing from this machine and the OpenCode app (0.9.2)
@@ -84,12 +84,21 @@ Local pairing link generation worked.
 - External HTTPS check from three countries returned `401 Unauthorized` from
   the OpenCode server; local plain-HTTP check with `Host: foo.opentunnel.xyz`
   redirected to `safebrowse.io`.
-- Not verified: the phone actually pairing after switching to cellular/VPN or
-  disabling the filter; no on-phone retest was performed.
+- Root `https://opentunnel.xyz/` returned `200`, while a tunnel subdomain and
+  even a nonexistent `foo.<tunnel>.opentunnel.xyz` subdomain returned the
+  safebrowse `302`; the filter blocks wildcard subdomains, not the root domain.
+- User confirmed the phone pairing works after the network-bypass guidance
+  (2026-12-19). The exact bypass method used on the phone was not recorded.
 
-## Current status and next steps
+## Resolution
 
-The server-side tunnel is running and pairs when the client network is not
-filtering `*.opentunnel.xyz`. The remaining step is to retry pairing from a
-network/VPN without safe-browse blocking, or use LAN pairing if remote exposure
-is not needed.
+The fix is on the client network, not the OpenCode server: pair from a network
+or device path that is not subject to the safe-browse interception of
+`*.opentunnel.xyz` (cellular/VPN, filter allowlist or disabled Advanced
+Security). The service restart and tunnel URL remain required on the server.
+
+## Current status and follow-up
+
+Workaround confirmed working by the user. No server-side change is needed.
+If pairing fails again on the filtered network, check the exact tunnel
+subdomain rather than the root `opentunnel.xyz` domain.
