@@ -34,12 +34,27 @@ uploads into an existing directory and records their IDs.
 ## Checklist
 
 - [x] Capture repo state and inspect existing script, tests, docs, fixture.
-- [ ] RED: add channel/limit/archive tests to `tests/test_yt_dl.py`.
-- [ ] GREEN: implement channel URL parsing, `--latest`, archive mode.
-- [ ] Update `docs/yt-dl.md`.
-- [ ] Apply with `chezmoi apply ~/scripts/yt-dl`, verify byte-identical.
-- [ ] Seed archive and run live channel download with `--srt`.
-- [ ] Commit focused files (script, tests, docs, plan) and push.
+- [x] RED: add channel/limit/archive tests to `tests/test_yt_dl.py` (5 failed).
+- [x] GREEN: implement channel URL parsing, `--latest`, archive mode (40 pass).
+- [x] Update `docs/yt-dl.md`.
+- [x] Apply with `chezmoi apply ~/scripts/yt-dl`, verify byte-identical.
+- [x] Seed archive and run live channel download with `--srt`.
+- [x] Commit focused files (script, tests, docs, plan) and push.
+
+## Verification Evidence
+
+- `python3 -m unittest discover -s tests -p 'test_yt_dl.py'` → 40 tests OK.
+- `test_yt_dl_quality.py` → 3 OK; `test_yt_dl_chezmoi.py` → 1 OK.
+- Installed script `cmp` with source: identical.
+- Archive seeded with 32 existing IDs; live command
+  `yt-dl 'https://www.youtube.com/@xQcOW/videos' --latest 30 --srt -o /mnt/usb-8tb/yt/xqc-vibe-coding`
+  exited 0: `channel finished: 2 downloaded, 28 already archived, 0 failed`.
+  New files verified 1920x1080 60 fps with audio:
+  `xqc-made-5-ai-studios-vibecode-the-same-game-in-unreal-engine-5.mkv`
+  and `xqc-gets-jumpscared-by-his-own-vibe-coded-horror-game.mkv`.
+  Archive now has 34 lines.
+- Subtitles for both new videos hit YouTube HTTP 429; rerun each video URL
+  with `--srt` after the rate limit cools to backfill.
 
 ## Risks / Rollback
 
