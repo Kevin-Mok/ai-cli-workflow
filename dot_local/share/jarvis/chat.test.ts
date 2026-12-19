@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { Collection } from "discord.js";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -209,6 +210,24 @@ describe("chat pure helpers", () => {
       })),
     };
     expect(collectImageAttachments(many)).toHaveLength(MAX_IMAGE_ATTACHMENTS);
+  });
+
+  test("collects image attachments from discord.js Collections like live messages", () => {
+    const msg = {
+      attachments: new Collection<string, any>([
+        ["1", { url: "https://cdn.test/live.png", name: "live.png", contentType: "image/png", size: 4 }],
+      ]),
+    };
+    const ref = {
+      attachments: new Collection<string, any>([
+        ["2", { url: "https://cdn.test/ref.jpg", name: "ref.jpg", contentType: "image/jpeg", size: 4 }],
+      ]),
+    };
+    expect(Array.isArray(msg.attachments)).toBe(false);
+    expect(collectImageAttachments(msg, ref).map((x) => [x.filename, x.source])).toEqual([
+      ["live.png", "message"],
+      ["ref.jpg", "referenced"],
+    ]);
   });
 
   test("parseChatOutput reads JSON lines", () => {

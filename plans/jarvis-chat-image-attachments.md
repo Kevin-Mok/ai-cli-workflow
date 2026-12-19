@@ -54,3 +54,15 @@ turn stays text-only. Task/agent turns in other channels are out of scope.
 - Discord CDN URLs can expire; images are downloaded at turn time.
 - Oversized or failed downloads are skipped and logged; reply proceeds without
   that image rather than crashing the turn.
+
+## Follow-up: discord.js Collection attachments
+
+- [x] Reproduce missing direct/referenced images after initial deploy and trace
+  to `attachmentsFrom` rejecting discord.js `Collection`.
+- [x] Add RED unit test with discord.js `Collection` and direct-image e2e test;
+  accept arrays, `Collection`/`values()` objects, and other iterables.
+- [x] Run full `bun test` (201 pass, 1 skip, 0 fail), deploy with
+  `refresh-config` + `jarvis restart`, and verify deployed source matches.
+- [x] Runtime probe with deployed handler, real direct-image Discord message
+  wrapped as a discord.js `Collection`, and real ds-1214 call returned image
+  description with `handled=true` and no leftover temp directory.

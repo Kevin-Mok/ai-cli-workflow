@@ -76,6 +76,28 @@ input and correctly reported that no image came through.
   and real ds-1214 OpenCode reply call returned a detailed description of the
   festive mugs image, handled=true, and no leftover `chat-images-*` directory.
 
+## Follow-up live failure (2026-12-18 19:00 EST)
+
+- After the initial fix deployed, a direct image message in the same chat
+  channel (`can u see this`, 7.4 MiB PNG) still received a no-image reply, and
+  an earlier referenced-image message also still received a text-only reply.
+- Cause: live discord.js `Message` and referenced-message values expose
+  `attachments` as a `Collection` (a `Map` subclass), not an array. The initial
+  `attachmentsFrom` rejected non-array inputs, so production collected zero
+  images while array-based unit/e2e fixtures and a REST-JSON runtime probe
+  passed.
+- Fix: `attachmentsFrom` now iterates arrays, `Collection`/`Map.values()`-
+  style values, or other iterables before filtering images. Added a RED unit
+  test using discord.js `Collection` and a direct-image e2e test with a
+  `Collection` attachment.
+- Verification: full `bun test` -> 201 pass, 1 skip, 0 fail (894 expectations
+  across 10 files); deployed `chat.ts` matched the repo byte-for-byte after
+  `refresh-config` and bridge restart; a runtime probe using the deployed
+  handler, real Discord direct-image message `1583635025604124706` wrapped as
+  a discord.js `Collection`, and a real ds-1214 OpenCode reply call described
+  the mugs image, returned `handled=true`, and left no `chat-images-*`
+  directory.
+
 ## Remaining limits
 
 - The original owner message was not re-posted in Discord during verification;

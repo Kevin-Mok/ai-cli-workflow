@@ -406,9 +406,16 @@ function attachmentIsImage(attachment: any, filename: string): boolean {
 }
 
 function attachmentsFrom(list: unknown, source: "message" | "referenced"): ImageAttachment[] {
-  if (!Array.isArray(list)) return [];
+  if (!list || typeof list !== "object") return [];
+  const values: unknown[] = Array.isArray(list)
+    ? list
+    : typeof (list as any).values === "function"
+      ? Array.from((list as any).values())
+      : typeof (list as any)[Symbol.iterator] === "function"
+        ? Array.from(list as Iterable<unknown>)
+        : [];
   const out: ImageAttachment[] = [];
-  for (const raw of list) {
+  for (const raw of values) {
     if (!raw || typeof raw !== "object") continue;
     const url = attachmentUrl(raw);
     if (!url) continue;

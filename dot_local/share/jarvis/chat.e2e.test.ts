@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { Collection } from "discord.js";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -157,7 +158,7 @@ if (/\\bbye\\b/i.test(spoken)) {
   reply = rawPrompt.includes("purple moon cheese")
     ? "You told me your favorite snack is purple moon cheese."
     : "You have not told me that yet.";
-} else if (/can u see this img/i.test(spoken)) {
+} else if (/can u see this/i.test(spoken)) {
   reply = files.length && rawPrompt.includes("Attached image files:")
     ? "Yes sir, I can see the attached image."
     : "No image has come through on my end, sir.";
@@ -254,7 +255,7 @@ function message(
     authorId?: string;
     bot?: boolean;
     username?: string;
-    attachments?: any[];
+    attachments?: any;
     reference?: any;
     referencedMessage?: any;
   },
@@ -588,6 +589,45 @@ describe("e2e mention chat with private memory", () => {
     expect(calls[0].files[0].path).toContain(join(state, "chat-images-"));
     expect(calls[0].files[0].bytes).toBe(pngBase64);
     expect(calls[0].prompt).toContain("Attached image files: 1. mugs.png (referenced message).");
+    expect(calls[1].argv).not.toContain("--file");
+    expect(calls[1].files).toEqual([]);
+    expect(readdirSync(state).filter((name) => name.startsWith("chat-images-"))).toEqual([]);
+  });
+
+  test("direct Discord Collection image passes to the 1214 reply turn as --file", async () => {
+    captureEnv();
+    workspace = makeWorkspace();
+    const { client, channel, sent, state } = workspace;
+    await startBridge({ client: client as any });
+    const onMessage = client.handlers.get("messageCreate");
+    const pngBase64 = "iVBORw0KGgo=";
+    await onMessage!(
+      message(workspace!, {
+        id: "img-direct",
+        content: `<@${BOT_ID}> can u see this`,
+        channel,
+        attachments: new Collection<string, any>([
+          [
+            "1",
+            {
+              url: `data:image/png;base64,${pngBase64}`,
+              name: "PXL_20261218_214754754.png",
+              contentType: "image/png",
+              size: 8,
+            },
+          ],
+        ]),
+      }),
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0].replyTo).toBe("img-direct");
+    expect(sent[0].content).toBe("Yes sir, I can see the attached image.");
+    const calls = readCalls(workspace!);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].files).toHaveLength(1);
+    expect(calls[0].files[0].path).toContain(join(state, "chat-images-"));
+    expect(calls[0].files[0].bytes).toBe(pngBase64);
+    expect(calls[0].prompt).toContain("Attached image files: 1. PXL_20261218_214754754.png (this message).");
     expect(calls[1].argv).not.toContain("--file");
     expect(calls[1].files).toEqual([]);
     expect(readdirSync(state).filter((name) => name.startsWith("chat-images-"))).toEqual([]);
