@@ -68,7 +68,7 @@ were not individually ranked and do not create extra rows here.
 | existing:plan | 4 | 1 | 147 | 2466 | 98 | 9.15 | Decision-complete repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request | none |
 | existing:gh-prior-repos | 4 | 2 | 187 | 1324 | 80 | 12.52 | Unique GitHub prior-art search and reuse | 2026-12-19 prior-art repo lookup request | none |
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
-| existing:work-done | 4 | 2 | 222 | 2203 | 111 | 9.04 | Unique GitHub commit-period summary | 2026-12-19 work-done skill request | none |
+| existing:work-done | 4 | 2 | 222 | 2660 | 122 | 8.20 | Unique GitHub commit-period summary | 2026-12-19 work-done skill request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |

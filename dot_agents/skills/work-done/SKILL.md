@@ -52,3 +52,13 @@ present; keep important names and counts exact. Do not paste raw commit dumps
 or Conventional Commit prefixes unless the user asks for a list. Preserve
 co-authorship facts if relevant. If zero commits match, say so and note the
 scope searched.
+
+## Output
+
+Write the summary to `docs/work-done/<begin>-><end>.md` at the current repo
+root (create the directory if missing). Use simplified local timestamps
+`YYYYMMDDTHHMMSS` with no colons, joined by `->`, e.g.
+`docs/work-done/20261214T000000->20261219T171634.md`. Use inclusive bounds in
+the user's local timezone: `000000` at day start and the current local time for
+a window ending today. Reply in chat with the file path plus the period and
+totals.
