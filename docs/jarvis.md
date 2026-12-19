@@ -157,7 +157,8 @@ chat (mentioning the target user in guild channels) through the privacy filter.
 
 **Guild capabilities:** `~/.config/jarvis/access.json` can include a
 `policies` object to limit guilds or channels to specific capabilities:
-`remind`, `commands`, `agent`, `approvals`, `tweet-unfurl`, and `chat`. Example
+`remind`, `commands`, `agent`, `approvals`, `tweet-unfurl`, `chat`, and
+`group-chat`. Example
 reminders-only guild (for example `hevin`, guild `430798446723727367`):
 
 ```json
@@ -171,15 +172,17 @@ reminders-only guild (for example `hevin`, guild `430798446723727367`):
 Channel policies override guild policies, threads inherit the parent channel
 policy, and an explicit policy grants exactly its listed capabilities. A guild
 or channel with no policy keeps the legacy four capabilities (`remind`,
-`commands`, `agent`, `approvals`) and excludes `tweet-unfurl` and `chat` until a
-policy lists them. Unknown capability names are ignored; an empty capability
+`commands`, `agent`, `approvals`) and excludes `tweet-unfurl`, `chat`, and
+`group-chat` until a policy lists them. Unknown capability names are ignored; an empty capability
 list denies everything. In a reminders-only guild the owner can use `!r`/`!remind` and
 `/remind`; on start the bridge syncs each policy guild's slash commands from its
 capabilities (reminders-only guilds get only `remind`/`r`, without admin-only
 visibility). Plain messages and other commands get no agent turn, approval, or
 PC control. The PC `Jarvis` guild (`1582831201968980202`) is controlled by its
 configured policy: it keeps full control over the capabilities listed there and
-gains `tweet-unfurl` or `chat` only if its policy explicitly lists them.
+gains `tweet-unfurl`, `chat`, or `group-chat` only if its policy explicitly
+lists them. If a policy lists both `chat` and `group-chat`, `group-chat` takes
+precedence and the bridge logs one warning at startup.
 
 
 ## Tweet unfurling
@@ -322,7 +325,10 @@ under `~/.local/state/jarvis/memory/users/` and
 `~/.local/state/jarvis/memory/conversations/`, with 0600 atomic writes; the
 privacy gate blocks identity and memory literals from entering Git. Channel
 policy example, storage details, limits, rollback, and tests are in
-[Jarvis mention chat with private memory](jarvis-mention-chat.md).
+[Jarvis mention chat with private memory](jarvis-mention-chat.md). For one
+shared conversation per opted-in channel, with per-speaker extraction, shared
+participant memories, and participant-only mention allowlists, see
+[Jarvis group chat](jarvis-group-chat.md).
 
 ## `jarvis` CLI
 
@@ -373,6 +379,7 @@ to temp directories.
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | bridge chat | Private per-user facts, preferences, summary, and open threads; never committed |
 | `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | bridge chat | Private conversation session, status, turns, and last 6 messages; never committed |
+| `~/.local/state/jarvis/memory/conversations/group/<channelId>.json` | 0600 | bridge group-chat | Shared group session, status, turns, participants (up to 25), and last 6 speaker-labeled messages; never committed |
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | bridge chat | Isolated reply workdir with the installed JARVIS persona `AGENTS.md` |
 | `~/.local/state/jarvis/chat-extract-home/` | dir | bridge chat | Empty isolated workdir for stateless memory extraction |
 | `~/.local/state/jarvis/chat-config/` | dir | bridge chat | Empty `XDG_CONFIG_HOME` for chat subprocesses |
@@ -473,10 +480,16 @@ After `rf` and setup, confirm:
       `bye`, then ping `what did I tell you?`; replies address the speaker and
       recall the fact, memory files are 0600, and `git status` shows no memory
       or identity files.
+- [ ] Group chat in a `group-chat`-policy channel: one member pings `hi`, a
+      second member continues without a ping in the same session, each speaker
+      is identified, only participant mentions survive, per-user memory files
+      stay separate, any member saying `bye` ends it, and `git status` shows no
+      group state or identity files.
 - [ ] Rollback works: `jarvis stop && fm-firstmate-channels start`.
 
 See also `plans/jarvis-discord-bridge.md` for the full design,
 [Jarvis mention chat with private memory](jarvis-mention-chat.md),
+[Jarvis group chat](jarvis-group-chat.md),
 `prompts/firstmate-harness-agnostic-bridge-review.md` for the brief review, and
 [Jarvis Discord bridge smoke tests](jarvis-smoke-tests.md) for the live
 model-by-model checklist with expected replies.

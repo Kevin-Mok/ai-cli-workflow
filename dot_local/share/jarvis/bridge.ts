@@ -87,10 +87,18 @@ export function requireOwner(access: any): string {
   return owner;
 }
 
-export const ALL_CAPABILITIES = ["remind", "commands", "agent", "approvals", "tweet-unfurl", "chat"] as const;
+export const ALL_CAPABILITIES = [
+  "remind",
+  "commands",
+  "agent",
+  "approvals",
+  "tweet-unfurl",
+  "chat",
+  "group-chat",
+] as const;
 export const AUTO_APPROVE_TURNS = true;
 export type Capability = (typeof ALL_CAPABILITIES)[number];
-const OPT_IN_CAPABILITIES = new Set<Capability>(["tweet-unfurl", "chat"]);
+const OPT_IN_CAPABILITIES = new Set<Capability>(["tweet-unfurl", "chat", "group-chat"]);
 
 function policyCapabilities(entry: unknown): Set<Capability> {
   const caps = new Set<Capability>();
@@ -129,6 +137,24 @@ export function capabilitiesFor(
     return new Set<Capability>(ALL_CAPABILITIES.filter((cap) => !OPT_IN_CAPABILITIES.has(cap)));
   }
   return policyCapabilities(entry);
+}
+
+export function chatMode(capabilities: Set<Capability>): "group" | "private" | null {
+  if (capabilities.has("group-chat")) return "group";
+  if (capabilities.has("chat")) return "private";
+  return null;
+}
+
+export function hasGroupChatConflict(access: any): boolean {
+  for (const section of [access?.policies?.channels, access?.policies?.guilds]) {
+    if (!section || typeof section !== "object") continue;
+    for (const entry of Object.values(section)) {
+      const list = (entry as any)?.capabilities;
+      if (!Array.isArray(list)) continue;
+      if (list.includes("chat") && list.includes("group-chat")) return true;
+    }
+  }
+  return false;
 }
 
 export function canRunCommand(capabilities: Set<Capability>, commandName: string): boolean {
@@ -839,6 +865,21 @@ function listCdChoices(typed: string): string[] {
   return dirs.filter((d) => d.toLowerCase().includes(needle)).slice(0, 25);
 }
 
+export function outboundPayload(
+  text: string,
+  opts: { replyTo?: string | null; allowedMentions?: { parse: []; repliedUser: false; users: string[] } } = {},
+): any {
+  if (opts.replyTo) {
+    return {
+      content: text,
+      reply: { messageReference: opts.replyTo, failIfNotExists: false },
+      allowedMentions: opts.allowedMentions ?? { repliedUser: false },
+    };
+  }
+  if (opts.allowedMentions) return { content: text, allowedMentions: opts.allowedMentions };
+  return text;
+}
+
 export async function startBridge(opts: { client?: any } = {}) {
   const cfgDir = configDir();
   const stDir = stateDir();
@@ -848,6 +889,9 @@ export async function startBridge(opts: { client?: any } = {}) {
 
   const access = loadJson<any>(join(cfgDir, "access.json"), {});
   const owner: string = requireOwner(access);
+  if (hasGroupChatConflict(access)) {
+    console.warn("policy grants both chat and group-chat; group-chat takes precedence");
+  }
   const allowedChannels = new Set<string>(Array.isArray(access.channels) ? access.channels : []);
   const channelsPath = join(cfgDir, "channels.json");
   const sessionsPath = join(stDir, "sessions.json");
@@ -912,7 +956,12 @@ export async function startBridge(opts: { client?: any } = {}) {
   async function sendOutbound(
     target: any,
     text: string,
-    opts: { ephemeral?: boolean; interaction?: boolean; replyTo?: string | null } = {},
+    opts: {
+      ephemeral?: boolean;
+      interaction?: boolean;
+      replyTo?: string | null;
+      allowedMentions?: { parse: []; repliedUser: false; users: string[] };
+    } = {},
   ): Promise<string[]> {
     const parts = await safeOutbound(text);
     if (opts.interaction) {
@@ -924,14 +973,7 @@ export async function startBridge(opts: { client?: any } = {}) {
     }
     const ids: string[] = [];
     for (const p of parts) {
-      const payload: any = opts.replyTo
-        ? {
-            content: p,
-            reply: { messageReference: opts.replyTo, failIfNotExists: false },
-            allowedMentions: { repliedUser: false },
-          }
-        : p;
-      const sent = await target.send(payload);
+      const sent = await target.send(outboundPayload(p, opts));
       if (sent?.id) ids.push(String(sent.id));
     }
     return ids;
@@ -1199,7 +1241,9 @@ export async function startBridge(opts: { client?: any } = {}) {
       const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
       if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
       const caps = capabilitiesFor(access, msg.guildId ?? null, msg.channelId, parentId);
-      if (caps.has("chat") && (await chat?.handle(msg, channel))) return;
+      const mode = chatMode(caps);
+      if (mode === "group" && (await chat?.handleGroup(msg, channel))) return;
+      if (mode === "private" && (await chat?.handle(msg, channel))) return;
       if (!isOwner(msg.author.id, owner)) {
         if (!caps.has("tweet-unfurl")) return;
         await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null });
@@ -1449,7 +1493,10 @@ export async function startBridge(opts: { client?: any } = {}) {
         return collectProcess(proc, timeoutMs);
       },
       send: (channel, text, opts = {}) =>
-        sendOutbound(channel, text, { replyTo: opts.replyTo ?? null }),
+        sendOutbound(channel, text, {
+          replyTo: opts.replyTo ?? null,
+          ...(opts.allowedMentions ? { allowedMentions: opts.allowedMentions } : {}),
+        }),
     });
   }
   console.log("jarvis bridge online");
@@ -1493,7 +1540,7 @@ export async function startBridge(opts: { client?: any } = {}) {
         try {
           const caps = policyCapabilities(entry);
           const allowed = commandsForCapabilities(commandsDoc.commands ?? [], caps);
-          const adminOnly = caps.size === ALL_CAPABILITIES.length;
+          const adminOnly = ALL_CAPABILITIES.filter((cap) => cap !== "group-chat").every((cap) => caps.has(cap));
           const body = (await import("./setup-server")).buildCommands(allowed, { adminOnly });
           await rest.put(`/applications/${appId}/guilds/${guildId}/commands`, { body });
           console.log(`synced ${body.length} commands to guild ${guildId}`);

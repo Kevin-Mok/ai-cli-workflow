@@ -41,6 +41,9 @@ import {
   modelChoices,
   checkinText,
   understandingFromOutputLine,
+  outboundPayload,
+  chatMode,
+  hasGroupChatConflict,
 } from "./bridge";
 
 const H = loadHarnesses();
@@ -666,6 +669,44 @@ describe("14. guild capability policies", () => {
     expect([...caps].sort()).toEqual(["agent", "approvals", "commands", "remind"]);
     expect(caps.has("tweet-unfurl")).toBe(false);
     expect(ALL_CAPABILITIES.includes("tweet-unfurl")).toBe(true);
+  });
+
+  test("group-chat is opt-in, excluded from legacy defaults, and wins precedence over chat", () => {
+    expect(ALL_CAPABILITIES.includes("group-chat")).toBe(true);
+    const legacy = capabilitiesFor({ owner: "o", channels: [] }, PC, "any");
+    expect(legacy.has("chat")).toBe(false);
+    expect(legacy.has("group-chat")).toBe(false);
+    const access = {
+      policies: {
+        channels: {
+          group: { capabilities: ["group-chat"] },
+          both: { capabilities: ["chat", "group-chat"] },
+          priv: { capabilities: ["chat"] },
+        },
+      },
+    };
+    expect([...capabilitiesFor(access, "g", "group")]).toEqual(["group-chat"]);
+    expect([...capabilitiesFor(access, "g", "both")].sort()).toEqual(["chat", "group-chat"]);
+    expect(chatMode(capabilitiesFor(access, "g", "both"))).toBe("group");
+    expect(chatMode(capabilitiesFor(access, "g", "priv"))).toBe("private");
+    expect(chatMode(legacy)).toBeNull();
+    expect(hasGroupChatConflict(access)).toBe(true);
+    expect(hasGroupChatConflict({ policies: { channels: { priv: { capabilities: ["chat"] } } } })).toBe(false);
+  });
+
+  test("sendOutbound payload keeps private reply mention behavior and passes group allowlists", () => {
+    expect(outboundPayload("plain")).toBe("plain");
+    expect(outboundPayload("hi", { replyTo: "m1" })).toEqual({
+      content: "hi",
+      reply: { messageReference: "m1", failIfNotExists: false },
+      allowedMentions: { repliedUser: false },
+    });
+    const allowed = { parse: [], repliedUser: false, users: ["1", "2"] };
+    expect(outboundPayload("group", { replyTo: "m2", allowedMentions: allowed })).toEqual({
+      content: "group",
+      reply: { messageReference: "m2", failIfNotExists: false },
+      allowedMentions: allowed,
+    });
   });
 
   test("tweet-unfurl is granted only when a policy explicitly lists it", () => {

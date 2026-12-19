@@ -89,7 +89,7 @@ function writeFakeOpencode(bin: string, logPath: string, eventsPath: string, cou
   writeFileSync(
     fakeOpencode,
     `#!/usr/bin/env bun
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 if (args[0] === "models") {
   console.log("opencode-go/deepseek-v4.1-flash");
@@ -108,9 +108,24 @@ const sIdx = args.indexOf("-s");
 const resumed = sIdx >= 0;
 let session = resumed ? args[sIdx + 1] : "";
 if (!resumed) {
-  const n = (existsSync(${JSON.stringify(counterPath)}) ? Number(readFileSync(${JSON.stringify(counterPath)}, "utf8")) : 0) + 1;
-  writeFileSync(${JSON.stringify(counterPath)}, String(n));
-  session = "ses_e2e_" + n;
+  const lock = ${JSON.stringify(counterPath)} + ".lock";
+  let locked = false;
+  const until = Date.now() + 3000;
+  while (!locked && Date.now() < until) {
+    try {
+      writeFileSync(lock, String(process.pid), { flag: "wx" });
+      locked = true;
+    } catch {
+      await Bun.sleep(2);
+    }
+  }
+  try {
+    const n = (existsSync(${JSON.stringify(counterPath)}) ? Number(readFileSync(${JSON.stringify(counterPath)}, "utf8")) : 0) + 1;
+    writeFileSync(${JSON.stringify(counterPath)}, String(n));
+    session = "ses_e2e_" + n;
+  } finally {
+    if (locked) unlinkSync(lock);
+  }
 }
 const label = prompt.split("\\n")[0];
 appendFileSync(${JSON.stringify(eventsPath)}, "start " + label + "\\n");

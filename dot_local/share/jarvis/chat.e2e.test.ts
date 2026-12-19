@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startBridge } from "./bridge";
 import { conversationPath, memoryPath } from "./chat";
+import { groupConversationPath } from "./group-chat";
 import { usersPath } from "./users";
 import { DENY_ALL_PERMISSIONS } from "./tweet-unfurl";
 
@@ -13,6 +14,7 @@ type Sent = {
   channelId: string;
   content: string;
   replyTo: string | null;
+  allowedMentions?: any;
 };
 
 type OpenCodeCall = {
@@ -25,6 +27,7 @@ type OpenCodeCall = {
 };
 
 const SYNTHETIC_USER = "200000000000000001";
+const SYNTHETIC_USER_2 = "200000000000000002";
 const BOT_ID = "900000000000000099";
 
 function fakeClient() {
@@ -54,8 +57,9 @@ function channelFor(channelId: string, sent: Sent[], name = "chat-smoke") {
     send: async (payload: any) => {
       const content = typeof payload === "string" ? payload : payload.content;
       const replyTo = typeof payload === "string" ? null : payload.reply?.messageReference ?? null;
+      const allowedMentions = typeof payload === "string" ? undefined : payload.allowedMentions;
       const id = `bot-${sent.length + 1}`;
-      sent.push({ id, channelId, content, replyTo });
+      sent.push({ id, channelId, content, replyTo, allowedMentions });
       return { id };
     },
   };
@@ -109,6 +113,16 @@ if (isExtract) {
       summary: "Sam signed off after sharing a favorite snack.",
       open_loops: ["Follow up with Sam about purple moon cheese."],
     };
+  } else if (/favorite color is emerald green/i.test(spoken)) {
+    const extractSpeaker = /^Speaker: ([^\\n(]+)/m.exec(rawPrompt)?.[1].trim() || "Alex";
+    update = {
+      facts_add: ["favorite color is emerald green"],
+      facts_remove: [],
+      preferences_add: [],
+      preferences_remove: [],
+      summary: extractSpeaker + " shared a favorite color.",
+      open_loops: [],
+    };
   } else if (/favorite snack is purple moon cheese/i.test(spoken)) {
     update = {
       facts_add: ["favorite snack is purple moon cheese"],
@@ -154,10 +168,14 @@ if (/\\bbye\\b/i.test(spoken)) {
   reply = "Goodbye, " + speaker + ". I shall be here when you return.";
 } else if (/favorite snack is purple moon cheese/i.test(spoken)) {
   reply = "Noted, " + speaker + ". Purple moon cheese is a fine choice.";
+} else if (/favorite color is emerald green/i.test(spoken)) {
+  reply = "Noted, " + speaker + ". Emerald green is a fine color.";
 } else if (/what did I tell you/i.test(spoken)) {
   reply = rawPrompt.includes("purple moon cheese")
     ? "You told me your favorite snack is purple moon cheese."
     : "You have not told me that yet.";
+} else if (/MENTION_TEST/i.test(spoken)) {
+  reply = "Ping <@200000000000000001> <@200000000000000002> <@999999999999999999> <@&123456> @everyone @here";
 } else if (/can u see this/i.test(spoken)) {
   reply = files.length && rawPrompt.includes("Attached image files:")
     ? "Yes sir, I can see the attached image."
@@ -181,8 +199,12 @@ type Workspace = {
   client: ReturnType<typeof fakeClient>;
   channel: ReturnType<typeof channelFor>;
   noChatChannel: ReturnType<typeof channelFor>;
+  groupChannel: ReturnType<typeof channelFor>;
+  bothChannel: ReturnType<typeof channelFor>;
   sent: Sent[];
   noChatSent: Sent[];
+  groupSent: Sent[];
+  bothSent: Sent[];
   logPath: string;
 };
 
@@ -198,11 +220,13 @@ function makeWorkspace(): Workspace {
     join(cfg, "access.json"),
     JSON.stringify({
       owner: "owner-1",
-      channels: ["chan-chat", "chan-nochat"],
+      channels: ["chan-chat", "chan-nochat", "chan-group", "chan-both"],
       policies: {
         channels: {
           "chan-chat": { capabilities: ["chat"] },
           "chan-nochat": { capabilities: ["agent"] },
+          "chan-group": { capabilities: ["group-chat"] },
+          "chan-both": { capabilities: ["chat", "group-chat"] },
         },
       },
     }),
@@ -213,13 +237,18 @@ function makeWorkspace(): Workspace {
     JSON.stringify({
       "chan-chat": { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low", workdir: repo },
       "chan-nochat": { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low", workdir: repo },
+      "chan-group": { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low", workdir: repo },
+      "chan-both": { harness: "opencode", model: "opencode-go/deepseek-v4.1-flash", effort: "low", workdir: repo },
     }),
     { mode: 0o600 },
   );
   writeFileSync(
     usersPath(cfg),
     JSON.stringify({
-      users: { [SYNTHETIC_USER]: { name: "Sam", notes: "prefers short replies" } },
+      users: {
+        [SYNTHETIC_USER]: { name: "Sam", notes: "prefers short replies" },
+        [SYNTHETIC_USER_2]: { name: "Alex", notes: "likes tea" },
+      },
       reminder_ping_users: [],
     }),
     { mode: 0o600 },
@@ -236,12 +265,33 @@ function makeWorkspace(): Workspace {
 
   const sent: Sent[] = [];
   const noChatSent: Sent[] = [];
+  const groupSent: Sent[] = [];
+  const bothSent: Sent[] = [];
   const client = fakeClient();
   const channel = channelFor("chan-chat", sent);
   const noChatChannel = channelFor("chan-nochat", noChatSent, "tasks");
+  const groupChannel = channelFor("chan-group", groupSent, "group-chat");
+  const bothChannel = channelFor("chan-both", bothSent, "both-chat");
   client.channels.cache.set("chan-chat", channel);
   client.channels.cache.set("chan-nochat", noChatChannel);
-  return { root, cfg, state, repo, client, channel, noChatChannel, sent, noChatSent, logPath };
+  client.channels.cache.set("chan-group", groupChannel);
+  client.channels.cache.set("chan-both", bothChannel);
+  return {
+    root,
+    cfg,
+    state,
+    repo,
+    client,
+    channel,
+    noChatChannel,
+    groupChannel,
+    bothChannel,
+    sent,
+    noChatSent,
+    groupSent,
+    bothSent,
+    logPath,
+  };
 }
 
 function message(
@@ -661,3 +711,204 @@ describe("e2e mention chat with private memory", () => {
     expect(calls.every((c) => !c.prompt.includes("You are JARVIS"))).toBe(true);
   });
 });
+
+describe("e2e group chat with shared context and per-user memory", () => {
+  test(
+    "ping starts, other members continue unpinged in one session, mentions are allowlisted, goodbye ends, inactive ignored",
+    async () => {
+      captureEnv();
+      workspace = makeWorkspace();
+      const { client, groupChannel, groupSent, state } = workspace;
+      await startBridge({ client: client as any });
+      const onMessage = client.handlers.get("messageCreate");
+      const groupPath = groupConversationPath(state, "chan-group");
+
+      await onMessage!(
+        message(workspace!, { id: "m1", content: `<@${BOT_ID}> hi`, channelId: "chan-group", channel: groupChannel }),
+      );
+      expect(groupSent).toHaveLength(1);
+      expect(groupSent[0].replyTo).toBe("m1");
+      expect(groupSent[0].content).toContain("Sam");
+      let conv = JSON.parse(readFileSync(groupPath, "utf8"));
+      expect(conv.session_id).toBe("ses_chat_1");
+      expect(conv.status).toBe("active");
+      expect(conv.turns).toBe(1);
+      expect(conv.participants.map((p: any) => p.id)).toEqual([SYNTHETIC_USER]);
+      const firstSession = conv.session_id;
+
+      await onMessage!(
+        message(workspace!, {
+          id: "m2",
+          content: "remember my favorite snack is purple moon cheese",
+          channelId: "chan-group",
+          channel: groupChannel,
+        }),
+      );
+      expect(groupSent).toHaveLength(2);
+      expect(groupSent[1].content).toContain("Noted, Sam");
+      conv = JSON.parse(readFileSync(groupPath, "utf8"));
+      expect(conv.session_id).toBe(firstSession);
+      expect(conv.turns).toBe(2);
+      expect(JSON.parse(readFileSync(memoryPath(state, SYNTHETIC_USER), "utf8")).facts).toEqual([
+        { text: "favorite snack is purple moon cheese" },
+      ]);
+
+      await onMessage!(
+        message(workspace!, {
+          id: "m3",
+          content: "remember my favorite color is emerald green",
+          channelId: "chan-group",
+          channel: groupChannel,
+          authorId: SYNTHETIC_USER_2,
+          username: "alex",
+        }),
+      );
+      expect(groupSent).toHaveLength(3);
+      expect(groupSent[2].content).toContain("Noted, Alex");
+      conv = JSON.parse(readFileSync(groupPath, "utf8"));
+      expect(conv.session_id).toBe(firstSession);
+      expect(conv.turns).toBe(3);
+      expect(conv.participants.map((p: any) => p.name)).toEqual(["Sam", "Alex"]);
+      expect(JSON.parse(readFileSync(memoryPath(state, SYNTHETIC_USER), "utf8")).facts).toEqual([
+        { text: "favorite snack is purple moon cheese" },
+      ]);
+      const alexMemory = JSON.parse(readFileSync(memoryPath(state, SYNTHETIC_USER_2), "utf8"));
+      expect(alexMemory.user_id).toBe(SYNTHETIC_USER_2);
+      expect(alexMemory.facts).toEqual([{ text: "favorite color is emerald green" }]);
+      expect(alexMemory.summary).toContain("Alex");
+
+      const calls = readCalls(workspace!);
+      expect(calls).toHaveLength(6);
+      const alexReplyPrompt = calls[4].prompt;
+      expect(calls[4].argv.slice(-2)).toEqual(["-s", firstSession]);
+      expect(alexReplyPrompt).toContain("Speaker: Alex (likes tea)");
+      expect(alexReplyPrompt).toContain("Participants:");
+      expect(alexReplyPrompt).toContain(`Sam: <@${SYNTHETIC_USER}>`);
+      expect(alexReplyPrompt).toContain(`Alex: <@${SYNTHETIC_USER_2}>`);
+      expect(alexReplyPrompt).toContain("Participant memories:");
+      expect(alexReplyPrompt).toContain("purple moon cheese");
+      expect(alexReplyPrompt).toContain("Recent group messages:");
+      expect(alexReplyPrompt).toContain(`Sam (<@${SYNTHETIC_USER}>): remember my favorite snack is purple moon cheese`);
+      expect(alexReplyPrompt).toContain("JARVIS: Noted, Sam.");
+      expect(alexReplyPrompt).toContain("User said: remember my favorite color is emerald green");
+      expect(calls[5].prompt).toContain("Speaker: Alex");
+
+      await onMessage!(
+        message(workspace!, {
+          id: "m4",
+          content: "MENTION_TEST please",
+          channelId: "chan-group",
+          channel: groupChannel,
+        }),
+      );
+      expect(groupSent).toHaveLength(4);
+      expect(groupSent[3].content).toContain(`<@${SYNTHETIC_USER}>`);
+      expect(groupSent[3].content).toContain(`<@${SYNTHETIC_USER_2}>`);
+      expect(groupSent[3].content).not.toContain("999999999999999999");
+      expect(groupSent[3].content).not.toContain("<@&");
+      expect(groupSent[3].content).not.toContain("@everyone");
+      expect(groupSent[3].content).not.toContain("@here");
+      expect(groupSent[3].allowedMentions?.parse).toEqual([]);
+      expect(groupSent[3].allowedMentions?.repliedUser).toBe(false);
+      expect([...groupSent[3].allowedMentions?.users].sort()).toEqual([SYNTHETIC_USER, SYNTHETIC_USER_2].sort());
+
+      await onMessage!(
+        message(workspace!, {
+          id: "m5",
+          content: "bye",
+          channelId: "chan-group",
+          channel: groupChannel,
+        }),
+      );
+      expect(groupSent).toHaveLength(5);
+      expect(groupSent[4].content).toContain("Goodbye, Sam");
+      conv = JSON.parse(readFileSync(groupPath, "utf8"));
+      expect(conv.status).toBe("ended");
+
+      await onMessage!(
+        message(workspace!, {
+          id: "m6",
+          content: "are you still there",
+          channelId: "chan-group",
+          channel: groupChannel,
+          authorId: SYNTHETIC_USER_2,
+        }),
+      );
+      expect(groupSent).toHaveLength(5);
+      await onMessage!(
+        message(workspace!, {
+          id: "m7",
+          content: `<@${BOT_ID}> hi again`,
+          channelId: "chan-group",
+          channel: groupChannel,
+          authorId: SYNTHETIC_USER_2,
+        }),
+      );
+      expect(groupSent).toHaveLength(6);
+      conv = JSON.parse(readFileSync(groupPath, "utf8"));
+      expect(conv.status).toBe("active");
+      expect(conv.session_id).toBe("ses_chat_2");
+      expect(conv.session_id).not.toBe(firstSession);
+      expect(conv.turns).toBe(1);
+      expect(statSync(groupPath).mode & 0o777).toBe(0o600);
+    },
+    30_000,
+  );
+
+  test("group-chat takes precedence over chat when a channel policy lists both", async () => {
+    captureEnv();
+    workspace = makeWorkspace();
+    const { client, bothChannel, bothSent, state } = workspace;
+    await startBridge({ client: client as any });
+    const onMessage = client.handlers.get("messageCreate");
+
+    await onMessage!(
+      message(workspace!, { id: "b1", content: `<@${BOT_ID}> hi`, channelId: "chan-both", channel: bothChannel }),
+    );
+    expect(bothSent).toHaveLength(1);
+    expect(existsSync(groupConversationPath(state, "chan-both"))).toBe(true);
+    expect(existsSync(conversationPath(state, SYNTHETIC_USER, "chan-both"))).toBe(false);
+
+    await onMessage!(
+      message(workspace!, {
+        id: "b2",
+        content: "second turn",
+        channelId: "chan-both",
+        channel: bothChannel,
+        authorId: SYNTHETIC_USER_2,
+        username: "alex",
+      }),
+    );
+    expect(bothSent).toHaveLength(2);
+    const conv = JSON.parse(readFileSync(groupConversationPath(state, "chan-both"), "utf8"));
+    expect(conv.turns).toBe(2);
+    expect(existsSync(conversationPath(state, SYNTHETIC_USER, "chan-both"))).toBe(false);
+    expect(existsSync(conversationPath(state, SYNTHETIC_USER_2, "chan-both"))).toBe(false);
+  }, 30_000);
+
+  test("private chat conversations remain per-user when a second user pings the same channel", async () => {
+    captureEnv();
+    workspace = makeWorkspace();
+    const { client, channel, sent, state } = workspace;
+    await startBridge({ client: client as any });
+    const onMessage = client.handlers.get("messageCreate");
+
+    await onMessage!(message(workspace!, { id: "p1", content: `<@${BOT_ID}> hi`, channel }));
+    await onMessage!(
+      message(workspace!, {
+        id: "p2",
+        content: `<@${BOT_ID}> hi`,
+        channel,
+        authorId: SYNTHETIC_USER_2,
+        username: "alex",
+      }),
+    );
+    expect(sent).toHaveLength(2);
+    const sam = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER, "chan-chat"), "utf8"));
+    const alex = JSON.parse(readFileSync(conversationPath(state, SYNTHETIC_USER_2, "chan-chat"), "utf8"));
+    expect(sam.session_id).toBe("ses_chat_1");
+    expect(alex.session_id).toBe("ses_chat_2");
+    expect(sam.session_id).not.toBe(alex.session_id);
+  }, 30_000);
+});
+

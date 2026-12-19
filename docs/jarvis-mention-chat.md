@@ -50,7 +50,9 @@ an explicit policy replaces the guild-inherited set:
 
 Run `refresh-config` (`rf`) and `jarvis restart`. A channel with no policy
 keeps the legacy four capabilities (`remind`, `commands`, `agent`,
-`approvals`) and excludes `chat`. Restart the bridge after changing the policy
+`approvals`) and excludes `tweet-unfurl`, `chat`, and `group-chat`. If a policy
+lists both `chat` and `group-chat`, `group-chat` takes precedence and the
+bridge logs a warning at startup. Restart the bridge after changing the policy
 or the persona file.
 
 ## Conversation lifecycle
@@ -137,10 +139,11 @@ The private pre-commit/privacy-gate rules use `forbidden_literal_sources` so
 saved user memory and identities cannot be committed:
 
 - A `keys` source reads the user IDs from `users.json` `users` object keys.
-- A `fields` source reads `text`, `summary`, `open_loops`, and `user_id` under
-  `memory/` with a minimum length (20 characters in the live rule), so durable
-  facts and conversation excerpts are blocked while short generic values do
-  not flood findings.
+- A `fields` source reads `text`, `summary`, `open_loops`, `user_id`,
+  `speaker_id`, `speaker_name`, `id`, and `name` under `memory/` with a minimum
+  length (20 characters in the live rule), so durable facts, participant labels,
+  and conversation excerpts are blocked while short generic values do not flood
+  findings.
 - Private path globs cover `**/.config/jarvis/**` and
   `**/.local/state/jarvis/**`.
 
@@ -150,6 +153,9 @@ inside the repository, or invalid, and never echo the path or contents. The
 sanitizes to `<private-user-info>`. Live setup details are in
 [the privacy-gate smoke checklist](smoke-tests.md#local-pre-commit-privacy-gate).
 Never stage private identity, memory, or conversation files.
+
+Group conversations are a separate opt-in `group-chat` capability; see
+[Jarvis group chat](jarvis-group-chat.md).
 
 ## Tests and verification
 
@@ -176,5 +182,7 @@ re-running `privacy-gate install` turns the gate rule off.
 
 ## Deferred
 
-Group conversations, DMs, memory forget/list commands, and chat
-enable/disable CLI commands are out of scope for this version.
+DMs, memory forget/list commands, and chat enable/disable CLI commands are out
+of scope for this version. For one shared conversation per opted-in channel
+using the same private chat model path and per-user memory files, see
+[Jarvis group chat](jarvis-group-chat.md).

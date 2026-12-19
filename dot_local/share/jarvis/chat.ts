@@ -4,6 +4,19 @@ import { join } from "node:path";
 import type { ChatQueue } from "./bridge";
 import { DENY_ALL_PERMISSIONS } from "./tweet-unfurl";
 import type { KnownUser, UsersFile } from "./users";
+import {
+  addParticipant,
+  freshGroupConversation,
+  groupAllowedMentions,
+  groupConversationActive,
+  groupReplyPrompt,
+  loadGroupConversation,
+  pushGroupRecent,
+  sanitizeMentions,
+  saveGroupConversation,
+  type GroupConversation,
+  type ParticipantMemory,
+} from "./group-chat";
 
 export const CHAT_MODEL = "opencode-go/deepseek-v4.1-flash#low";
 export const REPLY_TIMEOUT_MS = 120_000;
@@ -61,7 +74,14 @@ export type ChatOptions = {
   persona: string;
   queue: ChatQueue;
   run: (req: ChatRunRequest) => Promise<ChatRunResult>;
-  send: (channel: any, text: string, opts?: { replyTo?: string | null }) => Promise<any>;
+  send: (
+    channel: any,
+    text: string,
+    opts?: {
+      replyTo?: string | null;
+      allowedMentions?: { parse: []; repliedUser: false; users: string[] };
+    },
+  ) => Promise<any>;
   fetch?: (input: any, init?: any) => Promise<Response>;
 };
 
@@ -791,5 +811,175 @@ export function createChat(opts: ChatOptions) {
     }
   }
 
-  return { handle };
+  async function handleGroup(msg: any, channel: any): Promise<boolean> {
+    try {
+      if (!msg || msg.author?.bot) return false;
+      if (!msg.guildId) return false;
+      const channelId = String(msg.channelId ?? channel?.id ?? "");
+      const userId = String(msg.author?.id ?? "");
+      if (!channelId || !userId) return false;
+      const pinged = mentionsBot(String(msg.content ?? ""), botId);
+      const message = stripBotMention(String(msg.content ?? ""), botId).slice(0, MAX_INPUT_CHARS);
+      if (!message) return pinged;
+
+      const key = `chat-group:${channelId}`;
+      const activePending = (pending.get(key) ?? 0) > 0;
+      if (!pinged && !activePending) {
+        const previous = loadGroupConversation(stateDir, channelId);
+        if (!groupConversationActive(previous, Date.now())) return false;
+      }
+      const release = () => {
+        const count = (pending.get(key) ?? 1) - 1;
+        if (count > 0) pending.set(key, count);
+        else pending.delete(key);
+      };
+      pending.set(key, (pending.get(key) ?? 0) + 1);
+      let released = false;
+      const releaseOnce = () => {
+        if (released) return;
+        released = true;
+        release();
+      };
+      try {
+        await queue.enqueue(key, async () => {
+          try {
+            await handleTurn();
+          } finally {
+            releaseOnce();
+          }
+        });
+      } catch (err) {
+        releaseOnce();
+        throw err;
+      }
+      return true;
+
+      async function handleTurn(): Promise<void> {
+        const now = Date.now();
+        const home = ensureChatHome(stateDir, persona);
+        const env: Record<string, string> = { ...(process.env as Record<string, string>), ...chatEnv(stateDir) };
+        const speaker = identify(userId, msg.author?.username ?? "", users, owner);
+        const speakerMemory = loadMemory(stateDir, userId);
+        const previous = loadGroupConversation(stateDir, channelId);
+        const active = groupConversationActive(previous, now);
+        const conversation: GroupConversation = active
+          ? { ...previous, participants: [...previous.participants], recent: [...previous.recent] }
+          : { ...freshGroupConversation(), participants: [...previous.participants], recent: [...previous.recent] };
+        conversation.participants = addParticipant(conversation.participants, {
+          id: userId,
+          name: speaker.name,
+        });
+        const participantIds = conversation.participants.map((p) => p.id);
+        const memories: ParticipantMemory[] = conversation.participants.map((participant) => ({
+          participant,
+          memory: loadMemory(stateDir, participant.id),
+        }));
+        const farewell = isGoodbye(message);
+        const referenced = await resolveReferenced(msg, channel);
+        const candidates = collectImageAttachments(msg, referenced);
+        const preparedImages = await prepareImages(candidates);
+        let reply = "";
+        let cleanReply = "";
+        try {
+          const prompt = groupReplyPrompt({
+            speaker,
+            channel: String(channel?.name ?? channelId),
+            conversation: { active, turns: conversation.turns },
+            participants: conversation.participants,
+            memories,
+            recent: conversation.recent,
+            message,
+            farewell,
+            images: preparedImages.files.map((f) => ({ filename: f.filename, source: f.source })),
+          });
+          try { channel?.sendTyping?.(); } catch {}
+          const title = `chat-group ${channelId}`.slice(0, 80);
+          const replyReq: ChatRunRequest = {
+            argv: chatArgv({
+              prompt,
+              title,
+              sessionId: active ? conversation.session_id : null,
+              files: preparedImages.files.map((f) => f.path),
+            }),
+            cwd: home.home,
+            env,
+            timeoutMs: REPLY_TIMEOUT_MS,
+          };
+          const res = await callModel(replyReq);
+          const parsed = parseChatOutput(res.stdout);
+          if (res.timedOut || res.code !== 0 || !parsed.text) {
+            const reason = res.timedOut
+              ? "reply timed out"
+              : res.code !== 0
+                ? `reply failed (exit ${res.code}): ${res.stderr.trim().slice(0, 500)}`
+                : "reply was empty";
+            console.error(`group chat ${reason}`);
+            await send(channel, CHAT_UNAVAILABLE, {
+              replyTo: msg.id ?? null,
+              allowedMentions: groupAllowedMentions(participantIds),
+            });
+            return;
+          }
+          reply = parsed.text.slice(0, 2000);
+          cleanReply = sanitizeMentions(reply, participantIds);
+          await send(channel, cleanReply, {
+            replyTo: msg.id ?? null,
+            allowedMentions: groupAllowedMentions(participantIds),
+          });
+          const nextConversation: GroupConversation = {
+            session_id: parsed.session_id ?? (active ? conversation.session_id : null),
+            status: farewell ? "ended" : "active",
+            turns: conversation.turns + 1,
+            last_active: Date.now(),
+            participants: conversation.participants,
+            recent: pushGroupRecent(
+              pushGroupRecent(conversation.recent, {
+                role: "user",
+                speaker_id: userId,
+                speaker_name: speaker.name,
+                text: message,
+              }),
+              { role: "assistant", text: cleanReply },
+            ),
+          };
+          saveGroupConversation(stateDir, channelId, nextConversation);
+        } finally {
+          if (preparedImages.dir) rmSync(preparedImages.dir, { recursive: true, force: true });
+        }
+
+        const extractionPrompt = extractPrompt({
+          speakerName: speaker.name,
+          memory: speakerMemory,
+          message,
+          reply,
+          goodbye: farewell,
+        });
+        const extractReq: ChatRunRequest = {
+          argv: chatArgv({
+            prompt: extractionPrompt,
+            title: `chat memory ${userId}`.slice(0, 80),
+          }),
+          cwd: home.extractHome,
+          env,
+          timeoutMs: EXTRACT_TIMEOUT_MS,
+        };
+        const extracted = await callModel(extractReq);
+        if (extracted.timedOut || extracted.code !== 0) {
+          console.error(`group chat extraction failed (timedOut=${extracted.timedOut}, code=${extracted.code})`);
+          return;
+        }
+        const update = parseMemoryUpdate(parseChatOutput(extracted.stdout).text || extracted.stdout);
+        if (!update) {
+          console.error("group chat extraction returned invalid JSON; memory unchanged");
+          return;
+        }
+        saveMemory(stateDir, userId, applyMemoryUpdate(speakerMemory, update));
+      }
+    } catch (err: any) {
+      console.error(`group chat handler error: ${String(err?.message ?? err)}`);
+      return false;
+    }
+  }
+
+  return { handle, handleGroup };
 }

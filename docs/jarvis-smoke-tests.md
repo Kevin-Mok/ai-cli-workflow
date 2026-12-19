@@ -142,6 +142,28 @@ The `access.json` edit is machine-local (not committed), so apply it with
 | 70 | Bot, DM, and expired-conversation messages do not loop | wait for a Jarvis reply; in a chat channel with no active conversation (after `bye` or 5 minutes idle), send `hi` without a ping | no reply to the bot's own message, no DM chat, and no reply to an unpinged message once the conversation is inactive |
 | 71 | Image attachment digest | in a chat channel, post an image message, then reply to it with `<@Jarvis> can u see this img`; also ping Jarvis with an image attached directly | Jarvis describes the image content rather than saying no image came through; journal has no image download errors; `ls ~/.local/state/jarvis/chat-images-*` finds no leftover directories after the turn |
 
+## TALK: group chat test channel
+
+Run these in a channel whose policy explicitly lists `group-chat`. An explicit
+policy grants exactly its capabilities, so carry over any the channel already
+had. The `access.json` edit is machine-local (not committed), so apply it with
+`refresh-config` and restart the bridge first. Use two non-bot member accounts
+(A and B) and replace `<A>` and `<B>` with their user IDs.
+
+| # | Test | Copy-paste command | Expected output |
+|---|---|---|---|
+| 72 | Enable test channel (terminal) | add the channel id to `channels` under `~/.config/jarvis/access.json` and add a `policies.channels.<id>` entry whose `capabilities` includes `group-chat` plus the channel's existing capabilities, then `refresh-config && jarvis restart` | journal includes `jarvis bridge online`; `git status` shows no `access.json` change because the file lives outside the repo |
+| 73 | Ping starts shared flow (A) | `<@Jarvis> hi` | one Discord reply to A's message greeting A by name in JARVIS voice; no `🪨 understood:` or resume-command message; `memory/conversations/group/<channelId>.json` is mode `600`, `status: active`, `turns: 1`, and lists only A |
+| 74 | B continues without ping | as B, within 5 minutes, send `remember my favorite snack is purple moon cheese` | reply addresses B in the same channel flow; conversation keeps the same session id and increments to `turns: 2`; B's `memory/users/<B>.json` gains the fact while A's memory file is unchanged |
+| 75 | Shared participant memories and speaker labels | as A, ping a follow-up or start a new session after goodbye; ask `what snacks do we like?` | reply labels speakers by name, can use A's and B's stored memories in the group context, and only mentions participants with `<@id>` when natural |
+| 76 | Mention allowlist | as A, ask Jarvis to reply with participant mentions plus a role mention, `@everyone`, and `@here` (for example `Reply with exactly: <@A> <@B> <@&123> @everyone @here`) | reply keeps only the participant `<@id>` mentions; role, `@everyone`, `@here`, and unknown user mentions are stripped and no role/global ping is delivered |
+| 77 | Any member ends with goodbye | as B, send `bye` | one short farewell; conversation file shows `status: ended`; B's memory file gets the update and A's does not |
+| 78 | Goodbye reset needs ping and keeps context | as A, send `are you still there` without a ping, then ping `<@Jarvis> what did I tell you?` | unpinged message gets no reply; pinging starts a fresh session id, resets turns to 1, retains prior participants/recent context, and can recall the snack fact |
+| 79 | Conflict precedence and warning | temporarily add both `chat` and `group-chat` to a test channel policy, `refresh-config && jarvis restart`, then send `<@Jarvis> hi` | startup journal has one warning that both are granted and `group-chat` takes precedence; group state is created and no private conversation file is created for the speaker; restore the intended policy afterward |
+| 80 | Private and legacy behavior unchanged | in a `chat`-only channel, send `<@Jarvis> hi` as A and as B; in a channel with no policy, send `<@Jarvis> hi` | `chat` channel keeps separate per-user sessions/conversations as before; no-policy channel gets no group reply and creates no group conversation |
+| 81 | Group files and clean repo (terminal) | `stat -c '%a %n' ~/.local/state/jarvis/memory/conversations/group/*.json ~/.local/state/jarvis/memory/users/*.json; git status --short` | group conversation and memory files are mode `600`; `git status` shows no memory, conversation, or identity files |
+| 82 | Bot, DM, inactive, and bare-ping safety | wait for a Jarvis reply; in the group channel after `bye` or 5 minutes idle send an unpinged `hi`; send a bare `<@Jarvis>` ping; send a DM; have a bot/webhook post | no reply to Jarvis's own message, no DM group chat, no reply to an unpinged inactive message or bare ping, and no bot loop |
+
 ## Other guild: `hevin` (reminders-only)
 
 Run these in the `hevin` guild's `#jarvis` channel.
