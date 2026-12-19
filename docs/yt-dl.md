@@ -1,10 +1,10 @@
 # YouTube downloader
 
-Download one YouTube video — or every video in a playlist with `--playlist` —
-with audio, and check that each saved resolution and frame rate matches the
-best formats reported by yt-dlp. Install the required tools, choose an output
-folder, run `yt-dl` with the link, then read the download and verification
-result.
+Download one YouTube video — every video in a playlist with `--playlist`, or
+the latest uploads of a channel from its `/@handle/videos` link — with audio,
+and check that each saved resolution and frame rate matches the best formats
+reported by yt-dlp. Install the required tools, choose an output folder, run
+`yt-dl` with the link, then read the download and verification result.
 
 Run `yt-dl` after chezmoi apply (Python 3.9+, current yt-dlp, ffmpeg, and ffprobe on
 PATH). No sudo is needed.
@@ -17,6 +17,7 @@ yt-dl 'https://www.youtube.com/watch?v=oLOzkH0zVZo'
 yt-dl 'https://www.youtube.com/watch?v=oLOzkH0zVZo' --output-dir /tmp/my-videos
 yt-dl --srt 'https://www.youtube.com/watch?v=oLOzkH0zVZo' --output-dir /tmp/my-videos
 yt-dl --playlist 'https://www.youtube.com/playlist?list=EXAMPLE' --output-dir /tmp/my-playlist
+yt-dl 'https://www.youtube.com/@xQcOW/videos' --latest 10 --srt --output-dir /tmp/my-channel
 yt-dl --help
 ```
 
@@ -94,6 +95,27 @@ entries YouTube still lists as unavailable are a normal cause. Re-running
 resumes: already-downloaded files are skipped and re-verified. Duplicate
 titles inside one playlist collide under the preserved-name rule; use a
 separate directory in that case.
+
+## Channel downloads
+
+A channel URL (`/@handle`, `/channel/<id>`, `/c/<name>`, or `/user/<name>`,
+optionally with `/videos`, `/shorts`, or `/streams`) switches to channel
+mode without `--playlist`; a bare channel URL defaults to its `/videos` tab
+and query parameters are discarded. Channel mode lists the newest uploads
+and processes them in that order. It defaults to the latest 30 entries so a
+whole channel history is never downloaded; override the cap with
+`--latest N`. `--latest N` also limits playlist mode to the first N listed
+entries. Per-entry failures continue and exit 1 as in playlist mode; the
+summary reads `channel finished: D downloaded, S already archived, F failed`.
+
+Channel mode keeps `<output>/.yt-dl-archive`, a yt-dlp-style text archive
+of `youtube <id>` lines. Entries whose video ID is already recorded are
+skipped without downloading or re-verification, so a later YouTube title
+change does not cause a duplicate download. A video ID is recorded only
+after its file passes verification, so failed or interrupted entries retry
+on the next run. Deleting the archive file makes all listed entries
+eligible again. Archived entries are not re-checked for subtitle backfill;
+use the video URL or playlist mode for that.
 
 ## Subtitles
 

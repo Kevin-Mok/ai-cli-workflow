@@ -41,9 +41,15 @@ def slug(title):
     return re.sub(r'[^a-z0-9]+', '-', normalized.lower()).strip('-')[:160].rstrip('-') or 'video'
 if '--flat-playlist' in a:
     assert '--dump-single-json' in a and '--skip-download' in a and '--ignore-config' in a, a
-    assert url == 'https://www.youtube.com/playlist?list=PLfixture123', a
+    channel = url == 'https://www.youtube.com/@FixtureChannel/videos'
+    assert channel or url == 'https://www.youtube.com/playlist?list=PLfixture123', a
     entries = [] if os.environ.get('EMPTY_PLAYLIST') else [
         {'id': vid, 'title': TITLES[vid]} for vid in ('oLOzkH0zVZo', 'abcdefghijk')]
+    if channel:
+        assert a[a.index('--playlist-end') + 1].isdigit(), a
+        entries = entries[:int(a[a.index('--playlist-end') + 1])]
+    elif '--playlist-end' in a:
+        entries = entries[:int(a[a.index('--playlist-end') + 1])]
     print(json.dumps({'id': 'PLfixture123', 'title': 'Fixture Playlist',
                       'playlist_count': 0 if os.environ.get('EMPTY_PLAYLIST') else int(os.environ.get('PLAYLIST_COUNT', '2')),
                       'entries': entries}))
@@ -367,6 +373,81 @@ print(json.dumps({'streams': [
         self.assertTrue((self.output / 'my-video-a-great-day.en.srt').is_file())
         self.assertTrue((self.output / 'second-video-another-day.en.srt').is_file())
         self.assertIn('playlist finished: 2/2', result.stderr)
+
+    def test_playlist_latest_limits_entries_and_respects_reported_count(self):
+        result = self.invoke('--playlist', PLAYLIST_URL, '--latest', '1', '-o', str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip().splitlines(),
+                         [str(self.output / 'my-video-a-great-day.mp4')])
+        self.assertIn('playlist finished: 1/1', result.stderr)
+        self.assertEqual(self.invoke(PLAYLIST_URL, '--latest', '0').returncode, 2)
+
+    def test_channel_url_parsing_normalizes_tabs(self):
+        channel_url = runpy.run_path(str(SCRIPT))['channel_url']
+        for raw, expected in [
+            ('https://www.youtube.com/@xQcOW/videos',
+             'https://www.youtube.com/@xQcOW/videos'),
+            ('https://www.youtube.com/@xQcOW/',
+             'https://www.youtube.com/@xQcOW/videos'),
+            ('https://youtube.com/@xQcOW/shorts?si=ignored',
+             'https://www.youtube.com/@xQcOW/shorts'),
+            ('https://m.youtube.com/@xQcOW/streams',
+             'https://www.youtube.com/@xQcOW/streams'),
+            ('https://www.youtube.com/channel/UCfixture123/videos',
+             'https://www.youtube.com/channel/UCfixture123/videos'),
+            ('https://www.youtube.com/c/FixtureName',
+             'https://www.youtube.com/c/FixtureName/videos'),
+            ('https://www.youtube.com/user/fixture',
+             'https://www.youtube.com/user/fixture/videos'),
+        ]:
+            with self.subTest(raw=raw):
+                self.assertEqual(channel_url(raw), expected)
+        for raw in ('https://www.youtube.com/@xQcOW/about',
+                    'https://example.com/@xQcOW/videos',
+                    'https://www.youtube.com/@/videos'):
+            with self.subTest(raw=raw):
+                with self.assertRaises(Exception):
+                    channel_url(raw)
+
+    def test_channel_downloads_latest_and_archive_skips_on_rerun(self):
+        channel = 'https://www.youtube.com/@FixtureChannel/videos'
+        first = self.invoke(channel, '--latest', '1', '--srt', '-o', str(self.output))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(first.stdout.strip().splitlines(),
+                         [str(self.output / 'my-video-a-great-day.mp4')])
+        archive = self.output / '.yt-dl-archive'
+        self.assertEqual(archive.read_text(), 'youtube oLOzkH0zVZo\n')
+        self.assertIn('channel finished: 1 downloaded, 0 already archived, 0 failed', first.stderr)
+        second = self.invoke(channel, '--latest', '2', '--srt', '-o', str(self.output))
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(second.stdout.strip().splitlines(),
+                         [str(self.output / 'second-video-another-day.mp4')])
+        self.assertIn('already archived', second.stderr)
+        self.assertIn('channel finished: 1 downloaded, 1 already archived, 0 failed', second.stderr)
+        self.assertEqual(archive.read_text(), 'youtube oLOzkH0zVZo\nyoutube abcdefghijk\n')
+        third = self.invoke(channel, '--latest', '2', '-o', str(self.output))
+        self.assertEqual(third.returncode, 0, third.stderr)
+        self.assertEqual(third.stdout, '')
+        self.assertIn('channel finished: 0 downloaded, 2 already archived, 0 failed', third.stderr)
+
+    def test_channel_defaults_to_latest_30_and_failure_is_not_archived(self):
+        self.env['FAIL_SECOND_VIDEO'] = '1'
+        result = self.invoke('https://www.youtube.com/@FixtureChannel/videos',
+                             '-o', str(self.output))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout.strip().splitlines(),
+                         [str(self.output / 'my-video-a-great-day.mp4')])
+        self.assertIn('FAILED [2/2] abcdefghijk', result.stderr)
+        self.assertIn('channel finished: 1 downloaded, 0 already archived, 1 failed', result.stderr)
+        self.assertEqual((self.output / '.yt-dl-archive').read_text(), 'youtube oLOzkH0zVZo\n')
+
+    def test_channel_without_entries_is_failure(self):
+        self.env['EMPTY_PLAYLIST'] = '1'
+        result = self.invoke('https://www.youtube.com/@FixtureChannel/videos',
+                             '-o', str(self.output))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('no downloadable entries', result.stderr)
 
 
 if __name__ == '__main__':

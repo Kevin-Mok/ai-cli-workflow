@@ -2,6 +2,8 @@
 """Download one YouTube video at yt-dlp's best available quality with audio.
 
 With --playlist, download every listed video of a YouTube playlist instead.
+A YouTube channel URL downloads its latest uploads (default 30, capped by
+--latest) and remembers verified video IDs in the output directory.
 With --srt, also save best-effort English subtitles beside each video.
 """
 import argparse
@@ -84,8 +86,45 @@ def playlist_url(value):
     return f'https://www.youtube.com/playlist?list={playlist_id}'
 
 
+def channel_url(value):
+    """Accept a channel tab link and normalize it to an explicit videos tab."""
+    try:
+        url = urlsplit(value)
+        host = url.hostname
+        hosts = ('youtube.com', 'www.youtube.com', 'm.youtube.com')
+        if url.scheme not in ('https', 'http') or url.username or url.password or host not in hosts:
+            raise ValueError
+        match = re.fullmatch(
+            r'/(?:@[A-Za-z0-9_.-]+|channel/[A-Za-z0-9_-]+|c/[A-Za-z0-9_.-]+'
+            r'|user/[A-Za-z0-9_.-]+)(?:/(videos|shorts|streams))?/?', url.path)
+        if not match:
+            raise ValueError
+        tab = match.group(1) or 'videos'
+        path = url.path.rstrip('/')
+        if not match.group(1):
+            path += '/' + tab
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            'expected a YouTube video URL, playlist URL, or channel URL') from None
+    return f'https://www.youtube.com{path}'
+
+
+def positive_int(value):
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise argparse.ArgumentTypeError('expected a positive integer')
+    return number
+
+
 def youtube_url(value):
-    """Validate the URL against the selected mode: video or playlist."""
+    """Validate a video, playlist, or channel URL for the selected mode."""
+    try:
+        return channel_url(value)
+    except argparse.ArgumentTypeError:
+        pass
     if '--playlist' in sys.argv[1:]:
         return playlist_url(value)
     return video_url(value)
@@ -113,13 +152,21 @@ def fetch_metadata(url, runtime):
     return info
 
 
-def fetch_playlist_entries(url, runtime):
-    """List playlist entries without downloading; listing warnings are benign."""
-    result = subprocess.run([
+def fetch_playlist_entries(url, runtime, limit=None):
+    """List playlist or channel entries without downloading.
+
+    Listing warnings are benign. With a limit, yt-dlp stops paginating at
+    that many entries, so reported totals are compared against the cap.
+    """
+    command = [
         'yt-dlp', '--ignore-config', '--flat-playlist', *runtime,
         '--socket-timeout', '30', '--retries', '3',
-        '--skip-download', '--dump-single-json', '--', url,
-    ], capture_output=True, text=True, timeout=300)
+        '--skip-download', '--dump-single-json',
+    ]
+    if limit is not None:
+        command += ['--playlist-end', str(limit)]
+    result = subprocess.run([*command, '--', url],
+                            capture_output=True, text=True, timeout=300)
     if result.stderr:
         print(result.stderr, end='', file=sys.stderr)
     if result.returncode:
@@ -130,9 +177,12 @@ def fetch_playlist_entries(url, runtime):
         reported = info.get('playlist_count')
     except (json.JSONDecodeError, KeyError, TypeError):
         raise ValueError('playlist listing returned no usable entries') from None
-    if reported is not None and reported != len(entries):
+    expected = reported
+    if reported is not None and limit is not None:
+        expected = min(reported, limit)
+    if expected is not None and expected != len(entries):
         raise ValueError(
-            f'playlist listing incomplete: {len(entries)} of {reported} entries listed; '
+            f'playlist listing incomplete: {len(entries)} of {expected} entries listed; '
             'retry, and report the playlist if it persists')
     return entries
 
@@ -237,10 +287,10 @@ def fetch_subtitles(url, stem, output, runtime):
                            '(unavailable or fetch failed; see diagnostics above)', '⚠️'), file=sys.stderr)
 
 
-def download_playlist(url, output, runtime, want_srt=False):
+def download_playlist(url, output, runtime, want_srt=False, limit=None):
     """Download every listed playlist video, then report a summary."""
     print(_cli_message('yt-dl: Fetching playlist entries...', '⏳'), file=sys.stderr, flush=True)
-    entries = fetch_playlist_entries(url, runtime)
+    entries = fetch_playlist_entries(url, runtime, limit)
     if not entries:
         raise ValueError('playlist has no downloadable entries')
     failures = 0
@@ -268,11 +318,78 @@ def download_playlist(url, output, runtime, want_srt=False):
     return 0
 
 
+def is_channel_url(url):
+    """Return whether a canonical url points at a channel listing."""
+    return bool(re.match(r'https://www\.youtube\.com/(?:@|channel/|c/|user/)', url))
+
+
+def read_archive(path):
+    """Read YouTube video IDs from a yt-dlp-style download archive."""
+    if not path.exists():
+        return set()
+    ids = set()
+    for line in path.read_text(encoding='utf-8').splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == 'youtube':
+            ids.add(parts[1])
+    return ids
+
+
+def record_archive(path, video_id):
+    """Append one verified video ID in yt-dlp archive format."""
+    with path.open('a', encoding='utf-8') as handle:
+        handle.write(f'youtube {video_id}\n')
+
+
+def download_channel(url, output, runtime, want_srt=False, latest=30):
+    """Download the latest unarchived channel uploads, then report a summary."""
+    print(_cli_message('yt-dl: Fetching channel entries...', '⏳'), file=sys.stderr, flush=True)
+    entries = fetch_playlist_entries(url, runtime, latest)
+    if not entries:
+        raise ValueError('channel has no downloadable entries')
+    archive = output / '.yt-dl-archive'
+    archived = read_archive(archive)
+    downloaded = skipped = failures = 0
+    for index, entry in enumerate(entries, 1):
+        entry_id = entry.get('id') or ''
+        label = f'[{index}/{len(entries)}] {entry_id} {entry.get("title") or ""}'.rstrip()
+        print(_cli_message(f'yt-dl: {label}', '🎬'), file=sys.stderr, flush=True)
+        try:
+            if not re.fullmatch(r'[A-Za-z0-9_-]{11}', entry_id):
+                raise ValueError('channel entry is unavailable or has no valid video ID')
+            if entry_id in archived:
+                skipped += 1
+                print(_cli_message(f'yt-dl: {entry_id} already archived; skipping', '⏭️'),
+                      file=sys.stderr, flush=True)
+                continue
+            artifact = download_video(f'https://www.youtube.com/watch?v={entry_id}', output, runtime,
+                                      want_srt=want_srt)
+            record_archive(archive, entry_id)
+            archived.add(entry_id)
+        except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError,
+                subprocess.TimeoutExpired) as error:
+            failures += 1
+            print(_cli_message(f'yt-dl: FAILED {label}: {error}', '❌'), file=sys.stderr)
+            continue
+        downloaded += 1
+        print(artifact)
+    summary = (f'channel finished: {downloaded} downloaded, {skipped} already archived, '
+               f'{failures} failed')
+    if failures:
+        print(_cli_message(f'yt-dl: {summary} (see FAILED lines above)', '❌'), file=sys.stderr)
+        return 1
+    print(_cli_message(f'yt-dl: {summary}', '✅'), file=sys.stderr)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=_cli_message(__doc__, '🧰'))
     parser.add_argument('url', type=youtube_url)
     parser.add_argument('--playlist', action='store_true',
                         help='download every video in the playlist instead of one video')
+    parser.add_argument('--latest', type=positive_int, metavar='N',
+                        help='limit playlist or channel listings to the first N entries '
+                             '(channel default: 30)')
     parser.add_argument('--srt', action='store_true',
                         help='also save best-effort English subtitles (SRT) beside each video')
     parser.add_argument('-o', '--output-dir', type=Path,
@@ -287,8 +404,12 @@ def main():
     try:
         output = args.output_dir.expanduser().resolve()
         output.mkdir(parents=True, exist_ok=True)
+        if is_channel_url(args.url):
+            return download_channel(args.url, output, runtime, want_srt=args.srt,
+                                    latest=args.latest or 30)
         if args.playlist:
-            return download_playlist(args.url, output, runtime, want_srt=args.srt)
+            return download_playlist(args.url, output, runtime, want_srt=args.srt,
+                                     limit=args.latest)
         artifact = download_video(args.url, output, runtime, want_srt=args.srt)
         print(artifact)
         return 0
