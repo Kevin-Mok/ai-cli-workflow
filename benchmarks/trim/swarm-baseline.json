@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "647615d93d3248a80a64840fd432c98ec9ab67b1bf8a0426c849ad48e2e49364",
-  "catalog_sha256": "73393e3422997cf6c8e90b48a5a8a7bd081492d4c1f400a29b793a879dd29b8a",
-  "case_count": 63,
-  "exact_matches": 56,
-  "exact_match_accuracy": 0.8888888888888888,
-  "micro_precision": 0.9215686274509803,
-  "micro_recall": 0.94,
-  "micro_f1": 0.9306930693069307,
+  "cases_sha256": "f4c4d6faf56a34ba24b156f870e20e3f47de02e237457de1f28bf7aca45fa1f0",
+  "catalog_sha256": "75f29bfceef1df714a3eb7dd3905b95fd4b4bac114b9627afa7c175fb768c39d",
+  "case_count": 64,
+  "exact_matches": 58,
+  "exact_match_accuracy": 0.90625,
+  "micro_precision": 0.9411764705882353,
+  "micro_recall": 0.9411764705882353,
+  "micro_f1": 0.9411764705882353,
   "per_case": [
     {
       "id": "brand-kit",
@@ -209,7 +209,7 @@
     },
     {
       "id": "overnight-none-backend",
-      "exact_match": false
+      "exact_match": true
     },
     {
       "id": "overnight-none-translate",
@@ -262,9 +262,11 @@
     {
       "id": "discord-output-alert",
       "exact_match": true
+    },
+    {
+      "id": "reusable-script-cli",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff and discord-output cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
-  "gate_errors": [],
-  "baseline_accuracy": 0.8888888888888888
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy."
 }

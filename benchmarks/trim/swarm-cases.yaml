@@ -410,6 +410,13 @@
       "expected": [
         "discord-output"
       ]
+    },
+    {
+      "id": "reusable-script-cli",
+      "prompt": "Create a reusable bash script with --help, safe argument parsing, dry-run, defaults and exit codes.",
+      "expected": [
+        "reusable-script"
+      ]
     }
   ]
 }

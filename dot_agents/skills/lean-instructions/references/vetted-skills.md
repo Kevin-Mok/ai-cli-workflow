@@ -64,6 +64,7 @@ were not individually ranked and do not create extra rows here.
 | existing:cli-output | 4 | 2 | 155 | 2117 | 92 | 10.91 | Unique CLI/script output UX | 2026-12-14 ai-pace UX miss | none |
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
+| existing:reusable-script | 4 | 2 | 206 | 3246 | 133 | 7.54 | Unique script engineering contract | 2026-12-19 user requested any-script skill | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
@@ -675,6 +676,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when writing, changing or reviewing Discord messages, bot replies, webhooks, embeds or alerts to apply emoji hierarchy, concise scannable structure and safe mentions.",
       "description_sha256": "c7f0d47a29a994e8ae1c2a835e3bad89ed09b489bdd716b30294d4005474d7a3",
       "job": "Format Discord bot replies, webhooks, embeds and alerts for scannable chat UX.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:reusable-script": {
+      "candidate": "existing:reusable-script",
+      "description": "Use when creating any script file (shell, Python, Node/JS/TS, PowerShell), including application script files, to add usage/help, safe args, defaults, dry-run, exit codes, dependency checks and a smoke run.",
+      "description_sha256": "f23cfda5e6ce76e48f3430c5ef46dc7d12012f19d75cafee2eea8bc8609e3ea4",
+      "job": "Create and verify reusable standalone scripts and application script modules.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
