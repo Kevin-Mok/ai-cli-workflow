@@ -1,4 +1,4 @@
-# OpenTUI preference, `plan` + `gh-prior-repos` skills, and the tortui build prompt
+# OpenTUI preference, `plan` + `gh-prior-repos` skills, and the torrent-cli build prompt
 
 ## Context
 
@@ -23,16 +23,16 @@ Decisions Kevin made (AskUserQuestion, 2026-12-19):
 - VPN: any WireGuard (or OpenVPN) config, with a network-namespace kill switch
   (vopono-style). Free tiers mostly block P2P: Proton, Windscribe and hide.me
   free all block it. PrivadoVPN free allows P2P, with a 10 GB/month cap.
-- Scope now: edit the lc skills and save the build prompt. The tortui build runs
+- Scope now: edit the lc skills and save the build prompt. The torrent-cli build runs
   later, from the saved prompt.
 - Plan skill: a new skill, named `plan`.
 
 Follow-up from Kevin (2026-12-19, after commit 4):
-- Transfer speed must not be throttled by tortui or the VPN wrapper: no
+- Transfer speed must not be throttled by torrent-cli or the VPN wrapper: no
   Transmission global down/up limits, no alt-speed presets, no `tc`/qdisc
   shaping, kernel WireGuard preferred, netns wraps only the daemon, and the
   veth carries RPC/control only.
-- The user must be able to toggle the VPN off explicitly (`tortui vpn off`,
+- The user must be able to toggle the VPN off explicitly (`torrent-cli vpn off`,
   TUI `v` with confirmation) to run the daemon directly on host loopback for
   full speed, and back on again. VPN on stays the default; tunnel loss/kill
   switch never auto-falls back to direct.
@@ -72,7 +72,7 @@ Facts gathered (read-only):
 | `benchmarks/trim/swarm-cases.yaml`, `swarm-baseline.json`, `trigger-active.json` | Frozen trigger cases for the new skills |
 | `tests/test_skill_admissions.py`, `tests/test_vetted_skills.py`, `tests/test_trigger_eval.py` | Count bumps, as in commit `fe1dc9a` (the discord-output precedent) |
 | `dot_agents/skills/feedback-memory/feedback.log` | Append 3 durable preferences: OpenTUI, plan detail for 1214 workers, gh-prior-repos |
-| `prompts/tortui-opentui-vpn-torrent-client.md` | Compiled build prompt (Appendix C, verbatim) |
+| `prompts/torrent-cli-opentui-vpn-torrent-client.md` | Compiled build prompt (Appendix C, verbatim) |
 
 `docs/cli-output.md` and `tests/test_cli_emoji_skills.py` may assert the
 cli-output text. Grep both and update them only if they mirror the changed
@@ -104,7 +104,7 @@ lines.
   bump the tests.
 - [x] 6. Append the 3 `feedback.log` entries (append-only).
 - [x] 7. Save Appendix C to
-  `prompts/tortui-opentui-vpn-torrent-client.md`. Check for a name collision
+  `prompts/torrent-cli-opentui-vpn-torrent-client.md`. Check for a name collision
   first; never overwrite.
 - [x] 8. Run `refresh-config` (`rf`). Check that the
   `~/.claude/skills/{plan,gh-prior-repos}` symlinks exist.
@@ -114,9 +114,9 @@ lines.
     the OpenTUI feedback entry)
   - `feat(skills): add plan skill for worker-ready repo plans`
   - `feat(skills): add gh-prior-repos skill`
-  - `docs(prompts): add tortui OpenTUI VPN torrent client prompt`
+  - `docs(prompts): add torrent-cli OpenTUI VPN torrent client prompt`
 - [x] 11. Reply with the metaprompt 8-section package and
-  `Saved: prompts/tortui-opentui-vpn-torrent-client.md`. Add the files table
+  `Saved: prompts/torrent-cli-opentui-vpn-torrent-client.md`. Add the files table
   and the 3 proof commands.
 
 ## Verification
@@ -268,8 +268,8 @@ Options not chosen, with why they were weaker:
   `docs/handoffs/2026-12-16-jarvis-cli-health.md`).
 - `gh-axi` has no search command, so the skill uses `gh search` and `gh api`.
   `gh search repos --json license` verified working.
-- No existing name collision: `prompts/tortui*`, `dot_agents/skills/plan`,
-  `dot_agents/skills/gh-prior-repos` and `~/coding/tortui` do not exist.
+- No existing name collision: `prompts/torrent-cli*`, `dot_agents/skills/plan`,
+  `dot_agents/skills/gh-prior-repos` and `~/coding/torrent-cli` do not exist.
 
 ### Metaprompt package (for the final reply)
 
@@ -292,7 +292,7 @@ Options not chosen, with why they were weaker:
     toggle off leaves no netns peer socket, and generated config has no speed
     limits or shaping.
 - Eval set (prepared, not executed):
-  1. The planner writes `plans/tortui-mvp.md` with cards that each list files,
+  1. The planner writes `plans/torrent-cli-mvp.md` with cards that each list files,
      contract, done-check and commit.
   2. One 1214 worker finishes card A1 without asking a question.
   3. The executor asks before `sudo`, vopono install, real VPN config and repo
@@ -307,7 +307,7 @@ Options not chosen, with why they were weaker:
   support.
 - Residual risks: free-VPN P2P policies change; PrivadoVPN's 10 GB cap limits
   seeding; free tiers may not hand out WireGuard configs; provider throttling is
-  external (tortui adds none, and explicit VPN off uses the full host line but
+  external (torrent-cli adds none, and explicit VPN off uses the full host line but
   exposes the real IP); OpenTUI 0.x API churn; the `plan` name versus the
   built-in `/plan`; vopono install path; the Debian package starting its own
   `transmission-daemon` on port 9091.
@@ -335,13 +335,17 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
 - [x] 2026-12-19: commit 3 landed the `gh-prior-repos` skill, its admission PASS
   record, frozen case, catalog/ledger/calibration/tests updates and feedback
   entry.
-- [x] 2026-12-19: commit 4 saved `prompts/tortui-opentui-vpn-torrent-client.md`
+- [x] 2026-12-19: commit 4 saved `prompts/torrent-cli-opentui-vpn-torrent-client.md`
   verbatim from Appendix C and recorded final verification evidence below.
 - [x] 2026-12-19: `refresh-config` and the Claude skill symlink step ran;
   symlinks for `plan` and `gh-prior-repos` exist.
-- [x] 2026-12-19: follow-up prompt update landed: no tortui/VPN throttling and
+- [x] 2026-12-19: follow-up prompt update landed: no torrent-cli/VPN throttling and
   explicit VPN off/on toggle with confirmation, direct host loopback mode, and
   no auto-fallback; Appendix C updated verbatim.
+- [x] 2026-12-19: app name changed from the old name to `torrent-cli` everywhere
+  (command, repo/config/netns/script names, env var, docs, prompt filename);
+  prompt renamed to `prompts/torrent-cli-opentui-vpn-torrent-client.md` and
+  Appendix C synced verbatim.
 
 ## Verification evidence
 
@@ -395,15 +399,18 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
   `gh-prior-repos`; `claude -p --model haiku "/plan"` exits 0 and asks for a
   task, so the skill does not break `/plan`. Interactive `/plan` toggling
   itself was not directly exercised.
-- Prompt dry check at commit 4: `prompts/tortui-opentui-vpn-torrent-client.md`
+- Prompt dry check at commit 4: `prompts/torrent-cli-opentui-vpn-torrent-client.md`
   was 254 lines and 10661 bytes and matched Appendix C verbatim.
-- Follow-up prompt dry check: updated prompt is 308 lines and 14620 bytes,
-  matches Appendix C verbatim, has no `{{...}}` placeholders or secret
-  patterns, and keeps only RFC 5737 documentation addresses. It requires no
-  Transmission global speed limits or
-  alt-speed presets, no `tc`/qdisc caps, veth RPC-only, kernel WireGuard when
-  available, explicit `tortui vpn off|on` / TUI `v` confirmation with direct
-  host-loopback mode, and no auto-fallback on tunnel loss or IP leak.
+- Follow-up prompt dry check at commit 5: updated prompt was 308 lines and
+  14620 bytes and matched Appendix C verbatim. It requires no Transmission
+  global speed limits or alt-speed presets, no `tc`/qdisc caps, veth RPC-only,
+  kernel WireGuard when available, explicit `torrent-cli vpn off|on` / TUI `v`
+  confirmation with direct host-loopback mode, and no auto-fallback on tunnel
+  loss or IP leak.
+- Rename prompt dry check at commit 6: `prompts/torrent-cli-opentui-vpn-torrent-client.md`
+  is 308 lines and 14790 bytes, matches Appendix C verbatim, has no remaining
+  old-name references, no `{{...}}` placeholders or secret patterns, and keeps
+  only RFC 5737 documentation addresses.
 - Privacy gate repair: initial staging blocked the private `10.200.200.x` veth
   addresses as non-documentation IPs; Appendix C and the saved prompt now use
   RFC 5737 `198.51.100.1/30` to `.2`, preserving the veth RPC design. The gate
@@ -416,19 +423,22 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
 
 - Kevin chose the skill name `plan`; the `/plan` built-in clash is checked in
   Verification, with `plan-doc` as the fallback.
-- Scope: skills and the saved prompt only. The tortui build runs later from
-  `prompts/tortui-opentui-vpn-torrent-client.md`.
+- Scope: skills and the saved prompt only. The torrent-cli build runs later from
+  `prompts/torrent-cli-opentui-vpn-torrent-client.md`.
 - Commit 1 scope: OpenTUI preference, its admission refresh and trigger case,
   plus the tracked plan.
 - Commit 2 scope: `plan` skill, catalog entry, ledger entry, admission record,
   frozen trigger case, test/baseline bump and feedback entry.
 - Commit 3 scope: `gh-prior-repos` skill and admission record, catalog/ledger/
   calibration rows, frozen case, test/baseline bump and feedback entry.
-- Commit 4 scope: saved tortui prompt and final plan evidence; no skill or
+- Commit 4 scope: saved torrent-cli prompt and final plan evidence; no skill or
   catalog changes.
-- Commit 5 scope: follow-up tortui prompt and plan-only update adding the
+- Commit 5 scope: follow-up torrent-cli prompt and plan-only update adding the
   no-throttle rules and explicit VPN off/on toggle; no skill, catalog or
   admission changes.
+- Commit 6 scope: rename app and prompt identity to
+  `torrent-cli` across the prompt and plan (including Appendix C); no skill,
+  catalog or admission changes.
 - Known pre-existing/stale checks (`test_vetted_skills.py`,
   `sync-vetted-skills --check`, `test_claude_skill_links.sh`) and host drift
   were left out of scope and are recorded above rather than hidden.
@@ -567,14 +577,14 @@ Put a table in the plan or reply:
 Follow it with 1-3 sentences on the approach chosen and why.
 ```
 
-## Appendix C — compiled prompt (save verbatim to `prompts/tortui-opentui-vpn-torrent-client.md`)
+## Appendix C — compiled prompt (save verbatim to `prompts/torrent-cli-opentui-vpn-torrent-client.md`)
 
 ````markdown
-# Build tortui: OpenTUI torrent client over transmission-daemon with toggleable VPN
+# Build torrent-cli: OpenTUI torrent client over transmission-daemon with toggleable VPN
 
 ## Goal
 
-Build `tortui` at `~/coding/tortui` (new local git repo): a lightweight
+Build `torrent-cli` at `~/coding/torrent-cli` (new local git repo): a lightweight
 Transmission-style torrent client for the terminal. It shows what Transmission
 GTK shows (reference below), drives a headless `transmission-daemon` over RPC,
 and the daemon's peer traffic defaults to a user-supplied VPN tunnel
@@ -594,23 +604,23 @@ fresh, with output recorded in the plan.
 - VPN: provider-agnostic. The user supplies a WireGuard (or OpenVPN) config;
   the daemon runs in a network namespace whose only route out is that tunnel.
   Tunnel down means peer traffic stops; it never falls back to the host
-  interface. VPN on is the default. An explicit `tortui vpn off` (or TUI `v`
+  interface. VPN on is the default. An explicit `torrent-cli vpn off` (or TUI `v`
   with confirmation) stops the netns daemon and starts the daemon on host
-  loopback for direct traffic; `tortui vpn on` restarts the netns daemon. It
+  loopback for direct traffic; `torrent-cli vpn on` restarts the netns daemon. It
   never auto-falls back on tunnel loss.
   - Free-tier note: Proton, Windscribe and hide.me free block P2P.
   - PrivadoVPN free allows P2P with a 10 GB/month cap.
   - Confirm current policy on each provider's own page before documenting it.
-- Speed: tortui adds no rate limit. Do not set Transmission global down/up
+- Speed: torrent-cli adds no rate limit. Do not set Transmission global down/up
   limits, alt-speed presets, or `tc`/qdisc shaping, and prefer kernel
   WireGuard over OpenVPN when both are available. The netns wraps only
   `transmission-daemon`, so host traffic keeps the host path. Peer traffic
   exits directly through the tunnel interface; the veth pair carries only RPC
   and control. If the provider throttles, the explicit VPN off toggle uses the
   full host connection. Global speed limits and alt-speed start disabled.
-- CLI: `tortui list|add|start|stop|remove|status|vpn` with `--json` and
-  `--plain`; `tortui vpn on|off|status --config <conf>` switches mode. Bare
-  `tortui` on a TTY opens the TUI. Human output follows the `cli-output`
+- CLI: `torrent-cli list|add|start|stop|remove|status|vpn` with `--json` and
+  `--plain`; `torrent-cli vpn on|off|status --config <conf>` switches mode. Bare
+  `torrent-cli` on a TTY opens the TUI. Human output follows the `cli-output`
   skill.
 - Workers: 3 parallel subagents on 1214 =
   `opencode-go/deepseek-v4.1-flash#low`.
@@ -665,7 +675,7 @@ The planner must be high-thinking: Claude Opus plan mode, or
      keyboard hook.
    - `vopono exec --help`, if vopono is installed.
    - Check `bun --version` against `@opentui/core` engines.
-4. Write `~/coding/tortui/plans/tortui-mvp.md` per the `plan` skill. Make every
+4. Write `~/coding/torrent-cli/plans/torrent-cli-mvp.md` per the `plan` skill. Make every
    card decision-complete for a 1214 worker.
 5. Before any worker starts, commit the contract files yourself:
    - `package.json`, `tsconfig.json`
@@ -678,19 +688,19 @@ The planner must be high-thinking: Claude Opus plan mode, or
 
 ## Phase 1: swarm (orchestrator follows `xqc-swarm`; workers are 1214)
 
-Each shard gets its own worktree, `~/coding/tortui/.worktrees/<shard>`, on
+Each shard gets its own worktree, `~/coding/torrent-cli/.worktrees/<shard>`, on
 branch `swarm/<shard>`. Shards share no files.
 
 | Shard | Owns | Done-check |
 |---|---|---|
 | A rpc+model | `src/rpc/client.ts`, `src/model/format.ts`, `src/model/filter.ts`, `test/rpc.test.ts`, `test/format.test.ts` | `bun test test/rpc.test.ts test/format.test.ts` green. The client passes the 409 session-id retry against a `Bun.serve` fake RPC. Formatters match the golden strings. |
-| B tui | `src/ui/*.tsx`, `src/app.tsx`, `src/index.tsx`, `test/ui.test.ts` | Renders the fixtures through a fake `RpcClient` (`TORTUI_FAKE=<json>`). The tmux smoke check (Acceptance 3) passes. |
-| C vpn+daemon+cli | `scripts/tortui-vpn`, `scripts/tortui-import-gtk`, `src/cli.ts`, `docs/vpn.md`, `test/cli.test.ts` | `bun test test/cli.test.ts` green. `bash -n` and `shellcheck` are clean. `--dry-run` prints the exact commands it would run. |
+| B tui | `src/ui/*.tsx`, `src/app.tsx`, `src/index.tsx`, `test/ui.test.ts` | Renders the fixtures through a fake `RpcClient` (`TORRENT_CLI_FAKE=<json>`). The tmux smoke check (Acceptance 3) passes. |
+| C vpn+daemon+cli | `scripts/torrent-cli-vpn`, `scripts/torrent-cli-import-gtk`, `src/cli.ts`, `docs/vpn.md`, `test/cli.test.ts` | `bun test test/cli.test.ts` green. `bash -n` and `shellcheck` are clean. `--dry-run` prints the exact commands it would run. |
 
 Launch each card as a fresh process from inside its worktree:
 
 ```sh
-opencode run -m 'opencode-go/deepseek-v4.1-flash#low' "Read plans/tortui-mvp.md. Do card <ID> only. Report status, files, commands with exit codes, risks."
+opencode run -m 'opencode-go/deepseek-v4.1-flash#low' "Read plans/torrent-cli-mvp.md. Do card <ID> only. Report status, files, commands with exit codes, risks."
 ```
 
 - One card per process, under 50k tokens.
@@ -705,14 +715,14 @@ opencode run -m 'opencode-go/deepseek-v4.1-flash#low' "Read plans/tortui-mvp.md.
 ### RPC
 
 - Direct mode posts to `http://127.0.0.1:9091/transmission/rpc`. VPN mode uses
-  the veth endpoint reported by `scripts/tortui-vpn status`. Override the URL
+  the veth endpoint reported by `scripts/torrent-cli-vpn status`. Override the URL
   with `--rpc <url>` for tests.
 - After a VPN on/off toggle, reconnect to the new status-reported endpoint
   within one 2 s poll.
 - On a 409, read `X-Transmission-Session-Id` and retry once.
 - Time out after 5 s.
 - Every error is one actionable line, for example `daemon not reachable at
-  <url>; start it: scripts/tortui-vpn on --config <file>`.
+  <url>; start it: scripts/torrent-cli-vpn on --config <file>`.
 
 ### Polling
 
@@ -744,7 +754,7 @@ Call `torrent-get` every 2 s with only these fields: `id`, `name`, `status`,
 - Ratio to 2 decimals.
 - `uploadRatio` -1 shows `None`; -2 shows `∞`.
 
-### `scripts/tortui-vpn on|off|status --config <conf> [--dry-run]`
+### `scripts/torrent-cli-vpn on|off|status --config <conf> [--dry-run]`
 
 `on` (default) starts the daemon inside the VPN netns kill switch and serves
 RPC on the veth. `off` is the explicit direct toggle: stop the netns daemon,
@@ -759,7 +769,7 @@ Prefer vopono:
 
 ```sh
 vopono exec --custom <conf> --protocol wireguard -f 9091 \
-  transmission-daemon --foreground --config-dir ~/.config/tortui/daemon
+  transmission-daemon --foreground --config-dir ~/.config/torrent-cli/daemon
 ```
 
 Use `--protocol openvpn` only for `.ovpn` files; WireGuard is the default for
@@ -767,12 +777,12 @@ speed. Forward RPC port 9091 and peer port 51413 with vopono's port-forward
 flags when the provider supports it (read `vopono exec --help`); without an
 inbound peer port, seeding is slow. Without vopono, fall back to a plain netns:
 
-1. `ip netns add tortui`.
-2. Create the wg interface in the root ns, then move it into `tortui`.
+1. `ip netns add torrent-cli`.
+2. Create the wg interface in the root ns, then move it into `torrent-cli`.
 3. `wg setconf` it from `wg-quick strip` output.
 4. Route the default only through wg.
 5. Disable IPv6 in the netns.
-6. Write `/etc/netns/tortui/resolv.conf` from the config's DNS.
+6. Write `/etc/netns/torrent-cli/resolv.conf` from the config's DNS.
 7. Add a veth pair `198.51.100.1/30` to `.2`, used for RPC only. Set the
    daemon's `rpc-bind-address` to `198.51.100.2` and its whitelist to
    `198.51.100.1`. Peer sockets must bind the wg interface, never the veth.
@@ -782,7 +792,7 @@ inbound peer port, seeding is slow. Without vopono, fall back to a plain netns:
 
 ### Daemon config
 
-- Config dir: `~/.config/tortui/daemon`.
+- Config dir: `~/.config/torrent-cli/daemon`.
 - `download-dir`: `~/Downloads`.
 - `peer-port`: 51413.
 - RPC whitelist: loopback only when direct; veth only when VPN is on.
@@ -791,7 +801,7 @@ inbound peer port, seeding is slow. Without vopono, fall back to a plain netns:
   alt-speed schedules. Do not add `tc`, qdisc, or wrapper rate caps. Alt-speed
   changes only when the user presses `t`.
 
-### `scripts/tortui-import-gtk`
+### `scripts/torrent-cli-import-gtk`
 
 - Back up `~/.config/transmission/{torrents,resume}` with a timestamp.
 - Copy both into the daemon config dir.
@@ -804,7 +814,7 @@ Ask the user once, with every item in one question, before:
 
 - `sudo apt install transmission-daemon`
 - `sudo systemctl disable --now transmission-daemon`. The Debian package starts
-  a system daemon on 9091 that conflicts with tortui.
+  a system daemon on 9091 that conflicts with torrent-cli.
 - Installing vopono.
 - Any `sudo` netns command.
 - Using the real VPN config path.
@@ -837,7 +847,7 @@ Run every check fresh. Record the command, output and exit code in the plan.
    - `Seeding to 0 of 1 connected peer`
 3. TUI smoke, with fake data:
    ```sh
-   tmux new -d -s tt -x 120 -y 40 'TORTUI_FAKE=test/fixtures/torrents.json bun run src/index.tsx'
+   tmux new -d -s tt -x 120 -y 40 'TORRENT_CLI_FAKE=test/fixtures/torrents.json bun run src/index.tsx'
    tmux send-keys -t tt Tab
    tmux capture-pane -pt tt
    ```
@@ -848,11 +858,11 @@ Run every check fresh. Record the command, output and exit code in the plan.
    - `--plain` output has no ANSI codes and no emoji.
    - Every line is 120 display columns or fewer.
 5. Live, after user approval:
-   - `scripts/tortui-vpn status` shows `on` and the netns IP differs from the
+   - `scripts/torrent-cli-vpn status` shows `on` and the netns IP differs from the
      host IP.
-   - `sudo ip netns exec tortui ss -tunap | grep transmission` shows peer
+   - `sudo ip netns exec torrent-cli ss -tunap | grep transmission` shows peer
      sockets; veth carries only RPC connections.
-   - Bring the tunnel down. `tortui status` reports `VPN down`, peer traffic
+   - Bring the tunnel down. `torrent-cli status` reports `VPN down`, peer traffic
      stops, and mode stays `on` without auto-falling back to direct.
    - `ss -tunap | grep transmission` in the root ns is then empty.
    - A legal test magnet, such as an Ubuntu ISO, downloads and then seeds.
@@ -860,13 +870,13 @@ Run every check fresh. Record the command, output and exit code in the plan.
    - `session-get` shows `speed-limit-down-enabled` false,
      `speed-limit-up-enabled` false and `alt-speed-enabled` false; generated
      scripts/config contain no `tc`, qdisc, or wrapper rate limit.
-   - `tortui vpn off` (and TUI `v` plus confirm) stops the netns daemon and
-     starts direct mode: `tortui status` says `VPN off (direct)`, RPC works on
+   - `torrent-cli vpn off` (and TUI `v` plus confirm) stops the netns daemon and
+     starts direct mode: `torrent-cli status` says `VPN off (direct)`, RPC works on
      `127.0.0.1:9091`, no transmission socket remains in the netns, and a
      transfer proceeds.
-   - `tortui vpn on --config <file>` restores `VPN on`, the kill switch,
+   - `torrent-cli vpn on --config <file>` restores `VPN on`, the kill switch,
      and netns peer sockets; the TUI reconnects within one poll.
-   - With VPN on, peer traffic speed is not capped by tortui or the wrapper
+   - With VPN on, peer traffic speed is not capped by torrent-cli or the wrapper
      (provider-side throttling is external; use `v` to switch direct for full
      host speed).
 7. After import, the GTK torrents appear with the same ratios as the
