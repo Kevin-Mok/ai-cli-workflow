@@ -618,6 +618,17 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: Pre-fix messages are not backfilled; video-path query and fragment forms are covered by tests rather than separate live posts; FxEmbed availability remains an external dependency.
 - Source: [Jarvis tweet unfurl ignores owner-shared X links with query parameters](../../../../docs/postmortem/2026-12-18-jarvis-tweet-unfurl-query-params.md); reviewed hash and aliases in [sources.json](../sources.json).
 
+## local-jarvis-tweet-unfurl-original-embed
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: After Jarvis replies with an unfurled X/Twitter embed or `fxtwitter.com` link, the original user message still renders Discord's native link embed beside Jarvis's reply.
+- Applicability: Jarvis Discord bridge tweet-unfurl replies where `tweet-unfurl.ts` sends a reply but never edits the source message flags.
+- Diagnostic checks: Read the source message's REST `flags` and embed count plus nearby Jarvis thread replies; inspect the unfurl handler to see whether it calls `suppressEmbeds(true)` on the trigger message after sending replies.
+- Remedy: Track successful reply sends per link and call `suppressEmbeds(true)` on the source message once after at least one successful reply; leave it untouched on fetch failure, sensitive skip, capability rejection, or owner agent turn, and log suppression errors as non-fatal `tweet_suppress_failed`.
+- Verification evidence: RED unit tests failed with no suppression calls for successful photo/video unfurls; focused tests passed 70 tests with 184 expectations; full `bun test` passed 221 tests with 1 skip (1043 expectations across 11 files); launcher tests passed; deployed runtime matched repo and bridge restarted online; live Discord REST PATCH on reported message `1583664096828596406` returned flags 4 (SUPPRESS_EMBEDS) and 0 embeds, confirming permission to suppress another user's message.
+- Limitations: Live verification suppressed the reported pre-fix message through REST rather than posting a fresh trigger message as a separate user; the `messageCreate` hook is covered by the bridge e2e test. Existing pre-fix messages other than the reported example were not backfilled; suppression depends on the bot retaining `Manage Messages`.
+- Source: [Jarvis tweet unfurl leaves native embed on original user message](../../../../docs/postmortem/2026-12-18-jarvis-tweet-unfurl-original-embed.md); reviewed hash and aliases in [sources.json](../sources.json).
+
 ## local-jarvis-chat-image-attachments
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.

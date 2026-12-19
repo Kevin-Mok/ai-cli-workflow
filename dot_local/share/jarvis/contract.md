@@ -90,6 +90,10 @@ Constraints:
   the `fxtwitter.com` link reply.
 - A `possibly_sensitive` tweet in a channel that is not age-restricted (thread:
   parent channel) produces no reply, as do FxEmbed errors.
+- After at least one successful unfurl reply, Jarvis suppresses the source
+  message's embeds with `suppressEmbeds(true)`; fetch failures, sensitive skips,
+  and messages that produce no reply leave the source message untouched, and
+  suppression failures are non-fatal (`tweet_suppress_failed`).
 - FxEmbed is the only data source: no X credentials, no scraping, no login
   cookies.
 - Non-English tweets are translated on the 1214 low path with a one-shot,

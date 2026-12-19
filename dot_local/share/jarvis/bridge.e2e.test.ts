@@ -64,7 +64,7 @@ function userMessage(
   authorId = "owner-1",
   bot = false,
 ) {
-  return {
+  const message: any = {
     id,
     author: { id: authorId, bot },
     guildId: null,
@@ -72,7 +72,13 @@ function userMessage(
     content,
     channel,
     reference: referenceMessageId ? { messageId: referenceMessageId } : null,
+    suppressed: false,
+    async suppressEmbeds(suppress = true) {
+      this.suppressed = suppress;
+      return this;
+    },
   };
+  return message;
 }
 
 async function waitFor(check: () => boolean, label: string, timeoutMs = 10_000): Promise<void> {
@@ -466,16 +472,16 @@ describe("e2e bridge: tweet unfurling", () => {
       const fetches = { n: 0 };
       globalThis.fetch = (async () => jsonTweet(PHOTO_TWEET, fetches)) as any;
       try {
-        await onMessage!(
-          userMessage(
-            "chan-1",
-            "https://x.com/photouser/status/900000000000000001",
-            channel,
-            "u-tweet",
-            undefined,
-            "other-user",
-          ),
+        const message = userMessage(
+          "chan-1",
+          "https://x.com/photouser/status/900000000000000001",
+          channel,
+          "u-tweet",
+          undefined,
+          "other-user",
         );
+        await onMessage!(message);
+        expect(message.suppressed).toBe(true);
       } finally {
         globalThis.fetch = originalFetch;
       }

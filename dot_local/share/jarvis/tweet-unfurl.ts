@@ -710,8 +710,21 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
     };
   }
 
-  async function sendLink(message: any, channel: any, url: string): Promise<void> {
+  async function sendLink(message: any, channel: any, url: string): Promise<boolean> {
     await channel.send(replyPayload(message, { content: url }));
+    return true;
+  }
+
+  async function suppressOriginalEmbeds(message: any): Promise<void> {
+    if (typeof message?.suppressEmbeds !== "function") return;
+    try {
+      await message.suppressEmbeds(true);
+    } catch (error) {
+      log("tweet_suppress_failed", {
+        message_id: message?.id,
+        reason: error instanceof Error ? error.message : "unknown",
+      });
+    }
   }
 
   /**
@@ -787,18 +800,18 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
     return best?.url ?? null;
   }
 
-  async function unfurlOne(link: TweetLink, message: any, channel: any): Promise<void> {
+  async function unfurlOne(link: TweetLink, message: any, channel: any): Promise<boolean> {
     const result = await fetchTweet(link.screenName, link.id);
     if (!result.ok) {
       log("tweet_fetch_failed", { tweet_id: link.id, code: result.code });
-      return;
+      return false;
     }
 
     const tweet = result.tweet;
     const sensitive = tweet?.possibly_sensitive === true;
     if (sensitive && !(await isAgeRestricted(channel))) {
       log("tweet_sensitive_skipped", { tweet_id: link.id });
-      return;
+      return false;
     }
 
     const media = classifyResponse(tweet);
@@ -806,7 +819,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
 
     if (media.kind === "video" || media.kind === "quote-video") {
       if (media.kind === "quote-video" || !mainNeedsTranslation) {
-        await sendLink(
+        return await sendLink(
           message,
           channel,
           fxtwitterUrl(
@@ -814,7 +827,6 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
             tweet?.id ?? link.id,
           ),
         );
-        return;
       }
 
       // Non-English video: embed the translation and attach the largest MP4
@@ -832,7 +844,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
           fxtwitterUrl(tweet?.author?.screen_name ?? link.screenName, tweet?.id ?? link.id, "en"),
         );
         log("translation_fallback", { tweet_id: link.id, reason: "description_too_long" });
-        return;
+        return true;
       }
 
       const variantUrl = await pickVideoVariant(tweet, message?.guildId ?? null);
@@ -843,7 +855,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
           fxtwitterUrl(tweet?.author?.screen_name ?? link.screenName, tweet?.id ?? link.id, "en"),
         );
         log("translation_fallback", { tweet_id: link.id, reason: "no_variant_fits" });
-        return;
+        return true;
       }
 
       const bytes = await downloadVideo(variantUrl);
@@ -854,7 +866,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
           files: [{ attachment: Buffer.from(bytes), name: "tweet.mp4" }],
         }),
       );
-      return;
+      return true;
     }
 
     const translated = await translateTweet(tweet);
@@ -869,7 +881,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
         channel,
         fxtwitterUrl(tweet?.author?.screen_name ?? link.screenName, tweet?.id ?? link.id),
       );
-      return;
+      return true;
     }
 
     const embeds = buildEmbeds(tweet, { description });
@@ -880,6 +892,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
     for (const part of parts) {
       await channel.send(replyPayload(message, { embeds: part }));
     }
+    return true;
   }
 
   return {
@@ -904,9 +917,10 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
       if (owner && !isOnlyTweetLinks(content)) return false;
 
       const guildId = opts.guildId ?? message?.guildId ?? null;
+      let replied = false;
       for (const link of links) {
         try {
-          await unfurlOne(link, { ...message, guildId }, channel);
+          if (await unfurlOne(link, { ...message, guildId }, channel)) replied = true;
         } catch (error) {
           log("tweet_unfurl_failed", {
             tweet_id: link.id,
@@ -914,6 +928,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
           });
         }
       }
+      if (replied) await suppressOriginalEmbeds(message);
       return true;
     },
   };

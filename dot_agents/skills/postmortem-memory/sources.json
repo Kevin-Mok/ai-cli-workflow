@@ -8298,6 +8298,27 @@
    "sources": [
     "307a0d93b3d3a542c1f3522d259813a96e65963ad826c344f500f1fabd7312be"
    ]
+  },
+  {
+   "id": "local-jarvis-tweet-unfurl-original-embed",
+   "reference": "references/operational-drift.md#local-jarvis-tweet-unfurl-original-embed",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "After Jarvis replies with an unfurled X/Twitter embed or fxtwitter.com link, the original user message still renders Discord's native link embed beside Jarvis's reply."
+   ],
+   "applicability": "Jarvis Discord bridge tweet-unfurl replies where tweet-unfurl.ts sends a reply but never edits the source message flags.",
+   "diagnostics": [
+    "Read the source message's REST flags and embed count plus nearby Jarvis thread replies.",
+    "Inspect the unfurl handler to see whether it calls suppressEmbeds(true) on the trigger message after sending replies."
+   ],
+   "remedy": "Track successful reply sends per link and call suppressEmbeds(true) on the source message once after at least one successful reply; leave it untouched on fetch failure, sensitive skip, capability rejection, or owner agent turn, and log suppression errors as non-fatal tweet_suppress_failed.",
+   "verification": "RED unit tests failed with no suppression calls for successful photo/video unfurls; focused tests passed 70 tests with 184 expectations; full bun test passed 221 tests with 1 skip (1043 expectations across 11 files); launcher tests passed; deployed runtime matched repo and bridge restarted online; live Discord REST PATCH on reported message 1583664096828596406 returned flags 4 (SUPPRESS_EMBEDS) and 0 embeds, confirming permission to suppress another user's message.",
+   "limitations": "Live verification suppressed the reported pre-fix message through REST rather than posting a fresh trigger message as a separate user; the messageCreate hook is covered by the bridge e2e test. Existing pre-fix messages other than the reported example were not backfilled; suppression depends on the bot retaining Manage Messages.",
+   "sources": [
+    "1908c21677678918916e8e41a148b514499015c3d76842b4e46e9bbf0863aa1e"
+   ]
   }
  ],
  "reports": [
@@ -16979,6 +17000,16 @@
    "reviewed_on": "2026-12-18",
    "findings": [
     "local-jarvis-chat-image-attachments"
+   ]
+  },
+  {
+   "sha256": "1908c21677678918916e8e41a148b514499015c3d76842b4e46e9bbf0863aa1e",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-18-jarvis-tweet-unfurl-original-embed.md"
+   ],
+   "reviewed_on": "2026-12-18",
+   "findings": [
+    "local-jarvis-tweet-unfurl-original-embed"
    ]
   }
  ],

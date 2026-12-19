@@ -225,6 +225,14 @@ age-restricted (a thread checks its parent), Jarvis sends nothing. Every reply i
 a thread reply to the original message with `allowedMentions` parsing nothing, so
 it never pings the replied user.
 
+**Original message embeds.** After at least one unfurl reply is sent
+successfully, Jarvis calls `suppressEmbeds(true)` on the source message so
+Discord's native link preview does not sit beside Jarvis's reply. Fetch failures,
+sensitive skips, disabled channels, and owner messages that stay agent turns
+leave the source message untouched. If suppression fails (for example the bot
+lacks `Manage Messages`, or the message was deleted), Jarvis logs
+`tweet_suppress_failed` and keeps the reply.
+
 **Data source.** FxEmbed is the only tweet source:
 `GET https://api.fxtwitter.com/<user>/status/<id>`, with an identifying
 `User-Agent`, a content-type check before parsing, a 15 s timeout, 3 attempts,
@@ -299,6 +307,9 @@ repo, so the change is never committed.
 - The privacy filter can block a translation, which falls back to the original.
 - Tweet and translation caches live per process, so a restart refetches.
 - NSFW handling relies on the Discord channel's age-restriction flag.
+- Suppressing the source message's native embed requires the bot to have
+  `Manage Messages` in that channel; a permission failure logs
+  `tweet_suppress_failed` and leaves the reply in place.
 
 ## Mention chat
 

@@ -97,7 +97,7 @@ function videoTweet(overrides: Record<string, any> = {}): any {
   };
 }
 
-function fakeChannel(opts: { nsfw?: boolean; parent?: any } = {}) {
+function fakeChannel(opts: { nsfw?: boolean; parent?: any; trace?: string[] } = {}) {
   const sent: any[] = [];
   const channel = {
     id: "chan-1",
@@ -106,6 +106,7 @@ function fakeChannel(opts: { nsfw?: boolean; parent?: any } = {}) {
     isThread: () => !!opts.parent,
     async send(payload: any) {
       sent.push(payload);
+      opts.trace?.push("send");
       return { id: `bot-${sent.length}` };
     },
   };
@@ -114,15 +115,30 @@ function fakeChannel(opts: { nsfw?: boolean; parent?: any } = {}) {
 
 function fakeMessage(
   content: string,
-  opts: { authorId?: string; bot?: boolean; id?: string; guildId?: string } = {},
+  opts: {
+    authorId?: string;
+    bot?: boolean;
+    id?: string;
+    guildId?: string;
+    trace?: string[];
+    suppressCalls?: boolean[];
+    suppressError?: Error;
+  } = {},
 ) {
-  return {
+  const msg: any = {
     id: opts.id ?? "msg-1",
     content,
     guildId: opts.guildId ?? "guild-1",
     channelId: "chan-1",
     author: { id: opts.authorId ?? "user-1", bot: opts.bot ?? false },
+    async suppressEmbeds(suppress = true) {
+      opts.suppressCalls?.push(suppress);
+      opts.trace?.push("suppress");
+      if (opts.suppressError) throw opts.suppressError;
+      return msg;
+    },
   };
+  return msg;
 }
 
 function unfurlerFor(tweet: any, extra: Partial<TweetUnfurlerDeps> = {}) {
@@ -652,6 +668,127 @@ describe("handler: media shapes", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].content).toBe("https://fxtwitter.com/photouser/status/900000000000000001");
     expect(sent[0].embeds).toBeUndefined();
+  });
+});
+
+describe("handler: suppress original message embeds", () => {
+  const link = "https://x.com/photouser/status/900000000000000001";
+
+  test("suppresses original message embeds after sending the reply", async () => {
+    const trace: string[] = [];
+    const { channel, sent } = fakeChannel({ trace });
+    const suppressCalls: boolean[] = [];
+    const handled = await unfurlerFor(photoTweet(1)).handle(
+      fakeMessage(link, { trace, suppressCalls }),
+      channel,
+    );
+    expect(handled).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(suppressCalls).toEqual([true]);
+    expect(trace).toEqual(["send", "suppress"]);
+  });
+
+  test("suppresses after video link reply", async () => {
+    const { channel, sent } = fakeChannel();
+    const suppressCalls: boolean[] = [];
+    await unfurlerFor(videoTweet()).handle(
+      fakeMessage("https://x.com/videouser/status/900000000000000002", { suppressCalls }),
+      channel,
+    );
+    expect(sent).toHaveLength(1);
+    expect(suppressCalls).toEqual([true]);
+  });
+
+  test("does not suppress when tweet fetch fails", async () => {
+    const { channel, sent } = fakeChannel();
+    const suppressCalls: boolean[] = [];
+    await createTweetUnfurler({
+      isOwner: () => false,
+      fetchTweet: async () => ({ ok: false, code: "NOT_FOUND" }),
+    }).handle(fakeMessage(link, { suppressCalls }), channel);
+    expect(sent).toHaveLength(0);
+    expect(suppressCalls).toEqual([]);
+  });
+
+  test("does not suppress when sensitive tweet is skipped", async () => {
+    const { channel, sent } = fakeChannel({ nsfw: false });
+    const suppressCalls: boolean[] = [];
+    const tweet = { ...photoTweet(1), possibly_sensitive: true };
+    await unfurlerFor(tweet).handle(fakeMessage(link, { suppressCalls }), channel);
+    expect(sent).toHaveLength(0);
+    expect(suppressCalls).toEqual([]);
+  });
+
+  test("suppresses with multiple links when at least one reply succeeded", async () => {
+    const { channel, sent } = fakeChannel();
+    const suppressCalls: boolean[] = [];
+    let calls = 0;
+    const unfurler = createTweetUnfurler({
+      isOwner: () => false,
+      fetchTweet: async (): Promise<FxTweetResult> => {
+        calls += 1;
+        return calls === 1
+          ? { ok: false, code: "NOT_FOUND" }
+          : { ok: true, tweet: photoTweet(1) };
+      },
+    });
+    await unfurler.handle(
+      fakeMessage(`${link} https://x.com/photouser/status/900000000000000003`, { suppressCalls }),
+      channel,
+    );
+    expect(sent).toHaveLength(1);
+    expect(suppressCalls).toEqual([true]);
+  });
+
+  test("does not suppress when the channel capability rejects the message", async () => {
+    const { channel, sent } = fakeChannel();
+    const suppressCalls: boolean[] = [];
+    const handled = await createTweetUnfurler({
+      isOwner: () => false,
+      hasCapability: async () => false,
+      fetchTweet: async () => ({ ok: true, tweet: photoTweet(1) }),
+    }).handle(fakeMessage(link, { suppressCalls }), channel);
+    expect(handled).toBe(false);
+    expect(sent).toHaveLength(0);
+    expect(suppressCalls).toEqual([]);
+  });
+
+  test("does not suppress for owner link plus text", async () => {
+    const { channel, sent } = fakeChannel();
+    const suppressCalls: boolean[] = [];
+    const handled = await createTweetUnfurler({
+      isOwner: () => true,
+      fetchTweet: async () => ({ ok: true, tweet: photoTweet(1) }),
+    }).handle(fakeMessage(`explain ${link}`, { authorId: "owner", suppressCalls }), channel);
+    expect(handled).toBe(false);
+    expect(sent).toHaveLength(0);
+    expect(suppressCalls).toEqual([]);
+  });
+
+  test("missing suppressEmbeds method is ignored", async () => {
+    const { channel, sent } = fakeChannel();
+    const message = fakeMessage(link);
+    delete message.suppressEmbeds;
+    const handled = await unfurlerFor(photoTweet(1)).handle(message, channel);
+    expect(handled).toBe(true);
+    expect(sent).toHaveLength(1);
+  });
+
+  test("suppression failure is logged and does not fail the handled unfurl", async () => {
+    const { channel, sent } = fakeChannel();
+    const logs: Array<{ event: string; data?: any }> = [];
+    const handled = await unfurlerFor(photoTweet(1), {
+      log: (event: string, data?: any) => logs.push({ event, data }),
+    }).handle(
+      fakeMessage(link, { suppressError: new Error("Missing Permissions") }),
+      channel,
+    );
+    expect(handled).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(logs).toContainEqual({
+      event: "tweet_suppress_failed",
+      data: { message_id: "msg-1", reason: "Missing Permissions" },
+    });
   });
 });
 
