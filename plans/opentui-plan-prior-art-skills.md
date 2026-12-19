@@ -88,11 +88,11 @@ lines.
     admission docs.
   - On DENY: stop and tell Kevin the reason. Do not add the skill.
 - [x] 3. Edit `cli-output`. The new section text is in Appendix A.0.
-- [ ] 4. Add `plan/SKILL.md` and `gh-prior-repos/SKILL.md` from Appendices A and
+- [x] 4. Add `plan/SKILL.md` and `gh-prior-repos/SKILL.md` from Appendices A and
   B, plus their README entries.
-- [ ] 5. Run `scripts/sync-vetted-skills`, update the calibration counts and
+- [x] 5. Run `scripts/sync-vetted-skills`, update the calibration counts and
   bump the tests.
-- [ ] 6. Append the 3 `feedback.log` entries (append-only).
+- [x] 6. Append the 3 `feedback.log` entries (append-only).
 - [ ] 7. Save Appendix C to
   `prompts/tortui-opentui-vpn-torrent-client.md`. Check for a name collision
   first; never overwrite.
@@ -313,7 +313,10 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
   admission record, `cli-output-tui` frozen case and the OpenTUI feedback entry.
 - [x] 2026-12-19: commit 2 landed the `plan` skill, its admission PASS record,
   `plan-worker-repo` frozen case and worker-plan feedback entry.
-- [ ] Remaining: `gh-prior-repos`, saved prompt, final checks and commits 3-4.
+- [x] 2026-12-19: commit 3 landed the `gh-prior-repos` skill, its admission PASS
+  record, frozen case, catalog/ledger/calibration/tests updates and feedback
+  entry.
+- [ ] Remaining: saved prompt, final full-tree checks and commit 4.
 
 ## Verification evidence
 
@@ -326,6 +329,11 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
   `context-handoff`, `long-task-harness`; distinct repo-plan card contract
   (`docs/skill-admissions-plan.md`).
 - Frozen `plan-worker-repo` case added; stage baseline 67 cases, 61 exact.
+- Lean gate for `gh-prior-repos`: PASS. Value 4, uniqueness 2, description
+  187B, body 1324B; cost 79.850, score 12.523; precedents `last30days`,
+  `find-skills`, `mattpocock research`; and no existing survivor owns GitHub
+  prior-art repo/code lookup (`docs/skill-admissions-gh-prior-repos.md`).
+- Frozen `gh-prior-repos-search` case added; stage baseline 68 cases, 62 exact.
 - Remaining non-task dirty files were left untracked and untouched.
 - Final full-tree checks are recorded when commit 4 closes the plan.
 
@@ -339,8 +347,10 @@ Pre-existing work from other sessions. Never stage, edit or discard it:
   plus the tracked plan.
 - Commit 2 scope: `plan` skill, catalog entry, ledger entry, admission record,
   frozen trigger case, test/baseline bump and feedback entry.
+- Commit 3 scope: `gh-prior-repos` skill and admission record, catalog/ledger/
+  calibration rows, frozen case, test/baseline bump and feedback entry.
 - Trigger/baseline/test files are intentionally progressive across the four
-  commits: 66/60, 67/61, then 68/62 when the remaining task cases land.
+  commits: 66/60, 67/61, then 68/62 on the final tree.
 
 ---
 

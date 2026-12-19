@@ -88,6 +88,9 @@ tests and documentation accompany the change they describe.
   decision question; save it under `docs/`.
 - [`last30days`](last30days/SKILL.md): Research recent community and web discussion
   and check source health. Its imported package has a local [source record](last30days/SOURCE.md).
+- [`gh-prior-repos`](gh-prior-repos/SKILL.md): Before building a new tool,
+  feature or integration, search GitHub repos and code, rank by relevance and
+  recency, apply the license rule and extract borrow/avoid guidance.
 
 ## Frontend And Browser Work
 

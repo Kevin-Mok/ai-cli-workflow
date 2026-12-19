@@ -66,6 +66,7 @@ were not individually ranked and do not create extra rows here.
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 206 | 3246 | 133 | 7.54 | Unique script engineering contract | 2026-12-19 user requested any-script skill | none |
 | existing:plan | 4 | 1 | 147 | 2466 | 98 | 9.15 | Decision-complete repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request | none |
+| existing:gh-prior-repos | 4 | 2 | 187 | 1324 | 80 | 12.52 | Unique GitHub prior-art search and reuse | 2026-12-19 prior-art repo lookup request | none |
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
@@ -175,7 +176,7 @@ KEEP until the approved replacement actually lands.
 
 ## Current inventory and removal history
 
-The JSON below is the machine-readable companion to the 95 scored entries.
+The JSON below is the machine-readable companion to the 96 scored entries.
 `active` means enabled by current repo sources/configuration, not merely present
 in a home directory. Its current public descriptions and hashes detect trigger drift and make
 overlap searchable. Private installed descriptions are not calibration evidence;
@@ -698,6 +699,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use in plan mode or when writing any implementation plan that cheaper workers (1214) will execute; write a decision-complete plan file in the repo.",
       "description_sha256": "c96b1d7232b00a77cd54951f89a2524bfc9c74089227ab536d78d8015181cd1f",
       "job": "Write decision-complete repo plans with worker cards for cheap 1214 executors.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:gh-prior-repos": {
+      "candidate": "existing:gh-prior-repos",
+      "description": "Use before building a new tool, feature or integration, or when asked to find open-source GitHub repos with code relevant to a task; search, rank, license-check and extract what to reuse.",
+      "description_sha256": "373d3cca33513345c009541af2cc89f27a5b483e8e3d35b6cfe03340d9085711",
+      "job": "Find, rank, license-check and reuse prior-art GitHub repositories and code.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

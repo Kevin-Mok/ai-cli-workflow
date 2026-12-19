@@ -433,6 +433,13 @@
       ]
     },
     {
+      "id": "gh-prior-repos-search",
+      "prompt": "find GitHub repos that already do X",
+      "expected": [
+        "gh-prior-repos"
+      ]
+    },
+    {
       "id": "discord-msg-friends",
       "prompt": "make a short discord message for friends summarizing this",
       "expected": [
