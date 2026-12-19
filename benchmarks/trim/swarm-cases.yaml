@@ -445,6 +445,13 @@
       "expected": [
         "discord-msg"
       ]
+    },
+    {
+      "id": "work-done-summary",
+      "prompt": "summarize all my GitHub commits for this week",
+      "expected": [
+        "work-done"
+      ]
     }
   ]
 }

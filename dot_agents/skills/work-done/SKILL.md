@@ -1,0 +1,54 @@
+---
+name: work-done
+description: Use when asked `work-done` or to summarize commits and work done on GitHub for a day, week, date or date range ("what did I work on", "summarize my commits this week"); not local uncommitted changes, PR review or planning.
+---
+
+# Work Done
+
+Summarize the user's GitHub commits for a requested period. Read-only: run no
+git mutations, pushes or comments.
+
+## Period
+
+Resolve the requested window to inclusive ISO dates in the user's local
+timezone, then state it. `today`/`yesterday` are single dates; `this week` is
+Monday through today; `last week` is the previous Monday-Sunday; `last N days`
+is N*24h ending now; explicit dates and ranges win. Convert to UTC dates for
+the GitHub query and state the conversion. If none is given, default to today
+and say so.
+
+## Collect
+
+Use `gh` to confirm the login and search commits authored by the user across
+all accessible repositories:
+
+```bash
+login=$(gh api user --jq .login)
+gh api --method GET --paginate search/commits \
+  -f q="author:${login} author-date:${START}..${END}" \
+  -f per_page=100 -f sort=author-date -f order=desc \
+  --jq '.items[] | [.repository.full_name, .sha, .commit.author.date, (.commit.message | split("\n")[0]), .html_url] | @tsv'
+```
+
+For a single repo add `repo:OWNER/NAME` to `q`; for an org add `org:NAME`.
+The search requires the commit to exist on GitHub; it does not prove the user
+personally ran `git push`. If the request means pushes performed by the user
+in the window, check GitHub push events or local reflogs and label that source;
+do not silently equate authored and pushed. De-duplicate by full SHA (for
+example merged branch and merge commits). Ignore uncommitted local changes and
+other authors' commits.
+
+If `gh` is missing or unauthenticated, report the failed precondition and the
+exact `gh auth login` fix; do not guess commits. On API or rate-limit errors,
+report the error and any complete pages already collected without claiming a
+total.
+
+## Summarize
+
+Lead with the period, timezone and totals ("12 commits across 4 repos"). Group
+by repository, newest first. Under each repo, combine related commits into 1-3
+plain-language outcomes with the short SHA/commit link and PR number when
+present; keep important names and counts exact. Do not paste raw commit dumps
+or Conventional Commit prefixes unless the user asks for a list. Preserve
+co-authorship facts if relevant. If zero commits match, say so and note the
+scope searched.

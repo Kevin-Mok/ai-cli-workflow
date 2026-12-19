@@ -49,6 +49,8 @@ tests and documentation accompany the change they describe.
 - [`commit-dirty`](commit-dirty/SKILL.md): Verify and ship the authorized dirty
   worktree in a focused commit, reporting failed checks and unsafe residuals.
 - [`commit-session`](commit-session/SKILL.md): Make a best-effort commit and upstream push of session changes and minimum reviewed prerequisites; use observed edits when metadata is missing, ship independent safe work when needed, and report blocked candidates.
+- [`work-done`](work-done/SKILL.md): Summarize GitHub commits authored by the
+  user for a day, week or date range, grouped by repository and outcome.
 - [`readme-recruiter-sync`](readme-recruiter-sync/SKILL.md): Check README truth,
   onboarding, usage, stack rationale and recruiter value only on explicit user
   request; never an automatic commit or push gate.

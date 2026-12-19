@@ -103,6 +103,30 @@
         "existing:metaprompt-run"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-19",
+      "name": "work-done",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 222,
+      "body_bytes": 2203,
+      "description_tokens": 55.5,
+      "body_tokens": 550.75,
+      "weighted_cost": 110.575,
+      "score": 9.043636,
+      "evidence": "2026-12-19 work-done request",
+      "distinct": "Period GitHub commit summary",
+      "case_ids": [
+        "work-done-summary"
+      ],
+      "precedents": [
+        "existing:next-tasks",
+        "existing:cto-jarvis",
+        "existing:discord-msg"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [
