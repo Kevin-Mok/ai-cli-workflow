@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Download latest OpenCode Desktop (GUI) for Linux.
+# Usage: dl-opencode-desktop [appimage|deb|rpm] [--dir DIR]
+set -euo pipefail
+
+FORMAT=appimage
+OUTDIR="$HOME/Downloads"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    appimage|deb|rpm) FORMAT="$1"; shift ;;
+    --dir) OUTDIR="$2"; shift 2 ;;
+    -h|--help)
+      echo "Usage: $(basename "$0") [appimage|deb|rpm] [--dir DIR]"
+      echo "Default: appimage, saves to ~/Downloads"
+      exit 0
+      ;;
+    *) echo "Unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+arch="$(uname -m)"
+case "$arch" in
+  x86_64|amd64)
+    case "$FORMAT" in
+      appimage) file="opencode-desktop-linux-x86_64.AppImage" ;;
+      deb) file="opencode-desktop-linux-amd64.deb" ;;
+      rpm) file="opencode-desktop-linux-x86_64.rpm" ;;
+    esac
+    ;;
+  aarch64|arm64)
+    case "$FORMAT" in
+      appimage) file="opencode-desktop-linux-arm64.AppImage" ;;
+      deb) file="opencode-desktop-linux-arm64.deb" ;;
+      rpm) file="opencode-desktop-linux-aarch64.rpm" ;;
+    esac
+    ;;
+  *)
+    echo "Unsupported architecture: $arch" >&2
+    exit 1
+    ;;
+esac
+
+url="https://opencode.ai/update/api/latest/desktop/opencode/$file"
+mkdir -p "$OUTDIR"
+dest="$OUTDIR/$file"
+
+echo "Downloading $url"
+curl -fL --retry 3 --progress-bar -o "$dest" "$url"
+
+if [[ "$FORMAT" == appimage ]]; then
+  chmod +x "$dest"
+  echo "Saved: $dest"
+  echo "Run: $dest"
+elif [[ "$FORMAT" == deb ]]; then
+  echo "Saved: $dest"
+  echo "Install: sudo apt install \"$dest\""
+else
+  echo "Saved: $dest"
+  echo "Install: sudo dnf install \"$dest\""
+fi
