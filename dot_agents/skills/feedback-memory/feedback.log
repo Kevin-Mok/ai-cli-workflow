@@ -87,3 +87,5 @@
 2026-12-19 - New full-screen or interactive terminal UIs should use OpenTUI (`@opentui/core` + `@opentui/react` on Bun) unless the project already uses another toolkit or its language rules OpenTUI out; keep `--json`/`--plain` paths and verify the TUI headless through tmux.
 2026-12-19 - A plan for cheap workers (1214 = `opencode-go/deepseek-v4.1-flash#low`) must be a repo plan file with decision-complete worker cards: one observable outcome, files, exact contracts, steps, RED-then-GREEN test, deterministic done-check, commit subject and report format; ban vague words and "TBD".
 2026-12-19 - Before building a new tool, feature or integration, search GitHub for prior-art repos (repos and exact-symbol code), read the code not only READMEs, apply the license rule, and add a borrow/avoid table to the plan or reply.
+
+2026-12-19 - After any lc change (including dot_agents skill/catalog changes), always apply the live target before claiming completion; run refresh-config/rf, or scoped chezmoi apply when unrelated dirty work blocks refresh, and verify live matches source.
