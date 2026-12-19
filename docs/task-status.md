@@ -490,9 +490,9 @@ This document records delivery milestones and verification for completed reposit
 - Rollback: restore exact `resetsAt` comparison in the notifier and redeploy the script.
 - Delivery: focused commit and push to `origin/main`; unrelated dirty work excluded.
 
-## xqc swarm brief propagation — feat(xqc-swarm): pass active slang and directives to subagents
+## xqc swarm brief propagation and default count — feat(xqc-swarm): propagate slang to briefs and default to 3 clones
 
-- Scope: `dot_agents/skills/xqc-swarm/SKILL.md` brief rule now includes active user directives/slang; `docs/skill-admissions-current-main.json` refreshes xqc-swarm body cost and score.
+- Scope: `dot_agents/skills/xqc-swarm/SKILL.md` brief rule includes active user directives/slang and default clones change from 3-6 to 3; `docs/skill-admissions-current-main.json` refreshes xqc-swarm body cost and score.
 - Verified: skill-admissions unittest 7/7 OK; trigger-eval accuracy gate PASS (63/69 unchanged, description untouched); scoped chezmoi apply live file byte-matches source.
-- Rollback: remove the directives/slang clause from the brief rule, restore prior cost numbers, and reapply the skill.
-- Delivery: focused commit and push to `origin/main`; pre-existing dirty opencode.json and untracked files excluded.
+- Rollback: remove the directives/slang clause, restore 3-6 default and prior cost numbers, and reapply the skill.
+- Delivery: focused commit and push to `origin/main`; unrelated dirty work and concurrent work-done edits excluded.
