@@ -496,3 +496,10 @@ This document records delivery milestones and verification for completed reposit
 - Verified: skill-admissions unittest 7/7 OK; trigger-eval accuracy gate PASS (63/69 unchanged, description untouched); scoped chezmoi apply live file byte-matches source.
 - Rollback: remove the directives/slang clause, restore 3-6 default and prior cost numbers, and reapply the skill.
 - Delivery: focused commit and push to `origin/main`; unrelated dirty work and concurrent work-done edits excluded.
+
+## xqc swarm max clones — chore(xqc-swarm): cap swarm concurrency at 5
+
+- Scope: `dot_agents/skills/xqc-swarm/SKILL.md` default 3 clones and max 8 replaced with max 5 in the ground rules and zerg-it dictionary entry.
+- Verified: skill-admissions unittest 7/7 OK (body bytes unchanged); scoped chezmoi apply live file byte-matches source.
+- Rollback: restore max 8 in both lines and reapply the skill.
+- Delivery: focused commit and push to `origin/main`; unrelated dirty work excluded.

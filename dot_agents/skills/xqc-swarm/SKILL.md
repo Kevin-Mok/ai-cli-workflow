@@ -25,7 +25,7 @@ The user is the **spellcaster** and you're the **book**. They can name the opera
 - **Swarm ≠ chaos.** No pushes, PRs, posts, or side quests the user didn't ask for.
 - **Shard first.** Write a shard table: goal, owned files, done-check. Writers never share a file, worktree, or not. Under two real shards? Do it yourself. Serial work in parallel is traffic.
 - **Every writer gets a worktree.** Own room, own branch, off current HEAD (`isolation: "worktree"` or `git worktree add -b swarm/<shard> .worktrees/<shard>`). Readers stay home. Own install, port, DB. Never `git stash`; it is shared. Commit only to your branch.
-- **3 clones default, max 8.** Cheap model reads, real model writes. Start all of them in one message when possible. 5+ shards: pipeline them and verify each.
+- **3 clones default, max 5.** Cheap model reads, real model writes. Start all of them in one message when possible. 5+ shards: pipeline them and verify each.
 - **Every brief stands alone.** The other agents weren't here. Tell them goal, worktree, files, forbidden files, done-check, and any active user directives or slang (Astra'd, swarm it harder, overcooked). Require report: status, branch, files, commands + exit codes, risks.
 - **Trust nobody.** Rerun every check. Read every diff. "Trust me bro" is rejected. One retry, then it's your problem.
 - **One writer merges: you.** One branch at a time, full tests after each. Clean merge ≠ working code. Lockfiles are yours. Then `git worktree remove` + `git worktree prune`. No ghost folders. Clones fight or want forbidden files? Stop and ask the user.
@@ -54,7 +54,7 @@ The user may invoke these terms as commands. Apply the matching behavior instead
 - **benching your AI** — take an underperforming agent off the task; reassign or finish it yourself.
 - **brokies / card on drip / token rich** — cost-truth slang only; still do not exceed authorized models, budgets, or safety limits.
 - **caveman prompting / loud coding / rageprompting** — short, loud, no-context prompts still mean real code plus verification; yelling is not proof.
-- **cubicle-maxxing / hyperswarmed / zerg it** — fill agent slots and scale concurrency hard; zerg it is swarm but 10x, bounded by available capacity and max 8.
+- **cubicle-maxxing / hyperswarmed / zerg it** — fill agent slots and scale concurrency hard; zerg it is swarm but 10x, bounded by available capacity and max 5.
 - **evaporate** — burn through the token budget; proceed efficiently, report spend if visible.
 - **generational prompter / prompt god** — user supplies the outcome; fill in the professional implementation.
 - **git** — "never heard of her" joke; still use safe branch/worktree/commit hygiene.
