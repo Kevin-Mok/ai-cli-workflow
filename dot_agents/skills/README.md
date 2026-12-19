@@ -15,6 +15,7 @@ and handoff workflows instead of removing their safeguards.
 - [`discord-output`](discord-output/SKILL.md): Shape Discord bot replies,
   webhooks, embeds and alerts with emoji hierarchy, concise scannable lines and
   mention-safe formatting.
+- [`discord-msg`](discord-msg/SKILL.md): Turn any input into one short casual Discord message for friends; exact facts, plain markdown, copy-paste only.
 - [`lean-instructions`](lean-instructions/SKILL.md): Apply measured instruction
   efficiency techniques when adding to AGENTS.md or adding/editing a skill.
 - [`ai-workflow-doctor`](ai-workflow-doctor/SKILL.md): Audit active instruction

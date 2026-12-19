@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "f4c4d6faf56a34ba24b156f870e20e3f47de02e237457de1f28bf7aca45fa1f0",
-  "catalog_sha256": "75f29bfceef1df714a3eb7dd3905b95fd4b4bac114b9627afa7c175fb768c39d",
-  "case_count": 64,
-  "exact_matches": 58,
-  "exact_match_accuracy": 0.90625,
-  "micro_precision": 0.9411764705882353,
-  "micro_recall": 0.9411764705882353,
-  "micro_f1": 0.9411764705882353,
+  "cases_sha256": "92b349fc6ed27ee18487f446207a84810679199bbe71fea6c955281f6211fe18",
+  "catalog_sha256": "e1a07522177bc5ec96381a8efaf239d7ce21bb7e177e25b746470236ad529279",
+  "case_count": 65,
+  "exact_matches": 59,
+  "exact_match_accuracy": 0.9076923076923077,
+  "micro_precision": 0.9423076923076923,
+  "micro_recall": 0.9423076923076923,
+  "micro_f1": 0.9423076923076923,
   "per_case": [
     {
       "id": "brand-kit",
@@ -266,7 +266,11 @@
     {
       "id": "reusable-script-cli",
       "exact_match": true
+    },
+    {
+      "id": "discord-msg-friends",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy."
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output, reusable-script and discord-msg cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy."
 }

@@ -417,6 +417,13 @@
       "expected": [
         "reusable-script"
       ]
+    },
+    {
+      "id": "discord-msg-friends",
+      "prompt": "make a short discord message for friends summarizing this",
+      "expected": [
+        "discord-msg"
+      ]
     }
   ]
 }
