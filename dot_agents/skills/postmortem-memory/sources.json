@@ -8341,6 +8341,50 @@
    "sources": [
     "9c24805baf9ae6907b2c4c4370c51f1aacebba7720d89330dfed1e6815c77f89"
    ]
+  },
+  {
+   "id": "local-opencode-pair-remote-stale-service-tunnel",
+   "reference": "references/external-access-deployment.md#local-opencode-pair-remote-stale-service-tunnel",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "`opencode pair --remote` hangs without printing a link; local `/api/info` exposes only the loopback URL despite saved remote service config."
+   ],
+   "applicability": "OpenCode background service started before its remote service config was written; tunnel profile and edge are otherwise usable.",
+   "diagnostics": [
+    "Compare service start time/PID against `~/.config/opencode/service.json` mtime.",
+    "Check authenticated local `/api/info` URLs and tunnel API state.",
+    "Test a fresh service process with the same config or restart and recheck `/api/info`."
+   ],
+   "remedy": "Restart the service after remote config changes so it loads the route and starts the tunnel effect, then rerun `opencode pair --remote` for a fresh one-time link.",
+   "verification": "After restart, `/api/info` included the remote tunnel URL and `pair --remote` printed an `auth/connect` link; a throwaway fresh service using the same config also returned the tunnel URL, and external HTTPS checks reached the server with `401 Unauthorized`.",
+   "limitations": "Pair links expire in 5 minutes and work once; restart interrupts active sessions/clients; no restart is needed when the tunnel URL is already present.",
+   "sources": [
+    "28189eb155fedff9616ac933eb887c0f00d6c5da78ad0460fe1b80f1677d0a67"
+   ]
+  },
+  {
+   "id": "local-opencode-app-tunnel-safebrowse-block",
+   "reference": "references/external-access-deployment.md#local-opencode-app-tunnel-safebrowse-block",
+   "status": "unresolved",
+   "confidence": "confirmed",
+   "verification_scope": "none",
+   "symptoms": [
+    "OpenCode app pairing fails with `SSLException` / `Couldn’t reach the OpenCode server` for `*.opentunnel.xyz`; local TLS clients report `wrong version number`."
+   ],
+   "applicability": "Client network with safe-browse content filtering that intercepts `*.opentunnel.xyz` HTTP `Host` and TLS SNI; tunnel edge and server work from other networks.",
+   "diagnostics": [
+    "Plain HTTP to a tunnel subdomain or direct edge IP with wildcard `Host` redirects to `safebrowse.io/warn.html`.",
+    "TLS handshake receives non-TLS `0xff` bytes; same SNI/Host triggers the block against an unrelated IP.",
+    "External HTTPS checks return the server `401` with TCP 443 success."
+   ],
+   "remedy": "Pair from cellular or a VPN without safe-browse filtering, disable Advanced Security/Safe Browsing, or whitelist `*.opentunnel.xyz`; generate a fresh `opencode pair --remote` link. Use LAN pairing as a local fallback if remote exposure is not needed.",
+   "verification": "External checks confirmed edge reachability (`401 Unauthorized`, TCP 443 success) and local Host/SNI probes confirmed safebrowse redirection and non-TLS bytes; on-phone pairing after bypass was not tested.",
+   "limitations": "Phone network conditions were not directly inspected; whether cellular or VPN avoids the block remains unverified, and LAN pairing setup was not applied.",
+   "sources": [
+    "28189eb155fedff9616ac933eb887c0f00d6c5da78ad0460fe1b80f1677d0a67"
+   ]
   }
  ],
  "reports": [
@@ -17042,6 +17086,17 @@
    "reviewed_on": "2026-12-19",
    "findings": [
     "local-claude-usage-notify-null-zero-reset-alerts"
+   ]
+  },
+  {
+   "sha256": "28189eb155fedff9616ac933eb887c0f00d6c5da78ad0460fe1b80f1677d0a67",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-19-opencode-remote-pair-safebrowse-block.md"
+   ],
+   "reviewed_on": "2026-12-19",
+   "findings": [
+    "local-opencode-pair-remote-stale-service-tunnel",
+    "local-opencode-app-tunnel-safebrowse-block"
    ]
   }
  ],
