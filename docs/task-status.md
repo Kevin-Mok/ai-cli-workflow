@@ -482,3 +482,10 @@ This document records delivery milestones and verification for completed reposit
 - Verified: drift regression RED then 10 notifier tests GREEN; live script deployed and live run/dry-run emitted no alert; targeted postmortem ledger check passed.
 - Rollback: restore exact `resetsAt` comparison in the notifier and redeploy the script.
 - Delivery: focused commit and push to `origin/main`; unrelated dirty work excluded.
+
+## xqc swarm alias — feat(xqc-swarm): add surround dictation alias for swarm
+
+- Scope: `dot_agents/skills/xqc-swarm/SKILL.md` dictionary gains `surround` -> dictation form of swarm; `docs/skill-admissions-current-main.json` refreshes xqc-swarm body cost and score.
+- Verified: skill-admissions unittest 7/7 OK; trigger-eval accuracy gate PASS (63/69 unchanged, description untouched); scoped chezmoi apply live file byte-matches source; vetted-skills failures confirmed pre-existing on clean HEAD copy.
+- Rollback: remove the `surround` dictionary line, restore prior cost numbers, and reapply the skill.
+- Delivery: focused commit and push to `origin/main`; pre-existing dirty opencode.json and untracked files excluded.

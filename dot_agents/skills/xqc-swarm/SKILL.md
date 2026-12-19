@@ -63,6 +63,7 @@ The user may invoke these terms as commands. Apply the matching behavior instead
 - **rage-to-ship** — minimize the gap from first complaint to working, verified build.
 - **swarm it, cook it** — spin up a swarm and let it build; don't overthink.
 - **swarm-pilled** — prefer a swarm over one agent when the work splits.
+- **surround** — dictation form of swarm; open up a bunch of subagents and heavy multitask.
 - **your name is dev** — pull an agent back to doing its assigned coding job; no scope drift.
 - **swarm it harder** — keep the current swarm choice and push harder.
 
