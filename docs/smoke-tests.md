@@ -2388,6 +2388,11 @@ Do not use real credentials for this check.
 - Action: After applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/session-ownership/`, restart OpenCode in Kitty, open a session in the first terminal, then route to that same session in a newer Kitty terminal by opening it or clicking its shared tab. Repeat by keeping a second session tab whose fallback session is active in another terminal, then close the active tab with `Alt+Q` in the newer terminal.
   Expected: The newest terminal stays open and owns the session; the previous live terminal closes immediately through Kitty remote control, or receives SIGTERM when it has no Kitty window. Closing an active tab that lands on a session open in another terminal also closes that previous terminal. `~/.local/share/opencode/log/*.log` has no `session-ownership` load errors.
 
+## Antigravity CLI headless runner
+
+- Action: Run `scripts/executable_setup-agy-runner --install --login --yes`; test failover with `agy-runner --fallback-cmd 'printf ""'`; inspect `~/.cache/agy-runner/outcomes.jsonl`; run `python3 -B -m unittest tests.test_agy_runner tests.test_agy_setup -v`.
+  Expected: Setup captures live payloads and both smokes print `OK`; failover logs quota/error/result events without prompt text; tests pass.
+
 ## Fish startup guard and terminal watchdog
 
 - Action: Run `~/scripts/fish-startup-guard --apply --quiet` with the USB drive present, then disconnect it or simulate an autofs mount with a temporary fixture, and inspect `ls -l ~/Android ~/Android.symlink-parked` and `grep last_dir ~/.config/fish/fish_variables`.

@@ -1,0 +1,425 @@
+#!/usr/bin/env python3
+"""Capture live Antigravity CLI payloads and run smoke checks.
+
+Examples:
+  scripts/executable_setup-agy-runner --install --login --yes
+  scripts/executable_setup-agy-runner --login --no-browser
+  scripts/executable_setup-agy-runner --dry-run --plain
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import Any
+
+INSTALL_URL = "https://antigravity.google/cli/install.sh"
+SMOKE_PROMPT = "Reply with exactly: OK"
+DEFAULT_MODEL = "gemini-helium-high"
+DEFAULT_TIMEOUT = "10m"
+MIN_VERSION = (1, 6, 0)
+STARTER_SETTINGS = {
+    "permissions": {"allow": ["command(git)", "write_file(/tmp/build-output)"]}
+}
+
+
+def plain_enabled(args: argparse.Namespace) -> bool:
+    return bool(args.plain or os.environ.get("CLI_PLAIN") == "1" or not sys.stderr.isatty())
+
+
+def emit(icon: str, message: str, args: argparse.Namespace) -> None:
+    if not args.quiet:
+        print(("" if plain_enabled(args) else f"{icon} ") + message, file=sys.stderr)
+
+
+def fail(message: str, code: int = 1) -> int:
+    print(f"error: {message}", file=sys.stderr)
+    return code
+
+
+def parse_duration(value: str) -> float | None:
+    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)(ms|s|m|h)\s*", value or "")
+    if not match:
+        return None
+    factor = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}[match.group(2)]
+    return float(match.group(1)) * factor
+
+
+def agy_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env.setdefault("AGY_CLI_DISABLE_AUTO_UPDATE", "true")
+    return env
+
+
+def run(cmd: list[str], *, timeout: float | None = None,
+        env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                              env=env, errors="replace")
+    except subprocess.TimeoutExpired as exc:
+        out = exc.stdout if isinstance(exc.stdout, str) else ""
+        err = exc.stderr if isinstance(exc.stderr, str) else ""
+        return subprocess.CompletedProcess(cmd, 124, out, err + "\ntimed out")
+    except OSError as exc:
+        return subprocess.CompletedProcess(cmd, 127, "", str(exc))
+
+
+def write_private(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o600)
+
+
+def model_slugs(models_output: str) -> set[str]:
+    return {line.strip().split()[0] for line in models_output.splitlines() if line.strip().split()}
+
+
+def parse_version(text: str) -> tuple[int, int, int] | None:
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    return tuple(int(part) for part in match.groups()) if match else None  # type: ignore[return-value]
+
+
+def find_buckets(node: Any) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            buckets = value.get("buckets")
+            if isinstance(buckets, list):
+                found.extend(item for item in buckets if isinstance(item, dict))
+            for child in value.values():
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(node)
+    return found
+
+
+def inspect_usage(raw: str) -> dict[str, Any]:
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        return {"ok": False, "error": f"invalid JSON: {exc}", "buckets": 0,
+                "missing_reset_time": 0, "lowest_remaining_percent": None}
+    if not isinstance(payload, (dict, list)):
+        return {"ok": False, "error": "JSON root is not object/array", "buckets": 0,
+                "missing_reset_time": 0, "lowest_remaining_percent": None}
+    buckets = find_buckets(payload)
+    remaining: list[float] = []
+    for bucket in buckets:
+        value = bucket.get("remaining_fraction")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            fraction = float(value)
+            remaining.append(fraction * 100 if 0 <= fraction <= 1 else fraction)
+    status = payload.get("status") if isinstance(payload, dict) else None
+    return {
+        "ok": not (isinstance(status, str) and status != "SUCCESS"),
+        "status": status,
+        "buckets": len(buckets),
+        "missing_reset_time": sum("reset_time" not in bucket for bucket in buckets),
+        "lowest_remaining_percent": min(remaining) if remaining else None,
+    }
+
+
+def check_settings(path: Path, args: argparse.Namespace, summary: dict[str, Any]) -> None:
+    info = summary["settings"]
+    info.update(path=str(path), exists=path.exists())
+    if path.exists():
+        try:
+            allow = json.loads(path.read_text(encoding="utf-8")).get("permissions", {}).get("allow", [])
+            info["allow_rules"] = len(allow) if isinstance(allow, list) else 0
+            emit("⚙️", f"settings found: {path} ({info['allow_rules']} allow rule(s))", args)
+        except (OSError, json.JSONDecodeError, AttributeError) as exc:
+            summary["warnings"].append(f"settings file is not valid JSON: {path}: {exc}")
+            emit("⚠️", f"settings file is not valid JSON: {path}", args)
+        return
+    if args.write_settings:
+        if args.dry_run:
+            emit("📝", f"would write starter permissions: {path}", args)
+            info["would_write"] = True
+            return
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path.write_text(json.dumps(STARTER_SETTINGS, indent=2) + "\n", encoding="utf-8")
+        path.chmod(0o600)
+        info["written"] = True
+        emit("📝", f"wrote starter permissions: {path}", args)
+    else:
+        summary["warnings"].append(f"no Antigravity settings file at {path}")
+        emit("⚠️", f"no settings file at {path}; use /permissions or --write-settings", args)
+
+
+def check_host_risks(args: argparse.Namespace, summary: dict[str, Any]) -> None:
+    try:
+        restricted = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns").read_text().strip() == "1"
+    except OSError:
+        restricted = False
+    if restricted and not Path("/etc/apparmor.d/agy").exists():
+        summary["warnings"].append(
+            "AppArmor userns restriction without /etc/apparmor.d/agy; --sandbox may fall back")
+    if (sys.platform.startswith("linux") and not os.environ.get("DBUS_SESSION_BUS_ADDRESS")
+            and not os.environ.get("AGY_CLI_FORCE_FILE_TOKEN_STORAGE")):
+        summary["warnings"].append(
+            "no D-Bus/keyring detected; if prompts appear, set AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1")
+    for warning in summary["warnings"]:
+        emit("⚠️", warning, args)
+
+
+def install_agy(args: argparse.Namespace, summary: dict[str, Any]) -> int:
+    if shutil.which("curl") is None or shutil.which("bash") is None:
+        return fail("--install requires curl and bash on PATH")
+    if args.dry_run:
+        emit("📦", f"would run: curl -fsSL {INSTALL_URL} | bash", args)
+        summary["install"]["would_run"] = True
+        return 0
+    emit("📦", f"installing Antigravity CLI from {INSTALL_URL}", args)
+    with tempfile.NamedTemporaryFile(prefix="agy-install-", suffix=".sh") as temp:
+        fetch = run(["curl", "-fsSL", "-o", temp.name, INSTALL_URL], timeout=120)
+        if fetch.returncode != 0:
+            return fail(f"installer download failed ({fetch.returncode}): {fetch.stderr.strip()}")
+        completed = subprocess.run(["bash", temp.name], env=agy_env())
+        if completed.returncode != 0:
+            return fail(f"installer failed with exit {completed.returncode}")
+    summary["install"]["ran"] = True
+    return 0
+
+
+def run_login(agy: str, no_browser: bool) -> int:
+    cmd = [agy, "login"]
+    if no_browser or not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        cmd.append("--no-browser")
+    try:
+        return subprocess.run(cmd, env=agy_env()).returncode
+    except OSError:
+        return 127
+
+
+def confirmed(args: argparse.Namespace) -> bool:
+    if args.yes:
+        return True
+    if not sys.stdin.isatty():
+        return False
+    return input("Run requested agy install/login/update actions? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def markdown_handoff(summary: dict[str, Any], capture: Path) -> str:
+    def read(name: str) -> str:
+        path = capture / name
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    parts = [
+        "# agy live payload handoff", "",
+        "Reconcile agy-runner's model/quota parsers and fixtures against the live payloads below.",
+        "Keep `AGY_CLI_DISABLE_AUTO_UPDATE=true` and optional per-bucket `reset_time`.",
+        "Re-run tests and both smoke commands; require exit 0 and SUCCESS.",
+    ]
+    for title, lang, name in (
+        ("agy version", "text", "version.txt"),
+        ("agy models", "text", "models.txt"),
+        ("agy usage --json", "json", "usage.json"),
+        ("raw smoke", "json", "smoke-raw.json"),
+        ("agy-runner smoke", "text", "smoke-runner.txt"),
+    ):
+        parts.extend(["", f"## {title}", f"```{lang}", read(name).strip(), "```"])
+    parts.extend(["", f"Summary: `{json.dumps(summary, sort_keys=True)}`", ""])
+    return "\n".join(parts)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Install/authenticate agy, capture live payloads, and run raw + agy-runner smoke checks.",
+        epilog="Unblock: scripts/executable_setup-agy-runner --install --login --yes. Exit: 0 ok, 1 failure, 2 usage.")
+    parser.add_argument("--install", action="store_true", help="Install agy via the official installer if missing")
+    parser.add_argument("--login", action="store_true", help="Run agy login if unauthenticated")
+    parser.add_argument("--no-browser", action="store_true", help="Use agy login --no-browser (default without DISPLAY)")
+    parser.add_argument("--update", action="store_true", help="Run agy update before checks")
+    parser.add_argument("--write-settings", action="store_true", help="Write starter permissions if settings.json is missing")
+    parser.add_argument("--capture-dir", help="Private capture directory")
+    parser.add_argument("--timeout", default=DEFAULT_TIMEOUT, help=f"Smoke print timeout (default: {DEFAULT_TIMEOUT})")
+    parser.add_argument("--yes", action="store_true", help="Approve --install/--login/--update")
+    parser.add_argument("--dry-run", action="store_true", help="Print planned actions without changes")
+    parser.add_argument("--json", action="store_true", help="Print summary JSON to stdout")
+    parser.add_argument("--quiet", action="store_true", help="Suppress progress output")
+    parser.add_argument("--plain", action="store_true", help="ASCII output without emoji")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    timeout = parse_duration(args.timeout)
+    if timeout is None:
+        return fail(f"invalid --timeout {args.timeout!r}; expected forms like 30s, 10m, 1h", 2)
+    home = Path.home()
+    os.environ["PATH"] = f"{home / '.local/bin'}{os.pathsep}{os.environ.get('PATH', '')}"
+    capture = (Path(args.capture_dir).expanduser() if args.capture_dir else
+               home / ".cache/agy-runner" / f"live-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}")
+    settings_path = home / ".gemini/antigravity-cli/settings.json"
+    summary: dict[str, Any] = {
+        "ok": False, "dry_run": args.dry_run, "capture_dir": str(capture), "agy": None,
+        "version": None, "login_ok": False, "models_ok": False, "helium_high": False,
+        "usage": {"ok": False, "buckets": 0, "missing_reset_time": 0, "lowest_remaining_percent": None},
+        "settings": {}, "install": {"ran": False, "would_run": False},
+        "smoke_raw": {"exit_code": None, "ok": False, "status": None},
+        "smoke_runner": {"exit_code": None, "ok": False}, "warnings": [],
+    }
+    emit("🚀", f"agy setup capture: {capture}", args)
+    check_host_risks(args, summary)
+    check_settings(settings_path, args, summary)
+
+    agy = shutil.which("agy")
+    if agy is None:
+        if not args.install:
+            message = ("agy not found on PATH; rerun with --install "
+                       f"(official installer: curl -fsSL {INSTALL_URL} | bash)")
+            print(f"error: {message}", file=sys.stderr)
+            summary["warnings"].append(message)
+            if args.json:
+                print(json.dumps(summary, indent=2, sort_keys=True))
+            return 127 if not args.dry_run else 1
+        if not args.dry_run and not confirmed(args):
+            return fail("mutation not confirmed; rerun with --yes (or interactively approve)")
+        code = install_agy(args, summary)
+        if code:
+            return code
+        agy = shutil.which("agy")
+    if args.dry_run:
+        if args.update:
+            emit("⬆️", "would run: agy update", args)
+        emit("🔐", "would check: agy login --status (and run agy login if needed)", args)
+        emit("🧠", "would capture: agy models", args)
+        emit("📊", "would capture: agy usage --json", args)
+        if args.json:
+            print(json.dumps(summary, indent=2, sort_keys=True))
+        return 0
+    if agy is None:
+        return fail("agy still not found after install; check ~/.local/bin is on PATH and reload shell")
+    summary["agy"] = agy
+    capture.mkdir(mode=0o700, parents=True, exist_ok=True)
+    capture.chmod(0o700)
+
+    if args.update:
+        if not confirmed(args):
+            return fail("mutation not confirmed; rerun with --yes (or interactively approve)")
+        emit("⬆️", "updating Antigravity CLI", args)
+        updated = run([agy, "update"], env=agy_env())
+        write_private(capture / "update.txt", updated.stdout + updated.stderr)
+        if updated.returncode != 0:
+            return fail(f"agy update failed ({updated.returncode}): {updated.stderr.strip()}")
+
+    version = run([agy, "--version"], timeout=30, env=agy_env())
+    version_text = (version.stdout or version.stderr).strip()
+    write_private(capture / "version.txt", version_text + "\n")
+    parsed_version = parse_version(version_text)
+    summary["version"] = version_text
+    if parsed_version and parsed_version < MIN_VERSION:
+        warning = f"agy version {version_text} is older than 1.6.x; run with --update if Helium is missing"
+        summary["warnings"].append(warning)
+        emit("⚠️", warning, args)
+    emit("📌", f"agy version: {version_text or 'unknown'}", args)
+
+    login = run([agy, "login", "--status"], timeout=30, env=agy_env())
+    write_private(capture / "login-status.txt", (login.stdout + login.stderr).strip() + "\n")
+    if login.returncode != 0:
+        if not args.login:
+            print("error: not logged in; rerun with --login (use --no-browser over SSH)", file=sys.stderr)
+            if args.json:
+                print(json.dumps(summary, indent=2, sort_keys=True))
+            return 1
+        if not confirmed(args):
+            return fail("mutation not confirmed; rerun with --yes (or interactively approve)")
+        emit("🔐", "starting agy login", args)
+        if run_login(agy, args.no_browser) != 0:
+            return fail("agy login failed; retry agy login manually")
+        login = run([agy, "login", "--status"], timeout=30, env=agy_env())
+        write_private(capture / "login-status.txt", (login.stdout + login.stderr).strip() + "\n")
+        if login.returncode != 0:
+            return fail("agy login completed but login --status still fails")
+    summary["login_ok"] = True
+    emit("✅", "logged in to Antigravity CLI", args)
+
+    models = run([agy, "models"], timeout=30, env=agy_env())
+    write_private(capture / "models.txt", models.stdout + models.stderr)
+    if models.returncode != 0:
+        return fail(f"agy models failed ({models.returncode}); run with --update")
+    slugs = model_slugs(models.stdout)
+    summary["models_ok"] = bool(slugs)
+    summary["helium_high"] = DEFAULT_MODEL in slugs
+    if not any(slug == "gemini-helium" or slug.startswith("gemini-helium-") for slug in slugs):
+        return fail("agy models has no Gemini Helium model; run with --update")
+    if not summary["helium_high"]:
+        return fail(f"agy models does not list {DEFAULT_MODEL}; choose from agy models or run --update")
+    emit("✅", f"models captured ({len(slugs)} listed; {DEFAULT_MODEL} available)", args)
+
+    usage = run([agy, "usage", "--json"], timeout=30, env=agy_env())
+    raw_usage = usage.stdout or usage.stderr
+    write_private(capture / "usage.json", raw_usage)
+    usage_info = inspect_usage(raw_usage) if usage.returncode == 0 else {
+        "ok": False, "error": f"agy usage exited {usage.returncode}",
+        "buckets": 0, "missing_reset_time": 0, "lowest_remaining_percent": None}
+    summary["usage"] = usage_info
+    if usage.returncode != 0 or not usage_info.get("ok"):
+        message = (f"usage capture issue ({usage_info.get('error') or f'exit {usage.returncode}'}); "
+                   "quota failover will apply (expected in API key mode)")
+        summary["warnings"].append(message)
+        emit("⚠️", message, args)
+    else:
+        emit("✅", (f"usage captured: {usage_info['buckets']} bucket(s), "
+                    f"{usage_info['missing_reset_time']} missing optional reset_time"), args)
+
+    raw_smoke = run([agy, "-p", SMOKE_PROMPT, "--model", DEFAULT_MODEL,
+                     "--output-format", "json"], timeout=timeout + 60, env=agy_env())
+    write_private(capture / "smoke-raw.json", raw_smoke.stdout or raw_smoke.stderr)
+    raw_status = None
+    raw_ok = False
+    if raw_smoke.returncode == 0:
+        try:
+            payload = json.loads(raw_smoke.stdout.strip())
+            raw_status = payload.get("status") if isinstance(payload, dict) else None
+            raw_ok = raw_status == "SUCCESS" and str(payload.get("response", "")).strip() == "OK"
+        except json.JSONDecodeError:
+            pass
+    summary["smoke_raw"] = {"exit_code": raw_smoke.returncode, "ok": raw_ok, "status": raw_status}
+    emit("🧪", "running raw agy smoke", args)
+
+    runner = shutil.which("agy-runner")
+    if runner is None:
+        repo_runner = Path(__file__).resolve().parents[1] / "dot_local/bin/executable_agy-runner"
+        runner = str(repo_runner) if repo_runner.exists() else None
+    if runner is None:
+        return fail("agy-runner not found; run refresh-config first")
+    runner_env = agy_env()
+    runner_env["CLI_PLAIN"] = "1"
+    runner_smoke = run([runner, "--smoke", "--plain", "--print-timeout", args.timeout],
+                       timeout=timeout + 120, env=runner_env)
+    write_private(capture / "smoke-runner.txt", (runner_smoke.stdout or "") + (runner_smoke.stderr or ""))
+    runner_ok = runner_smoke.returncode == 0 and runner_smoke.stdout.strip() == "OK"
+    summary["smoke_runner"] = {"exit_code": runner_smoke.returncode, "ok": runner_ok, "command": runner}
+    summary["ok"] = bool(raw_ok and runner_ok)
+    write_private(capture / "handoff-prompt.md", markdown_handoff(summary, capture))
+    write_private(capture / "summary.json", json.dumps(summary, indent=2, sort_keys=True) + "\n")
+
+    if not raw_ok:
+        print(f"error: raw smoke failed (exit {raw_smoke.returncode}, status {raw_status!r})", file=sys.stderr)
+    if not runner_ok:
+        print(f"error: agy-runner smoke failed (exit {runner_smoke.returncode})", file=sys.stderr)
+    if summary["ok"]:
+        emit("✅", f"live smoke passed; paste-back handoff: {capture / 'handoff-prompt.md'}", args)
+    if args.json:
+        print(json.dumps(summary, indent=2, sort_keys=True))
+    else:
+        print(f"capture_dir={capture}")
+        print(f"handoff_prompt={capture / 'handoff-prompt.md'}")
+        print(f"ok={'true' if summary['ok'] else 'false'}")
+    return 0 if summary["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

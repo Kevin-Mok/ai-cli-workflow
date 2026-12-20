@@ -201,7 +201,7 @@ md "mkdir -p"
 rsy "rsync --ignore-existing -Ptr"
 
 # list all (un)mounted drives
-lhd "sudo fdisk -l"
+# lhd "sudo fdisk -l"
 # get disc space for mounted drives
 # ds "df -h | tee >(head -n 1) >(grep sd) >/dev/null"
 dsp "df -h | head -n 1 && df -h | grep dev"
@@ -213,6 +213,7 @@ lbu "cd /run/media/example-user/backup-hd/{{ .chezmoi.hostname }}/tar && lsd -l"
 uzl "unzip -l"
 
 tbo "cd /mnt/usb-8tb/obs"
+lhd "sudo fdisk -l | rg sd"
 # ]]] directory-related #
 
 # power options  [[[ #

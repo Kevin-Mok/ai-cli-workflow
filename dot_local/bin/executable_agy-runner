@@ -1,0 +1,543 @@
+#!/usr/bin/env python3
+"""Headless Google Antigravity CLI (`agy`) runner with preflight and failover."""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+DEFAULT_MODEL = "gemini-helium-high"
+DEFAULT_TIMEOUT = "10m"
+DEFAULT_QUOTA_THRESHOLD = 10.0
+SMOKE_PROMPT = "Reply with exactly: OK"
+TERMINAL_STATUSES = {
+    "SUCCESS", "ERROR", "CANCELED", "INTERRUPTED", "INVALID", "WAITING", "RUNNING",
+}
+PREFLIGHT_TIMEOUT = 30
+
+
+def plain_enabled(args: argparse.Namespace | None = None) -> bool:
+    return bool(
+        (args and getattr(args, "plain", False))
+        or os.environ.get("CLI_PLAIN") == "1"
+        or not sys.stdout.isatty()
+    )
+
+
+def decorate(icon: str, text: str, plain: bool) -> str:
+    return ("" if plain else f"{icon} ") + text
+
+
+def say(icon: str, message: str, plain: bool, stream=None) -> None:
+    print(decorate(icon, message, plain), file=stream or sys.stderr)
+
+
+def log_path(args: argparse.Namespace) -> Path:
+    raw = (
+        args.log
+        or os.environ.get("AGY_RUNNER_LOG")
+        or "~/.cache/agy-runner/outcomes.jsonl"
+    )
+    return Path(raw).expanduser()
+
+
+def log_outcome(path: Path, record: dict[str, Any]) -> None:
+    payload = {
+        "time": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "runner": "agy-runner",
+        **record,
+    }
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
+    except OSError:
+        pass
+
+
+def parse_duration(value: str) -> float | None:
+    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)(ms|s|m|h)\s*", value or "")
+    if not match:
+        return None
+    factor = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}[match.group(2)]
+    return float(match.group(1)) * factor
+
+
+def tail(text: str, limit: int = 400) -> str:
+    text = (text or "").strip()
+    return text if len(text) <= limit else text[-limit:]
+
+
+def run_captured(
+    cmd: list[str],
+    timeout_seconds: float | None = None,
+    heartbeat_seconds: float | None = None,
+    heartbeat_label: str = "",
+    plain: bool = True,
+) -> tuple[int, str, str, bool]:
+    env = dict(os.environ)
+    env.setdefault("AGY_CLI_DISABLE_AUTO_UPDATE", "true")
+    try:
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, errors="replace", env=env,
+        )
+    except OSError as exc:
+        return 127, "", str(exc), False
+
+    chunks: dict[str, list[str]] = {"out": [], "err": []}
+
+    def pump(stream, bucket: list[str]) -> None:
+        try:
+            for line in iter(stream.readline, ""):
+                bucket.append(line)
+        except ValueError:
+            pass
+        finally:
+            try:
+                stream.close()
+            except OSError:
+                pass
+
+    threads = [
+        threading.Thread(target=pump, args=(proc.stdout, chunks["out"]), daemon=True),
+        threading.Thread(target=pump, args=(proc.stderr, chunks["err"]), daemon=True),
+    ]
+    for thread in threads:
+        thread.start()
+
+    started = time.monotonic()
+    next_heartbeat = started + (heartbeat_seconds or 0)
+    timed_out = False
+    while proc.poll() is None:
+        now = time.monotonic()
+        if timeout_seconds is not None and now - started >= timeout_seconds:
+            timed_out = True
+            proc.kill()
+            break
+        if heartbeat_seconds and now >= next_heartbeat:
+            elapsed = int(now - started)
+            say("⏳", f"{heartbeat_label or 'command'}: waiting {elapsed}s", plain)
+            next_heartbeat = now + heartbeat_seconds
+        time.sleep(0.1)
+
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+    for thread in threads:
+        thread.join(timeout=2)
+    code = proc.returncode if proc.returncode is not None else 1
+    return code, "".join(chunks["out"]), "".join(chunks["err"]), timed_out
+
+
+def parse_model_slugs(models_output: str) -> set[str]:
+    return {
+        line.strip().split()[0]
+        for line in models_output.splitlines()
+        if line.strip().split()
+    }
+
+
+def preflight(agy: str, model: str, plain: bool) -> tuple[bool, int, str, str]:
+    code, out, err, timed_out = run_captured(
+        [agy, "login", "--status"], PREFLIGHT_TIMEOUT
+    )
+    if timed_out or code != 0:
+        return (
+            False, 1,
+            "Not logged in to Antigravity CLI. Run: agy login",
+            tail(err or out),
+        )
+    code, out, err, timed_out = run_captured([agy, "models"], PREFLIGHT_TIMEOUT)
+    if timed_out or code != 0:
+        return (
+            False, 1,
+            "Could not list Antigravity models. Run: agy update (then retry agy models)",
+            tail(err or out),
+        )
+    slugs = parse_model_slugs(out)
+    if not any(s == "gemini-helium" or s.startswith("gemini-helium-") for s in slugs):
+        return (
+            False, 1,
+            "Gemini Helium models are missing from `agy models`. Run: agy update",
+            tail(out),
+        )
+    if model not in slugs:
+        return (
+            False, 1,
+            f"Model {model} is not listed by `agy models`. Run: agy models (or choose an available slug)",
+            "",
+        )
+    return True, 0, "", ""
+
+
+def remaining_percentages(text: str) -> list[float]:
+    patterns = (
+        r"(\d+(?:\.\d+)?)\s*%\s*(?:remaining|left|available)",
+        r"(?:remaining|left|available)[^\n%]{0,24}?(\d+(?:\.\d+)?)\s*%",
+    )
+    values: list[float] = []
+    for pattern in patterns:
+        for match in re.finditer(pattern, text, flags=re.IGNORECASE):
+            try:
+                values.append(float(match.group(1)))
+            except ValueError:
+                pass
+    return values
+
+
+def numeric_remaining_values(obj: Any) -> list[float]:
+    values: list[float] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                lower = str(key).lower()
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    if any(t in lower for t in (
+                        "remaining_percent", "remaining_pct",
+                        "percent_remaining", "percent_left",
+                    )):
+                        values.append(float(value))
+                    elif lower == "remaining_fraction":
+                        fraction = float(value)
+                        values.append(fraction * 100 if 0 <= fraction <= 1 else fraction)
+                    elif "remaining" in lower and float(value) == 0:
+                        values.append(0.0)
+                else:
+                    walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(obj)
+    return values
+
+
+def parse_quota(payload: Any, raw: str, threshold: float) -> tuple[bool, str]:
+    status = payload.get("status") if isinstance(payload, dict) else None
+    if isinstance(status, str) and status != "SUCCESS":
+        error = payload.get("error") if isinstance(payload, dict) else ""
+        return False, f"usage status {status}" + (
+            f": {tail(str(error), 160)}" if error else ""
+        )
+    lowered = (raw + "\n" + json.dumps(payload, ensure_ascii=False)).lower()
+    if re.search(
+        r"\b(exhausted|limit reached|quota exceeded|no quota|out of quota|not available)\b",
+        lowered,
+    ):
+        return False, "quota exhausted or unavailable"
+    percentages = remaining_percentages(lowered) + numeric_remaining_values(payload)
+    if percentages:
+        lowest = min(percentages)
+        if lowest <= threshold:
+            return False, f"quota remaining {lowest:g}% is at/below {threshold:g}% threshold"
+    return True, "ok"
+
+
+def check_quota(agy: str, threshold: float) -> tuple[bool, str]:
+    code, out, err, timed_out = run_captured(
+        [agy, "usage", "--json"], PREFLIGHT_TIMEOUT
+    )
+    if timed_out:
+        return False, "usage check timed out"
+    if code != 0:
+        detail = tail(err or out, 160)
+        return False, f"usage check exited {code}" + (f": {detail}" if detail else "")
+    try:
+        payload = json.loads(out)
+    except json.JSONDecodeError:
+        return False, "usage output was not valid JSON"
+    return parse_quota(payload, out, threshold)
+
+
+def parse_envelope(output_format: str, stdout: str) -> dict[str, Any]:
+    if output_format == "json":
+        payload = json.loads(stdout.strip())
+        if not isinstance(payload, dict):
+            raise ValueError("json output was not an object")
+        return payload
+    result: dict[str, Any] | None = None
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("event") == "result" or event.get("type") == "result":
+            if isinstance(event.get("result"), dict):
+                result = event["result"]
+            elif "status" in event or "response" in event:
+                result = event
+    if result is None:
+        raise ValueError("stream-json output had no terminal result event")
+    return result
+
+
+def build_agy_command(agy: str, args: argparse.Namespace, prompt: str) -> list[str]:
+    cmd = [
+        agy, "-p", prompt, "--model", args.model,
+        "--output-format", args.output_format,
+        "--print-timeout", args.print_timeout,
+    ]
+    if args.sandbox:
+        cmd.append("--sandbox")
+    if args.settings:
+        cmd.extend(["--settings", args.settings])
+    return cmd
+
+
+def run_agy(
+    agy: str, args: argparse.Namespace, prompt: str, plain: bool
+) -> tuple[int, str, str, bool, float]:
+    cmd = build_agy_command(agy, args, prompt)
+    timeout_seconds = parse_duration(args.print_timeout)
+    external = timeout_seconds + 60 if timeout_seconds and timeout_seconds > 0 else None
+    try:
+        heartbeat = float(os.environ.get("AGY_RUNNER_HEARTBEAT", "15"))
+    except ValueError:
+        heartbeat = 15.0
+    started = time.monotonic()
+    code, out, err, timed_out = run_captured(
+        cmd, external, heartbeat, f"agy {args.model}", plain,
+    )
+    return code, out, err, timed_out, time.monotonic() - started
+
+
+def run_fallback(
+    args: argparse.Namespace, prompt: str
+) -> tuple[int | None, str, str]:
+    if args.no_fallback:
+        return None, "", ""
+    env = dict(os.environ)
+    env["AGY_RUNNER_PROMPT"] = prompt
+    if args.fallback_cmd:
+        rendered = args.fallback_cmd.replace("{prompt}", shlex.quote(prompt))
+        try:
+            completed = subprocess.run(
+                rendered, shell=True, text=True, capture_output=True, env=env,
+            )
+        except OSError as exc:
+            return 127, "", str(exc)
+        return completed.returncode, completed.stdout, completed.stderr
+    router = shutil.which("fm-model-router")
+    if not router:
+        return None, "", ""
+    try:
+        completed = subprocess.run(
+            [router, "--run", "--", prompt],
+            text=True, capture_output=True, env=env,
+        )
+    except OSError as exc:
+        return 127, "", str(exc)
+    return completed.returncode, completed.stdout, completed.stderr
+
+
+def emit_fallback_output(stdout: str, stderr: str) -> None:
+    for stream, text in ((sys.stdout, stdout), (sys.stderr, stderr)):
+        if text:
+            stream.write(text)
+            if not text.endswith("\n"):
+                stream.write("\n")
+
+
+def fallback(
+    args: argparse.Namespace,
+    prompt: str,
+    plain: bool,
+    log: Path,
+    reason: str,
+    stage: str,
+) -> int:
+    if args.no_fallback:
+        say("❌", f"{reason}; fallback disabled", plain)
+        log_outcome(log, {
+            "event": "fallback_disabled", "stage": stage, "model": args.model,
+            "reason": reason, "exit_code": 1,
+        })
+        return 1
+    say("⚠️", f"{reason}; falling back via {args.fallback_cmd or 'fm-model-router'}", plain)
+    log_outcome(log, {
+        "event": "fallback_start", "stage": stage, "model": args.model,
+        "reason": reason, "fallback_cmd": bool(args.fallback_cmd),
+    })
+    code, out, err = run_fallback(args, prompt)
+    if code is None:
+        say("❌", f"{reason}; no fallback provider available (fm-model-router not found)", plain)
+        log_outcome(log, {
+            "event": "fallback_unavailable", "stage": stage, "model": args.model,
+            "reason": reason, "exit_code": 1,
+        })
+        return 1
+    emit_fallback_output(out, err)
+    if code == 0:
+        say("ℹ️", "fallback provider completed", plain)
+    else:
+        say("❌", f"fallback provider exited {code}", plain)
+    log_outcome(log, {
+        "event": "fallback_result", "stage": stage, "model": args.model,
+        "reason": reason, "fallback_exit_code": code, "exit_code": code,
+    })
+    return code
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Run Antigravity CLI (agy) headlessly with preflight, quota failover, "
+            "bounded timeout, and JSON/stream parsing."
+        ),
+        epilog=(
+            f"Default model: {DEFAULT_MODEL}. Use gemini-helium-xhigh for multi-file "
+            "refactors or debugging. Smoke: agy-runner --smoke. Exit codes: 0 success, "
+            "1 runtime/provider failure, 2 usage error, 127 missing agy."
+        ),
+    )
+    parser.add_argument("text", nargs="?", help="Prompt text (or use --prompt)")
+    parser.add_argument("--prompt", help="Prompt text")
+    parser.add_argument("--model", default=DEFAULT_MODEL,
+                        help=f"agy model slug (default: {DEFAULT_MODEL})")
+    parser.add_argument("--output-format", choices=("json", "stream-json"), default="json",
+                        help="agy output format (default: json)")
+    parser.add_argument("--print-timeout", default=DEFAULT_TIMEOUT,
+                        help=f"agy --print-timeout value (default: {DEFAULT_TIMEOUT})")
+    parser.add_argument("--sandbox", action="store_true",
+                        help="Pass --sandbox for restricted terminal execution")
+    parser.add_argument("--settings", help="Pass a path or inline JSON to agy --settings")
+    parser.add_argument("--details", action="store_true",
+                        help="Print captured agy stderr/detail on errors")
+    parser.add_argument("--quota-threshold", type=float, default=DEFAULT_QUOTA_THRESHOLD,
+                        help=f"Failover below this remaining quota percent (default: {DEFAULT_QUOTA_THRESHOLD:g})")
+    parser.add_argument("--no-quota-check", action="store_true",
+                        help="Skip the pre-run agy usage check")
+    parser.add_argument("--fallback-cmd",
+                        help="Fallback command template; {prompt} is shell-quoted and replaced")
+    parser.add_argument("--no-fallback", action="store_true",
+                        help="Do not fall back on quota or agy errors")
+    parser.add_argument("--smoke", action="store_true",
+                        help=f"Run smoke prompt {SMOKE_PROMPT!r} and require response OK")
+    parser.add_argument("--log", help="Outcome JSONL path (default: ~/.cache/agy-runner/outcomes.jsonl)")
+    parser.add_argument("--plain", action="store_true", help="ASCII progress/status output")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    plain = plain_enabled(args)
+    log = log_path(args)
+
+    if args.smoke:
+        if args.text or args.prompt:
+            say("❌", "--smoke uses its own prompt; omit prompt text", plain)
+            return 2
+        prompt = SMOKE_PROMPT
+        args.output_format = "json"
+    elif args.text and args.prompt:
+        say("❌", "provide prompt text either positionally or with --prompt, not both", plain)
+        return 2
+    else:
+        prompt = args.prompt if args.prompt is not None else args.text
+        if not prompt:
+            say("❌", "missing prompt (use --help for usage)", plain)
+            return 2
+
+    agy = shutil.which("agy")
+    if not agy:
+        say("❌",
+            "agy CLI not found in PATH. Install Antigravity CLI, then run: agy login "
+            "(verify with agy models and agy login --status)", plain)
+        log_outcome(log, {
+            "event": "preflight_error", "stage": "binary", "model": args.model,
+            "reason": "agy not found", "exit_code": 127,
+        })
+        return 127
+
+    ok, code, message, detail = preflight(agy, args.model, plain)
+    if not ok:
+        say("❌", message, plain)
+        if args.details and detail:
+            print(detail, file=sys.stderr)
+        log_outcome(log, {
+            "event": "preflight_error", "stage": "preflight", "model": args.model,
+            "reason": message, "exit_code": code,
+        })
+        return code
+
+    if not args.no_quota_check and not args.smoke:
+        quota_ok, reason = check_quota(agy, args.quota_threshold)
+        if not quota_ok:
+            log_outcome(log, {
+                "event": "quota_blocked", "model": args.model,
+                "reason": reason, "exit_code": 1,
+            })
+            return fallback(args, prompt, plain, log, f"quota blocked: {reason}", "quota")
+
+    code, out, err, timed_out, elapsed = run_agy(agy, args, prompt, plain)
+    reason = ""
+    payload: dict[str, Any] | None = None
+    if timed_out:
+        reason = f"agy exceeded print-timeout {args.print_timeout}"
+    elif code != 0:
+        reason = f"agy exited {code}" + (f": {tail(err, 240)}" if err.strip() else "")
+    else:
+        try:
+            payload = parse_envelope(args.output_format, out)
+        except (json.JSONDecodeError, ValueError) as exc:
+            reason = f"could not parse agy output: {exc}"
+    status = payload.get("status") if isinstance(payload, dict) else None
+    if not reason and payload is not None and status != "SUCCESS":
+        error = payload.get("error") or ""
+        reason = f"agy status {status or 'MISSING'}" + (
+            f": {tail(str(error), 240)}" if error else ""
+        )
+
+    if not reason and payload is not None:
+        response = payload.get("response") or ""
+        if args.smoke and str(response).strip() != "OK":
+            reason = f"smoke response was {str(response).strip()!r}, expected 'OK'"
+        else:
+            sys.stdout.write(str(response))
+            if response and not str(response).endswith("\n"):
+                sys.stdout.write("\n")
+            log_outcome(log, {
+                "event": "agy_success", "model": args.model,
+                "output_format": args.output_format, "status": status,
+                "exit_code": 0, "duration_seconds": round(elapsed, 3),
+                "conversation_id": payload.get("conversation_id"),
+            })
+            return 0
+
+    reason = reason or "agy produced no terminal result"
+    say("❌", reason, plain)
+    if args.details and err:
+        print(tail(err), file=sys.stderr)
+    log_outcome(log, {
+        "event": "agy_error", "model": args.model,
+        "output_format": args.output_format, "status": status,
+        "reason": reason, "exit_code": code if code != 0 else 1,
+        "duration_seconds": round(elapsed, 3),
+    })
+    if args.smoke:
+        return code if code != 0 else 1
+    return fallback(args, prompt, plain, log, reason, "run")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
