@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "cdd280f0a9ba849763adf31ca0388218136466da68ca37d6766cfb2286f8c236",
-  "catalog_sha256": "8528a855dc196d880faf4aee174e566c1bd17d5e777d4db0dc2067b912a6666f",
-  "case_count": 70,
-  "exact_matches": 64,
-  "exact_match_accuracy": 0.9142857142857143,
-  "micro_precision": 0.9473684210526315,
-  "micro_recall": 0.9473684210526315,
-  "micro_f1": 0.9473684210526315,
+  "cases_sha256": "e5732e3589350017f19c69a751e9a00ec3a58c320e91d576dd08a0b68eee8da8",
+  "catalog_sha256": "c76a8a9caaa721285b5a0d8a57ab17d9c25f1e088d6e52bd35c968f7bfdc32a8",
+  "case_count": 71,
+  "exact_matches": 65,
+  "exact_match_accuracy": 0.9154929577464789,
+  "micro_precision": 0.9482758620689655,
+  "micro_recall": 0.9482758620689655,
+  "micro_f1": 0.9482758620689655,
   "per_case": [
     {
       "id": "brand-kit",
@@ -289,6 +289,10 @@
     },
     {
       "id": "handoff-sa-run",
+      "exact_match": true
+    },
+    {
+      "id": "user-doc-feature",
       "exact_match": true
     }
   ],

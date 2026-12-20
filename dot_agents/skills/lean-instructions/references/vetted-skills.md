@@ -70,6 +70,7 @@ were not individually ranked and do not create extra rows here.
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
 | existing:handoff-sa | 4 | 1 | 145 | 2293 | 94 | 9.62 | Run plan cards through 1214 workers | 2026-12-20 plan-handoff request | none |
 | existing:work-done | 4 | 2 | 222 | 2660 | 122 | 8.20 | Unique GitHub commit-period summary | 2026-12-19 work-done skill request | none |
+| existing:user-doc | 4 | 2 | 147 | 1919 | 84.72 | 11.80 | Feature-specific testing doc with current-flow usage | 2026-12-20 user-doc skill request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
@@ -741,6 +742,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when asked `work-done` or to summarize commits and work done on GitHub for a day, week, date or date range (\"what did I work on\", \"summarize my commits this week\"); not local uncommitted changes, PR review or planning.",
       "description_sha256": "59640adcc87e62fb21620ebc6566a77418c4bd58501148e5dc31c8dc36f81e27",
       "job": "Summarize GitHub commits and work done over a requested period.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:user-doc": {
+      "candidate": "existing:user-doc",
+      "description": "Use when asked to write a simple feature-specific testing doc: usage close to current flow, smoke check, expected output and Markdown viewer steps.",
+      "description_sha256": "6739f519ba5dac17251e402efa8a5eaf6bee693de4f79de5c2dfc8d7f13063fa",
+      "job": "Write a short feature-specific testing doc with workflow usage, smoke check, expected output and Markdown viewer steps.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

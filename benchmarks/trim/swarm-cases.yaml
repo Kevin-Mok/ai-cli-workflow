@@ -459,6 +459,13 @@
       "expected": [
         "handoff-sa"
       ]
+    },
+    {
+      "id": "user-doc-feature",
+      "prompt": "write a simple feature testing doc for agy with usage close to my current workflow, smoke test, expected output and open in md viewer",
+      "expected": [
+        "user-doc"
+      ]
     }
   ]
 }

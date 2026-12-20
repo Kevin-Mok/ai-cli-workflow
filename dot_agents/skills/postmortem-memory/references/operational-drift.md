@@ -528,6 +528,17 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: The displayed `%/d` is a forward remaining-pool allowance over the longest window, not quota-axi `burnMultiple` push advice or real-time spend rate.
 - Source: [ai-pace daily burn semantics](../../../../docs/postmortem/2026-12-16-ai-pace-daily-burn-semantics.md).
 
+## local-ai-pace-worst-window-burn
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: `ai-pace` showed OpenCode Go monthly 35% left as `on pace 1.1x` while `quota-axi` reported monthly `2.47` ahead, and 5h session windows did not drive lane pace or throttle status.
+- Applicability: `ai-pace` lanes with multiple windows (5h/7d/30d), especially OpenCode Go where local 1214 spend and live quota burn coexist.
+- Diagnostics: Compare `ai-pace --json` window `burn_multiple`/`pace_source` with `quota-axi --json` `pace.burnMultiple`; check whether Go burn is overwritten by 1214-only spend and whether session windows are excluded from lane pace/status.
+- Remedy: Keep the worse of live quota burn and local 1214 burn per Go window, use quota exhaustion, and compute lane pace and throttle status from the worst burn across all visible windows including 5h while preserving expiring `USE NOW` ordering.
+- Verification evidence: New regressions failed on monthly burn `0.0001` instead of `2.47` and rolling burn `0.0` instead of `3.0`; `python3 -m unittest tests.test_ai_pace_lanes tests.test_ai_pace_agy` passed 91 tests with only the pre-existing missing `opencode.json` error; live `ai-pace --once --details --plain` shows OpenCode Go `Throttle`, `2.5x fast · ease off`, `30d 35%`.
+- Limitations: Local 1214 spend cannot account for other Go models; live quota burn must remain authoritative when higher. Unrelated missing `dot_config/opencode/opencode.json` still errors one config test.
+- Source: [ai-pace Go worst burn](../../../../docs/postmortem/2026-12-20-ai-pace-go-worst-burn.md); reviewed hash and aliases in [sources.json](../sources.json).
+
 ## local-custom-font-window-manager-restart
 
 - Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.

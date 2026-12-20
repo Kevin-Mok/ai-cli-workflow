@@ -1169,7 +1169,10 @@ this.
   and repo source `dot_local/bin/executable_ai-pace`; if one is newer than the
   running copy's startup mtime, it restores the terminal and re-execs the
   newest script with the same arguments. Edits and deployments apply on the
-  next refresh without restarting the dashboard.
+  next refresh without restarting the dashboard. Lane pace and throttle status
+  follow the worst burn across all visible windows (5h/7d/30d), and OpenCode Go
+  keeps the worse of live quota burn and local 1214 spend rather than letting
+  one estimate hide the other.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The

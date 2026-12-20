@@ -8409,6 +8409,27 @@
    "sources": [
     "d87c53e7cb76d76cffaf4fb608f3c7c9095bbc465407a446b96cfb76f1a8dc19"
    ]
+  },
+  {
+   "id": "local-ai-pace-worst-window-burn",
+   "reference": "references/operational-drift.md#local-ai-pace-worst-window-burn",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "ai-pace shows OpenCode Go monthly 35% left as on pace 1.1x while quota-axi reports monthly burnMultiple 2.47 ahead, and session 5h windows do not drive lane pace or throttle status."
+   ],
+   "applicability": "ai-pace quota lane build and rendering with multiple windows across 5h, 7d, and 30d, including OpenCode Go local 1214 spend estimates alongside live quota burn.",
+   "diagnostics": [
+    "Compare ai-pace --json lane window burn_multiple and pace_source against quota-axi --json pace.burnMultiple for the same window.",
+    "Check whether Go burn is overwritten by 1214-only local spend and whether lane_pace or lane status ignores SESSION_IDS windows."
+   ],
+   "remedy": "Use the worse of live quota burn and local 1214 burn per Go window, keep quota exhaustion, and compute lane pace and throttle status from the worst burn across all visible windows including 5h while preserving expiring USE NOW ordering.",
+   "verification": "New regressions failed on monthly burn 0.0001 instead of 2.47 and rolling burn 0.0 instead of 3.0; focused and lane suites then passed 91 tests with only the pre-existing missing opencode.json error; live ai-pace reports OpenCode Go Throttle 2.5x fast while quota-axi monthly is 35% and 2.4707x.",
+   "limitations": "Local 1214 spend cannot account for other Go models; live quota burn must remain authoritative when higher. Unrelated missing dot_config/opencode/opencode.json still errors one config test.",
+   "sources": [
+    "4f3cc8c6992af1308dc86c75f172ad2dde10c1f7106d66687413b4ee116e569f"
+   ]
   }
  ],
  "reports": [
@@ -17150,6 +17171,16 @@
    "reviewed_on": "2026-12-20",
    "findings": [],
    "decision": "No new generalized finding: existing artifact/runtime verification and activation guidance apply. Task-specific accent-lightness/chroma lesson recorded in tasks/lessons.md. Focused tests, cached red extraction, scoped install and live restore verified; source wallpaper re-apply blocked by EIO on unmounted /mnt/usb-8tb."
+  },
+  {
+   "sha256": "4f3cc8c6992af1308dc86c75f172ad2dde10c1f7106d66687413b4ee116e569f",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-20-ai-pace-go-worst-burn.md"
+   ],
+   "reviewed_on": "2026-12-20",
+   "findings": [
+    "local-ai-pace-worst-window-burn"
+   ]
   }
  ],
  "review": {

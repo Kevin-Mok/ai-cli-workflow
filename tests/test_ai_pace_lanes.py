@@ -484,18 +484,18 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
             self.now, self.local, quota or benchmark_quota(self.now), workload)
         return mod, bench
 
-    def test_go_pace_uses_actual_1214_spend_not_legacy_kimi_burn(self):
+    def test_go_pace_uses_worst_of_1214_spend_and_quota_burn(self):
         def resets(seconds):
             return datetime.fromtimestamp(
                 self.now + seconds, timezone.utc).isoformat()
 
         quota = {"providers": [{"provider": "opencode-go", "windows": [
             {"id": "rolling", "percentRemaining": 89,
-             "resetsAt": resets(5 * 3600), "pace": {"burnMultiple": 4.0}},
+             "resetsAt": resets(5 * 3600), "pace": {"burnMultiple": 0.1}},
             {"id": "weekly", "percentRemaining": 50,
-             "resetsAt": resets(3 * 86400), "pace": {"burnMultiple": 2.0}},
-            {"id": "monthly", "percentRemaining": 56,
-             "resetsAt": resets(16 * 86400), "pace": {"burnMultiple": 4.0}},
+             "resetsAt": resets(3 * 86400), "pace": {"burnMultiple": 0.2}},
+            {"id": "monthly", "percentRemaining": 35,
+             "resetsAt": resets(23 * 86400), "pace": {"burnMultiple": 2.47}},
         ]}]}
         rows = [
             message_row(self.now, "opencode-go/kimi-k3.1-pro",
@@ -512,25 +512,57 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         by_id = {w["id"]: w for w in go["windows"]}
         self.assertEqual(by_id["rolling"]["remaining_pct"], 89.0)
         self.assertEqual(by_id["weekly"]["remaining_pct"], 50.0)
-        self.assertEqual(by_id["monthly"]["remaining_pct"], 56.0)
-        for wid in ("rolling", "weekly", "monthly"):
-            self.assertLess(by_id[wid]["burn_multiple"], 0.85)
-        self.assertNotEqual(go["status"], "THROTTLE")
-        self.assertNotIn(by_id["rolling"]["status"], ("THROTTLE",))
+        self.assertEqual(by_id["monthly"]["remaining_pct"], 35.0)
+        self.assertEqual(by_id["monthly"]["burn_multiple"], 2.47)
+        self.assertEqual(by_id["monthly"]["pace_source"], "quota")
+        self.assertEqual(by_id["monthly"]["status"], "THROTTLE")
+        self.assertEqual(go["status"], "THROTTLE")
+        self.assertEqual(mod["lane_pace"](go), 2.47)
+        self.assertIn("2.5x fast", mod["render"](state, plain=True))
+
+    def test_go_lane_throttles_when_worst_burn_is_5h(self):
+        def resets(seconds):
+            return datetime.fromtimestamp(
+                self.now + seconds, timezone.utc).isoformat()
+
+        quota = {"providers": [{"provider": "opencode-go", "windows": [
+            {"id": "rolling", "percentRemaining": 60,
+             "resetsAt": resets(5 * 3600), "pace": {"burnMultiple": 3.0}},
+            {"id": "weekly", "percentRemaining": 80,
+             "resetsAt": resets(5 * 86400), "pace": {"burnMultiple": 0.4}},
+            {"id": "monthly", "percentRemaining": 80,
+             "resetsAt": resets(20 * 86400), "pace": {"burnMultiple": 0.5}},
+        ]}]}
+        mod, state = self.load_with_rows(
+            [], quota=quota, dashboard=True)
+        go = next(lane for lane in state["lanes"]
+                  if lane["provider"] == "opencode-go")
+        by_id = {w["id"]: w for w in go["windows"]}
+        self.assertEqual(by_id["rolling"]["burn_multiple"], 3.0)
+        self.assertEqual(by_id["rolling"]["status"], "THROTTLE")
+        self.assertEqual(go["status"], "THROTTLE")
+        self.assertEqual(mod["lane_pace"](go), 3.0)
         output = mod["render"](state, plain=True)
-        lines = output.splitlines()
-        idx = next(i for i, line in enumerate(lines)
-                   if line.startswith("  OpenCode Go"))
-        block = [lines[idx]]
-        for line in lines[idx + 1:]:
-            if line.strip() and not line.startswith(" " * 17) and not line.startswith("  OpenCode Go"):
-                break
-            block.append(line)
-        row = "\n".join(block)
-        self.assertIn("5h 89%", row)
-        self.assertIn("7d 50%", row)
-        self.assertIn("30d 56%", row)
-        self.assertNotIn("Throttle", row)
+        self.assertIn("3.0x fast", output)
+        self.assertIn("Throttle", output)
+
+    def test_lane_status_uses_worst_session_window_burn(self):
+        def resets(seconds):
+            return datetime.fromtimestamp(
+                self.now + seconds, timezone.utc).isoformat()
+
+        quota = {"providers": [{"provider": "claude", "windows": [
+            {"id": "five_hour", "percentRemaining": 70,
+             "resetsAt": resets(4 * 3600), "pace": {"burnMultiple": 3.0}},
+            {"id": "seven_day", "percentRemaining": 90,
+             "resetsAt": resets(5 * 86400), "pace": {"burnMultiple": 0.4}},
+        ]}]}
+        mod, state = self.load_with_rows(
+            [], quota=quota, dashboard=True)
+        claude = next(lane for lane in state["lanes"]
+                      if lane["provider"] == "claude")
+        self.assertEqual(claude["status"], "THROTTLE")
+        self.assertEqual(mod["lane_pace"](claude), 3.0)
 
     def test_pace_shows_numeric_hammer_headroom(self):
         mod = runpy.run_path(str(SCRIPT))

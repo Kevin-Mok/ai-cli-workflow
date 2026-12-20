@@ -884,8 +884,12 @@ def build(now, local, quota, free_flash=None):
                     burn = go_flash_burn_multiple(
                         m, go_usage.get("events", []), now)
                     if burn is not None:
-                        m["burn_multiple"] = round(burn, 4)
-                        m["pace_source"] = "1214"
+                        quota_burn = m.get("burn_multiple")
+                        if quota_burn is None or burn >= quota_burn:
+                            m["burn_multiple"] = round(burn, 4)
+                            m["pace_source"] = "1214"
+                        else:
+                            m["pace_source"] = "quota"
                 if pid == "claude" and m["burn_multiple"] is None:
                     if claude_usage is None:
                         claude_usage = load_claude_usage(now)
@@ -901,21 +905,24 @@ def build(now, local, quota, free_flash=None):
                 if m["resets_in"] == "\u2014" and win.get("id") == "extra_usage":
                     m["status"] = "INFO"
                 else:
-                    if pid == "opencode-go" and m.get("pace_source") == "1214":
-                        exhausted = m["remaining_pct"] <= 0
-                    else:
-                        exhausted = win.get("id") in exhausted_ids
+                    exhausted = (m["remaining_pct"] <= 0
+                                 or win.get("id") in exhausted_ids)
                     m["status"] = classify(m, exhausted)
                 lane["windows"].append(m)
-            longs = [m for m in lane["windows"] if m["id"] not in SESSION_IDS and m["status"] != "INFO"]
-            if lane["windows"]:
-                lane["status"] = max(longs or lane["windows"],
-                                     key=lambda m: SEVERITY.get(m["status"], 2))["status"]
+            visible = [m for m in lane["windows"] if m["status"] != "INFO"]
+            if any(m["status"] == "THROTTLE" for m in visible):
+                lane["status"] = "THROTTLE"
+            elif visible or lane["windows"]:
+                ws = visible or lane["windows"]
+                worst = max(ws, key=lambda m: (
+                    m["burn_multiple"] is not None,
+                    m["burn_multiple"] or 0.0,
+                    SEVERITY.get(m["status"], 2)))
+                lane["status"] = worst["status"]
             else:
                 lane["status"] = "UNKNOWN"
-            lane["exhausted_before_reset"] = (
-                bool(exhausted_ids & {m["id"] for m in lane["windows"]})
-                and not (pid == "opencode-go" and go_flash_available))
+            lane["exhausted_before_reset"] = bool(
+                exhausted_ids & {m["id"] for m in lane["windows"]})
         else:
             lane["status"] = "UNKNOWN"
         lanes.append(lane)
@@ -1082,7 +1089,7 @@ def context_block(state):
             detail += "; " + promo
         lines.insert(-3, "- Free Flash 1214 limits: %s." % detail)
     if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 3.3:
-        lines.append("- Informational cycle pace: Go monthly %.0f%% left, burn %.1f%%/day (%.2f%%/day sustainable); not a paid-model throttle trigger." % (
+        lines.append("- Informational cycle pace: Go monthly %.0f%% left, burn %.1f%%/day (%.2f%%/day sustainable); worst-window burn drives any Go throttle." % (
             go["monthly_remaining_pct"], go["daily_burn_pct"], go["sustainable_pct_day"]))
     for w in state["warnings"]:
         if not w["text"].startswith("THROTTLE "):
@@ -1165,9 +1172,8 @@ def pad(text, width, right=False):
 
 def lane_pace(lane):
     burns = [m["burn_multiple"] for m in lane["windows"]
-             if m["id"] not in SESSION_IDS and m["burn_multiple"] is not None]
-    if not burns:
-        burns = [m["burn_multiple"] for m in lane["windows"] if m["burn_multiple"] is not None]
+             if m.get("status") != "INFO"
+             and m["burn_multiple"] is not None]
     return max(burns) if burns else None
 
 
@@ -1219,8 +1225,7 @@ def pace_color(burn):
 
 def limiting_window(lane):
     visible = [m for m in lane["windows"] if m.get("status") != "INFO"]
-    longs = [m for m in visible if m["id"] not in SESSION_IDS]
-    pool = longs or visible or lane["windows"]
+    pool = visible or lane["windows"]
     return max(pool, key=lambda m: SEVERITY.get(m["status"], 2)) if pool else None
 
 
