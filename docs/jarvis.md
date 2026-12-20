@@ -426,10 +426,12 @@ bot token. For each provider it announces the first reading, each new reset
 window with prior usage, and every 10% used crossing (10, 20, ..., 100) across
 every quota window, including session, week, month, rolling, and long windows.
 The window that crossed the 10% boundary is shown first with its full row
-bolded, followed by the current `ai-pace --once` dashboard table with ANSI
-color stripped, fenced in chunks of at most 10 lines so the privacy filter
-keeps it. Idle windows whose `resetsAt` is missing, and bare resets from 0% used,
-update state silently instead of alerting. Stale quota readings are skipped
+bolded. Each notification then appends narrow stacked Discord quote cards from
+`ai-pace --once --json` (status, best role, model to use, window percentages,
+next reset, pace/burn, and free-pool row), ordered like the dashboard and sized
+to stay readable on mobile without a wide terminal table. Failed `ai-pace`
+lookups skip the cards. Idle windows whose `resetsAt` is missing, and bare
+resets from 0% used, update state silently instead of alerting. Stale quota readings are skipped
 without changing state; last-seen buckets live per provider in
 `~/.local/state/jarvis/claude-usage-notify.json`. Legacy Claude-only state is
 migrated automatically.

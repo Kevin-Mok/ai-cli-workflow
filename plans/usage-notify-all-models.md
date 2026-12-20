@@ -62,3 +62,16 @@ routing logic.
   with ANSI color stripped, fenced in chunks of at most 10 lines so the
   privacy filter keeps it; failed lookups skip the table.
 - Regression coverage in `tests/test_claude_usage_notify.py` (16 pass).
+
+## Follow-up 2026-12-19 (mobile-friendly quota cards)
+
+- Replaced the appended full-width `ai-pace --once` terminal table with narrow
+  stacked Discord quote cards built from `ai-pace --once --json`: one card per
+  lane (status glyph/name, Best/Use, Left/Reset, Pace) plus OpenCode Free, with
+  the same dashboard ordering (usable free pool first, usable lanes by burn,
+  throttled lanes, exhausted free pool last) and warning block.
+- Removed the fenced terminal table and ANSI stripping path; failed `ai-pace`
+  JSON lookups still post only the usage rows.
+- Regression coverage in `tests/test_claude_usage_notify.py` (17 pass) checks
+  exact card text, mobile line width, free-pool-first ordering, warnings, and
+  failed lookup fallback.
