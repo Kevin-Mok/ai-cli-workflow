@@ -108,3 +108,14 @@ routing logic.
 - Changed-window row now shows prior-to-current jump, for example `hit 70% ·
   62% → 72% (+10%)`.
 - Regression coverage in `tests/test_claude_usage_notify.py` (16 pass).
+
+## Follow-up 2026-12-20 (`/usage` slash command)
+
+- Added read-only `/usage` (`/u`) Jarvis slash command registered under the
+  `commands` capability; it defers the interaction, runs `ai-usage --json` and
+  `ai-pace --once --json`, and formats daily running time rows, quota lanes,
+  OpenCode Free status, and one ai-pace `Use now` line for Discord.
+- Missing/failed command data omits that section with a logged warning.
+- Updated `commands.json`, `bridge.ts`, `bridge.test.ts`,
+  `setup-server.test.ts`, `contract.md`, `docs/jarvis.md`, and
+  `docs/jarvis-smoke-tests.md`.

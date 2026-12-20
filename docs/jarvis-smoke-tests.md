@@ -50,6 +50,7 @@ row names another channel.
 | 25 | Reset default again | `/default` (alias `/d`) | `reset to default: opencode opencode-go/deepseek-v4.1-flash low` |
 | 25a | Select free Flash alias | `/model 1214-free` (alias `/m`) | `model set to opencode/deepseek-v4.1-flash-free (opencode)`; next turn reads back and replies with `opencode/deepseek-v4.1-flash-free` |
 | 26 | Reject bad model | `/model not-a-real-model` (alias `/m`) | reply starts `unknown model "not-a-real-model". Available:`; `/status` keeps previous model |
+| 26a | Usage report | `/usage` (alias `/u`) | Discord-formatted `⏱️ **AI usage · <date>**` source rows and total (`<duration> · <N> sessions`), `📊 **Quota**` lane rows (`<window> <pct>% left`), OpenCode Free status, and one `👉 **Use now:** <model> · <lane> (<window> <pct>% left · <pace>)` line; no code fence or terminal table |
 | 27 | Store session token | `Remember this token: JARVIS_SESSION_7A. Reply with exactly: STORED` | `STORED` |
 | 28 | Recall session token | `Reply with only the token I asked you to remember.` | `JARVIS_SESSION_7A` |
 | 29 | Restart bridge (terminal) | `jarvis restart; sleep 2; journalctl --user -u jarvis-bridge.service -n 20 --no-pager` | journal includes `jarvis bridge online` |

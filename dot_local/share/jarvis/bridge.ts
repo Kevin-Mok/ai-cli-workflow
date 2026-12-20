@@ -570,6 +570,210 @@ export function modelChoices(h: any = loadHarnesses(), _opencodeModels?: string[
   return [...new Set([...names, ...claude])];
 }
 
+// ---------- usage slash command ----------
+
+export function formatUsageDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (hours) return `${hours}h${String(minutes).padStart(2, "0")}m${String(secs).padStart(2, "0")}s`;
+  if (minutes) return `${minutes}m${String(secs).padStart(2, "0")}s`;
+  return `${secs}s`;
+}
+
+const USAGE_BADGES: Record<string, string> = {
+  OpenCode: "🟢",
+  "Z.ai": "🔷",
+  "OpenCode free": "🆓",
+  "Claude Code": "🟠",
+};
+
+export function formatUsageReport(usage: any | null, pace: any | null): string {
+  const lines: string[] = [];
+  if (usage && Array.isArray(usage.sources)) {
+    const date = usage.window?.date ?? "today";
+    lines.push(`⏱️ **AI usage · ${date}**`);
+    for (const row of usage.sources) {
+      const badge = USAGE_BADGES[row.source] ?? "❔";
+      const sessions = Number(row.sessions) || 0;
+      const duration = formatUsageDuration(Number(row.duration_seconds) || 0);
+      lines.push(`${badge} ${row.source} · ${duration} · ${sessions} ${sessions === 1 ? "session" : "sessions"}`);
+    }
+    const totalSessions = Number(usage.total?.sessions ?? usage.sources.reduce((a: number, r: any) => a + (Number(r.sessions) || 0), 0));
+    const totalDuration = Number(
+      usage.total?.duration_seconds ?? usage.sources.reduce((a: number, r: any) => a + (Number(r.duration_seconds) || 0), 0),
+    );
+    lines.push(
+      `🧮 **Total** · ${formatUsageDuration(totalDuration)} · ${totalSessions} ${totalSessions === 1 ? "session" : "sessions"}`,
+    );
+  }
+  if (pace && Array.isArray(pace.lanes)) {
+    if (lines.length) lines.push("");
+    lines.push("📊 **Quota**");
+    for (const lane of pace.lanes) {
+      const windows = (lane.windows ?? []).filter((w: any) => w && w.status !== "INFO");
+      if (!windows.length) continue;
+      const lowest = Math.min(...windows.map((w: any) => Number(w.remaining_pct) || 0));
+      const icon = usageIconFromRemaining(lowest);
+      const parts = windows.map((w: any) => `${w.label ?? w.id ?? "quota"} ${Math.round(Number(w.remaining_pct) || 0)}% left`);
+      const name = lane.name ?? lane.provider ?? "Unknown";
+      const suffix = lane.available === false ? " · unavailable" : "";
+      lines.push(`${icon} **${name}** · ${parts.join(" · ")}${suffix}`);
+    }
+    const free = pace.free_pool;
+    if (free && typeof free === "object" && free.status) {
+      const status = String(free.status).toLowerCase();
+      let detail = status;
+      if (free.status === "FREE") detail = "open";
+      else if (typeof free.remaining_steps === "number") {
+        detail += ` · ${free.remaining_steps} steps / ${free.remaining_tokens ?? 0} tok left`;
+      }
+      lines.push(`🆓 **OpenCode Free** · ${detail}`);
+    }
+    const useNow = paceUseNow(pace);
+    if (useNow) {
+      lines.push("");
+      lines.push(useNow);
+    }
+  }
+  if (!lines.length) return "usage unavailable: ai-usage and ai-pace returned no data";
+  return lines.join("\n");
+}
+
+function usageIconFromRemaining(remaining: number): string {
+  const used = Math.max(0, Math.min(100, 100 - remaining));
+  if (used >= 90) return "🟥";
+  if (used >= 75) return "🟧";
+  if (used >= 50) return "🟨";
+  return "🟩";
+}
+
+const PACE_SESSION_IDS = new Set(["five_hour", "rolling"]);
+const LANE_MODEL_PREFIX: Record<string, string> = {
+  claude: "claude",
+  zai: "zai-coding-plan",
+  "opencode-go": "opencode-go",
+  codex: "openai",
+};
+const DEFAULT_USE_MODEL: Record<string, string> = {
+  claude: "sonnet",
+  zai: "glm-5.4",
+  "opencode-go": "ds-1214",
+  codex: "codex",
+};
+
+function abbreviateModels(text: string): string {
+  text = text.replace(/deepseek[-\s]+v4\.1[-\s]+flash(?:[-\s]+1214)?/gi, "ds-1214");
+  text = text.replace(/deepseek[-\s]+flash(?:\s+1214)?/gi, "ds-1214");
+  text = text.replace(/flash(?:[-\s]+1214)?/gi, "ds-1214");
+  return text.replace(/deepseek/gi, "ds");
+}
+
+function laneUseModel(lane: any, state: any): string {
+  const pid = lane?.provider;
+  let model = "";
+  if (pid === "claude") {
+    const command = state?.roles?.planning?.command ?? "";
+    model = command.includes("opus") ? "claude/opus" : "claude/sonnet";
+  } else if (pid === "zai") {
+    model = "zai-coding-plan/glm-5.4";
+  } else if (pid === "opencode-go") {
+    model = state?.opencode_go?.interactive_model || "opencode-go/deepseek-v4.1-flash";
+  } else if (pid === "codex") {
+    model = state?.codex?.model || "codex";
+  } else {
+    return DEFAULT_USE_MODEL[pid] ?? String(pid || "model");
+  }
+  const prefix = LANE_MODEL_PREFIX[pid];
+  if (prefix && model.startsWith(prefix + "/")) model = model.slice(prefix.length + 1);
+  return abbreviateModels(model);
+}
+
+function laneBurn(lane: any): number | null {
+  const windows = lane?.windows ?? [];
+  let burns = windows
+    .filter((w: any) => !PACE_SESSION_IDS.has(w?.id) && w?.burn_multiple != null)
+    .map((w: any) => Number(w.burn_multiple));
+  if (!burns.length) {
+    burns = windows.filter((w: any) => w?.burn_multiple != null).map((w: any) => Number(w.burn_multiple));
+  }
+  return burns.length ? Math.max(...burns) : null;
+}
+
+function lanePaceText(burn: number | null): string | null {
+  if (burn == null) return null;
+  if (burn < 0.85) {
+    if (burn <= 0) return "push";
+    const room = 1 / burn;
+    return "push " + (room < 10 ? `${room.toFixed(1)}x` : `${room.toFixed(0)}x`);
+  }
+  if (burn <= 1.25) return `on pace ${burn.toFixed(1)}x · hold`;
+  return (burn < 10 ? `${burn.toFixed(1)}x` : `${burn.toFixed(0)}x`) + " fast · ease off";
+}
+
+function budgetWindows(lane: any): any[] {
+  return (lane?.windows ?? [])
+    .filter((w: any) => w && w.status !== "INFO")
+    .sort((a: any, b: any) => {
+      const sa = PACE_SESSION_IDS.has(a.id) ? 1 : 0;
+      const sb = PACE_SESSION_IDS.has(b.id) ? 1 : 0;
+      return sa - sb || (Number(a.remaining_pct) || 0) - (Number(b.remaining_pct) || 0);
+    });
+}
+
+export function paceUseNow(state: any): string | null {
+  const free = state?.free_pool ?? {};
+  if (free.status === "FREE") return "👉 **Use now:** ds-1214-free · OpenCode Free (24h open)";
+  const candidates = (state?.lanes ?? []).filter(
+    (lane: any) => lane?.available && lane?.status !== "THROTTLE" && budgetWindows(lane).length > 0,
+  );
+  if (!candidates.length) return "👉 **Use now:** no usable quota lane";
+  const score = (lane: any) => {
+    const burn = laneBurn(lane);
+    return [lane?.status !== "USE NOW (EXPIRING)", burn == null, burn ?? 0] as const;
+  };
+  const top = [...candidates].sort((a, b) => {
+    const sa = score(a);
+    const sb = score(b);
+    return Number(sa[0]) - Number(sb[0]) || Number(sa[1]) - Number(sb[1]) || sa[2] - sb[2];
+  })[0];
+  const windows = budgetWindows(top);
+  const low = windows.reduce((a: any, b: any) =>
+    (Number(a.remaining_pct) || 0) <= (Number(b.remaining_pct) || 0) ? a : b,
+  );
+  const label = low?.label ?? low?.id ?? "quota";
+  const pct = Math.round(Number(low?.remaining_pct) || 0);
+  const model = laneUseModel(top, state);
+  const name = top?.name ?? top?.provider ?? "Unknown";
+  const pace = lanePaceText(laneBurn(top));
+  const detail = `${label} ${pct}% left${pace ? ` · ${pace}` : ""}`;
+  return `👉 **Use now:** ${model} · ${name} (${detail})`;
+}
+
+async function runUsageJson(bin: string, envVar: string, args: string[]): Promise<any | null> {
+  try {
+    const proc = Bun.spawn([process.env[envVar] || bin, ...args], {
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const res = await collectProcess(proc, 25_000);
+    if (res.timedOut) {
+      console.error(`${bin} timed out`);
+      return null;
+    }
+    if (res.code !== 0) {
+      console.error(`${bin} exited ${res.code}: ${res.stderr.trim().slice(0, 300)}`);
+      return null;
+    }
+    return JSON.parse(res.stdout);
+  } catch (err) {
+    console.error(`${bin} unavailable:`, err);
+    return null;
+  }
+}
+
 // ---------- 5. ChatQueue ----------
 
 export class ChatQueue {
@@ -1209,6 +1413,14 @@ export async function startBridge(opts: { client?: any } = {}) {
       persistReminders();
       return { state, reply: reminderConfirmation(parsed.text, parsed.dueAt, target, pingUsers) };
     }
+    if (canonical === "usage") {
+      const state = stateFor(chatId, parentId);
+      const [usage, pace] = await Promise.all([
+        runUsageJson("ai-usage", "AI_USAGE_BIN", ["--json"]),
+        runUsageJson("ai-pace", "AI_PACE_BIN", ["--once", "--json"]),
+      ]);
+      return { state, reply: formatUsageReport(usage, pace) };
+    }
     if (canonical === "approve" || canonical === "deny") {
       const id = args[0] ?? "";
       if (!id) return { state: stateFor(chatId, parentId), reply: `usage: ${canonical} <id>` };
@@ -1406,6 +1618,9 @@ export async function startBridge(opts: { client?: any } = {}) {
             args.push(v);
             namedOptions[opt.name] = v;
           }
+        }
+        if (canonical === "usage") {
+          await interaction.deferReply();
         }
         const res = await runCommand(
           interaction.channelId,

@@ -44,6 +44,9 @@ import {
   outboundPayload,
   chatMode,
   hasGroupChatConflict,
+  formatUsageDuration,
+  formatUsageReport,
+  paceUseNow,
 } from "./bridge";
 
 const H = loadHarnesses();
@@ -362,6 +365,95 @@ describe("4. applyCommand", () => {
     expect(applyCommand(cur, "x", ["abc123"]).reply).toContain("abc123");
     expect(applyCommand(cur, "approve", []).reply).toContain("usage");
     expect(applyCommand(cur, "nope", []).reply).toContain("unknown command");
+  });
+});
+
+describe("4b. usage command formatting", () => {
+  const usagePayload = () => ({
+    window: { date: "2026-12-19", timezone: "America/Toronto" },
+    sources: [
+      { source: "OpenCode", sessions: 58, duration_seconds: 15697.415 },
+      { source: "Z.ai", sessions: 1, duration_seconds: 2655.187 },
+      { source: "OpenCode free", sessions: 3, duration_seconds: 585.744 },
+      { source: "Claude Code", sessions: 4, duration_seconds: 435.73 },
+    ],
+    total: { sessions: 66, duration_seconds: 19374.076 },
+  });
+  const pacePayload = () => ({
+    roles: { planning: { command: "claude --model sonnet --effort low -p" } },
+    codex: { model: "gpt-6-luna" },
+    opencode_go: { interactive_model: "opencode-go/deepseek-v4.1-flash" },
+    free_pool: { status: "BUFFER", remaining_steps: 0, remaining_tokens: 0 },
+    lanes: [
+      {
+        provider: "claude", name: "Claude Pro", available: true, status: "ON PACE",
+        windows: [
+          { id: "five_hour", label: "5h", remaining_pct: 100, burn_multiple: null, status: "ON PACE" },
+          { id: "seven_day", label: "7d", remaining_pct: 98, burn_multiple: 0.1, status: "ON PACE" },
+        ],
+      },
+      {
+        provider: "zai", name: "Z.ai Lite", available: true, status: "SURPLUS",
+        windows: [
+          { id: "five_hour", label: "5h", remaining_pct: 56, burn_multiple: 0.9, status: "ON PACE" },
+          { id: "weekly", label: "7d", remaining_pct: 38, burn_multiple: 0.7, status: "SURPLUS" },
+        ],
+      },
+      {
+        provider: "opencode-go", name: "OpenCode Go", available: true, status: "THROTTLE",
+        windows: [{ id: "rolling", label: "5h", remaining_pct: 78, burn_multiple: 2.5, status: "THROTTLE" }],
+      },
+    ],
+  });
+
+  test("formats durations like ai-usage", () => {
+    expect(formatUsageDuration(15697.415)).toBe("4h21m37s");
+    expect(formatUsageDuration(2655.187)).toBe("44m15s");
+    expect(formatUsageDuration(435.73)).toBe("7m15s");
+    expect(formatUsageDuration(45)).toBe("45s");
+  });
+
+  test("formats ai-usage rows and ai-pace lanes for Discord", () => {
+    const report = formatUsageReport(usagePayload(), pacePayload());
+    expect(report).toContain("⏱️ **AI usage · 2026-12-19**");
+    expect(report).toContain("🟢 OpenCode · 4h21m37s · 58 sessions");
+    expect(report).toContain("🔷 Z.ai · 44m15s · 1 session");
+    expect(report).toContain("🧮 **Total** · 5h22m54s · 66 sessions");
+    expect(report).toContain("📊 **Quota**");
+    expect(report).toContain("🟩 **Claude Pro** · 5h 100% left · 7d 98% left");
+    expect(report).toContain("🟨 **Z.ai Lite** · 5h 56% left · 7d 38% left");
+    expect(report).toContain("🟩 **OpenCode Go** · 5h 78% left");
+    expect(report).toContain("🆓 **OpenCode Free** · buffer · 0 steps / 0 tok left");
+    expect(report).toContain("👉 **Use now:** sonnet · Claude Pro (7d 98% left · push 10x)");
+    expect(report).not.toContain("```");
+  });
+
+  test("pace use-now picks free pool first and honors expiring and throttle", () => {
+    const free = pacePayload();
+    free.free_pool.status = "FREE";
+    expect(paceUseNow(free)).toBe("👉 **Use now:** ds-1214-free · OpenCode Free (24h open)");
+
+    const expiring = pacePayload();
+    expiring.lanes[1].status = "USE NOW (EXPIRING)";
+    expect(paceUseNow(expiring)).toContain("Z.ai Lite (7d 38% left · push 1.4x)");
+
+    const allThrottled = pacePayload();
+    allThrottled.lanes = allThrottled.lanes.map((l: any) => ({ ...l, status: "THROTTLE" }));
+    expect(paceUseNow(allThrottled)).toBe("👉 **Use now:** no usable quota lane");
+  });
+
+  test("handles missing usage or pace data without throwing", () => {
+    expect(formatUsageReport(usagePayload(), null)).toContain("AI usage");
+    expect(formatUsageReport(usagePayload(), null)).not.toContain("Quota");
+    expect(formatUsageReport(null, pacePayload())).toContain("Quota");
+    expect(formatUsageReport(null, null)).toBe("usage unavailable: ai-usage and ai-pace returned no data");
+  });
+
+  test("registers /usage and /u with the commands capability", () => {
+    expect(applyCommand(defaultState(), "usage", []).reply).toContain("unknown command");
+    expect(canRunCommand(new Set(["commands"]), "usage")).toBe(true);
+    expect(canRunCommand(new Set(["commands"]), "u")).toBe(true);
+    expect(canRunCommand(new Set(["remind"]), "usage")).toBe(false);
   });
 });
 

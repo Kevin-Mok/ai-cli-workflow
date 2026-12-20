@@ -123,6 +123,7 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/bind` | `/b` | none | Save current state as this channel's default |
 | `/approve` | `/a` | approval id | Approve/Deny buttons also work |
 | `/deny` | `/x` | approval id | |
+| `/usage` | `/u` | none | Discord-formatted `ai-usage --json` daily running time plus `ai-pace --once --json` quota lanes and `Use now` line; deferred reply, read-only |
 | `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
 
 **Plain messages:** no read-back echo is posted. Every harness turn is prompted
