@@ -518,3 +518,11 @@ This document records delivery milestones and verification for completed reposit
 - Verified: `refresh-config` exited 0 with REFRESH COMPLETE after live reconciliation; `executable_check-fish-abbr cr 'claude --dangerously-skip-permissions -r'` passed without executing the command; generated fish syntax passed `fish -n`.
 - Rollback: comment the new row, restore active `cr "codex resume"` in source and live catalog, then refresh.
 - Delivery: focused commit and push to configured `origin/main`; resulting hash and push status reported in chat.
+
+## pywal wallpaper-derived accents — fix(pywal): derive accent hues from wallpaper palette
+
+- Complete: `repair_palette()` now computes a chroma-weighted circular mean hue from extracted accents, quantizes it for idempotent restores, and spreads six paired accent families over a 90° arc instead of forcing fixed semantic red/green/yellow/blue/magenta/cyan hues.
+- Scope: `scripts/executable_pywal-readable`, `tests/test_pywal_readable.py`, README and pywal comfort/smoke docs; unrelated pre-existing `docs/smoke-tests.md` hunk is left unstaged, and `docs/task-status.md`.
+- Verified: 33 focused pywal tests pass; installed adapter matches source; live `c4d-red-black.jpeg` palette has hues 344.8°–75.5° with no green and all seven running Kitty sockets received it.
+- Rollback: restore prior `comfortable_colors()` and tests/docs, reinstall adapter, and rerun `apply-pywal-theme`.
+- Delivery: focused commit on `main`, then push to `origin/main`; resulting hash and actual push status reported in chat.

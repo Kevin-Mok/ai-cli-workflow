@@ -1,6 +1,6 @@
 # Comfortable wallpaper-derived terminal colors
 
-This policy makes terminal and editor text calmer without lowering the readability floor. The adapter extracts the wallpaper, assigns restrained semantic colors, checks contrast before exporting, and uses the same correction for future wallpapers and restores.
+This policy makes terminal and editor text calmer without lowering the readability floor. The adapter extracts the wallpaper, derives restrained accent hues from the extracted palette, checks contrast before exporting, and uses the same correction for future wallpapers and restores.
 
 ## Why the old palette was uncomfortable
 
@@ -16,12 +16,12 @@ Measured with the adapter's OKLab transform:
 | Kanagawa Dragon: C4746E, 87A987, C4B28A, 8992A7 | .033–.102 | .645–.769 |
 | Proposed current normal accents | .085–.086 | .749–.751 |
 
-These comparisons motivate, rather than scientifically prescribe, a chroma target of .085. We use a higher lightness than some reference colors to meet the existing translucent-terminal contrast requirement.
+These comparisons motivate, rather than scientifically prescribe, a chroma target of .085. We use a higher lightness than some reference colors to meet the existing translucent-terminal contrast requirement. Earlier revisions kept fixed semantic red/green/yellow/blue/magenta/cyan hues; that forced unrelated colors onto monochromatic wallpapers, so hue now follows the extraction while the same chroma, lightness and pairing bounds prevent neon results.
 
 ## Generator and verifier contract
 
-- ANSI 1–6 keep muted red, green, yellow, blue, magenta and cyan families at OKLCH hue 25/140/85/255/310/200°. The normalized wallpaper-background hue shifts them by at most 8°, preserving semantic roles. This modest influence intentionally reduces wallpaper-to-wallpaper variation.
-- ANSI 9–14 are the same families, .035 higher in lightness. There are six color families, not twelve unrelated attention colors.
+- ANSI 1–6 use a center hue computed as the chroma-weighted circular mean of the extracted accent colors 1–6 in OKLab; near-neutral source colors below chroma .02 are ignored. If none remain, the background hue is used when it has chroma at least .005, otherwise the neutral default is 35°. The center is quantized to 5° so restoring an already repaired palette is idempotent. Accents spread over a 90° arc at offsets −45°, −27°, −9°, +9°, +27° and +45°. A red/orange wallpaper therefore yields red, pink and orange-family accents rather than a fixed green or blue role; diverse wallpapers keep their own local hue cluster.
+- ANSI 9–14 share those six hue families, .035 higher in lightness. There are six color families, not twelve unrelated attention colors.
 - Normal lightness starts at .75 and increases only until 4.55:1 contrast is reached; the small margin covers RGB rounding. Gamut mapping reduces chroma rather than clipping channels. Verification requires chroma .055–.105, lightness at most .86, twelve unique RGB values and pair distance at least .02. Brights must be lighter and remain within .07 OKLab of their normal partner.
 - Ordinary body/cursor/color7 text uses neutral #D8DADF, adjusted upward only if needed for 7:1 contrast. ANSI gray roles are also neutral. This removes the old cyan wash.
 - Every text slot remains at least 4.5:1 over the dark background and its 0.9-opacity black/white sRGB composites. Body roles remain at least 7:1. Already-supported dark backgrounds are preserved; other backgrounds darken by a black mix until the white-composite headroom is 10:1. That leaves room for subdued text instead of forcing near-white accents. The current #050412 background stays unchanged.

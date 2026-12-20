@@ -159,25 +159,54 @@ class ReadablePaletteTest(unittest.TestCase):
         expected = ['#123456'] * 16
         self.assertEqual(helper['sparse_colors']('fixture.jpeg', lambda image: expected, backend), expected)
 
-    def test_comfortable_semantic_pairs_across_wallpaper_backgrounds(self):
+    def accent_hues(self, colors):
+        import math
+        return [math.degrees(math.atan2(oklab(colors[f'color{index}'])[2],
+                                        oklab(colors[f'color{index}'])[1])) % 360
+                for index in (*range(1, 7), *range(9, 15))]
+
+    def test_comfortable_pairs_follow_wallpaper_hue_across_backgrounds(self):
         helper = runpy.run_path(str(ROOT / 'scripts/executable_pywal-readable'))
-        results = set()
-        for hue in range(0, 360, 5):
-            rgb = colorsys.hls_to_rgb(hue / 360, .08, .5)
-            source = palette('#ff00ff')
+        for background_hue in range(0, 360, 5):
+            rgb = colorsys.hls_to_rgb(background_hue / 360, .08, .5)
+            source = palette('#b02a8f')
             source['special']['background'] = '#' + ''.join(f'{round(c*255):02x}' for c in rgb)
             helper['repair_palette'](source)
             self.assert_comfortable_slots(source['colors'])
-            for index, expected in enumerate((25, 140, 85, 255, 310, 200), 1):
-                _, a, b = oklab(source['colors'][f'color{index}'])
-                import math
-                actual = math.degrees(math.atan2(b, a)) % 360
-                self.assertLess(abs((actual - expected + 180) % 360 - 180), 10)
-            results.add(source['colors']['color1'])
+            _, a, b = oklab('#b02a8f')
+            import math
+            source_hue = math.degrees(math.atan2(b, a)) % 360
+            for actual in self.accent_hues(source['colors']):
+                self.assertLess(abs((actual - source_hue + 180) % 360 - 180), 52)
             first = json.dumps(source, sort_keys=True)
             helper['repair_palette'](source)
             self.assertEqual(json.dumps(source, sort_keys=True), first)
-        self.assertGreater(len(results), 1)
+
+    def test_red_black_wallpaper_produces_warm_palette_not_green_or_blue(self):
+        helper = runpy.run_path(str(ROOT / 'scripts/executable_pywal-readable'))
+        red = palette('#ec965b')
+        red['special']['background'] = '#0F0403'
+        values = ['#0F0403', '#901010', '#ae1713', '#de1d18', '#dd1b18', '#e7402c', '#ec965b', '#c3b5b8',
+                  '#887e80', '#901010', '#ae1713', '#de1d18', '#dd1b18', '#e7402c', '#ec965b', '#c3b5b8']
+        red['colors'] = dict(zip(red['colors'], values))
+        blue = json.loads(json.dumps(red))
+        blue['colors'] = {**{f'color{i}': '#1626c7' for i in range(16)}}
+        helper['repair_palette'](red)
+        helper['repair_palette'](blue)
+        self.assert_comfortable_slots(red['colors'])
+        self.assert_comfortable_slots(blue['colors'])
+        import math
+        red_hues = self.accent_hues(red['colors'])
+        for actual in red_hues:
+            self.assertTrue(actual >= 300 or actual <= 110, actual)
+        _, a, b = oklab('#1626c7')
+        blue_hue = math.degrees(math.atan2(b, a)) % 360
+        for actual in self.accent_hues(blue['colors']):
+            self.assertLess(abs((actual - blue_hue + 180) % 360 - 180), 52)
+        self.assertNotEqual(red_hues, self.accent_hues(blue['colors']))
+        first = json.dumps(red, sort_keys=True)
+        helper['repair_palette'](red)
+        self.assertEqual(json.dumps(red, sort_keys=True), first)
 
     def test_dark_and_saturated_text_is_readable_in_all_exports_and_restore(self):
         for color in ('#000000', '#010208', '#1626c7', '#560f8e', '#8dd6dc'):

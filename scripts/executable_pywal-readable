@@ -53,18 +53,42 @@ def muted_color(lightness: float, chroma: float, hue: float) -> str:
     raise ValueError('Cannot map muted color into sRGB')
 
 
-def comfortable_colors(bound: str, background: str) -> list:
-    """Stable ANSI semantics with a restrained wallpaper hue influence."""
-    hue = colorsys.rgb_to_hls(*(c/255 for c in hex_to_rgb(background)))[0]
-    offset = 8 * math.sin(2 * math.pi * hue)
+ACCENT_HUE_OFFSETS = (-45, -27, -9, 9, 27, 45)
+
+
+def wallpaper_accent_hue(source_colors: dict | None, background: str) -> float:
+    """Circular mean hue of extracted accents, quantized for idempotent restores."""
+    weighted = []
+    for index in range(1, 7):
+        color = (source_colors or {}).get(f'color{index}')
+        if not color:
+            continue
+        _, a, b = oklab(color)
+        chroma = math.hypot(a, b)
+        if chroma >= .02:
+            weighted.append((math.atan2(b, a), chroma))
+    if not weighted:
+        _, a, b = oklab(background)
+        chroma = math.hypot(a, b)
+        weighted = [(math.atan2(b, a), chroma)] if chroma >= .005 else [(math.radians(35), 1)]
+    x = sum(chroma * math.cos(hue) for hue, chroma in weighted)
+    y = sum(chroma * math.sin(hue) for hue, chroma in weighted)
+    degrees = math.degrees(math.atan2(y, x)) % 360
+    return round(degrees / 5) * 5 % 360
+
+
+def comfortable_colors(bound: str, background: str, source_colors: dict | None = None) -> list:
+    """Muted accents centered on wallpaper hue and spread over a 90-degree arc."""
+    center = wallpaper_accent_hue(source_colors, background)
     colors = []
     for bright in (False, True):
-        for semantic_hue in (25, 140, 85, 255, 310, 200):
+        for offset in ACCENT_HUE_OFFSETS:
+            hue = center + offset
             for step in range(101):
                 light = .75 + step*.001
-                normal = muted_color(light, .085, semantic_hue + offset)
+                normal = muted_color(light, .085, hue)
                 if contrast_ratio(normal, bound) >= 4.55:
-                    colors.append(muted_color(light + (.035 if bright else 0), .085, semantic_hue + offset))
+                    colors.append(muted_color(light + (.035 if bright else 0), .085, hue))
                     break
             else:
                 raise ValueError('Background leaves insufficient room for muted accents')
@@ -76,6 +100,7 @@ def repair_palette(palette: dict) -> None:
     fixed = copy.deepcopy(palette)
     for color in [*fixed['colors'].values(), fixed['special']['foreground'], fixed['special']['cursor']]:
         hex_to_rgb(color)
+    source_accents = {f'color{index}': fixed['colors'][f'color{index}'] for index in range(1, 7)}
     background = fixed['special']['background']
     hex_to_rgb(background)
     bound = mix(background, '#ffffff', .1)
@@ -105,7 +130,7 @@ def repair_palette(palette: dict) -> None:
             if relative_luminance(candidate) > relative_luminance(bound) and contrast_ratio(candidate, bound) >= target:
                 group[key] = candidate
                 break
-    accents = comfortable_colors(bound, fixed['special']['background'])
+    accents = comfortable_colors(bound, fixed['special']['background'], source_accents)
     for key, color in zip([f'color{i}' for i in (*range(1, 7), *range(9, 15))], accents):
         fixed['colors'][key] = color
     palette.update(fixed)
