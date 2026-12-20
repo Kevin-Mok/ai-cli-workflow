@@ -112,6 +112,37 @@ class AiPaceAgyLaneTest(unittest.TestCase):
         self.assertIn("Argon 7d 40%", output)
         self.assertNotIn("THROTTLE Antigravity", output)
 
+    def test_early_projection_does_not_throttle_or_warn(self):
+        quota = {"providers": [{"provider": "agy", "label": "Antigravity",
+            "source": "cli", "windows": [{
+                "id": "gemini_weekly", "label": "Gemini weekly",
+                "kind": "weekly", "percentRemaining": 96,
+                "resetsAt": datetime.fromtimestamp(
+                    self.now + 7 * 86400, timezone.utc).isoformat(),
+                "pace": {"status": "ahead", "burnMultiple": 67.6},
+            }], "quotaSemantics": {"status": "known",
+                "effectiveAvailability": [{
+                    "scope": "gemini", "status": "known",
+                    "effectivePercentRemaining": 96,
+                    "limitingWindowIds": ["gemini_weekly"],
+                    "runway": {"status": "projected_exhaustion",
+                               "limitingWindowId": "gemini_weekly",
+                               "projectionConfidence": "early",
+                               "usableRunwaySeconds": 3600},
+                }]}}]}
+        state = self.mod["build"](
+            self.now, self.local, quota,
+            free_flash={"enabled": False, "reason": "test"})
+        lane = self.agy_lane(state)
+        self.assertEqual(lane["status"], "ON PACE")
+        self.assertFalse(lane["exhausted_before_reset"])
+        self.assertIsNone(lane["windows"][0]["burn_multiple"])
+        self.assertFalse(any(w.get("text", "").startswith("THROTTLE ")
+                             for w in state["warnings"]))
+        output = self.mod["render"](state, plain=True)
+        self.assertNotIn("ease off", output)
+        self.assertNotIn("THROTTLE Antigravity", output)
+
     def test_model_scoped_windows_are_exposed(self):
         state = self.mod["build"](
             self.now, self.local, quota_with_agy_models(self.now),

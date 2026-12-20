@@ -854,9 +854,14 @@ def build(now, local, quota, free_flash=None):
         lane = {"provider": pid, "name": name, "available": prov is not None, "windows": []}
         if prov:
             sem = (prov.get("quotaSemantics") or {}).get("effectiveAvailability") or []
+            projected = [a.get("runway") for a in sem
+                         if (a.get("runway") or {}).get("status") == "projected_exhaustion"]
+            early_ids = {
+                r.get("limitingWindowId") for r in projected
+                if r.get("projectionConfidence") == "early"}
             exhausted_ids = {
-                (a.get("runway") or {}).get("limitingWindowId") for a in sem
-                if (a.get("runway") or {}).get("status") == "projected_exhaustion"}
+                r.get("limitingWindowId") for r in projected
+                if r.get("projectionConfidence") != "early"}
             for win in prov.get("windows", []):
                 wid = win.get("id")
                 if pid == "agy" and isinstance(wid, str) and wid.startswith("model:"):
@@ -869,6 +874,9 @@ def build(now, local, quota, free_flash=None):
                 m = window_metric(win, label, pool, unit, now)
                 if not m:
                     continue
+                if (wid in early_ids or
+                        (win.get("pace") or {}).get("projectionConfidence") == "early"):
+                    m["burn_multiple"] = None
                 if win.get("spentUsd") is not None:
                     m["spent"] = "$%.2f/$%.0f spent" % (win["spentUsd"], win.get("limitUsd") or 0)
                 if pid == "opencode-go" and go_flash_available:

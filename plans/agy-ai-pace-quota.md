@@ -70,3 +70,8 @@ the lane stays hidden with no fake quota.
 - [x] Live source render showed `Antigravity | Helium worker |
   gemini-helium-high | Gemini 7d 96% | Throttle` from real quota-axi output.
 - [x] Applied scoped chezmoi deploy; live `ai-pace --once --plain` shows the real `Antigravity` lane.
+- [x] Fixed early-cycle projection noise: `projectionConfidence: "early"`
+  runway projections no longer mark a window exhausted or supply a burn
+  multiple, so a 96%-remaining weekly window stays `On pace` instead of
+  `Throttle` with `ease off`. Added
+  `test_early_projection_does_not_throttle_or_warn`.

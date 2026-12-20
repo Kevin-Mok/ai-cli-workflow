@@ -114,9 +114,11 @@ When `agy` is installed and signed in, `quota-axi --json` includes a provider
 `claude_gpt_5h`, `claude_gpt_weekly`, `gemini_argon_5h`,
 `gemini_argon_weekly`, or `model:*`. `ai-pace` renders these as a read-only
 `Antigravity` lane (best for `Helium worker`, use now `gemini-helium-high`).
-It does not auto-switch routing roles. When `agy` is absent or unauthenticated,
-`quota-axi` returns empty windows, and `ai-pace` hides the lane without fake
-quota or throttle alerts.
+It does not auto-switch routing roles. Early-cycle `projectionConfidence:
+"early"` pace projections are treated as informational, so a nearly unused
+weekly window does not turn into a false `Throttle` or `ease off` warning. When
+`agy` is absent or unauthenticated, `quota-axi` returns empty windows, and
+`ai-pace` hides the lane without fake quota or throttle alerts.
 
 Check the lane directly:
 
