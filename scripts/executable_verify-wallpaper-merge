@@ -153,7 +153,7 @@ def validate_colorfulness(palette: dict) -> dict:
             'maximum_lightness': max(lab[0] for lab in labs.values()), 'paired_brights': paired,
             'minimum_saturation': min(saturations), 'minimum_oklab_distance': distance,
             'closest_pair': [left, right], 'distinct_colors': distinct,
-            'passed': min(chromas) >= .055 and max(chromas) <= .105 and max(lab[0] for lab in labs.values()) <= .86 and distance >= .02 and distinct == 12 and paired}
+            'passed': min(chromas) >= .06 and max(chromas) <= .17 and max(lab[0] for lab in labs.values()) <= .88 and distance >= .02 and distinct == 12 and paired}
 
 
 def fingerprint(paths) -> dict:
@@ -306,7 +306,7 @@ def main(argv=None) -> int:
                   'root': str(root), 'checked': len(results), 'passed': passed, 'failures': failures,
                   'collisions': collisions, 'skipped_metadata': [str(p) for p in metadata],
                   'source_and_active_palette_unchanged': unchanged, 'opacity': .9, 'contrast_floor': 4.5, 'reading_contrast_floor': 7,
-                  'colorfulness_policy': {'chroma_range': [.055, .105], 'lightness_ceiling': .86, 'oklab_distance_floor': .02, 'paired_brights': True, 'distinct_accents': 12},
+                  'colorfulness_policy': {'chroma_range': [.06, .17], 'lightness_ceiling': .88, 'oklab_distance_floor': .02, 'paired_brights': True, 'distinct_accents': 12},
                   'software': software, 'results': results}
         report_path.parent.mkdir(parents=True, exist_ok=True)
         with report_path.open('x') as stream:

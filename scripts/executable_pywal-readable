@@ -53,7 +53,15 @@ def muted_color(lightness: float, chroma: float, hue: float) -> str:
     raise ValueError('Cannot map muted color into sRGB')
 
 
-ACCENT_HUE_OFFSETS = (-45, -27, -9, 9, 27, 45)
+ACCENT_HUE_OFFSETS = (-15, -9, -3, 3, 9, 15)
+ACCENT_CHROMA = .16
+ACCENT_BRIGHT_LIFT = .035
+ACCENT_MIN_DISTANCE = .0205
+
+
+def oklab_distance(first: str, second: str) -> float:
+    """Perceptual OKLab distance used to keep neighboring accents distinct."""
+    return sum((a - b) ** 2 for a, b in zip(oklab(first), oklab(second))) ** 0.5
 
 
 def wallpaper_accent_hue(source_colors: dict | None, background: str) -> float:
@@ -78,21 +86,30 @@ def wallpaper_accent_hue(source_colors: dict | None, background: str) -> float:
 
 
 def comfortable_colors(bound: str, background: str, source_colors: dict | None = None) -> list:
-    """Muted accents centered on wallpaper hue and spread over a 90-degree arc."""
+    """Saturated accents kept readable and distinct near the wallpaper hue."""
     center = wallpaper_accent_hue(source_colors, background)
-    colors = []
-    for bright in (False, True):
-        for offset in ACCENT_HUE_OFFSETS:
-            hue = center + offset
-            for step in range(101):
-                light = .75 + step*.001
-                normal = muted_color(light, .085, hue)
-                if contrast_ratio(normal, bound) >= 4.55:
-                    colors.append(muted_color(light + (.035 if bright else 0), .085, hue))
-                    break
-            else:
-                raise ValueError('Background leaves insufficient room for muted accents')
-    return colors
+    pairs = []
+    prior = []
+    for offset in ACCENT_HUE_OFFSETS:
+        hue = center + offset
+        for step in range(500):
+            light = .45 + step*.001
+            if contrast_ratio(muted_color(light, ACCENT_CHROMA, hue), bound) >= 4.55:
+                break
+        else:
+            raise ValueError('Background leaves insufficient room for accents')
+        for bump in range(100):
+            base = light + bump*.001
+            normal = muted_color(base, ACCENT_CHROMA, hue)
+            bright = muted_color(base + ACCENT_BRIGHT_LIFT, ACCENT_CHROMA, hue)
+            if all(oklab_distance(color, existing) >= ACCENT_MIN_DISTANCE
+                   for color in (normal, bright) for existing in prior):
+                pairs.append((normal, bright))
+                prior.extend((normal, bright))
+                break
+        else:
+            raise ValueError('Background leaves insufficient room for distinct accents')
+    return [normal for normal, _ in pairs] + [bright for _, bright in pairs]
 
 
 def repair_palette(palette: dict) -> None:

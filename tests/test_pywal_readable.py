@@ -1,6 +1,7 @@
 """Exercise real pywal exports through the repo entrypoint, in a disposable HOME."""
 import json
 import colorsys
+import math
 from itertools import combinations
 import os
 from pathlib import Path
@@ -120,9 +121,9 @@ class ReadablePaletteTest(unittest.TestCase):
         self.assertEqual(len(set(values)), 12)
         for color in values:
             light, a, b = oklab(color)
-            self.assertLessEqual((a*a+b*b)**.5, .105, color)
-            self.assertGreaterEqual((a*a+b*b)**.5, .055, color)
-            self.assertLessEqual(light, .86, color)
+            self.assertLessEqual((a*a+b*b)**.5, .17, color)
+            self.assertGreaterEqual((a*a+b*b)**.5, .06, color)
+            self.assertLessEqual(light, .88, color)
         for index in range(1, 7):
             normal, bright = oklab(colors[f'color{index}']), oklab(colors[f'color{index+8}'])
             self.assertGreater(bright[0], normal[0])
@@ -207,6 +208,24 @@ class ReadablePaletteTest(unittest.TestCase):
         first = json.dumps(red, sort_keys=True)
         helper['repair_palette'](red)
         self.assertEqual(json.dumps(red, sort_keys=True), first)
+
+    def test_dark_red_wallpaper_yields_dark_red_accents_not_pink_pastels(self):
+        helper = runpy.run_path(str(ROOT / 'scripts/executable_pywal-readable'))
+        dark_red = palette('#8D1313')
+        dark_red['special']['background'] = '#0F0403'
+        extracted = ['#0F0403', '#8D1313', '#9F2623', '#D32824', '#9B5C5B', '#CF5445', '#E49864',
+                     '#c3b5b8', '#887e80', '#8D1313', '#9F2623', '#D32824', '#9B5C5B', '#CF5445',
+                     '#E49864', '#c3b5b8']
+        dark_red['colors'] = dict(zip(dark_red['colors'], extracted))
+        helper['repair_palette'](dark_red)
+        slots = [f'color{index}' for index in (*range(1, 7), *range(9, 15))]
+        for slot in slots:
+            light, a, b = oklab(dark_red['colors'][slot])
+            self.assertGreaterEqual(math.hypot(a, b), .14, (slot, dark_red['colors'][slot]))
+            self.assertLessEqual(light, .70, (slot, dark_red['colors'][slot]))
+            hue = math.degrees(math.atan2(b, a)) % 360
+            self.assertGreaterEqual(hue, 10, (slot, dark_red['colors'][slot], hue))
+            self.assertLessEqual(hue, 55, (slot, dark_red['colors'][slot], hue))
 
     def test_dark_and_saturated_text_is_readable_in_all_exports_and_restore(self):
         for color in ('#000000', '#010208', '#1626c7', '#560f8e', '#8dd6dc'):

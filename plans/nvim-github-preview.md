@@ -29,7 +29,7 @@ F8 in a Markdown buffer opens a Chrome app window. The page looks like GitHub's 
 `docs/smoke-tests.md` (pre-existing edits; P5 only changes lines 1130-1131, stage that hunk with `git add -p`), `dot_agents/skills/feedback-memory/feedback.log`, all untracked `docs/*`, `dot_local/share/jarvis/cap-*`, `os`, `subprocess`, `sys`, `plans/jarvis-twitter-cap-port.md`.
 
 ## Shards
-Sequential on `main` in this order; S-cards touch different files and can run in parallel worktrees after P1.
+Sequential, one card at a time, in the table order below (owned files are disjoint, so a future "swarm" could parallelize S1-S3).
 
 | Card | Owns | Depends | Done-check |
 |---|---|---|---|
@@ -64,10 +64,11 @@ Purpose: a reusable way to hand any written plan to 1214 (`opencode-go/deepseek-
   2. Per card in plan order: `handoff-sa <plan> <card-id> [--dir <worktree>]` via Bash `run_in_background`. While it runs, `Monitor` the log; never poll with sleep.
   3. On exit: rerun the card's done-check yourself, read `git show --stat HEAD` + diff, and reject files outside the card's owned list.
   4. On fail: relaunch once with `--retry-note "<failure>"`. On a second fail: stop and post an 8-line summary.
-  5. Parallel cards: worktrees under `.worktrees/<slug>-<card>`, per `xqc-swarm`.
+  5. Default one worker at a time in card order. Parallel worktrees (`.worktrees/<slug>-<card>`, per `xqc-swarm`) only when the user says "swarm".
   6. After each card: tick Progress and Evidence in the plan, then push (repo cadence).
   7. Never implement a card yourself unless the user says so.
-- Launcher contract: `handoff-sa <plan-path> <card-id> [--dir DIR] [--retry-note TEXT]`.
+  8. Optional review only when asked: `/code-review` on the card's commit, or `handoff-sa --review <plan> <card-id>` (read-only 1214 worker).
+- Launcher contract: `handoff-sa <plan-path> <card-id> [--dir DIR] [--retry-note TEXT] [--review]`.
   - Runs `opencode run -m 'opencode-go/deepseek-v4.1-flash#low' "Read <plan-path>. Do card <card-id> only. Report status, files, commands with exit codes, risks.<retry-note>"` in DIR (default: repo root).
   - Tees output to `${XDG_STATE_HOME:-$HOME/.local/state}/handoff-sa/<plan-slug>-<card-id>-<ts>.log` and prints `log: <path>` first.
   - Exits with opencode's exit code.
@@ -76,23 +77,18 @@ Purpose: a reusable way to hand any written plan to 1214 (`opencode-go/deepseek-
 - RED/GREEN: `tests/test_handoff_sa.sh` with an `opencode` stub on `PATH` that echoes its args and exits 3:
   - untracked plan → exit 2;
   - tracked plan → argv contains `-m opencode-go/deepseek-v4.1-flash#low` and `Do card X only`, the log file exists, exit 3 propagates.
-- Done-check: `bash tests/test_handoff_sa.sh` → `PASS 4/4`; `rf`; `ls ~/.claude/skills/handoff-sa/SKILL.md`; `handoff-sa --help` exit 0.
+- Done-check: `bash tests/test_handoff_sa.sh` → `PASS 5/5`; `rf`; `ls ~/.claude/skills/handoff-sa/SKILL.md`; `handoff-sa --help` exit 0.
 - Commit: `feat(skills): add handoff-sa to run plans through 1214 workers`, with the admission record and vetted-skills row in the same commit. Push.
 
 ## Orchestration: run this plan with `handoff-sa`
-- The orchestrator (current session, Claude Code or OpenCode) does P0 itself: copy the plan, commit, push, save the memory note.
-- The orchestrator does H0 itself (gate + skill), then loads `handoff-sa` and follows it for P1..P5. Each card = one 1214 subagent:
-  `handoff-sa plans/nvim-github-preview.md <ID> [--dir .worktrees/ghp-<ID>]` (background run).
-- Every code card (P1, S1-S4, P5) runs in its own worktree `.worktrees/ghp-<ID>` on branch `ghp-<ID>` (xqc-swarm exception; the main checkout holds other sessions' staged and dirty files). Create it with `git worktree add .worktrees/ghp-<ID> -b ghp-<ID> main` (S4 branches from `main` after S3 merged, P5 after S1-S4).
-- Worker commit rule (every card): `git add <owned paths>` then `git commit -m "<subject>" -- <owned paths>`; never `git add -A` or `git commit -a`. Workers do not push and do not touch the main checkout.
-- Merge: orchestrator rebases `ghp-<ID>` onto `main`, runs the card's done-check, then `git merge --ff-only ghp-<ID>` from the main checkout and pushes.
-- Monitoring: The orchestrator watches each log (Claude Code: `Monitor`; OpenCode: `tail -n 20` then `wait`). No polling sleeps.
-- On exit, the orchestrator itself:
-  - reruns the card's done-check;
-  - reads `git show --stat HEAD` and the diff;
-  - rejects files outside the card's owned list.
-- Failure handling: first failure → relaunch with the failure output appended to the prompt. Second failure → the orchestrator stops and posts an 8-line summary to the user (3-strike rule).
-- Order: P1 → (S1, S2, S3 in parallel) → S4 → P5. The orchestrator merges worktree branches into `main` (rebase, rerun `bun run check`), ticks Progress, writes Evidence and pushes.
+- Default (user preference 2026-12-20): ONE 1214 worker at a time, cards in this order: P0, H0, P1, S1, S2, S3, S4, P5. No parallel runs, no worktrees. Parallel worktrees only if the user explicitly says "swarm".
+- The orchestrator (current session, Claude Code or OpenCode) does P0 and H0 itself, then loads `handoff-sa` and runs each later card: `handoff-sa plans/nvim-github-preview.md <ID>` (background run, main checkout).
+- Worker commit rule (every card): `git add <owned paths>` then `git commit -m "<subject>" -- <owned paths>`; never `git add -A` or `git commit -a`. Workers do not push. The main checkout holds other sessions' dirty and staged files, which pathspec commits leave alone.
+- Monitoring: the orchestrator watches each log (Claude Code: `Monitor`; OpenCode: `tail -n 20` then `wait`). No polling sleeps.
+- On exit, the orchestrator itself: reruns the card's done-check; reads `git show --stat HEAD` and the diff; rejects files outside the card's owned list. Then ticks Progress, writes Evidence, pushes, and only then starts the next card.
+- Failure handling: first failure → relaunch with `--retry-note` (failure output). Second failure → the orchestrator stops and posts an 8-line summary to the user (3-strike rule).
+- Review (optional, only when the user asks): after a card passes its done-check and before push, run `/code-review` on the card's commit, or `handoff-sa --review plans/nvim-github-preview.md <ID>` (fresh read-only 1214 worker, numbered findings). Real findings go back through a `--retry-note` run. Not run by default.
+- Cards P1, S2, S3 were already done in worktrees `ghp-P1`, `ghp-S2`, `ghp-S3` before this rule (ff-merged to `main`); S1 finishes in `ghp-S1`.
 - The orchestrator runs the final Verification (style probe) and hands the manual checklist to the user.
 
 ## P0: track the plan
@@ -108,7 +104,7 @@ Purpose: a reusable way to hand any written plan to 1214 (`opencode-go/deepseek-
   3. Append the line `vendor/` to `.chezmoiignore` (top-level, outside any `{{ if }}` block).
   4. Append the line `vendor/github-preview.nvim/node_modules/` to `.gitignore`.
   5. Create `vendor/github-preview.nvim/KM-CHANGES.md` with: `Upstream: wallpants/github-preview.nvim @ 785fb945981799ca090df25617c3be6f76df5d4c`, empty `## Local changes` list.
-- Done-check: `cd vendor/github-preview.nvim && bun install && bun run check; echo $?` prints `0`. Worker runs only the bun check. After merge the orchestrator also runs `chezmoi managed | grep -c vendor` (expect `0`).
+- Done-check: `cd vendor/github-preview.nvim && bun install && bun run check; echo $?` prints `0`. Worker runs only the bun check. After merge the orchestrator also runs `chezmoi managed | grep -c "^vendor"` (expect `0`).
 - Commit: `chore(nvim): vendor github-preview.nvim at 785fb94`.
 
 ## S1: GitHub-exact styling
@@ -232,7 +228,11 @@ return M
 - Rollback: `git revert` the P5 commit to restore markdown-preview F8; vendor commits are inert without it.
 
 ## Progress
-- [ ] P0 [ ] H0 [ ] P1 [ ] S1 [ ] S2 [ ] S3 [ ] S4 [ ] P5 [ ] Verification
+- [x] P0 [x] H0 [x] P1 [ ] S1 (running) [x] S2 [x] S3 [ ] S4 [ ] P5 [ ] Verification
+(order of execution: P0, H0, P1, then S2 and S3 ran before the one-at-a-time rule; S1 finishing; then S4, P5)
 
 ## Evidence / review notes
-(fill per card: command, exit code, commit SHA)
+- P0 `4bd0c91`; H0 `aee537e` (`bash tests/test_handoff_sa.sh` PASS, trigger-eval PASS 64/70; pre-existing failures: `xqc-swarm costs stale`, 16 sync-vetted-skills entries, same on clean HEAD).
+- P1 `0c07181`: `bun run check` exit 0 (26 tests); `chezmoi managed | grep -c "^vendor"` = 0.
+- S2 `e59133c`: `bun run check` exit 0; diff = the one-line events array.
+- S3 `07d0aad`: `bun run check` exit 0 (31 tests); diff reviewed.

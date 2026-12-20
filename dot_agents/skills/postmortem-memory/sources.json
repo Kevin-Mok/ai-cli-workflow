@@ -17141,6 +17141,15 @@
    "findings": [
     "local-fish-startup-stale-automount-paths"
    ]
+  },
+  {
+   "sha256": "4cace6cc21eca8250cd284251f6635dd6404b0f46e639d332367d2bd7fa7321c",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-20-pywal-light-pink-accents.md"
+   ],
+   "reviewed_on": "2026-12-20",
+   "findings": [],
+   "decision": "No new generalized finding: existing artifact/runtime verification and activation guidance apply. Task-specific accent-lightness/chroma lesson recorded in tasks/lessons.md. Focused tests, cached red extraction, scoped install and live restore verified; source wallpaper re-apply blocked by EIO on unmounted /mnt/usb-8tb."
   }
  ],
  "review": {

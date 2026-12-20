@@ -6,22 +6,24 @@ MODEL='opencode-go/deepseek-v4.1-flash#low'
 
 usage() {
   cat <<'USAGE'
-usage: handoff-sa <plan-path> <card-id> [--dir DIR] [--retry-note TEXT]
+usage: handoff-sa <plan-path> <card-id> [--dir DIR] [--retry-note TEXT] [--review]
 
 Runs one fresh 1214 (opencode-go/deepseek-v4.1-flash#low) worker on one plan card.
   --dir DIR          working dir (repo root or worktree); default: plan's repo root
   --retry-note TEXT  failure text appended to the prompt on a retry
+  --review           read-only review of the card's HEAD commit; edits nothing
 Prints "log: <path>" first; exits with the worker's exit code; exit 2 on bad input.
 USAGE
 }
 
 die() { printf 'error: %s\n' "$1" >&2; exit 2; }
 
-plan='' card='' dir='' note=''
+plan='' card='' dir='' note='' review=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
     --dir) [ $# -ge 2 ] || die '--dir needs a value'; dir=$2; shift 2 ;;
+    --review) review=1; shift ;;
     --retry-note) [ $# -ge 2 ] || die '--retry-note needs a value'; note=$2; shift 2 ;;
     -*) die "unknown flag: $1" ;;
     *) if [ -z "$plan" ]; then plan=$1; elif [ -z "$card" ]; then card=$1; else die "unexpected arg: $1"; fi; shift ;;
@@ -38,12 +40,17 @@ rel=${plan_abs#"$root"/}
 dir=${dir:-$root}
 [ -d "$dir" ] || die "dir not found: $dir"
 
-prompt="Read $rel. Do card $card only. Report status, files, commands with exit codes, risks."
+if [ "$review" -eq 1 ]; then
+  prompt="Read $rel. Review card $card: run git show HEAD and report numbered findings (file:line, problem, fix). Read-only: do not edit, stage or commit."
+else
+  prompt="Read $rel. Do card $card only. Report status, files, commands with exit codes, risks."
+fi
 [ -z "$note" ] || prompt="$prompt Previous attempt failed: $note"
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/handoff-sa
 mkdir -p "$state"
 slug=$(basename "$rel" .md)
+[ "$review" -eq 0 ] || card="$card-review"
 log="$state/$slug-$card-$(date +%Y%m%dT%H%M%S).log"
 printf 'log: %s\n' "$log"
 

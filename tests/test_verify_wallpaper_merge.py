@@ -266,7 +266,7 @@ class WallpaperMergeVerifierTest(unittest.TestCase):
         helper['repair_palette'](source)
         report = validate(source)
         self.assertTrue(report['passed'], report)
-        self.assertLessEqual(report['maximum_chroma'], .105)
+        self.assertLessEqual(report['maximum_chroma'], .17)
         self.assertEqual(report['distinct_colors'], 12)
         independent = min(oklab_distance(a, b) for a, b in combinations(
             [source['colors'][f'color{i}'] for i in (*range(1,7), *range(9,15))], 2))
