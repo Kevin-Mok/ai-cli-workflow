@@ -10,6 +10,7 @@ Stale readings are skipped.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.request
@@ -51,6 +52,33 @@ def load_json(path, default):
             return json.load(f)
     except FileNotFoundError:
         return default
+
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def strip_ansi(text):
+    return ANSI_RE.sub("", text)
+
+
+def fetch_pace_table():
+    binary = os.environ.get("AI_PACE_BIN") or "ai-pace"
+    try:
+        proc = subprocess.run(
+            [binary, "--once"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"usage-notify: ai-pace table unavailable: {exc}", file=sys.stderr)
+        return None
+    if proc.returncode != 0:
+        detail = proc.stderr.strip()[:300] or f"exited {proc.returncode}"
+        print(f"usage-notify: ai-pace table unavailable: {detail}", file=sys.stderr)
+        return None
+    table = strip_ansi(proc.stdout).strip()
+    return table or None
 
 
 def write_json(path, data):
@@ -193,14 +221,57 @@ def status_label(changes):
     return "update"
 
 
-def compose_message(windows, changes, provider="claude"):
+def fence_table(table, limit=10):
+    groups = []
+    for line in table.splitlines():
+        if not groups or not line.startswith("   "):
+            groups.append([line])
+        else:
+            groups[-1].append(line)
+    chunks = []
+    current = []
+    for group in groups:
+        if current and len(current) + len(group) > limit:
+            chunks.append(current)
+            current = []
+        current.extend(group)
+    if current:
+        chunks.append(current)
+    lines = []
+    for chunk in chunks:
+        lines.append("```")
+        lines.extend(chunk)
+        lines.append("```")
+    return lines
+
+
+def compose_message(windows, changes, provider="claude", pace_table=None):
+    reasons = {wid: reason for wid, _window, reason in changes}
+
+    def priority(wid):
+        reason = reasons.get(wid, "")
+        if reason.startswith("hit "):
+            return 0
+        if reason:
+            return 1
+        return 2
+
+    ordered = sorted(windows.items(), key=lambda item: priority(item[0]))
     lines = [f"📊 **{provider_label(provider)} usage** · {status_label(changes)}"]
-    for wid, w in windows.items():
+    for wid, w in ordered:
         raw_label = w.get("label") or WINDOWS.get(wid, wid)
         label = str(raw_label).replace("_", " ").capitalize()
-        lines.append(
-            f"{usage_icon(w['used'])} **{label}** · {w['used']}% used · {format_reset(w['resetsAt'])}"
-        )
+        reset = format_reset(w["resetsAt"])
+        if reasons.get(wid, "").startswith("hit "):
+            lines.append(
+                f"{usage_icon(w['used'])} **{label} · {w['used']}% used · {reset}**"
+            )
+        else:
+            lines.append(
+                f"{usage_icon(w['used'])} **{label}** · {w['used']}% used · {reset}"
+            )
+    if pace_table:
+        lines.extend(fence_table(pace_table))
     return "\n".join(lines)
 
 
@@ -344,6 +415,8 @@ def main(argv=None):
     providers_state = load_provider_state(state)
     new_providers = {}
     messages = []
+    pace_table = None
+    pace_loaded = False
     for name in provider_names:
         provider = extract_provider(payload, name)
         if not is_fresh(provider):
@@ -360,7 +433,12 @@ def main(argv=None):
         new_state, changes = plan_update(old, windows)
         new_providers[name] = new_state
         if changes:
-            message = privacy_filter(compose_message(windows, changes, name)).strip()
+            if not pace_loaded:
+                pace_table = fetch_pace_table()
+                pace_loaded = True
+            message = privacy_filter(
+                compose_message(windows, changes, name, pace_table=pace_table)
+            ).strip()
             if message:
                 messages.append(message)
 

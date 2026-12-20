@@ -53,3 +53,12 @@ routing logic.
 - Suppressed `resetsAt` `null <-> timestamp` transitions and zero-usage bare
   resets; added regression tests (13 total) and updated `docs/jarvis.md`.
 - See `docs/postmortem/2026-12-19-claude-usage-null-reset-alerts.md`.
+
+## Follow-up 2026-12-19 (highlight 10% crossing + ai-pace table)
+
+- Usage rows keep the existing Discord format; the window that crossed the
+  next 10% used boundary is ordered first and the full row is bolded.
+- Every notification also appends the live `ai-pace --once` dashboard table
+  with ANSI color stripped, fenced in chunks of at most 10 lines so the
+  privacy filter keeps it; failed lookups skip the table.
+- Regression coverage in `tests/test_claude_usage_notify.py` (16 pass).

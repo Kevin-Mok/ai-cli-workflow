@@ -1,7 +1,10 @@
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
+import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -39,8 +42,19 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.state = os.path.join(self.tmp.name, "state.json")
         self.fixture = os.path.join(self.tmp.name, "quota.json")
+        self.pace = os.path.join(self.tmp.name, "ai-pace")
+        with open(self.pace, "w", encoding="utf-8") as f:
+            f.write(
+                "#!/usr/bin/env python3\n"
+                "print('\\x1b[1mPACE TABLE LINE 1\\x1b[0m')\n"
+                "print('PACE TABLE LINE 2')\n"
+            )
+        os.chmod(self.pace, os.stat(self.pace).st_mode | stat.S_IXUSR)
+        self.pace_env = mock.patch.dict(os.environ, {"AI_PACE_BIN": self.pace})
+        self.pace_env.start()
 
     def tearDown(self):
+        self.pace_env.stop()
         self.tmp.cleanup()
 
     def run_cli(self, data):
@@ -273,16 +287,107 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
 
     def test_compose_message_generic_provider(self):
         windows = {
-            "weekly": {"used": 62, "label": "week", "resetsAt": "2026-12-20T21:00:15.984Z"},
+            "five_hour": {
+                "used": 43,
+                "label": "session",
+                "resetsAt": "2026-12-19T23:03:34-05:00",
+            },
+            "weekly": {
+                "used": 62,
+                "label": "week",
+                "resetsAt": "2026-12-20T16:00:15-05:00",
+            },
         }
         expected = (
             "📊 **Z.ai usage** · update\n"
-            "🟨 **Week** · 62% used · resets Dec 20 16:00 EST"
+            "🟨 **Week · 62% used · resets Dec 20 16:00 EST**\n"
+            "🟩 **Session** · 43% used · resets Dec 19 23:03 EST"
         )
         self.assertEqual(
-            self.mod.compose_message(windows, [("weekly", None, "hit 60% used")], "zai"),
+            self.mod.compose_message(
+                windows, [("weekly", None, "hit 60% used")], "zai"
+            ),
             expected,
         )
+        self.assertEqual(
+            self.mod.status_label([("weekly", None, "hit 60% used")]), "update"
+        )
+
+    def test_compose_message_appends_ai_pace_table(self):
+        windows = {
+            "five_hour": {"used": 43, "label": "session", "resetsAt": "2026-12-19T23:03:34-05:00"},
+            "weekly": {"used": 62, "label": "week", "resetsAt": "2026-12-20T16:00:15-05:00"},
+        }
+        expected = (
+            "📊 **Z.ai usage** · update\n"
+            "🟨 **Week · 62% used · resets Dec 20 16:00 EST**\n"
+            "🟩 **Session** · 43% used · resets Dec 19 23:03 EST\n"
+            "```\n"
+            "PACE TABLE LINE 1\n"
+            "PACE TABLE LINE 2\n"
+            "```"
+        )
+        self.assertEqual(
+            self.mod.compose_message(
+                windows,
+                [("weekly", None, "hit 60% used")],
+                "zai",
+                pace_table="PACE TABLE LINE 1\nPACE TABLE LINE 2",
+            ),
+            expected,
+        )
+
+    def test_long_ai_pace_table_is_fenced_in_ten_line_chunks(self):
+        windows = {
+            "five_hour": {"used": 43, "label": "session", "resetsAt": "2026-12-19T23:03:34-05:00"},
+        }
+        table = "\n".join(f"line {i}" for i in range(1, 13))
+        message = self.mod.compose_message(
+            windows, [("five_hour", None, "hit 40% used")], "zai", pace_table=table
+        )
+        self.assertEqual(
+            message.count("```"),
+            4,
+        )
+        self.assertIn("```\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n```", message)
+        self.assertTrue(message.endswith("```\nline 11\nline 12\n```"))
+        for block in message.split("```")[1::2]:
+            self.assertLessEqual(len(block.strip("\n").splitlines()), 10)
+
+    def test_dry_run_posts_highlight_then_ai_pace_table(self):
+        data = {
+            "providers": [
+                {
+                    "provider": "zai",
+                    "state": {"status": "fresh", "stale": False},
+                    "windows": [
+                        {"id": "five_hour", "label": "session", "percentRemaining": 57,
+                         "resetsAt": "2026-12-20T04:03:34Z"},
+                        {"id": "weekly", "label": "week", "percentRemaining": 38,
+                         "resetsAt": "2026-12-20T21:00:15Z"},
+                    ],
+                }
+            ]
+        }
+        with open(self.fixture, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.run_cli(data), 0)
+        first = out.getvalue()
+        self.assertIn("🟩 **Session** · 43% used · resets Dec 19 23:03 EST", first)
+        self.assertIn("🟨 **Week** · 62% used · resets Dec 20 16:00 EST", first)
+        self.assertIn("```\nPACE TABLE LINE 1\nPACE TABLE LINE 2\n```", first)
+
+        out = io.StringIO()
+        data["providers"][0]["windows"][1]["percentRemaining"] = 28
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.run_cli(data), 0)
+        second = out.getvalue()
+        self.assertTrue(second.startswith("📊 **Z.ai usage** · update\n🟨 **Week · 72% used"))
+        self.assertIn("🟩 **Session** · 43% used", second)
+        self.assertTrue(second.endswith("```\nPACE TABLE LINE 1\nPACE TABLE LINE 2\n```\n"))
+        self.assertNotIn("\x1b[", second)
 
     def test_legacy_claude_state_is_migrated(self):
         with open(self.state, "w", encoding="utf-8") as f:
