@@ -11,7 +11,8 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...` (copied once from `~/.claude/channels/discord/.env`) |
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": ["remind"]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir", "personality"}}` |
-| `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me`; never committed with the repository |
+| `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me` and `kevin-dialogue`; never committed with the repository |
+| `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id","personality"}}`; keys are channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
@@ -210,7 +211,11 @@ probe profile never grants full-PC bypass: claude uses `--restricted` with
 
 `privacy-filter.py` reads text on stdin. Exit 0 = print sanitized text to stdout;
 any non-zero exit or timeout = do not post. Every outbound Discord text
-(bridge replies, `jarvis post`) passes through it. Fail closed.
+(bridge replies, `jarvis post`, `kevin-dialogue`) passes through it. Fail closed.
+`kevin-dialogue` (`dot_local/bin/executable_kevin-dialogue`) generates one
+tool-less OpenCode JSONL call, prefixes alternating `Kevin 1: ` / `Kevin 2: `
+lines, filters all lines before posting, and posts with
+`allowed_mentions: {"parse": []}` and HTTP 429 `retry_after` handling.
 
 An optional leading `jarvis` address (for example `jarvis health`) is stripped
 from Discord messages before command or agent handling, so it behaves the same

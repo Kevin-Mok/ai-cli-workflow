@@ -352,6 +352,28 @@ shared conversation per opted-in channel, with per-speaker extraction, shared
 participant memories, and participant-only mention allowlists, see
 [Jarvis group chat](jarvis-group-chat.md).
 
+### Kevin 1 / Kevin 2 dialogue poster
+
+`kevin-dialogue [--messages N] [--topic TOPIC ...] [TOPIC ...]` generates a
+bounded Discord back-and-forth in Kevin's private voice and posts the lines in
+order. Odd messages are prefixed `Kevin 1: ` and even messages `Kevin 2: `;
+`--messages` defaults to 20 and accepts 1-100. Topics may be positional or
+repeated with `--topic`/`-t`. The generator is one tool-less `opencode run`
+call using the private persona at `~/.config/jarvis/personality-me.md` (or
+`--persona`/`JARVIS_ME_PERSONA_FILE`), and every line passes through
+`privacy-filter.py` before display or posting.
+
+The destination comes from `--channel`, `JARVIS_KEVIN_CHANNEL`, or private
+`~/.config/jarvis/kevin-dialogue.json` (`{"channel": "<id-or-name>"}`, 0600);
+a numeric value is a channel id and a name must match one channel across the
+bot's guilds. Posting uses the bot token from `DISCORD_BOT_TOKEN` or
+`~/.config/jarvis/.env`, disables mention parsing, waits 1.5 s between
+messages by default (`--delay`), and retries HTTP 429 using `retry_after`.
+`--dry-run` prints without needing a token or channel, `--json` emits
+machine-readable stdout, `--plain` uses ASCII output, and `--quiet` suppresses
+stderr progress. Progress goes to stderr with periodic elapsed lines for slow
+runs. Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 privacy-filter block.
+
 ## `jarvis` CLI
 
 | Subcommand | What it does |
@@ -390,7 +412,8 @@ to temp directories.
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...`, copied once from `~/.claude/channels/discord/.env` |
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": [...]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir", "personality"}}` |
-| `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me`; never committed (`JARVIS_ME_PERSONA_FILE` overrides) |
+| `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me` and `kevin-dialogue`; never committed (`JARVIS_ME_PERSONA_FILE` overrides) |
+| `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity data, never committed |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id","personality"}}`; channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
@@ -456,7 +479,9 @@ migrated automatically.
 
 `privacy-filter.py` reads text on stdin. Exit 0 prints sanitized text to stdout;
 any non-zero exit or timeout means **do not post**. Every outbound Discord text
-— bridge replies and `jarvis post` — passes through it. The filter fails closed.
+— bridge replies, `jarvis post`, and `kevin-dialogue` messages — passes through
+it. The filter fails closed; `kevin-dialogue` blocks before posting any line and
+exits 4.
 
 ## Adding a harness
 
