@@ -210,11 +210,11 @@ return M
   - Call setup after `plug#end()`: `if has('nvim') | lua pcall(function() require('km.github_preview').setup() end) | endif`.
   - Confirm `fns.stop`/`fns.start` exist in `lua/github-preview/init.lua`; if `fns` only exposes `toggle`, use toggle twice for F9.
 - `git rm dot_vim/markdown-preview/github-dark.css`.
-- `docs/smoke-tests.md:1130-1131`: Expected becomes: "`github-preview.nvim` (vendored in `vendor/github-preview.nvim`) opens a Chrome app window styled like GitHub's dark README preview; edits show live; nvim cursor/scroll moves the page and browser scroll moves the nvim view; F8 again closes it." Stage only this hunk.
+- `docs/smoke-tests.md`: WORKER MUST NOT TOUCH (user has unrelated uncommitted edits). The orchestrator edits lines 1130-1131 after the worker commit and commits only that hunk.
 - `KM-CHANGES.md`: one bullet per S1-S4 commit.
-- Apply: `refresh-config`, then `nvim +PlugClean! +qa` (removes markdown-preview.nvim).
+- Worker does NOT run `refresh-config`, `chezmoi apply` or `nvim +PlugClean`; the orchestrator runs them after verifying.
 - Done-check: `rg -n "mkdp|MarkdownPreview" dot_vimrc.tmpl` prints nothing; `nvim --headless +"lua print(pcall(require,'github-preview'))" +qa` prints `true`.
-- Commit: `feat(nvim): replace markdown-preview with vendored github-preview on F8`. Push.
+- Commit (worker, pathspec = the files above only): `feat(nvim): replace markdown-preview with vendored github-preview on F8`. Worker does not push.
 
 ## Verification (orchestrator, after P5)
 1. `cd vendor/github-preview.nvim && bun run check` → exit 0.
