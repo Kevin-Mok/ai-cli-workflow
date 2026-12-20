@@ -1928,5 +1928,146 @@ class AiPaceWatchTest(unittest.TestCase):
             self.assertTrue(stderr.getvalue(), argv)
 
 
+class AiPaceTerminalThemeTest(unittest.TestCase):
+    BG = "\x1b[48;2;14;17;22;38;2;230;237;243m"
+    GREEN = "38;2;57;211;83"
+    RED = "38;2;255;107;107"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = unittest.mock.patch.dict(
+            os.environ,
+            {"HOME": tmp.name,
+             "AI_PACE_OPENCODE_DB": str(Path(tmp.name) / "missing.db")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.mod = runpy.run_path(str(SCRIPT))
+        self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
+        self.local = datetime.fromtimestamp(self.now, self.mod["TORONTO"])
+        self.state = self.mod["build"](
+            self.now, self.local, throttled_quota(self.now))
+
+    def test_color_output_uses_fixed_truecolor_palette_and_own_background(self):
+        text = self.mod["render"](self.state, plain=False, color=True)
+        self.assertNotIn("\x1b[32m", text)
+        self.assertIn(self.GREEN, text)
+        self.assertIn(self.RED, text)
+        for line in text.splitlines():
+            if line:
+                self.assertTrue(line.startswith(self.BG), line)
+                self.assertTrue(line.endswith("\x1b[0m"), line)
+        claude = next(line for line in text.splitlines() if "Claude Pro" in line)
+        self.assertIn(self.GREEN, claude)
+        throttle = next(line for line in text.splitlines() if "Throttle" in line)
+        self.assertIn(self.RED, throttle)
+
+    def test_plain_output_stays_ansi_free(self):
+        for kwargs in ({"plain": True, "color": True},
+                       {"plain": False, "color": False}):
+            text = self.mod["render"](self.state, **kwargs)
+            self.assertNotIn("\x1b[", text, kwargs)
+
+    def test_watch_paints_full_background_and_keeps_plain_clean(self):
+        class FakeOut(io.StringIO):
+            def __init__(self, tty=True):
+                super().__init__()
+                self.tty = tty
+            def isatty(self):
+                return self.tty
+
+        out = FakeOut(tty=True)
+        with unittest.mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NO_COLOR", None)
+            os.environ.pop("KITTY_LISTEN_ON", None)
+            rc = self.mod["watch_dashboard"](
+                lambda: "frame", 5.0, out=out,
+                sleep=lambda seconds: (_ for _ in ()).throw(KeyboardInterrupt()),
+                is_tty=True)
+        text = out.getvalue()
+        self.assertEqual(rc, 130)
+        self.assertIn(self.BG, text)
+        self.assertIn(self.BG + "frame", text)
+        self.assertIn("\x1b[0m\n" + self.BG, text)
+
+        plain = FakeOut(tty=False)
+        rc = self.mod["watch_dashboard"](
+            lambda: "plain frame", 5.0, plain=True, out=plain,
+            sleep=lambda seconds: (_ for _ in ()).throw(KeyboardInterrupt()),
+            is_tty=False)
+        self.assertEqual(rc, 130)
+        self.assertNotIn("\x1b[", plain.getvalue())
+
+    def kitty_output(self):
+        return json.dumps([{
+            "id": 1, "background_opacity": 0.7,
+            "tabs": [{"windows": [{"id": 7}]}]}])
+
+    def test_kitty_opacity_lifts_for_dashboard_and_restores(self):
+        calls = []
+
+        def run(argv, **kwargs):
+            calls.append(argv)
+            result = unittest.mock.Mock(returncode=0, stdout="", stderr="")
+            if argv[4] == "ls":
+                result.stdout = self.kitty_output()
+            return result
+
+        env = {"KITTY_LISTEN_ON": "unix:/tmp/kitty-1",
+               "KITTY_WINDOW_ID": "7", "AI_PACE_KITTEN": "/usr/bin/kitten"}
+        restore = self.mod["enter_kitty_opaque"](env=env, run=run)
+        self.assertTrue(callable(restore))
+        self.assertEqual(calls[0][:5], ["/usr/bin/kitten", "@", "--to",
+                                        "unix:/tmp/kitty-1", "ls"])
+        self.assertEqual(calls[1], [
+            "/usr/bin/kitten", "@", "--to", "unix:/tmp/kitty-1",
+            "set-background-opacity", "--match", "id:7", "1.0"])
+        self.assertEqual(env["AI_PACE_KITTY_PRIOR_OPACITY"], "0.7")
+        restore()
+        self.assertEqual(calls[2], [
+            "/usr/bin/kitten", "@", "--to", "unix:/tmp/kitty-1",
+            "set-background-opacity", "--match", "id:7", "0.7"])
+        self.assertNotIn("AI_PACE_KITTY_PRIOR_OPACITY", env)
+
+    def test_kitty_opacity_skips_when_disabled_or_already_opaque(self):
+        calls = []
+        def run(argv, **kwargs):
+            calls.append(argv)
+            result = unittest.mock.Mock(returncode=0, stdout="", stderr="")
+            if argv[4] == "ls":
+                result.stdout = json.dumps([{
+                    "id": 1, "background_opacity": 1.0,
+                    "tabs": [{"windows": [{"id": 7}]}]}])
+            return result
+
+        env = {"KITTY_LISTEN_ON": "unix:/tmp/kitty-1",
+               "KITTY_WINDOW_ID": "7", "AI_PACE_KITTEN": "/usr/bin/kitten"}
+        self.assertIsNone(self.mod["enter_kitty_opaque"](env=env, run=run))
+        self.assertEqual([c[4] for c in calls], ["ls"])
+
+        calls.clear()
+        env["AI_PACE_NO_KITTY_OPAQUE"] = "1"
+        self.assertIsNone(self.mod["enter_kitty_opaque"](env=env, run=run))
+        self.assertEqual(calls, [])
+
+    def test_kitty_opacity_reuses_prior_value_across_reload(self):
+        calls = []
+
+        def run(argv, **kwargs):
+            calls.append(argv)
+            return unittest.mock.Mock(returncode=0, stdout="", stderr="")
+
+        env = {"KITTY_LISTEN_ON": "unix:/tmp/kitty-1",
+               "KITTY_WINDOW_ID": "7", "AI_PACE_KITTEN": "/usr/bin/kitten",
+               "AI_PACE_KITTY_PRIOR_OPACITY": "0.7"}
+        restore = self.mod["enter_kitty_opaque"](env=env, run=run)
+        self.assertTrue(callable(restore))
+        self.assertEqual([c[4] for c in calls], ["set-background-opacity"])
+        self.assertEqual(calls[0][-1], "1.0")
+        restore()
+        self.assertEqual(calls[1][-1], "0.7")
+        self.assertNotIn("AI_PACE_KITTY_PRIOR_OPACITY", env)
+
+
 if __name__ == "__main__":
     unittest.main()

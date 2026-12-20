@@ -127,7 +127,14 @@ STATUS_GLYPH = {"USE NOW (EXPIRING)": "\U0001f7e2", "SURPLUS": "\U0001f4b0",
                 "INFO": "\u2139\ufe0f", "NO DATA": "\u2754", "UNKNOWN": "\u2754",
                 "FREE": "\U0001f193", "EXHAUSTED": "⛔", "DISABLED": "❔",
                 "BUFFER": "\u26a0\ufe0f"}
-ANSI = {"green": "32", "yellow": "33", "red": "31", "cyan": "36", "dim": "2", "bold": "1"}
+# Fixed truecolor palette: never inherit pywal's wallpaper-hued ANSI slots.
+ANSI = {"green": "38;2;57;211;83", "yellow": "38;2;227;179;65",
+        "red": "38;2;255;107;107", "cyan": "38;2;88;166;255",
+        "dim": "38;2;139;148;158", "bold": "1;38;2;230;237;243"}
+TERMINAL_BASE = "\x1b[48;2;14;17;22;38;2;230;237;243m"
+TERMINAL_RESET = "\x1b[0m"
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+KITTY_PRIOR_OPACITY_ENV = "AI_PACE_KITTY_PRIOR_OPACITY"
 STATUS_COLOR = {"USE NOW (EXPIRING)": "green", "SURPLUS": "green", "ON PACE": "green",
                 "THROTTLE": "red", "INFO": "cyan", "NO DATA": "yellow", "UNKNOWN": "yellow",
                 "FREE": "green", "EXHAUSTED": "red", "DISABLED": "yellow",
@@ -1291,7 +1298,8 @@ def render(state, plain=False, color=True, details=False, debug=False):
     def paint(text, style):
         if plain or not color or not style:
             return text
-        return "\x1b[%sm%s\x1b[0m" % (ANSI[style], text)
+        return "\x1b[%sm%s%s%s" % (ANSI[style], text, TERMINAL_RESET,
+                                   TERMINAL_BASE)
 
     def icon(glyph, fallback):
         return fallback if plain else glyph
@@ -1515,7 +1523,11 @@ def render(state, plain=False, color=True, details=False, debug=False):
     if kimi_lines:
         out.append("")
         out.extend(kimi_lines)
-    return abbrev_ds("\n".join(out))
+    text = abbrev_ds("\n".join(out))
+    if color and not plain:
+        text = "\n".join(TERMINAL_BASE + line + TERMINAL_RESET
+                         for line in text.split("\n"))
+    return text
 
 
 def positive_watch_seconds(value):
@@ -1557,6 +1569,95 @@ def reload_argv_if_newer(baseline_mtime, candidates=None, argv=None,
     return [path] + list(argv[1:])
 
 
+def terminal_size():
+    try:
+        size = shutil.get_terminal_size(fallback=(120, 24))
+        return max(int(size.columns), 1), max(int(size.lines), 1)
+    except Exception:  # noqa: BLE001
+        return 120, 24
+
+
+def paint_background_line(line, width):
+    visible = dwidth(ANSI_RE.sub("", line))
+    padding = " " * max(width - visible, 0)
+    if line.startswith(TERMINAL_BASE) and line.endswith(TERMINAL_RESET):
+        return line[:-len(TERMINAL_RESET)] + padding + TERMINAL_RESET
+    return TERMINAL_BASE + line + padding + TERMINAL_RESET
+
+
+def _kitty_os_window(node, window_id):
+    for tab in node.get("tabs") or []:
+        for window in tab.get("windows") or []:
+            if str(window.get("id")) == window_id:
+                return True
+    return False
+
+
+def enter_kitty_opaque(env=None, run=None):
+    """Make this kitty OS window opaque during the dashboard; return restore."""
+    env = os.environ if env is None else env
+    if env.get("AI_PACE_NO_KITTY_OPAQUE") == "1":
+        return None
+    listen = env.get("KITTY_LISTEN_ON")
+    window_id = env.get("KITTY_WINDOW_ID")
+    kitten = env.get("AI_PACE_KITTEN") or shutil.which(
+        "kitten", path=env.get("PATH"))
+    if not (listen and window_id and kitten):
+        return None
+    run = subprocess.run if run is None else run
+    base = [kitten, "@", "--to", listen]
+
+    def set_opacity(value):
+        try:
+            proc = run(base + ["set-background-opacity", "--match",
+                               "id:%s" % window_id, value],
+                       capture_output=True, text=True, timeout=2)
+        except Exception:  # noqa: BLE001
+            return False
+        return getattr(proc, "returncode", 1) == 0
+
+    prior = env.get(KITTY_PRIOR_OPACITY_ENV)
+    had_prior = prior is not None
+    if prior is None:
+        try:
+            proc = run(base + ["ls", "--self"], capture_output=True,
+                       text=True, timeout=2)
+            if getattr(proc, "returncode", 1) != 0:
+                return None
+            data = json.loads(proc.stdout or "[]")
+            nodes = data if isinstance(data, list) else [data]
+            target = next((node for node in nodes if isinstance(node, dict)
+                           and "background_opacity" in node
+                           and _kitty_os_window(node, window_id)), None)
+            if target is None:
+                return None
+            prior = "%.4g" % float(target["background_opacity"])
+        except Exception:  # noqa: BLE001
+            return None
+        if float(prior) >= 0.999:
+            return None
+        env[KITTY_PRIOR_OPACITY_ENV] = prior
+    else:
+        try:
+            if float(prior) >= 0.999:
+                return None
+        except ValueError:
+            return None
+    if not set_opacity("1.0"):
+        if not had_prior and env.get(KITTY_PRIOR_OPACITY_ENV) == prior:
+            env.pop(KITTY_PRIOR_OPACITY_ENV, None)
+        return None
+
+    def restore():
+        try:
+            set_opacity(prior)
+        finally:
+            if env.get(KITTY_PRIOR_OPACITY_ENV) == prior:
+                env.pop(KITTY_PRIOR_OPACITY_ENV, None)
+
+    return restore
+
+
 def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sleep,
                     is_tty=None, check_reload=None, execv=os.execv):
     out = sys.stdout if out is None else out
@@ -1565,11 +1666,13 @@ def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sle
             is_tty = out.isatty()
         except Exception:  # noqa: BLE001
             is_tty = False
+    use_color = not plain and os.environ.get("NO_COLOR") is None
     glyph = "!" if plain else "\u26a0\ufe0f"
     footer = ("[refresh every %gs - Ctrl-C to quit]" % interval if plain else
               "\U0001f504 refresh every %gs \u00b7 Ctrl-C to quit" % interval)
     marker = os.environ.pop(WATCH_ALT_SCREEN_ENV, None)
     entered = bool(is_tty and marker == "1")
+    restore_opaque = enter_kitty_opaque() if is_tty and use_color else None
     try:
         if is_tty and not entered:
             out.write("\x1b[?1049h")
@@ -1595,10 +1698,18 @@ def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sle
                 error = None
             if is_tty:
                 out.write("\x1b[H\x1b[2J")
-            out.write((error if error is not None else frame.rstrip("\n")) + "\n")
-            out.write(footer + "\n")
+            body = error if error is not None else frame.rstrip("\n")
+            lines = body.split("\n") + [footer]
             if warning is not None:
-                out.write(warning + "\n")
+                lines.append(warning)
+            if is_tty and use_color:
+                columns, rows = terminal_size()
+                lines = [paint_background_line(line, columns)
+                         for line in lines]
+                blank = TERMINAL_BASE + " " * columns + TERMINAL_RESET
+                while len(lines) < rows:
+                    lines.append(blank)
+            out.write("\n".join(lines) + "\n")
             out.flush()
             sleep(interval)
     except KeyboardInterrupt:
@@ -1607,6 +1718,8 @@ def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sle
         if entered:
             out.write("\x1b[?1049l")
             out.flush()
+        if restore_opaque is not None:
+            restore_opaque()
 
 
 # ---------- apply / auto sync ----------
