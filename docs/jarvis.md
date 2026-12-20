@@ -426,7 +426,8 @@ bot token. For each provider it announces the first reading, each new reset
 window with prior usage, and every 10% used crossing (10, 20, ..., 100) across
 every quota window, including session, week, month, rolling, and long windows.
 The window that crossed the 10% boundary is shown first with its full row
-bolded and the crossed step (`hit 70%`). Notifications include only the
+bolded with the crossed step and the jump (`hit 70% · 62% → 72% (+10%)`).
+Notifications include only the
 provider usage rows (changed/current windows) plus one `👉 **Use now:**` line
 naming the next lane/model to push from `ai-pace --once --json` (expiring
 first, otherwise slowest burn, skipping throttled lanes; usable free pool

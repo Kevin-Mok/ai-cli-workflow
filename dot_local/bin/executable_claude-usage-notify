@@ -293,6 +293,7 @@ def plan_update(prev_state, windows):
             if reset and old_used > 0:
                 changes.append((wid, window, "new window"))
             elif window["bucket"] > int(old.get("bucket", -1)):
+                window["previous_used"] = old_used
                 changes.append((wid, window, f"hit {window['bucket'] * 10}% used"))
         new_windows[wid] = {
             "bucket": window["bucket"],
@@ -356,8 +357,12 @@ def compose_message(windows, changes, provider="claude", use_now=None):
         reason = reasons.get(wid, "")
         if reason.startswith("hit "):
             hit = reason.removeprefix("hit ").removesuffix(" used")
+            delta = ""
+            prev = w.get("previous_used")
+            if isinstance(prev, int) and w["used"] > prev:
+                delta = f" · {prev}% → {w['used']}% (+{w['used'] - prev}%)"
             lines.append(
-                f"{usage_icon(w['used'])} **{label} · {w['used']}% used · hit {hit} · {reset}**"
+                f"{usage_icon(w['used'])} **{label} · {w['used']}% used · hit {hit}{delta} · {reset}**"
             )
         else:
             lines.append(

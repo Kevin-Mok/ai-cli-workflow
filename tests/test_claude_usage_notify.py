@@ -388,7 +388,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         second = out.getvalue()
         self.assertTrue(second.startswith(
             "📊 **Z.ai usage** · update\n"
-            "🟨 **Week · 72% used · hit 70% · resets Dec 20 16:00 EST**\n"
+            "🟨 **Week · 72% used · hit 70% · 62% → 72% (+10%) · resets Dec 20 16:00 EST**\n"
             "🟩 **Session** · 43% used · resets Dec 19 23:03 EST"
         ), repr(second[:180]))
         self.assertTrue(second.strip().endswith(

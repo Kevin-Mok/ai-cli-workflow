@@ -102,3 +102,9 @@ routing logic.
   pace advice for the selected lane (`push 10x`, `push 1.4x`, `on pace 0.9x ·
   hold`, or `ease off`).
 - Regression coverage in `tests/test_claude_usage_notify.py` (16 pass).
+
+## Follow-up 2026-12-20 (usage jump)
+
+- Changed-window row now shows prior-to-current jump, for example `hit 70% ·
+  62% → 72% (+10%)`.
+- Regression coverage in `tests/test_claude_usage_notify.py` (16 pass).
