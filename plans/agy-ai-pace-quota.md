@@ -75,3 +75,9 @@ the lane stays hidden with no fake quota.
   multiple, so a 96%-remaining weekly window stays `On pace` instead of
   `Throttle` with `ease off`. Added
   `test_early_projection_does_not_throttle_or_warn`.
+- [x] Follow-up: early projections still set pace/throttle. `early_burn_multiple`
+  floors elapsed time (one day for multi-day windows) so 30% used in 43m shows
+  `2.1x fast` and `Throttle` while 4% used stays non-throttled (`push 3.6x`).
+  RED failed on `burn_multiple None`/`ON PACE`; `python3 -m unittest
+  tests.test_ai_pace_agy tests.test_ai_pace_lanes` passed 95/95. Live source
+  render showed `Antigravity ... Gemini 7d 70% 2.1x fast · ease off Throttle`.

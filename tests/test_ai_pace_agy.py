@@ -136,12 +136,45 @@ class AiPaceAgyLaneTest(unittest.TestCase):
         lane = self.agy_lane(state)
         self.assertEqual(lane["status"], "ON PACE")
         self.assertFalse(lane["exhausted_before_reset"])
-        self.assertIsNone(lane["windows"][0]["burn_multiple"])
+        self.assertAlmostEqual(lane["windows"][0]["burn_multiple"], 0.28, places=2)
         self.assertFalse(any(w.get("text", "").startswith("THROTTLE ")
                              for w in state["warnings"]))
         output = self.mod["render"](state, plain=True)
         self.assertNotIn("ease off", output)
         self.assertNotIn("THROTTLE Antigravity", output)
+        self.assertIn("push 3.6x", output)
+
+    def test_early_weekly_burn_uses_daily_floor_for_pace(self):
+        quota = {"providers": [{"provider": "agy", "label": "Antigravity",
+            "source": "cli", "windows": [{
+                "id": "gemini_weekly", "label": "Gemini weekly",
+                "kind": "weekly", "windowSeconds": 604800,
+                "percentRemaining": 70,
+                "resetsAt": datetime.fromtimestamp(
+                    self.now + 7 * 86400 - 43 * 60,
+                    timezone.utc).isoformat(),
+                "pace": {"status": "ahead", "burnMultiple": 70.9142,
+                         "projectionConfidence": "early"},
+            }], "quotaSemantics": {"status": "known",
+                "effectiveAvailability": [{
+                    "scope": "gemini", "status": "known",
+                    "effectivePercentRemaining": 70,
+                    "limitingWindowIds": ["gemini_weekly"],
+                    "runway": {"status": "projected_exhaustion",
+                               "limitingWindowId": "gemini_weekly",
+                               "projectionConfidence": "early",
+                               "usableRunwaySeconds": 6000},
+                }]}}]}
+        state = self.mod["build"](
+            self.now, self.local, quota,
+            free_flash={"enabled": False, "reason": "test"})
+        lane = self.agy_lane(state)
+        self.assertAlmostEqual(lane["windows"][0]["burn_multiple"], 2.1, places=2)
+        self.assertEqual(lane["status"], "THROTTLE")
+        output = self.mod["render"](state, plain=True)
+        self.assertIn("2.1x fast", output)
+        self.assertIn("ease off", output)
+        self.assertIn("Throttle", output)
 
     def test_model_scoped_windows_are_exposed(self):
         state = self.mod["build"](

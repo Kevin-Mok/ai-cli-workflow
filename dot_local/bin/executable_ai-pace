@@ -221,6 +221,25 @@ def _calendar_month_before(ts):
         day=min(reset.day, previous.day)).timestamp()
 
 
+def early_burn_multiple(win, metric, now):
+    """Dampen early-cycle projections with an elapsed-time floor."""
+    window_seconds = win.get("windowSeconds")
+    if not window_seconds:
+        days = WINDOW_DAYS.get(metric.get("id"))
+        window_seconds = days * 86400.0 if days else None
+    if not window_seconds or window_seconds <= 0:
+        return metric.get("burn_multiple")
+    resets_ts = metric.get("resets_ts")
+    if not resets_ts:
+        return metric.get("burn_multiple")
+    elapsed = max(window_seconds - (resets_ts - now), 0.0)
+    basis = max(elapsed, min(86400.0, window_seconds * 0.25))
+    used = max(100.0 - metric["remaining_pct"], 0.0)
+    if used <= 0:
+        return 0.0
+    return round((used / basis) / (100.0 / window_seconds), 4)
+
+
 def go_flash_burn_multiple(metric, events, now):
     """Estimate 1214-only burn multiple against its Go window pool."""
     pool = metric.get("pool")
@@ -878,7 +897,7 @@ def build(now, local, quota, free_flash=None):
                     continue
                 if (wid in early_ids or
                         (win.get("pace") or {}).get("projectionConfidence") == "early"):
-                    m["burn_multiple"] = None
+                    m["burn_multiple"] = early_burn_multiple(win, m, now)
                 if win.get("spentUsd") is not None:
                     m["spent"] = "$%.2f/$%.0f spent" % (win["spentUsd"], win.get("limitUsd") or 0)
                 if pid == "opencode-go" and go_flash_available:

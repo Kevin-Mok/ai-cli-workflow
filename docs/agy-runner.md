@@ -115,8 +115,10 @@ When `agy` is installed and signed in, `quota-axi --json` includes a provider
 `gemini_argon_weekly`, or `model:*`. `ai-pace` renders these as a read-only
 `Antigravity` lane (best for `Helium worker`, use now `gemini-helium-high`).
 It does not auto-switch routing roles. Early-cycle `projectionConfidence:
-"early"` pace projections are treated as informational, so a nearly unused
-weekly window does not turn into a false `Throttle` or `ease off` warning. When
+"early"` pace projections use an elapsed-time floor (one day for multi-day
+windows) instead of extrapolating a few minutes: a nearly unused weekly window
+stays non-throttled, while real early burn such as 30% used in under an hour
+shows pace and can throttle the lane. When
 `agy` is absent or unauthenticated, `quota-axi` returns empty windows, and
 `ai-pace` hides the lane without fake quota or throttle alerts.
 

@@ -8430,6 +8430,27 @@
    "sources": [
     "4f3cc8c6992af1308dc86c75f172ad2dde10c1f7106d66687413b4ee116e569f"
    ]
+  },
+  {
+   "id": "local-ai-pace-early-projection-floor",
+   "reference": "references/operational-drift.md#local-ai-pace-early-projection-floor",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "ai-pace shows Antigravity Gemini 7d 70% with a blank pace and On pace after 30% weekly usage in about 43 minutes while quota-axi reports early burnMultiple 70.9."
+   ],
+   "applicability": "ai-pace window pace with projectionConfidence early or early projected_exhaustion runway, especially multi-day weekly or monthly windows early in a cycle.",
+   "diagnostics": [
+    "Compare ai-pace --json window burn_multiple with quota-axi --json pace.burnMultiple and projectionConfidence.",
+    "Check whether early projections blank burn_multiple entirely instead of damping with an elapsed-time floor."
+   ],
+   "remedy": "Compute early burn against elapsed window time floored at one day for multi-day windows (or 25% of shorter windows), so nearly unused windows stay non-throttled while real early burn shows pace and can throttle.",
+   "verification": "New regressions failed on burn_multiple None instead of 2.1 and expected non-throttle status; tests.test_ai_pace_agy and tests.test_ai_pace_lanes passed 95 tests; source render showed Antigravity Gemini 7d 70% 2.1x fast ease off Throttle.",
+   "limitations": "The floor is a heuristic for cycle-start noise; very short high usage can still legitimately trigger throttle.",
+   "sources": [
+    "4d605dd1aa4a956e896e3f748f2c03124496b6057b284860a536af71dfe9fc82"
+   ]
   }
  ],
  "reports": [
@@ -17180,6 +17201,16 @@
    "reviewed_on": "2026-12-20",
    "findings": [
     "local-ai-pace-worst-window-burn"
+   ]
+  },
+  {
+   "sha256": "4d605dd1aa4a956e896e3f748f2c03124496b6057b284860a536af71dfe9fc82",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-20-ai-pace-agy-early-pace.md"
+   ],
+   "reviewed_on": "2026-12-20",
+   "findings": [
+    "local-ai-pace-early-projection-floor"
    ]
   }
  ],

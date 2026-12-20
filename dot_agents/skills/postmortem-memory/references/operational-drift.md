@@ -539,6 +539,17 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: Local 1214 spend cannot account for other Go models; live quota burn must remain authoritative when higher. Unrelated missing `dot_config/opencode/opencode.json` still errors one config test.
 - Source: [ai-pace Go worst burn](../../../../docs/postmortem/2026-12-20-ai-pace-go-worst-burn.md); reviewed hash and aliases in [sources.json](../sources.json).
 
+## local-ai-pace-early-projection-floor
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: `ai-pace` showed Antigravity `Gemini 7d 70%` with a blank pace `—` and `On pace` after 30% of a freshly started weekly quota was burned in about 43 minutes, while `quota-axi` reported `burnMultiple: 70.9` with `projectionConfidence: "early"`.
+- Applicability: `ai-pace` windows whose quota pace carries `projectionConfidence: "early"` or an early `projected_exhaustion` runway, especially multi-day weekly/monthly windows early in a cycle.
+- Diagnostics: Compare `ai-pace --json` window `burn_multiple` against `quota-axi --json` `pace.burnMultiple` and `projectionConfidence`; check whether early projections are blanked entirely instead of damped with an elapsed-time floor.
+- Remedy: Compute early burn against elapsed window time floored at one day for multi-day windows (or 25% of shorter windows), preserving no false throttle for nearly unused windows while showing real early burn such as 30% used in the first hour as `2.1x fast` / `Throttle`.
+- Verification evidence: New regressions failed on `burn_multiple None` instead of `2.1` and expected non-throttle status; `python3 -m unittest tests.test_ai_pace_agy tests.test_ai_pace_lanes` passed 95 tests; source render showed `Antigravity ... Gemini 7d 70% 2.1x fast · ease off Throttle`.
+- Limitations: The floor is a heuristic for cycle-start noise; very short high usage can still legitimately trigger throttle.
+- Source: [ai-pace agy early pace](../../../../docs/postmortem/2026-12-20-ai-pace-agy-early-pace.md); reviewed hash and aliases in [sources.json](../sources.json).
+
 ## local-custom-font-window-manager-restart
 
 - Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
