@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -36,14 +37,66 @@ def payload(five_hour_remaining, week_remaining, five_reset="2026-12-17T21:20:00
 
 
 
+def pace_state():
+    return {
+        "roles": {"planning": {"command": "claude --model sonnet --effort low -p"}},
+        "codex": {"model": "gpt-6-luna"},
+        "opencode_go": {"interactive_model": "opencode-go/deepseek-v4.1-flash"},
+        "lanes": [
+            {
+                "provider": "claude", "name": "Claude Pro", "available": True,
+                "status": "ON PACE",
+                "windows": [
+                    {"id": "five_hour", "label": "5h", "remaining_pct": 100.0,
+                     "burn_multiple": None, "status": "ON PACE"},
+                    {"id": "seven_day", "label": "7d", "remaining_pct": 98.0,
+                     "burn_multiple": 0.1, "status": "ON PACE"},
+                ],
+            },
+            {
+                "provider": "zai", "name": "Z.ai Lite", "available": True,
+                "status": "SURPLUS",
+                "windows": [
+                    {"id": "five_hour", "label": "5h", "remaining_pct": 56.0,
+                     "burn_multiple": 0.9, "status": "ON PACE"},
+                    {"id": "weekly", "label": "7d", "remaining_pct": 38.0,
+                     "burn_multiple": 0.7, "status": "SURPLUS"},
+                ],
+            },
+            {
+                "provider": "opencode-go", "name": "OpenCode Go", "available": True,
+                "status": "THROTTLE",
+                "windows": [
+                    {"id": "rolling", "label": "5h", "remaining_pct": 78.0,
+                     "burn_multiple": 2.5, "status": "THROTTLE"},
+                ],
+            },
+        ],
+        "free_pool": {"status": "BUFFER"},
+    }
+
+
 class ClaudeUsageNotifyTest(unittest.TestCase):
     def setUp(self):
         self.mod = load_module()
         self.tmp = tempfile.TemporaryDirectory()
         self.state = os.path.join(self.tmp.name, "state.json")
         self.fixture = os.path.join(self.tmp.name, "quota.json")
+        self.pace = os.path.join(self.tmp.name, "ai-pace")
+        with open(self.pace, "w", encoding="utf-8") as f:
+            f.write(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "if '--json' not in sys.argv:\n"
+                "    raise SystemExit(2)\n"
+                f"print({json.dumps(json.dumps(pace_state()))})\n"
+            )
+        os.chmod(self.pace, os.stat(self.pace).st_mode | stat.S_IXUSR)
+        self.pace_env = mock.patch.dict(os.environ, {"AI_PACE_BIN": self.pace})
+        self.pace_env.start()
 
     def tearDown(self):
+        self.pace_env.stop()
         self.tmp.cleanup()
 
     def run_cli(self, data):
@@ -302,7 +355,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             self.mod.status_label([("weekly", None, "hit 60% used")]), "update"
         )
 
-    def test_dry_run_update_only_lists_changed_window_first_and_no_pace_cards(self):
+    def test_dry_run_update_lists_changed_window_first_and_use_now(self):
         data = {
             "providers": [
                 {
@@ -338,9 +391,39 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             "🟨 **Week · 72% used · resets Dec 20 16:00 EST**\n"
             "🟩 **Session** · 43% used · resets Dec 19 23:03 EST"
         ), repr(second[:180]))
+        self.assertTrue(second.strip().endswith("\n\n👉 **Use now:** sonnet · Claude Pro (7d 98%)"))
         self.assertNotIn("Quota & routing", second)
         self.assertNotIn("```", second)
         self.assertNotIn("> ", second)
+
+    def test_use_now_prefers_expiring_lane_then_free_pool(self):
+        state = pace_state()
+        state["lanes"][1]["status"] = "USE NOW (EXPIRING)"
+        self.assertEqual(
+            self.mod.render_use_now(state),
+            "👉 **Use now:** glm-5.4 · Z.ai Lite (7d 38%)",
+        )
+        state["free_pool"]["status"] = "FREE"
+        self.assertEqual(
+            self.mod.render_use_now(state),
+            "👉 **Use now:** ds-1214-free · OpenCode Free (24h open)",
+        )
+
+    def test_missing_ai_pace_still_posts_usage_rows(self):
+        with open(self.pace, "w", encoding="utf-8") as f:
+            f.write("#!/usr/bin/env python3\nraise SystemExit(5)\n")
+        os.chmod(self.pace, os.stat(self.pace).st_mode | stat.S_IXUSR)
+        data = payload(57, 47)
+        with open(self.fixture, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        out = io.StringIO()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(self.mod.main([
+                "--dry-run", "--quota-json", self.fixture, "--state-file", self.state
+            ]), 0)
+        self.assertNotIn("Use now", out.getvalue())
+        self.assertIn("ai-pace recommendation unavailable", err.getvalue())
 
     def test_legacy_claude_state_is_migrated(self):
         with open(self.state, "w", encoding="utf-8") as f:

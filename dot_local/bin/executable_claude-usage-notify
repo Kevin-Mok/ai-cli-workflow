@@ -10,6 +10,7 @@ Stale readings are skipped.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.request
@@ -52,6 +53,130 @@ def load_json(path, default):
     except FileNotFoundError:
         return default
 
+
+SESSION_IDS = {"five_hour", "rolling"}
+LANE_MODEL_PREFIX = {
+    "claude": "claude",
+    "zai": "zai-coding-plan",
+    "opencode-go": "opencode-go",
+    "codex": "openai",
+}
+DEFAULT_USE_MODEL = {
+    "claude": "sonnet",
+    "zai": "glm-5.4",
+    "opencode-go": "ds-1214",
+    "codex": "codex",
+}
+
+
+def abbreviate_models(text):
+    text = re.sub(
+        r"deepseek[-\s]+v4\.1[-\s]+flash(?:[-\s]+1214)?",
+        "ds-1214",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r"deepseek[-\s]+flash(?:\s+1214)?", "ds-1214", text, flags=re.IGNORECASE)
+    text = re.sub(r"flash(?:[-\s]+1214)?", "ds-1214", text, flags=re.IGNORECASE)
+    return re.sub(r"deepseek", "ds", text, flags=re.IGNORECASE)
+
+
+def fetch_pace_state():
+    binary = os.environ.get("AI_PACE_BIN") or "ai-pace"
+    try:
+        proc = subprocess.run(
+            [binary, "--once", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"usage-notify: ai-pace recommendation unavailable: {exc}", file=sys.stderr)
+        return None
+    if proc.returncode != 0:
+        detail = proc.stderr.strip()[:300] or f"exited {proc.returncode}"
+        print(f"usage-notify: ai-pace recommendation unavailable: {detail}", file=sys.stderr)
+        return None
+    try:
+        state = json.loads(proc.stdout)
+    except ValueError as exc:
+        print(f"usage-notify: ai-pace recommendation unavailable: {exc}", file=sys.stderr)
+        return None
+    if not isinstance(state, dict) or not isinstance(state.get("lanes"), list):
+        print("usage-notify: ai-pace recommendation unavailable: missing lanes", file=sys.stderr)
+        return None
+    return state
+
+
+def lane_use_model(lane, state):
+    pid = lane.get("provider")
+    if pid == "claude":
+        planning = (state.get("roles") or {}).get("planning") or {}
+        command = planning.get("command") or ""
+        model = "claude/opus" if "opus" in command else "claude/sonnet"
+    elif pid == "zai":
+        model = "zai-coding-plan/glm-5.4"
+    elif pid == "opencode-go":
+        model = (state.get("opencode_go") or {}).get("interactive_model") or \
+            "opencode-go/deepseek-v4.1-flash"
+    elif pid == "codex":
+        model = (state.get("codex") or {}).get("model") or "codex"
+    else:
+        return DEFAULT_USE_MODEL.get(pid, str(pid or "model"))
+    prefix = LANE_MODEL_PREFIX.get(pid)
+    if prefix and model.startswith(prefix + "/"):
+        model = model[len(prefix) + 1:]
+    return abbreviate_models(model)
+
+
+def lane_burn(lane):
+    windows = lane.get("windows") or []
+    burns = [
+        w["burn_multiple"]
+        for w in windows
+        if w.get("id") not in SESSION_IDS and w.get("burn_multiple") is not None
+    ]
+    if not burns:
+        burns = [w["burn_multiple"] for w in windows if w.get("burn_multiple") is not None]
+    return max(burns) if burns else None
+
+
+def budget_windows(lane):
+    windows = [w for w in (lane.get("windows") or []) if w.get("status") != "INFO"]
+    windows.sort(key=lambda w: (w.get("id") not in SESSION_IDS, w.get("remaining_pct", 0)))
+    return windows
+
+
+def render_use_now(state):
+    free = state.get("free_pool") or {}
+    if free.get("status") == "FREE":
+        return "👉 **Use now:** ds-1214-free · OpenCode Free (24h open)"
+    candidates = []
+    for lane in state.get("lanes") or []:
+        if not lane.get("available"):
+            continue
+        if lane.get("status") == "THROTTLE":
+            continue
+        if not budget_windows(lane):
+            continue
+        candidates.append(lane)
+    if not candidates:
+        return "👉 **Use now:** no usable quota lane"
+    top = min(
+        candidates,
+        key=lambda lane: (
+            lane.get("status") != "USE NOW (EXPIRING)",
+            lane_burn(lane) is None,
+            lane_burn(lane) or 0,
+        ),
+    )
+    windows = budget_windows(top)
+    low = min(windows, key=lambda w: w.get("remaining_pct", 0))
+    label = low.get("label") or low.get("id") or "quota"
+    pct = float(low.get("remaining_pct", 0))
+    model = lane_use_model(top, state)
+    name = top.get("name") or top.get("provider") or "Unknown"
+    return f"👉 **Use now:** {model} · {name} ({label} {pct:.0f}%)"
 
 def write_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -193,7 +318,7 @@ def status_label(changes):
     return "update"
 
 
-def compose_message(windows, changes, provider="claude"):
+def compose_message(windows, changes, provider="claude", use_now=None):
     reasons = {wid: reason for wid, _window, reason in changes}
 
     def priority(wid):
@@ -218,6 +343,9 @@ def compose_message(windows, changes, provider="claude"):
             lines.append(
                 f"{usage_icon(w['used'])} **{label}** · {w['used']}% used · {reset}"
             )
+    if use_now:
+        lines.append("")
+        lines.append(use_now)
     return "\n".join(lines)
 
 
@@ -361,6 +489,8 @@ def main(argv=None):
     providers_state = load_provider_state(state)
     new_providers = {}
     messages = []
+    use_now = None
+    use_now_loaded = False
     for name in provider_names:
         provider = extract_provider(payload, name)
         if not is_fresh(provider):
@@ -377,8 +507,12 @@ def main(argv=None):
         new_state, changes = plan_update(old, windows)
         new_providers[name] = new_state
         if changes:
+            if not use_now_loaded:
+                pace_state = fetch_pace_state()
+                use_now = render_use_now(pace_state) if pace_state else None
+                use_now_loaded = True
             message = privacy_filter(
-                compose_message(windows, changes, name)
+                compose_message(windows, changes, name, use_now=use_now)
             ).strip()
             if message:
                 messages.append(message)

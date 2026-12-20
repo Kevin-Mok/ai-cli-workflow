@@ -84,3 +84,12 @@ routing logic.
 - Removed the card tests and replaced with a dry-run regression asserting only
   usage rows (no `Quota & routing`, quotes, or code fences).
 - Regression coverage in `tests/test_claude_usage_notify.py` (14 pass).
+
+## Follow-up 2026-12-20 (one use-now line)
+
+- Added one concise `👉 **Use now:** <model> · <lane> (<window> <pct>%)` line
+  after the usage rows, selected from `ai-pace --once --json`: usable free pool
+  first, then `USE NOW (EXPIRING)` lanes, otherwise lowest burn among usable
+  lanes, skipping throttled lanes. Shows the lane's lowest remaining window.
+- Failed `ai-pace` lookup logs a warning and omits the line.
+- Regression coverage in `tests/test_claude_usage_notify.py` (16 pass).
