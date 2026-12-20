@@ -452,6 +452,13 @@
       "expected": [
         "work-done"
       ]
+    },
+    {
+      "id": "handoff-sa-run",
+      "prompt": "handoff-sa: run the approved plan cards through 1214 sa workers",
+      "expected": [
+        "handoff-sa"
+      ]
     }
   ]
 }

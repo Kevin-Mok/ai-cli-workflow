@@ -46,8 +46,8 @@ Worker launch (one card per fresh process):
 
 ---
 
-## H0: `handoff-sa` skill + launcher (Claude does this card, before P1)
-Purpose: a reusable way to hand any written plan to 1214 (`opencode-go/deepseek-v4.1-flash#low`) workers card by card, with Claude monitoring and verifying.
+## H0: `handoff-sa` skill + launcher (the orchestrator does this card, before P1)
+Purpose: a reusable way to hand any written plan to 1214 (`opencode-go/deepseek-v4.1-flash#low`) workers card by card, with the current session (Claude Code or OpenCode) orchestrating, monitoring and verifying.
 - **Gate first** (lc rule): run the `lean-instructions` admission gate.
   - Closest precedents: `existing:plan` (writes plans, does not run them), `xqc-swarm` (2+ parallel agents, broad trigger), `metaprompt-run` (prompt then run).
   - Claim: no survivor covers "execute an existing plan file sequentially via 1214 and verify each card".
@@ -80,18 +80,18 @@ Purpose: a reusable way to hand any written plan to 1214 (`opencode-go/deepseek-
 - Commit: `feat(skills): add handoff-sa to run plans through 1214 workers`, with the admission record and vetted-skills row in the same commit. Push.
 
 ## Orchestration: run this plan with `handoff-sa`
-- Claude (main session) does P0 itself: copy the plan, commit, push, save the memory note.
-- Claude does H0 itself (gate + skill), then loads `handoff-sa` and follows it for P1..P5. Each card = one 1214 subagent:
+- The orchestrator (current session, Claude Code or OpenCode) does P0 itself: copy the plan, commit, push, save the memory note.
+- The orchestrator does H0 itself (gate + skill), then loads `handoff-sa` and follows it for P1..P5. Each card = one 1214 subagent:
   `handoff-sa plans/nvim-github-preview.md <ID> [--dir .worktrees/ghp-<ID>]` (Bash `run_in_background`).
 - Parallel S1/S2/S3 run in worktrees `.worktrees/ghp-<ID>` (xqc-swarm exception). P1, S4 and P5 run on `main`.
-- Monitoring: Claude gets a background-exit notification per run and tails the log with `Monitor` while it runs. Claude does no polling sleeps.
-- On exit, Claude itself:
+- Monitoring: The orchestrator watches each log (Claude Code: `Monitor`; OpenCode: `tail -n 20` then `wait`). No polling sleeps.
+- On exit, the orchestrator itself:
   - reruns the card's done-check;
   - reads `git show --stat HEAD` and the diff;
   - rejects files outside the card's owned list.
-- Failure handling: first failure → relaunch with the failure output appended to the prompt. Second failure → Claude stops and posts an 8-line summary to the user (3-strike rule).
-- Order: P1 → (S1, S2, S3 in parallel) → S4 → P5. Claude merges worktree branches into `main` (rebase, rerun `bun run check`), ticks Progress, writes Evidence and pushes.
-- Claude runs the final Verification (style probe) and hands the manual checklist to the user.
+- Failure handling: first failure → relaunch with the failure output appended to the prompt. Second failure → the orchestrator stops and posts an 8-line summary to the user (3-strike rule).
+- Order: P1 → (S1, S2, S3 in parallel) → S4 → P5. The orchestrator merges worktree branches into `main` (rebase, rerun `bun run check`), ticks Progress, writes Evidence and pushes.
+- The orchestrator runs the final Verification (style probe) and hands the manual checklist to the user.
 
 ## P0: track the plan
 - Files: create `plans/nvim-github-preview.md` = this file verbatim.

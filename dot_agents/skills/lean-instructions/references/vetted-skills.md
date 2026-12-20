@@ -68,6 +68,7 @@ were not individually ranked and do not create extra rows here.
 | existing:plan | 4 | 1 | 147 | 2925 | 110 | 8.19 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-19 git-tracked rule edit | none |
 | existing:gh-prior-repos | 4 | 2 | 187 | 1324 | 80 | 12.52 | Unique GitHub prior-art search and reuse | 2026-12-19 prior-art repo lookup request | none |
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
+| existing:handoff-sa | 4 | 1 | 145 | 1582 | 76 | 11.87 | Run plan cards through 1214 workers | 2026-12-20 plan-handoff request | none |
 | existing:work-done | 4 | 2 | 222 | 2660 | 122 | 8.20 | Unique GitHub commit-period summary | 2026-12-19 work-done skill request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
@@ -177,7 +178,7 @@ KEEP until the approved replacement actually lands.
 
 ## Current inventory and removal history
 
-The JSON below is the machine-readable companion to the 97 scored entries.
+The JSON below is the machine-readable companion to the 98 scored entries.
 `active` means enabled by current repo sources/configuration, not merely present
 in a home directory. Its current public descriptions and hashes detect trigger drift and make
 overlap searchable. Private installed descriptions are not calibration evidence;
@@ -720,6 +721,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when the user wants a short casual Discord message for friends summarizing anything (\"discord-msg\", \"tldr for the group chat\", \"make it a Discord msg\"); not bot alerts or webhooks.",
       "description_sha256": "df25a7b08e00fed2e4f91abb9c5400498952884b3e52ebedee02000814b22a37",
       "job": "Draft short casual friend-facing Discord summary messages from arbitrary input.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:handoff-sa": {
+      "candidate": "existing:handoff-sa",
+      "description": "Use for handoff-sa, \"1214 sa\", or after plan approval: hand plan cards to 1214 opencode workers, monitor, verify done-checks, retry once, report.",
+      "description_sha256": "58b59f7d9bb6deb40604f8e72c38cabfaeb82f74e61d3d7205d8b5a3235551d4",
+      "job": "Run git-tracked plan cards through 1214 subagents with monitored verification.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# handoff-sa: run one card of a git-tracked plan through a 1214 opencode worker.
+set -euo pipefail
+
+MODEL='opencode-go/deepseek-v4.1-flash#low'
+
+usage() {
+  cat <<'USAGE'
+usage: handoff-sa <plan-path> <card-id> [--dir DIR] [--retry-note TEXT]
+
+Runs one fresh 1214 (opencode-go/deepseek-v4.1-flash#low) worker on one plan card.
+  --dir DIR          working dir (repo root or worktree); default: plan's repo root
+  --retry-note TEXT  failure text appended to the prompt on a retry
+Prints "log: <path>" first; exits with the worker's exit code; exit 2 on bad input.
+USAGE
+}
+
+die() { printf 'error: %s\n' "$1" >&2; exit 2; }
+
+plan='' card='' dir='' note=''
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --dir) [ $# -ge 2 ] || die '--dir needs a value'; dir=$2; shift 2 ;;
+    --retry-note) [ $# -ge 2 ] || die '--retry-note needs a value'; note=$2; shift 2 ;;
+    -*) die "unknown flag: $1" ;;
+    *) if [ -z "$plan" ]; then plan=$1; elif [ -z "$card" ]; then card=$1; else die "unexpected arg: $1"; fi; shift ;;
+  esac
+done
+[ -n "$plan" ] && [ -n "$card" ] || { usage >&2; exit 2; }
+[ -f "$plan" ] || die "plan not found: $plan"
+
+plan_abs=$(cd "$(dirname "$plan")" && pwd)/$(basename "$plan")
+plan_dir=$(dirname "$plan_abs")
+git -C "$plan_dir" ls-files --error-unmatch -- "$plan_abs" >/dev/null 2>&1 || die "plan not tracked: $plan"
+root=$(git -C "$plan_dir" rev-parse --show-toplevel)
+rel=${plan_abs#"$root"/}
+dir=${dir:-$root}
+[ -d "$dir" ] || die "dir not found: $dir"
+
+prompt="Read $rel. Do card $card only. Report status, files, commands with exit codes, risks."
+[ -z "$note" ] || prompt="$prompt Previous attempt failed: $note"
+
+state=${XDG_STATE_HOME:-$HOME/.local/state}/handoff-sa
+mkdir -p "$state"
+slug=$(basename "$rel" .md)
+log="$state/$slug-$card-$(date +%Y%m%dT%H%M%S).log"
+printf 'log: %s\n' "$log"
+
+set +e
+(cd "$dir" && opencode run -m "$MODEL" "$prompt") 2>&1 | tee "$log"
+rc=${PIPESTATUS[0]}
+set -e
+exit "$rc"
