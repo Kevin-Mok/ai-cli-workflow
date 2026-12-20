@@ -65,7 +65,7 @@ were not individually ranked and do not create extra rows here.
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 206 | 3246 | 133 | 7.54 | Unique script engineering contract | 2026-12-19 user requested any-script skill | none |
-| existing:plan | 4 | 1 | 147 | 2466 | 98 | 9.15 | Decision-complete repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request | none |
+| existing:plan | 4 | 1 | 147 | 2925 | 110 | 8.19 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-19 git-tracked rule edit | none |
 | existing:gh-prior-repos | 4 | 2 | 187 | 1324 | 80 | 12.52 | Unique GitHub prior-art search and reuse | 2026-12-19 prior-art repo lookup request | none |
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
 | existing:work-done | 4 | 2 | 222 | 2660 | 122 | 8.20 | Unique GitHub commit-period summary | 2026-12-19 work-done skill request | none |

@@ -11,12 +11,18 @@ decisions, exact interfaces and checks; a 1214 worker
 
 ## Where
 
-- Write `plans/<task-slug>.md` in the target repo, following `.agent/PLANS.md`
-  when the repo has one. Same rule in Claude plan mode and the OpenCode/Z.ai
-  plan agent.
-- Claude plan mode allows only the harness plan file: write the full plan
-  there; the first step after approval copies it to `plans/<slug>.md`.
-- Commit the plan with the work and keep checkboxes and evidence current.
+- The plan is finished only when Git tracks it: `plans/<task-slug>.md` in a
+  Git repository, following `.agent/PLANS.md` when the repo has one. Chat or
+  a harness plan directory is a draft, not a plan.
+- Target directory is not a Git repository: run `git init` there for a new
+  project, or ask which repo owns the plan for existing work. Never leave the
+  plan in an untracked directory.
+- Commit the plan first (`docs(plan): add <task-slug>`) before any card runs.
+  Later checkbox and evidence updates ride in the commit with their work.
+- Plan mode that allows only the harness plan file (Claude, OpenCode/Z.ai):
+  write the full plan there; the first step after approval copies it to
+  `plans/<slug>.md` and commits it. Until that commit exists, report "plan
+  not yet tracked".
 
 ## Before writing
 
@@ -56,4 +62,5 @@ errors". Write the exact behavior instead.
 - [ ] A worker reading only this file and its card's files can finish it.
 - [ ] Every card has files, contract, done-check and commit.
 - [ ] Every sudo, network, publish or paid step is marked "ask user".
+- [ ] `git ls-files --error-unmatch plans/<slug>.md` exits 0.
 - [ ] Acceptance checks are runnable by someone other than the model.
