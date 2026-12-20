@@ -6246,6 +6246,29 @@
    "verification_scope": "runtime"
   },
   {
+   "applicability": "Interactive fish startup on a Linux desktop whose autofs USB mount target is disconnected while PATH symlinks or universal last_dir point under it.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Inspect /proc/self/mountinfo for an autofs mountpoint with no backing device and check lsblk/lsusb for the expected UUID.",
+    "Inspect fish_variables last_dir and PATH entries through home symlinks for targets under the unavailable mount.",
+    "Reproduce with a fresh interactive fish start while checking whether earlier shells still run."
+   ],
+   "id": "local-fish-startup-stale-automount-paths",
+   "limitations": "The watchdog only covers new Kitty child fish shells; slow commands after readiness, pre-existing shells, nested fish, and other emulators remain outside scope. The guard repairs only detected autofs-linked home symlinks and one unreachable last_dir; it does not mount disks or repair filesystems. The drive recovery itself remains pending.",
+   "reference": "references/execution-environments.md#local-fish-startup-stale-automount-paths",
+   "remedy": "Reset the unreachable universal last_dir and park home PATH symlinks into the unavailable mount, guard the restore with an existence/timeout check, and run a readiness-marker watchdog that terminates newly opened stalled fish process trees after the deadline.",
+   "sources": [
+    "0854ac5f2c203ce3aa59e94d4a0b8c2880364932e26a01651cd9628858a8dfe7"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "New Kitty terminals open to an empty or non-responsive fish prompt after a USB autofs mount disconnects",
+    "fish startup blocks on stale last_dir or PATH symlink entries under an unavailable automount"
+   ],
+   "verification": "Focused watchdog and fish-startup tests passed (7 tests), including killing a TERM-ignoring stalled fish tree after 10s while preserving a ready shell and ignoring pre-existing shells; live fake-Kitty probe logged the 10s termination and SIGKILL, live systemd units were active and enabled, fish syntax and PTY readiness marker passed, and guard preserved the parked symlink and live last_dir.",
+   "verification_scope": "runtime"
+  },
+  {
    "applicability": "This repository's tmux selection configuration and PTY regression fixtures when preparing a versioned tmux 3.8 upgrade from 3.4.",
    "confidence": "supported",
    "diagnostics": [
@@ -17108,6 +17131,16 @@
    "reviewed_on": "2026-12-20",
    "findings": [],
    "decision": "No new generalized learning. Tracked fish shortcut activation required merging only the authorized row into the migration-preserved live ~/aliases/key_aliases catalog; existing finding local-chezmoi-preserved-target-activation covers this. Required Space-expansion checker passed after the second refresh."
+  },
+  {
+   "sha256": "0854ac5f2c203ce3aa59e94d4a0b8c2880364932e26a01651cd9628858a8dfe7",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-20-fish-startup-stale-usb-mount.md"
+   ],
+   "reviewed_on": "2026-12-20",
+   "findings": [
+    "local-fish-startup-stale-automount-paths"
+   ]
   }
  ],
  "review": {

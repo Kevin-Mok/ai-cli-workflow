@@ -187,7 +187,7 @@ set -U fish_help_browser firefox
 
 # Restore last_dir only for shells opened in $HOME; a shell launched into a
 # specific directory (tmux -c, treehouse get, firstmate workers) keeps it.
-test "$PWD" = "$HOME"; and builtin cd $last_dir && ls > /dev/null
+test "$PWD" = "$HOME"; and test (count $last_dir) -gt 0; and timeout 0.5 test -d "$last_dir"; and builtin cd "$last_dir" && ls > /dev/null
 # builtin cd $last_dir
 bind \ce edit_command_buffer
 bind \cr forward-word
@@ -394,3 +394,11 @@ cat /home/example/.cache/wal/sequences
 
 # Second Brain private state
 set -gx XDG_STATE_HOME "/home/example/.local/state"
+
+# Signal terminal watchdog that this shell finished startup and can accept input.
+if set -q XDG_RUNTIME_DIR; and isatty 0
+    set -l ready_dir "$XDG_RUNTIME_DIR/terminal-watchdog/ready"
+    if command mkdir -p -- "$ready_dir" 2>/dev/null
+        printf '%s\n' $fish_pid > "$ready_dir/$fish_pid" 2>/dev/null
+    end
+end

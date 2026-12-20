@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Park fish PATH symlinks on unavailable autofs mounts and reset dead last_dir.
+
+Repairs the fish startup hang caused by a stale symlink or saved directory on a
+disconnected automount. Parked symlinks are restored once their target is
+reachable again.
+"""
+import argparse
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+
+def decode_fish_value(value):
+    def repl(match):
+        return chr(int(match.group(1), 16))
+    value = re.sub(r"\\x([0-9a-fA-F]{2})", repl, value)
+    return value.replace("\\n", "\n").replace("\\t", "\t").replace("\\\\", "\\")
+
+
+def encode_fish_value(value):
+    out = []
+    for char in value:
+        if char in ".":
+            out.append(f"\\x{ord(char):02x}")
+        elif char == "\n":
+            out.append("\\n")
+        elif char == "\t":
+            out.append("\\t")
+        elif char == "\\":
+            out.append("\\\\")
+        else:
+            out.append(char)
+    return "".join(out)
+
+
+def autofs_mounts(mountinfo):
+    mountpoints = []
+    try:
+        lines = Path(mountinfo).read_text().splitlines()
+    except OSError:
+        return mountpoints
+    for line in lines:
+        fields = line.split()
+        if "-" not in fields:
+            continue
+        dash = fields.index("-")
+        if dash + 1 < len(fields) and fields[dash + 1] == "autofs" and dash >= 5:
+            mountpoints.append(fields[4])
+    return mountpoints
+
+
+def reachable(path, timeout="0.5"):
+    if not path:
+        return False
+    try:
+        result = subprocess.run(
+            ["timeout", timeout, "test", "-e", path],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=2,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def under_mount(path, mounts):
+    return any(path == mount or path.startswith(mount.rstrip("/") + "/")
+               for mount in mounts)
+
+
+def fish_variables_path(home):
+    config = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(config) if config else Path(home) / ".config"
+    return base / "fish" / "fish_variables"
+
+
+def read_fish_paths(variables):
+    paths = []
+    try:
+        lines = variables.read_text().splitlines()
+    except OSError:
+        return paths
+    for line in lines:
+        if line.startswith("SETUVAR ") and " PATH:" in line:
+            raw = line.split(" PATH:", 1)[1]
+            paths.extend(decode_fish_value(part) for part in raw.split("\\x1e") if part)
+    return paths
+
+
+def reset_last_dir(variables, home, quiet):
+    try:
+        lines = variables.read_text().splitlines(keepends=True)
+    except OSError:
+        return
+    updated = []
+    changed = False
+    for line in lines:
+        stripped = line.rstrip("\n")
+        if stripped.startswith("SETUVAR last_dir:"):
+            value = decode_fish_value(stripped[len("SETUVAR last_dir:"):])
+            if value and value != str(home) and not reachable(value):
+                updated.append(f"SETUVAR last_dir:{encode_fish_value(str(home))}\n")
+                changed = True
+                if not quiet:
+                    print(f"fish-startup-guard: reset unavailable last_dir {value} -> {home}")
+                continue
+        updated.append(line)
+    if changed:
+        tmp = variables.with_name(f".{variables.name}.{os.getpid()}.tmp")
+        tmp.write_text("".join(updated))
+        os.replace(tmp, variables)
+
+
+def first_symlink(path, home):
+    current = Path(home)
+    try:
+        relative = path.relative_to(home)
+    except ValueError:
+        return None
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return current
+        if not current.exists():
+            return None
+    return None
+
+
+def resolve_link_target(link):
+    try:
+        target = Path(os.readlink(link))
+    except OSError:
+        return None
+    if not target.is_absolute():
+        target = link.parent / target
+    return Path(os.path.normpath(target))
+
+
+def park_unavailable_paths(home, mounts, paths, quiet):
+    handled = set()
+    for entry in paths:
+        if not entry:
+            continue
+        path = Path(entry)
+        if not path.is_absolute() or not path.is_relative_to(home):
+            continue
+        link = first_symlink(path, home)
+        if link is None or link in handled:
+            continue
+        handled.add(link)
+        target = resolve_link_target(link)
+        if target is None or not under_mount(str(target), mounts):
+            continue
+        if reachable(str(target)):
+            continue
+        parked = link.with_name(link.name + ".symlink-parked")
+        if parked.exists() or parked.is_symlink():
+            if not quiet:
+                print(f"fish-startup-guard: parked path already exists for {link}")
+            continue
+        os.rename(link, parked)
+        if not quiet:
+            print(f"fish-startup-guard: parked {link} -> {parked} (target {target} unavailable)")
+
+
+def restore_parked(home, mounts, quiet):
+    try:
+        entries = sorted(Path(home).iterdir())
+    except OSError:
+        return
+    for parked in entries:
+        if not parked.name.endswith(".symlink-parked") or not parked.is_symlink():
+            continue
+        original = parked.with_name(parked.name[:-len(".symlink-parked")])
+        if original.exists() or original.is_symlink():
+            continue
+        target = resolve_link_target(parked)
+        if target is None or not under_mount(str(target), mounts):
+            continue
+        if not reachable(str(target)):
+            continue
+        os.rename(parked, original)
+        if not quiet:
+            print(f"fish-startup-guard: restored {original} (target {target} reachable)")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true",
+                        help="repair symlinks and last_dir; default is check only")
+    parser.add_argument("--home", default=str(Path.home()))
+    parser.add_argument("--mountinfo", default="/proc/self/mountinfo")
+    parser.add_argument("--path", default=os.environ.get("PATH", ""))
+    parser.add_argument("--quiet", action="store_true")
+    args = parser.parse_args()
+    home = Path(args.home)
+    mounts = autofs_mounts(args.mountinfo)
+    variables = fish_variables_path(home)
+    paths = [part for part in args.path.split(os.pathsep) if part]
+    paths.extend(read_fish_paths(variables))
+    if not args.apply:
+        print("fish-startup-guard: check only; rerun with --apply to repair")
+        return 0
+    restore_parked(home, mounts, args.quiet)
+    park_unavailable_paths(home, mounts, paths, args.quiet)
+    reset_last_dir(variables, home, args.quiet)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

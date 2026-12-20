@@ -1,0 +1,16 @@
+[Unit]
+Description=Kill newly opened Kitty fish shells stalled past 10 seconds
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/scripts/terminal-watchdog watch --timeout 10
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Restart=on-failure
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=terminal-watchdog
+
+[Install]
+WantedBy=default.target

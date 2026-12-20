@@ -652,6 +652,17 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Limits: Verification covers the focused local paths. Full exact-candidate CI and publication are separate.
 - Source: [2026-12-04-firstmate-upstream-privacy-check.md](/home/kevin/coding/firstmate/.worktrees/main-blocker-upstream/docs/postmortem/2026-12-04-firstmate-upstream-privacy-check.md) (SHA-256 `428e9624fc37`).
 
+## local-fish-startup-stale-automount-paths
+
+- Status: verified_fix; confidence: confirmed; scope: runtime.
+- Symptoms: New Kitty terminals open to an empty or non-responsive fish prompt after a USB autofs mount disconnects. Fish startup blocks on stale universal `last_dir` or PATH symlink entries under an unavailable automount.
+- Applicability: Interactive fish startup on a Linux desktop whose autofs USB mount target is disconnected while PATH symlinks or `last_dir` point under it.
+- Diagnostics: Check `/proc/self/mountinfo` for an autofs mountpoint with no backing device and confirm the expected UUID is absent from `lsblk`/`lsusb`. Inspect `fish_variables` `last_dir` and PATH entries through home symlinks. Reproduce with a fresh interactive fish while checking whether existing shells still run.
+- Remedy: Reset the unreachable `last_dir` to home and park home PATH symlinks into the unavailable mount. Guard the restore with an existence/timeout check. Run a readiness-marker watchdog that terminates newly opened stalled fish process trees after the deadline, and a periodic guard that restores symlinks once the target is reachable.
+- Verification: Seven focused watchdog/fish-startup tests passed, including killing a TERM-ignoring stalled fish tree after 10s while preserving a ready shell and ignoring pre-existing shells. A live fake-Kitty probe logged the 10s termination and SIGKILL; deployed units were active/enabled; fish syntax and a PTY readiness marker passed; the guard preserved the parked symlink and live `last_dir`.
+- Limitations: The watchdog covers only new Kitty child fish shells; slow commands after readiness, pre-existing shells, nested fish, and other terminal emulators are out of scope. The guard repairs only detected autofs-linked home symlinks and one unreachable `last_dir`; it does not mount disks or repair filesystems. Drive recovery remained pending when this was verified.
+- Source: [Fish startup stale USB mount incident](../../../../docs/postmortem/2026-12-20-fish-startup-stale-usb-mount.md) (SHA-256 `0854ac5f2c203ce3aa59e94d4a0b8c2880364932e26a01651cd9628858a8dfe7`).
+
 ## firstmate-local-ci-hc-fixture-overridden
 
 - Status: verified_fix

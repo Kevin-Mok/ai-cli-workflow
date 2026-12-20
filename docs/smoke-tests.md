@@ -2387,3 +2387,10 @@ Do not use real credentials for this check.
 
 - Action: After applying `dot_config/opencode/cli.json` and `dot_config/opencode/plugins/session-ownership/`, restart OpenCode in Kitty, open a session in the first terminal, then route to that same session in a newer Kitty terminal by opening it or clicking its shared tab. Repeat by keeping a second session tab whose fallback session is active in another terminal, then close the active tab with `Alt+Q` in the newer terminal.
   Expected: The newest terminal stays open and owns the session; the previous live terminal closes immediately through Kitty remote control, or receives SIGTERM when it has no Kitty window. Closing an active tab that lands on a session open in another terminal also closes that previous terminal. `~/.local/share/opencode/log/*.log` has no `session-ownership` load errors.
+
+## Fish startup guard and terminal watchdog
+
+- Action: Run `~/scripts/fish-startup-guard --apply --quiet` with the USB drive present, then disconnect it or simulate an autofs mount with a temporary fixture, and inspect `ls -l ~/Android ~/Android.symlink-parked` and `grep last_dir ~/.config/fish/fish_variables`.
+  Expected: The guard exits 0, parks home PATH symlinks whose targets under the unavailable autofs mount are unreachable, resets an unreachable universal `last_dir` to home, and restores the symlink once the target is reachable. It never mounts or repairs filesystems.
+- Action: Open a new Kitty terminal normally, then run a temporary stalled shell with `python3 -B -m unittest tests.test_terminal_watchdog tests.test_fish_startup_guard -v`.
+  Expected: A normal new Kitty fish prompt becomes interactive before 10 seconds and is not killed; a new Kitty child fish that does not write `$XDG_RUNTIME_DIR/terminal-watchdog/ready/$fish_pid` within 10 seconds has its process tree terminated (SIGTERM then SIGKILL), while pre-existing, nested, and non-Kitty shells are ignored. Check `systemctl --user status terminal-watchdog.service fish-startup-guard.timer`.

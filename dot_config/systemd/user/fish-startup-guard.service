@@ -1,0 +1,11 @@
+[Unit]
+Description=Park fish PATH symlinks on unavailable mounts and reset dead last_dir
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/scripts/fish-startup-guard --apply --quiet
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fish-startup-guard
