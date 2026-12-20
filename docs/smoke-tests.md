@@ -1128,7 +1128,7 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 - Action: Open Neovim in a Python project with a local `.venv` or `venv`, type `Path(` and `requests.`, and use the normal leader shortcuts on a Python symbol.
   Expected: Blink completion offers Python members and auto-import suggestions, `Up` and `Down` move between suggestions, signature help appears when typing a function call, and `<leader>do`, `<leader>g`, `<leader>rn`, and `<leader>fi` drive the Neovim LSP actions instead of the old YCM commands.
 - Action: Open a Markdown file in Vim, press `<F8>`, and edit headings, lists, tables, and fenced code blocks while the preview is open.
-  Expected: `markdown-preview.nvim` opens a live browser preview on a free localhost port with GitHub-like dark styling and updates as the file changes.
+  Expected: `github-preview.nvim` (vendored in `vendor/github-preview.nvim`) opens a Chrome app window styled like GitHub's dark README preview; edits show live; nvim cursor/scroll moves the page and browser scroll moves the nvim view; `<F8>` again closes it.
 - Action: With the Markdown preview already open in Vim, press `<F9>`.
   Expected: The preview stops and restarts cleanly on the same file without falling back to the old `InstantMarkdownPreview` commands.
 
