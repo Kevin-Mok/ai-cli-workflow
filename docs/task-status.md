@@ -511,3 +511,10 @@ This document records delivery milestones and verification for completed reposit
 - Verified: skill-admissions unittest 7/7 OK (body bytes unchanged); scoped chezmoi apply live file byte-matches source.
 - Rollback: restore max 8 in both lines and reapply the skill.
 - Delivery: focused commit and push to `origin/main`; unrelated dirty work excluded.
+
+## cr shortcut — chore(fish): point cr at Claude resume
+
+- Scope: `aliases/key_aliases.tmpl` comments `cr "codex resume"` and adds `cr "claude --dangerously-skip-permissions -r"`; migration-preserved live `~/aliases/key_aliases` reconciled with the same change. Postmortem records why the first refresh did not activate it.
+- Verified: `refresh-config` exited 0 with REFRESH COMPLETE after live reconciliation; `executable_check-fish-abbr cr 'claude --dangerously-skip-permissions -r'` passed without executing the command; generated fish syntax passed `fish -n`.
+- Rollback: comment the new row, restore active `cr "codex resume"` in source and live catalog, then refresh.
+- Delivery: focused commit and push to configured `origin/main`; resulting hash and push status reported in chat.

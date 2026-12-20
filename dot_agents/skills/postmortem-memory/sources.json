@@ -17099,6 +17099,15 @@
     "local-opencode-pair-remote-stale-service-tunnel",
     "local-opencode-app-tunnel-safebrowse-block"
    ]
+  },
+  {
+   "sha256": "1b50224cacca57db3f4e942465ce1a4c7adf4f0cc4535bc11705a8c7afec8575",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-20-cr-shortcut-live-catalog.md"
+   ],
+   "reviewed_on": "2026-12-20",
+   "findings": [],
+   "decision": "No new generalized learning. Tracked fish shortcut activation required merging only the authorized row into the migration-preserved live ~/aliases/key_aliases catalog; existing finding local-chezmoi-preserved-target-activation covers this. Required Space-expansion checker passed after the second refresh."
   }
  ],
  "review": {
