@@ -4,7 +4,6 @@ import importlib.util
 import io
 import json
 import os
-import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -36,81 +35,6 @@ def payload(five_hour_remaining, week_remaining, five_reset="2026-12-17T21:20:00
     }
 
 
-def pace_state():
-    return {
-        "toronto": "Sat 2026-12-19 20:11 EST",
-        "zai_window": "off-peak (0.5x)",
-        "roles": {"planning": {"command": "claude --model sonnet --effort low -p"}},
-        "codex": {"model": "gpt-6-luna"},
-        "lanes": [
-            {
-                "provider": "claude",
-                "name": "Claude Pro",
-                "available": True,
-                "status": "ON PACE",
-                "windows": [
-                    {"id": "five_hour", "label": "5h", "remaining_pct": 100.0,
-                     "resets_in": "\u2014", "days_left": None, "sustain_pct_day": None,
-                     "burn_multiple": None, "status": "ON PACE"},
-                    {"id": "seven_day", "label": "7d", "remaining_pct": 98.0,
-                     "resets_in": "in 4d 21h", "days_left": 4.9,
-                     "sustain_pct_day": 20.0, "burn_multiple": 0.0991, "status": "ON PACE"},
-                ],
-            },
-            {
-                "provider": "zai",
-                "name": "Z.ai Lite",
-                "available": True,
-                "status": "SURPLUS",
-                "windows": [
-                    {"id": "five_hour", "label": "5h", "remaining_pct": 56.0,
-                     "resets_in": "in 2h 52m", "days_left": 0.12,
-                     "sustain_pct_day": 467.9, "burn_multiple": 1.034, "status": "THROTTLE"},
-                    {"id": "weekly", "label": "7d", "remaining_pct": 38.0,
-                     "resets_in": "in 19h 49m", "days_left": 0.83,
-                     "sustain_pct_day": 46.0, "burn_multiple": 0.7029, "status": "SURPLUS"},
-                ],
-            },
-            {
-                "provider": "opencode-go",
-                "name": "OpenCode Go",
-                "available": True,
-                "status": "ON PACE",
-                "windows": [
-                    {"id": "rolling", "label": "5h", "remaining_pct": 90.0,
-                     "resets_in": "in 3h 26m", "days_left": 0.14,
-                     "sustain_pct_day": 627.4, "burn_multiple": 0.0948, "status": "SURPLUS"},
-                    {"id": "weekly", "label": "7d", "remaining_pct": 23.0,
-                     "resets_in": "in 22h 48m", "days_left": 0.95,
-                     "sustain_pct_day": 24.2, "burn_multiple": 0.486, "status": "SURPLUS"},
-                    {"id": "monthly", "label": "30d", "remaining_pct": 43.0,
-                     "resets_in": "in 23d 17h", "days_left": 23.7,
-                     "sustain_pct_day": 1.8, "burn_multiple": 0.9165, "status": "ON PACE"},
-                ],
-            },
-            {
-                "provider": "codex",
-                "name": "Codex Free",
-                "available": True,
-                "status": "ON PACE",
-                "windows": [
-                    {"id": "window:720h", "label": "720h", "remaining_pct": 79.0,
-                     "resets_in": "in 22d 15h", "days_left": 22.6,
-                     "sustain_pct_day": 3.49, "burn_multiple": 0.8545, "status": "ON PACE"},
-                ],
-            },
-        ],
-        "free_pool": {
-            "status": "BUFFER",
-            "track": "BUFFER",
-            "tokens_24h": 10387314,
-            "limit_estimate": {"tokens_24h": 10387314},
-            "resets_in": "16h 59m",
-            "checked": True,
-        },
-        "warnings": [],
-    }
-
 
 class ClaudeUsageNotifyTest(unittest.TestCase):
     def setUp(self):
@@ -118,21 +42,8 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.state = os.path.join(self.tmp.name, "state.json")
         self.fixture = os.path.join(self.tmp.name, "quota.json")
-        self.pace = os.path.join(self.tmp.name, "ai-pace")
-        with open(self.pace, "w", encoding="utf-8") as f:
-            f.write(
-                "#!/usr/bin/env python3\n"
-                "import sys\n"
-                "if '--json' not in sys.argv:\n"
-                "    raise SystemExit(2)\n"
-                f"print({json.dumps(json.dumps(pace_state()))})\n"
-            )
-        os.chmod(self.pace, os.stat(self.pace).st_mode | stat.S_IXUSR)
-        self.pace_env = mock.patch.dict(os.environ, {"AI_PACE_BIN": self.pace})
-        self.pace_env.start()
 
     def tearDown(self):
-        self.pace_env.stop()
         self.tmp.cleanup()
 
     def run_cli(self, data):
@@ -391,69 +302,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             self.mod.status_label([("weekly", None, "hit 60% used")]), "update"
         )
 
-    def test_compose_message_appends_narrow_ai_pace_cards(self):
-        windows = {
-            "five_hour": {"used": 43, "label": "session", "resetsAt": "2026-12-19T23:03:34-05:00"},
-            "weekly": {"used": 62, "label": "week", "resetsAt": "2026-12-20T16:00:15-05:00"},
-        }
-        expected = (
-            "📊 **Z.ai usage** · update\n"
-            "🟨 **Week · 62% used · resets Dec 20 16:00 EST**\n"
-            "🟩 **Session** · 43% used · resets Dec 19 23:03 EST\n"
-            "\n"
-            "📊 **Quota & routing** · 🕑 Sat 2026-12-19 20:11 EST\n"
-            "\n"
-            "> 🟩 **Claude Pro** · On pace\n"
-            "> Best: Planning · Use: sonnet\n"
-            "> Left: 5h 100% · 7d 98% · Reset: 4d 21h\n"
-            "> Pace: push 10x · 🔥 20.0%/d\n"
-            "\n"
-            "> 💰 **Z.ai Lite** · Surplus\n"
-            "> Best: Vision · Use: glm-5.4 · 🌙 off-peak 0.5x\n"
-            "> Left: 5h 56% · 7d 38% · Reset: 19h 49m\n"
-            "> Pace: push 1.4x · 🔥 46.0%/d\n"
-            "\n"
-            "> 🟩 **Codex Free** · On pace\n"
-            "> Best: Backup · Use: gpt-6-luna\n"
-            "> Left: 720h 79% · Reset: 22d 15h\n"
-            "> Pace: on pace 0.9x · hold · 🔥 3.5%/d\n"
-            "\n"
-            "> 🟩 **OpenCode Go** · On pace\n"
-            "> Best: Editor / overflow · Use: ds-1214\n"
-            "> Left: 5h 90% · 7d 23% · 30d 43% · Reset: 22h 48m\n"
-            "> Pace: on pace 0.9x · hold · 🔥 1.8%/d\n"
-            "\n"
-            "> ⛔ **OpenCode Free** · Exhausted\n"
-            "> Best: $0 daily driver · Use: —\n"
-            "> Left: 24h 0% · Reset: 16h 59m\n"
-            "> Pace: 10.4M/10.4M"
-        )
-        message = self.mod.compose_message(
-            windows,
-            [("weekly", None, "hit 60% used")],
-            "zai",
-            pace_state=pace_state(),
-        )
-        self.assertEqual(message, expected)
-        self.assertNotIn("```", message)
-        self.assertNotIn("\x1b[", message)
-        self.assertLessEqual(max(len(line) for line in message.splitlines()), 64)
-
-    def test_pace_cards_put_free_first_when_usable_and_handle_warnings(self):
-        state = pace_state()
-        state["free_pool"]["status"] = "FREE"
-        state["free_pool"]["track"] = "ON_TRACK"
-        state["warnings"] = [{"text": "THROTTLE ignored"}, {"text": "Quota low", "sub": "Use backup"}]
-        lines = self.mod.render_pace_cards(state)
-        text = "\n".join(lines)
-        self.assertNotIn("THROTTLE ignored", text)
-        self.assertIn("⚠️ **Critical**\n- Quota low\n  → Use backup", text)
-        self.assertLess(text.index("OpenCode Free"), text.index("Claude Pro"))
-        self.assertIn("> 🆓 **OpenCode Free** · Use first", text)
-        self.assertIn("> Best: $0 · on track · Use: ds-1214-free", text)
-        self.assertIn("> Pace: 10.4M/10.4M", text)
-
-    def test_dry_run_posts_highlight_then_ai_pace_cards(self):
+    def test_dry_run_update_only_lists_changed_window_first_and_no_pace_cards(self):
         data = {
             "providers": [
                 {
@@ -468,44 +317,30 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
                 }
             ]
         }
-        with open(self.fixture, "w", encoding="utf-8") as f:
-            json.dump(data, f)
+        with open(self.state, "w", encoding="utf-8") as f:
+            json.dump({}, f)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(self.run_cli(data), 0)
         first = out.getvalue()
+        self.assertIn("📊 **Z.ai usage** · baseline", first)
         self.assertIn("🟩 **Session** · 43% used · resets Dec 19 23:03 EST", first)
         self.assertIn("🟨 **Week** · 62% used · resets Dec 20 16:00 EST", first)
-        self.assertIn("> 💰 **Z.ai Lite** · Surplus", first)
-        self.assertIn("> 🟩 **Claude Pro** · On pace", first)
-        self.assertNotIn("```", first)
+        self.assertNotIn("Quota & routing", first)
 
         out = io.StringIO()
         data["providers"][0]["windows"][1]["percentRemaining"] = 28
         with contextlib.redirect_stdout(out):
             self.assertEqual(self.run_cli(data), 0)
         second = out.getvalue()
-        self.assertTrue(second.startswith("📊 **Z.ai usage** · update\n🟨 **Week · 72% used · resets Dec 20 16:00 EST**"))
-        self.assertIn("🟩 **Session** · 43% used", second)
-        self.assertIn("> 💰 **Z.ai Lite** · Surplus", second)
+        self.assertTrue(second.startswith(
+            "📊 **Z.ai usage** · update\n"
+            "🟨 **Week · 72% used · resets Dec 20 16:00 EST**\n"
+            "🟩 **Session** · 43% used · resets Dec 19 23:03 EST"
+        ), repr(second[:180]))
+        self.assertNotIn("Quota & routing", second)
         self.assertNotIn("```", second)
-        self.assertNotIn("\x1b[", second)
-
-    def test_failed_ai_pace_lookup_still_posts_usage_rows(self):
-        os.remove(self.pace)
-        with open(self.pace, "w", encoding="utf-8") as f:
-            f.write("#!/usr/bin/env python3\nraise SystemExit(5)\n")
-        os.chmod(self.pace, os.stat(self.pace).st_mode | stat.S_IXUSR)
-        data = payload(57, 47)
-        with open(self.fixture, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        out = io.StringIO()
-        err = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            self.assertEqual(self.mod.main(["--dry-run", "--quota-json", self.fixture, "--state-file", self.state]), 0)
-        self.assertIn("📊 **Claude usage** · baseline", out.getvalue())
-        self.assertNotIn("Quota & routing", out.getvalue())
-        self.assertIn("ai-pace cards unavailable", err.getvalue())
+        self.assertNotIn("> ", second)
 
     def test_legacy_claude_state_is_migrated(self):
         with open(self.state, "w", encoding="utf-8") as f:

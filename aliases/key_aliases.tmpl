@@ -111,7 +111,7 @@ scd "scp -P 399 example-user@192.0.2.10"
 sfd "sftp -rP 399 example-user@192.0.2.10"
 # phone [[[ #
 
-ssp "mosh --ssh='ssh -p 8022' $PHONE_IP"
+# ssp "mosh --ssh='ssh -p 8022' $PHONE_IP"
 scpp "scp -P 8022 $PHONE_IP:"
 sfp "sftp -rP 8022 $PHONE_IP"
 rsp "rsync --ignore-existing -Ptre 'ssh -p 8022' $PHONE_IP:"
@@ -144,6 +144,7 @@ ssu "ssh -p 399 example-user@192.0.2.10"
 sso "ssh example-user@192.0.2.10"
 ssop "ssh portfolio@192.0.2.10"
 
+ssp "ssh -p 8022 u0_a417@192.0.2.66"
 # ]]] ssh #
 
 wh "watch"

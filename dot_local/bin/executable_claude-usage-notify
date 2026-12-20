@@ -10,7 +10,6 @@ Stale readings are skipped.
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 import urllib.request
@@ -52,89 +51,6 @@ def load_json(path, default):
             return json.load(f)
     except FileNotFoundError:
         return default
-
-
-STATUS_TEXT = {
-    "USE NOW (EXPIRING)": "Use now",
-    "SURPLUS": "Surplus",
-    "ON PACE": "On pace",
-    "THROTTLE": "Throttle",
-    "INFO": "Info",
-    "NO DATA": "No data",
-    "UNKNOWN": "Unknown",
-    "FREE": "Use first",
-    "EXHAUSTED": "Exhausted",
-    "DISABLED": "Disabled",
-    "BUFFER": "Buffer",
-}
-STATUS_GLYPH = {
-    "USE NOW (EXPIRING)": "\U0001f7e2",
-    "SURPLUS": "\U0001f4b0",
-    "ON PACE": "\U0001f7e9",
-    "THROTTLE": "\U0001f525",
-    "INFO": "\u2139\ufe0f",
-    "NO DATA": "\u2754",
-    "UNKNOWN": "\u2754",
-    "FREE": "\U0001f193",
-    "EXHAUSTED": "\u26d4",
-    "DISABLED": "\u2754",
-    "BUFFER": "\u26a0\ufe0f",
-}
-BEST_FOR = {
-    "claude": "Planning",
-    "zai": "Vision",
-    "opencode-go": "Editor / overflow",
-    "codex": "Backup",
-    "opencode-free": "$0 daily driver",
-}
-SESSION_IDS = {"five_hour", "rolling"}
-WINDOW_DAYS = {"seven_day": 7.0, "weekly": 7.0, "monthly": 30.0, "window:720h": 30.0}
-THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2}
-LANE_MODEL_PREFIX = {
-    "claude": "claude",
-    "zai": "zai-coding-plan",
-    "opencode-go": "opencode-go",
-    "codex": "openai",
-}
-
-
-def abbreviate_models(text):
-    text = re.sub(
-        r"deepseek[-\s]+v4\.1[-\s]+flash(?:[-\s]+1214)?",
-        "ds-1214",
-        text,
-        flags=re.IGNORECASE,
-    )
-    text = re.sub(r"deepseek[-\s]+flash(?:\s+1214)?", "ds-1214", text, flags=re.IGNORECASE)
-    text = re.sub(r"flash(?:[-\s]+1214)?", "ds-1214", text, flags=re.IGNORECASE)
-    return re.sub(r"deepseek", "ds", text, flags=re.IGNORECASE)
-
-
-def fetch_pace_state():
-    binary = os.environ.get("AI_PACE_BIN") or "ai-pace"
-    try:
-        proc = subprocess.run(
-            [binary, "--once", "--json"],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f"usage-notify: ai-pace cards unavailable: {exc}", file=sys.stderr)
-        return None
-    if proc.returncode != 0:
-        detail = proc.stderr.strip()[:300] or f"exited {proc.returncode}"
-        print(f"usage-notify: ai-pace cards unavailable: {detail}", file=sys.stderr)
-        return None
-    try:
-        state = json.loads(proc.stdout)
-    except ValueError as exc:
-        print(f"usage-notify: ai-pace cards unavailable: {exc}", file=sys.stderr)
-        return None
-    if not isinstance(state, dict) or not isinstance(state.get("lanes"), list):
-        print("usage-notify: ai-pace cards unavailable: missing lanes", file=sys.stderr)
-        return None
-    return state
 
 
 def write_json(path, data):
@@ -277,221 +193,7 @@ def status_label(changes):
     return "update"
 
 
-def reset_text(window):
-    text = window.get("resets_in") or "\u2014"
-    return text[3:] if text.startswith("in ") else text
-
-
-def lane_burn(lane):
-    windows = lane.get("windows") or []
-    burns = [
-        w["burn_multiple"]
-        for w in windows
-        if w.get("id") not in SESSION_IDS and w.get("burn_multiple") is not None
-    ]
-    if not burns:
-        burns = [w["burn_multiple"] for w in windows if w.get("burn_multiple") is not None]
-    return max(burns) if burns else None
-
-
-def lane_daily_allowance(lane):
-    candidates = [
-        w for w in (lane.get("windows") or [])
-        if w.get("id") in WINDOW_DAYS and w.get("days_left") is not None
-    ]
-    if not candidates:
-        return None
-    window = max(candidates, key=lambda w: WINDOW_DAYS[w["id"]])
-    return window.get("sustain_pct_day")
-
-
-def pace_lines(lane):
-    burn = lane_burn(lane)
-    if burn is None:
-        line = "\u2014"
-    elif burn < 0.85:
-        room = "full headroom" if burn <= 0 else (
-            "push %.1fx" % (1.0 / burn) if 1.0 / burn < 10 else "push %.0fx" % (1.0 / burn)
-        )
-        line = room
-    else:
-        if burn <= 1.25:
-            pace = "on pace %.1fx" % burn
-            advice = "hold"
-        else:
-            pace = "%.1fx fast" % burn if burn < 10 else "%.0fx fast" % burn
-            advice = "ease off"
-        line = f"{pace} · {advice}"
-    daily = lane_daily_allowance(lane)
-    if daily is not None:
-        line += " · 🔥 %.1f%%/d" % daily
-    return line
-
-
-def lane_use_now(lane, state):
-    pid = lane.get("provider")
-    if pid == "claude":
-        planning = (state.get("roles") or {}).get("planning") or {}
-        command = planning.get("command") or ""
-        model = "claude/opus" if "opus" in command else "claude/sonnet"
-    elif pid == "zai":
-        model = "zai-coding-plan/glm-5.4"
-    elif pid == "opencode-go":
-        model = "opencode-go/deepseek-v4.1-flash"
-    elif pid == "codex":
-        model = (state.get("codex") or {}).get("model") or "codex"
-    else:
-        return "\u2014"
-    prefix = LANE_MODEL_PREFIX.get(pid)
-    if prefix and model.startswith(prefix + "/"):
-        model = model[len(prefix) + 1:]
-    return abbreviate_models(model)
-
-
-def budget_windows(lane):
-    windows = [w for w in (lane.get("windows") or []) if w.get("status") != "INFO"]
-    windows.sort(key=lambda w: (w.get("id") not in SESSION_IDS, w.get("remaining_pct", 0)))
-    return windows
-
-
-def free_pool_pace(pool):
-    def short_tokens(value):
-        value = int(value or 0)
-        if value >= 1000000:
-            return "%.1fM" % (value / 1000000.0)
-        if value >= 1000:
-            return "%dk" % (value // 1000)
-        return str(value)
-
-    used = short_tokens(pool.get("tokens_24h", 0))
-    estimate = pool.get("limit_estimate")
-    if isinstance(estimate, dict) and estimate.get("tokens_24h") is not None:
-        return "%s/%s" % (used, short_tokens(estimate.get("tokens_24h")))
-    if not pool.get("tokens_24h") and not pool.get("checked", False):
-        return "\u2014"
-    return "%s tok/24h" % used
-
-
-def render_pace_cards(state):
-    lines = []
-    warnings = []
-    for warning in state.get("warnings") or []:
-        text = warning.get("text") or ""
-        if text.startswith("THROTTLE "):
-            continue
-        warnings.append((text.replace("THROTTLE ", "Throttle: "), warning.get("sub")))
-    if warnings:
-        lines.append("⚠️ **Critical**")
-        for text, sub in warnings:
-            lines.append(f"- {text}")
-            if sub:
-                lines.append(f"  → {sub}")
-        lines.append("")
-
-    lines.append(
-        "📊 **Quota & routing** · 🕑 %s" % (state.get("toronto") or "unknown time")
-    )
-    lines.append("")
-
-    rows = []
-    for lane in state.get("lanes") or []:
-        if not lane.get("available"):
-            continue
-        budget = budget_windows(lane)
-        if not budget:
-            continue
-        provider = lane.get("provider")
-        status = lane.get("status") or "UNKNOWN"
-        name = lane.get("name") or provider or "Unknown"
-        best = BEST_FOR.get(provider, "—")
-        if provider == "opencode-go" and (state.get("free_pool") or {}).get("status") == "FREE":
-            best = "Paid fallback"
-        extra_best = ""
-        if provider == "zai":
-            zai_window = str(state.get("zai_window") or "")
-            if zai_window.startswith("peak"):
-                extra_best = " · ☀️ peak 1.0x"
-            else:
-                extra_best = " · 🌙 off-peak 0.5x"
-        use_now = lane_use_now(lane, state)
-        left = " · ".join(
-            f"{w.get('label') or w.get('id')} {w.get('remaining_pct', 0):.0f}%"
-            for w in budget
-        )
-        low = min(budget, key=lambda w: w.get("remaining_pct", 0))
-        resets = reset_text(low)
-        pace = pace_lines(lane)
-        rows.append({
-            "kind": "lane",
-            "provider": provider,
-            "name": name,
-            "status": status,
-            "burn": lane_burn(lane),
-            "card": [
-                f"> {STATUS_GLYPH.get(status, '')} **{name}** · {STATUS_TEXT.get(status, status)}",
-                f"> Best: {best} · Use: {use_now}{extra_best}",
-                f"> Left: {left} · Reset: {resets}",
-                f"> Pace: {pace}",
-            ],
-        })
-
-    pool = state.get("free_pool")
-    free_row = None
-    free_exhausted = False
-    if isinstance(pool, dict) and pool:
-        is_free = pool.get("status") == "FREE"
-        free_exhausted = not is_free
-        track = pool.get("track", "UNKNOWN")
-        free_status = "EXHAUSTED" if pool.get("status") == "BUFFER" else pool.get("status", "UNKNOWN")
-        best = "$0 · on track" if is_free and track == "ON_TRACK" else "$0 daily driver"
-        if is_free:
-            left = "24h open"
-        elif pool.get("status") in ("EXHAUSTED", "BUFFER"):
-            left = "24h 0%"
-        else:
-            left = "off"
-        free_row = {
-            "kind": "free",
-            "provider": "opencode-free",
-            "name": "OpenCode Free",
-            "status": free_status,
-            "burn": None,
-            "card": [
-                f"> {STATUS_GLYPH.get(free_status, '')} **OpenCode Free** · "
-                f"{STATUS_TEXT.get(free_status, free_status)}",
-                f"> Best: {best} · Use: {'ds-1214-free' if is_free else '—'}",
-                f"> Left: {left} · Reset: {pool.get('resets_in') or '—'}",
-                f"> Pace: {free_pool_pace(pool)}",
-            ],
-        }
-
-    usable = sorted(
-        [r for r in rows if r["status"] != "THROTTLE"],
-        key=lambda r: (
-            r["status"] != "USE NOW (EXPIRING)",
-            r["burn"] is None,
-            r["burn"] or 0,
-        ),
-    )
-    throttled = sorted(
-        [r for r in rows if r["status"] == "THROTTLE"],
-        key=lambda r: (
-            THROTTLE_ORDER.get(r["provider"], len(THROTTLE_ORDER)),
-            r["burn"] if r["burn"] is not None else -1,
-        ),
-    )
-    ordered = ([] if free_exhausted else [free_row] if free_row else []) + usable
-    ordered.extend(throttled)
-    if free_exhausted and free_row:
-        ordered.append(free_row)
-
-    for index, row in enumerate(ordered):
-        if index:
-            lines.append("")
-        lines.extend(row["card"])
-    return lines
-
-def compose_message(windows, changes, provider="claude", pace_state=None):
+def compose_message(windows, changes, provider="claude"):
     reasons = {wid: reason for wid, _window, reason in changes}
 
     def priority(wid):
@@ -516,9 +218,6 @@ def compose_message(windows, changes, provider="claude", pace_state=None):
             lines.append(
                 f"{usage_icon(w['used'])} **{label}** · {w['used']}% used · {reset}"
             )
-    if pace_state:
-        lines.append("")
-        lines.extend(render_pace_cards(pace_state))
     return "\n".join(lines)
 
 
@@ -662,8 +361,6 @@ def main(argv=None):
     providers_state = load_provider_state(state)
     new_providers = {}
     messages = []
-    pace_state = None
-    pace_loaded = False
     for name in provider_names:
         provider = extract_provider(payload, name)
         if not is_fresh(provider):
@@ -680,11 +377,8 @@ def main(argv=None):
         new_state, changes = plan_update(old, windows)
         new_providers[name] = new_state
         if changes:
-            if not pace_loaded:
-                pace_state = fetch_pace_state()
-                pace_loaded = True
             message = privacy_filter(
-                compose_message(windows, changes, name, pace_state=pace_state)
+                compose_message(windows, changes, name)
             ).strip()
             if message:
                 messages.append(message)

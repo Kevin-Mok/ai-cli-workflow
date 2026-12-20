@@ -75,3 +75,12 @@ routing logic.
 - Regression coverage in `tests/test_claude_usage_notify.py` (17 pass) checks
   exact card text, mobile line width, free-pool-first ordering, warnings, and
   failed lookup fallback.
+
+## Follow-up 2026-12-19 (usage rows only)
+
+- Per feedback, removed the appended quota/routing cards and all `ai-pace`
+  lookups from usage notifications. Messages contain only the provider usage
+  rows, with the 10%-crossed window first and fully bolded.
+- Removed the card tests and replaced with a dry-run regression asserting only
+  usage rows (no `Quota & routing`, quotes, or code fences).
+- Regression coverage in `tests/test_claude_usage_notify.py` (14 pass).
