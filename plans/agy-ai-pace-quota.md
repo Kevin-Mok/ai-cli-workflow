@@ -27,7 +27,7 @@ the lane stays hidden with no fake quota.
   bounded to the documented provider shape.
 - Antigravity is read-only quota visibility; existing model recommendations do
   not switch to Gemini automatically.
-- Best-for label is `Helium worker`; use-now label is `gemini-helium-high`.
+- Best-for label is `Helium worker`; use-now label is `gemini-helium-low`.
 
 ## Implementation Checklist
 

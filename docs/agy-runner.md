@@ -71,9 +71,8 @@ with `--prompt "TEXT"`. Prompt text is never written to the outcome log.
 
 Defaults and guardrails:
 
-- `--model gemini-helium-high`; use `gemini-helium-xhigh` when a task spans
-  multiple files or needs deeper debugging. Avoid `gemini-helium-low` on
-  unfamiliar codebases.
+- `--model gemini-helium-low`; use `gemini-helium-high` or
+  `gemini-helium-xhigh` when a task needs more depth.
 - `--print-timeout 10m` is forwarded to `agy --print-timeout` so hung runs abort.
   The wrapper also enforces an outer deadline of the parsed timeout plus 60
   seconds and prints a stderr heartbeat every 15 seconds
@@ -113,7 +112,7 @@ When `agy` is installed and signed in, `quota-axi --json` includes a provider
 `agy` entry with normalized windows such as `gemini_5h`, `gemini_weekly`,
 `claude_gpt_5h`, `claude_gpt_weekly`, `gemini_argon_5h`,
 `gemini_argon_weekly`, or `model:*`. `ai-pace` renders these as a read-only
-`Antigravity` lane (best for `Helium worker`, use now `gemini-helium-high`).
+`Antigravity` lane (best for `Helium worker`, use now `gemini-helium-low`).
 It does not auto-switch routing roles. Early-cycle `projectionConfidence:
 "early"` pace projections use an elapsed-time floor (one day for multi-day
 windows) instead of extrapolating a few minutes: a nearly unused weekly window
@@ -171,7 +170,7 @@ Live checks require an installed, authenticated `agy`:
 
 ```bash
 scripts/executable_setup-agy-runner --login --yes
-agy -p "Reply with exactly: OK" --model gemini-helium-high --output-format json
+agy -p "Reply with exactly: OK" --model gemini-helium-low --output-format json
 agy-runner --smoke --plain
 ```
 

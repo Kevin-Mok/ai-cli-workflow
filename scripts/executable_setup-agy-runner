@@ -23,7 +23,7 @@ from typing import Any
 
 INSTALL_URL = "https://antigravity.google/cli/install.sh"
 SMOKE_PROMPT = "Reply with exactly: OK"
-DEFAULT_MODEL = "gemini-helium-high"
+DEFAULT_MODEL = "gemini-helium-low"
 DEFAULT_TIMEOUT = "10m"
 MIN_VERSION = (1, 6, 0)
 STARTER_SETTINGS = {

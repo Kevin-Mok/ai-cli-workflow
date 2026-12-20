@@ -101,11 +101,11 @@ class AiPaceAgyLaneTest(unittest.TestCase):
         self.assertEqual(windows["gemini_weekly"]["remaining_pct"], 55.0)
         self.assertEqual(self.mod["BEST_FOR"]["agy"], "Helium worker")
         self.assertEqual(self.mod["lane_use_now"](lane, state),
-                         "gemini-helium-high")
+                         "gemini-helium-low")
         output = self.mod["render"](state, plain=True)
         self.assertIn("Antigravity", output)
         self.assertIn("Helium worker", output)
-        self.assertIn("gemini-helium-high", output)
+        self.assertIn("gemini-helium-low", output)
         self.assertIn("Gemini 5h 72%", output)
         self.assertIn("Gemini 7d 55%", output)
         self.assertIn("Claude/GPT 5h 90%", output)

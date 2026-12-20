@@ -474,7 +474,7 @@ Notifications include only the
 provider usage rows (changed/current windows) plus one `👉 **Use now:**` line
 naming the next lane/model to push from `ai-pace --once --json` (expiring
 first, otherwise slowest burn, skipping throttled lanes; usable free pool
-wins; Antigravity uses `gemini-helium-high`) with its lowest remaining window labeled `% left` and ai-pace's pace
+wins; Antigravity uses `gemini-helium-low`) with its lowest remaining window labeled `% left` and ai-pace's pace
 advice such as `push 10x` or `on pace 0.9x · hold`. Failed `ai-pace` lookups
 omit the line. Idle windows whose `resetsAt` is missing, and bare
 resets from 0% used, update state silently instead of alerting. Stale quota readings are skipped

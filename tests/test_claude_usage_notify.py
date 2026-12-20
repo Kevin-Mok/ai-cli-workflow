@@ -443,7 +443,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         ]
         self.assertEqual(
             self.mod.render_use_now(state),
-            "👉 **Use now:** gemini-helium-high · Antigravity (Gemini 7d 70% left · push 5.0x)",
+            "👉 **Use now:** gemini-helium-low · Antigravity (Gemini 7d 70% left · push 5.0x)",
         )
 
     def test_missing_ai_pace_still_posts_usage_rows(self):

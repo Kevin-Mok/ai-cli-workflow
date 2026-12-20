@@ -23,7 +23,8 @@ case "$1" in
     ;;
   models)
     if [ "${FAKE_MODELS_FAIL:-0}" = "1" ]; then printf 'models failed\\n' >&2; exit 1; fi
-    printf '%s\\n' "${FAKE_MODELS:-gemini-helium-high
+    printf '%s\\n' "${FAKE_MODELS:-gemini-helium-low
+gemini-helium-high
 gemini-helium-xhigh}"
     exit 0
     ;;
@@ -143,7 +144,7 @@ class AgyRunnerTest(unittest.TestCase):
         self.assertEqual(calls[2], "usage --json")
         run_call = calls[3]
         self.assertIn("-p do the thing", run_call)
-        self.assertIn("--model gemini-helium-high", run_call)
+        self.assertIn("--model gemini-helium-low", run_call)
         self.assertIn("--output-format json", run_call)
         self.assertIn("--print-timeout 3m", run_call)
         self.assertIn("--sandbox", run_call)
@@ -157,7 +158,7 @@ class AgyRunnerTest(unittest.TestCase):
         result = self.run_runner("hi", FAKE_AGY_OUTPUT=OK_JSON)
         self.assertEqual(result.returncode, 0, result.stderr)
         run_call = self.call_lines()[3]
-        self.assertIn("--model gemini-helium-high", run_call)
+        self.assertIn("--model gemini-helium-low", run_call)
         self.assertIn("--print-timeout 10m", run_call)
 
     def test_stream_json_terminal_result(self):
@@ -292,7 +293,7 @@ class AgyRunnerTest(unittest.TestCase):
         self.assertEqual(calls[0], "login --status")
         self.assertEqual(calls[1], "models")
         self.assertIn("-p Reply with exactly: OK", calls[2])
-        self.assertIn("--model gemini-helium-high", calls[2])
+        self.assertIn("--model gemini-helium-low", calls[2])
 
     def test_smoke_bad_response_fails_without_fallback(self):
         bad = json.dumps({"status": "SUCCESS", "response": "NOPE", "error": ""})

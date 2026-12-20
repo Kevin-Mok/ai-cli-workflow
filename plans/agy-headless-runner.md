@@ -38,8 +38,8 @@ models/usage/smoke payloads, and warns about host blockers.
 
 ## Assumptions And Decisions
 
-- Default model is `gemini-helium-high`; callers may override to
-  `gemini-helium-xhigh`. Low is not selected automatically for unfamiliar code.
+- Default model is `gemini-helium-low`; callers may override to
+  `gemini-helium-high` or `gemini-helium-xhigh`.
 - Missing binary, unauthenticated login, and missing Helium model fail loudly
   with install/login/update instructions rather than silently hiding setup
   problems.
@@ -52,7 +52,7 @@ models/usage/smoke payloads, and warns about host blockers.
 - Outcome logs are append-only JSON lines at
   `~/.cache/agy-runner/outcomes.jsonl` by default (override with `--log` or
   `AGY_RUNNER_LOG`). Prompt content is not logged.
-- Smoke mode uses `gemini-helium-high`, JSON output, skips quota/failover, and
+- Smoke mode uses `gemini-helium-low`, JSON output, skips quota/failover, and
   requires the exact response `OK`.
 - `agy` subprocesses default `AGY_CLI_DISABLE_AUTO_UPDATE=true` unless the
   caller explicitly overrides it. Nested `remaining_fraction` values count as
@@ -119,7 +119,7 @@ models/usage/smoke payloads, and warns about host blockers.
 - `scripts/executable_setup-agy-runner --dry-run --install --plain`
 - `agy-runner --help`
 - `scripts/executable_setup-agy-runner --install --login --yes` (live unblock)
-- `agy -p "Reply with exactly: OK" --model gemini-helium-high --output-format json`
+- `agy -p "Reply with exactly: OK" --model gemini-helium-low --output-format json`
   (expected exit 0 and `SUCCESS` when `agy` is installed and authenticated).
 - `agy-runner --smoke --plain`
 
@@ -143,7 +143,7 @@ models/usage/smoke payloads, and warns about host blockers.
 - `scripts/executable_setup-agy-runner --dry-run --install --plain`: exit 0;
   reports AppArmor warning, missing settings warning, and planned official
   install/login/models/usage checks without mutation.
-- `agy -p "Reply with exactly: OK" --model gemini-helium-high --output-format json`:
+- `agy -p "Reply with exactly: OK" --model gemini-helium-low --output-format json`:
   `/usr/bin/bash: line 1: agy: command not found`, exit `127`; live `SUCCESS`
   cannot be observed until Antigravity CLI is installed and authenticated.
 - Scoped `chezmoi apply` deployed `~/.local/bin/agy-runner`,

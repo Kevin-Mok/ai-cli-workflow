@@ -1272,7 +1272,7 @@ def lane_use_now(lane, state):
     elif pid == "codex":
         model = state["codex"]["model"] or "codex"
     elif pid == "agy":
-        model = "gemini-helium-high"
+        model = "gemini-helium-low"
     else:
         return "\u2014"
     return short_model(model, pid)

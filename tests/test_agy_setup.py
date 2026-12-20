@@ -29,7 +29,8 @@ case "$1" in
   update) printf 'updated\\n'; exit 0 ;;
   models)
     if [ "${FAKE_MODELS_FAIL:-0}" = "1" ]; then printf 'models failed\\n' >&2; exit 1; fi
-    printf '%s\\n' "${FAKE_MODELS:-gemini-helium-high
+    printf '%s\\n' "${FAKE_MODELS:-gemini-helium-low
+gemini-helium-high
 gemini-helium-xhigh}"
     exit 0
     ;;
@@ -149,7 +150,8 @@ class AgySetupTest(unittest.TestCase):
         self.assertIn("login --status", calls)
         self.assertIn("models", calls)
         self.assertIn("usage --json", calls)
-        self.assertTrue(any(call.startswith("-p Reply with exactly: OK") for call in calls))
+        smoke_call = next(call for call in calls if call.startswith("-p Reply with exactly: OK"))
+        self.assertIn("--model gemini-helium-low", smoke_call)
         self.assertIn("--smoke --plain --print-timeout 10m", self.runner_calls.read_text())
 
     def test_nested_usage_without_reset_time_is_reported_allowed(self):

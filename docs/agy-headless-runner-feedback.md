@@ -22,8 +22,9 @@ routing chain. Do not default to permission bypass.
 4. **Failover target exists.** `fm-model-router --run -- <prompt>` is installed
    and invokes `opencode run --model <routed>` with its own paid fallback. The
    wrapper passes the prompt unchanged and logs outcomes without prompt text.
-5. **Model default is appropriate.** `gemini-helium-high` is the default;
-   `gemini-helium-xhigh` is available for multi-file work or hard debugging.
+5. **Model default is appropriate.** `gemini-helium-low` is the default;
+   `gemini-helium-high` and `gemini-helium-xhigh` are available when more depth
+   is needed.
    Avoid `low` on unfamiliar code.
 6. **Permissions stay narrow.** No `--dangerously-skip-permissions`; expose
    `--sandbox` and `--settings`, and document scoped `permissions.allow`
@@ -51,5 +52,5 @@ routing chain. Do not default to permission bypass.
 1. Install Antigravity CLI, run `agy login`, then verify `agy login --status`,
    `agy models`, and `agy usage --json` against live output.
 2. Adjust quota/model parsers if the live schema differs from fixtures.
-3. Run `agy -p "Reply with exactly: OK" --model gemini-helium-high --output-format json`
+3. Run `agy -p "Reply with exactly: OK" --model gemini-helium-low --output-format json`
    and `agy-runner --smoke --plain`; both must exit `0` with `SUCCESS`.

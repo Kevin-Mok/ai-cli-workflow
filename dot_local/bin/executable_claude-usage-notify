@@ -67,7 +67,7 @@ DEFAULT_USE_MODEL = {
     "zai": "glm-5.4",
     "opencode-go": "ds-1214",
     "codex": "codex",
-    "agy": "gemini-helium-high",
+    "agy": "gemini-helium-low",
 }
 
 

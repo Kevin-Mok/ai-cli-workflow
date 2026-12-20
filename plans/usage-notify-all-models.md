@@ -96,7 +96,7 @@ routing logic.
 
 ## Follow-up 2026-12-20 (Antigravity label + use-now model)
 
-- Map `agy` provider to `Antigravity` label and `gemini-helium-high` use-now
+- Map `agy` provider to `Antigravity` label and `gemini-helium-low` use-now
   model in `claude-usage-notify`.
 - Regression coverage in `tests/test_claude_usage_notify.py` (17 pass).
 

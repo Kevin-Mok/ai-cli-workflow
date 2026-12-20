@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-DEFAULT_MODEL = "gemini-helium-high"
+DEFAULT_MODEL = "gemini-helium-low"
 DEFAULT_TIMEOUT = "10m"
 DEFAULT_QUOTA_THRESHOLD = 10.0
 SMOKE_PROMPT = "Reply with exactly: OK"
