@@ -172,6 +172,26 @@ export function commandsForCapabilities(commands: any[], capabilities: Set<Capab
   return commands.filter((cmd) => canRunCommand(capabilities, String(cmd?.name ?? "")));
 }
 
+export function guildCommandCapabilities(
+  access: any,
+  guildId: string,
+  channelGuildIds: Record<string, string> = {},
+): Set<Capability> {
+  const guildPolicies = access?.policies?.guilds;
+  const ownGuild = guildPolicies && typeof guildPolicies === "object" && Object.prototype.hasOwnProperty.call(guildPolicies, guildId)
+    ? guildPolicies[guildId]
+    : undefined;
+  const caps = policyCapabilities(ownGuild);
+  const channelPolicies = access?.policies?.channels;
+  if (channelPolicies && typeof channelPolicies === "object") {
+    for (const [channelId, entry] of Object.entries(channelPolicies)) {
+      if (channelGuildIds[channelId] !== guildId) continue;
+      for (const cap of policyCapabilities(entry)) caps.add(cap);
+    }
+  }
+  return caps;
+}
+
 export function expandHome(p: string): string {
   if (p === "~") return homedir();
   if (p.startsWith("~/")) return join(homedir(), p.slice(2));
@@ -1753,11 +1773,27 @@ export async function startBridge(opts: { client?: any } = {}) {
     const appId = client.application?.id ?? client.user?.id;
     const commandsDoc = loadJson<any>(join(SCRIPT_DIR, "commands.json"), { commands: [] });
     const rest = new REST({ version: "10" }).setToken(token);
+    const channelGuildIds: Record<string, string> = {};
+    const channelPolicies = access?.policies?.channels;
+    if (channelPolicies && typeof channelPolicies === "object") {
+      for (const channelId of Object.keys(channelPolicies)) {
+        if (!/^\d+$/.test(channelId)) continue;
+        let channel: any = client.channels?.cache?.get?.(channelId) ?? null;
+        if (!channel) {
+          try {
+            channel = await client.channels.fetch(channelId);
+          } catch {
+            channel = null;
+          }
+        }
+        if (channel?.guildId) channelGuildIds[channelId] = String(channel.guildId);
+      }
+    }
     if (appId) {
-      for (const [guildId, entry] of Object.entries(guildPolicies)) {
+      for (const guildId of Object.keys(guildPolicies)) {
         if (!/^\d+$/.test(guildId)) continue;
         try {
-          const caps = policyCapabilities(entry);
+          const caps = guildCommandCapabilities(access, guildId, channelGuildIds);
           const allowed = commandsForCapabilities(commandsDoc.commands ?? [], caps);
           const adminOnly = ALL_CAPABILITIES.filter((cap) => cap !== "group-chat").every((cap) => caps.has(cap));
           const body = (await import("./setup-server")).buildCommands(allowed, { adminOnly });

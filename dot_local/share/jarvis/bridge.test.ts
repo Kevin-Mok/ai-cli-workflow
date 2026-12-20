@@ -29,6 +29,7 @@ import {
   capabilitiesFor,
   canRunCommand,
   commandsForCapabilities,
+  guildCommandCapabilities,
   ALL_CAPABILITIES,
   APPROVAL_TTL_MS,
   AUTO_APPROVE_TURNS,
@@ -895,6 +896,28 @@ describe("14. guild capability policies", () => {
     expect(hevin[0].aliases).toEqual(["r"]);
     const pc = commandsForCapabilities(commands, capabilitiesFor(accessWithPolicy, PC, "c"));
     expect(pc.map((c) => c.name)).toEqual(["harness", "status", "approve", "remind"]);
+  });
+
+  test("guild command registration includes channel policy overrides from that guild", () => {
+    const access = {
+      policies: {
+        guilds: {
+          [HEVIN]: { capabilities: ["remind"] },
+          [PC]: { capabilities: ["remind"] },
+        },
+        channels: {
+          "hevin-extra": { capabilities: ["remind", "commands"] },
+          "pc-extra": { capabilities: ["agent"] },
+        },
+      },
+    };
+    const channelGuildIds = { "hevin-extra": HEVIN, "pc-extra": PC };
+    const hevinCaps = guildCommandCapabilities(access, HEVIN, channelGuildIds);
+    expect([...hevinCaps].sort()).toEqual(["commands", "remind"]);
+    const pcCaps = guildCommandCapabilities(access, PC, channelGuildIds);
+    expect([...pcCaps].sort()).toEqual(["agent", "remind"]);
+    expect(canRunCommand(hevinCaps, "personality")).toBe(true);
+    expect(canRunCommand(pcCaps, "personality")).toBe(false);
   });
 });
 

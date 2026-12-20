@@ -178,8 +178,10 @@ or channel with no policy keeps the legacy four capabilities (`remind`,
 `group-chat` until a policy lists them. Unknown capability names are ignored; an empty capability
 list denies everything. In a reminders-only guild the owner can use `!r`/`!remind` and
 `/remind`; on start the bridge syncs each policy guild's slash commands from its
-capabilities (reminders-only guilds get only `remind`/`r`, without admin-only
-visibility). Plain messages and other commands get no agent turn, approval, or
+capabilities plus any channel-policy overrides for channels in that guild
+(Discord registration is guild-wide; channel handlers still enforce the channel
+policy). A reminders-only guild with no channel command override gets only
+`remind`/`r`, without admin-only visibility. Plain messages and other commands get no agent turn, approval, or
 PC control. The PC `Jarvis` guild (`1582831201968980202`) is controlled by its
 configured policy: it keeps full control over the capabilities listed there and
 gains `tweet-unfurl`, `chat`, or `group-chat` only if its policy explicitly

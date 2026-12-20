@@ -88,4 +88,10 @@ persona takes effect immediately.
 
 - [x] Focused and full Jarvis tests passing (updated command-count fixture).
 - [x] Apply live via scoped chezmoi, restart bridge, verify command sync (`synced 26 commands to guild ...`, no missing `me` persona warning).
-- [ ] Commit and push (milestone subject: `feat(jarvis): add personality command`).
+- [x] Commit and push (milestone subject: `feat(jarvis): add personality command`).
+- [x] Follow-up live report: `/personality` missing in the hevin `#jarvis`
+  channel because its guild policy only synced `remind`/`r`; include
+  `policies.channels` overrides for channels in that guild during startup
+  command sync. Verified after apply/restart: hevin guild command list synced 22
+  commands including `personality` and `p`, full tests pass (229 pass, 1 skip,
+  0 fail), commit and push follow-up.

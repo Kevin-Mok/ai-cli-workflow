@@ -61,8 +61,10 @@ capability list denies everything. Threads inherit the parent channel policy. A
 reminders-only guild uses `["remind"]`: `!r`/`!remind` work, while plain
 messages, other commands, and approvals are ignored or refused. On startup the
 bridge syncs slash commands for guilds listed under `policies.guilds`, filtered
-by that guild's capabilities; restricted guilds omit admin-only command
-visibility so the owner can see them.
+by that guild's capabilities plus any `policies.channels` overrides belonging
+to channels in that guild. Discord command registration is guild-wide, while
+interaction handlers still enforce the channel-specific policy; restricted
+guilds omit admin-only command visibility so the owner can see them.
 
 ## Tweet unfurl
 
