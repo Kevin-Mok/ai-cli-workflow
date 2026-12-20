@@ -37,6 +37,7 @@ export const PluginPropsSchema = z.object({
        */
       allow_multiple_instances: z.boolean(),
       single_file: z.boolean(),
+      browser_cmd: z.array(z.string()).min(1),
       theme: ThemeSchema,
       details_tags_open: z.boolean(),
       cursor_line: z.object({

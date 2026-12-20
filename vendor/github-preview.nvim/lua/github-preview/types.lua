@@ -25,6 +25,7 @@
 ---@field allow_multiple_instances boolean | nil true: leave instances started by other Neovim processes running, picking a free port by incrementing "port" — false: starting the plugin kills any other running instance (default: false)
 ---@field theme theme | nil
 ---@field single_file boolean | nil force single-file mode & disable repository mode (default: false)
+---@field browser_cmd string[] | nil command used to open the preview; "{url}" is replaced with the preview URL (default: { "google-chrome-stable", "--app={url}" })
 ---@field details_tags_open boolean | nil render <details> tags open on init/content-change (default: true)
 ---@field cursor_line cursor_line | nil
 ---@field scroll scroll | nil

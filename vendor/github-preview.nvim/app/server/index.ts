@@ -1,6 +1,5 @@
 import { normalize } from "node:path";
 import { type Server } from "bun";
-import opener from "opener";
 import { IMAGE_PREFIX } from "../consts.ts";
 import { type GithubPreview } from "../github-preview.ts";
 import index from "../web/index.html";
@@ -89,6 +88,9 @@ export function startServer<T>(app: GithubPreview, isDev: boolean): Server<T> {
    // it may differ from the requested one when allow_multiple_instances is enabled
    app.config.overrides.port = boundPort;
 
-   opener(`http://${host}:${boundPort}?theme=${JSON.stringify(app.config.overrides.theme)}`);
+   const url = `http://${host}:${boundPort}?theme=${encodeURIComponent(JSON.stringify(app.config.overrides.theme))}`;
+   const [bin, ...args] = app.config.dotfiles.browser_cmd.map((a) => a.replaceAll("{url}", url));
+   if (!bin) throw Error("github-preview: browser_cmd must not be empty");
+   Bun.spawn([bin, ...args], { stdout: "ignore", stderr: "ignore" }).unref();
    return server as Server<T>;
 }

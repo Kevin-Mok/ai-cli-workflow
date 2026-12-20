@@ -7,6 +7,7 @@ export const defaultConfig: PluginProps["config"] = {
    port: 6041,
    allow_multiple_instances: false,
    single_file: false,
+   browser_cmd: ["google-chrome-stable", "--app={url}"],
    theme: {
       name: "system",
       high_contrast: false,

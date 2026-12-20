@@ -17,6 +17,9 @@ M.value = {
 	-- set to "true" to force single-file mode & disable repository mode
 	single_file = false,
 
+	-- command used to open the preview; "{url}" is replaced with the preview URL
+	browser_cmd = { "google-chrome-stable", "--app={url}" },
+
 	theme = {
 		-- "system" | "light" | "dark"
 		name = "system",
@@ -64,6 +67,7 @@ M.validate = function()
 			'theme must be "system", "light" or "dark"',
 		},
 		single_file = { M.value.single_file, "boolean" },
+		browser_cmd = { M.value.browser_cmd, "table" },
 		details_tags_open = { M.value.details_tags_open, "boolean" },
 		["cursor_line.color"] = { M.value.cursor_line.color, "string" },
 		["cursor_line.opacity"] = { M.value.cursor_line.opacity, "number" },
