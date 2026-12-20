@@ -79,8 +79,8 @@ autocmd BufNewFile,BufRead *.gql setfiletype graphql
 autocmd Filetype markdown let g:AutoPairs = {'(':')', '[':']', '{':'}','"':'"', "`":"`", '```':'```', '"""':'"""', "'''":"'''", "*":"*"}
 " autocmd Filetype markdown map <F8> :LivedownToggle<CR>
 autocmd Filetype markdown let g:AutoPairs={'(':')', '[':']', '{':'}','"':'"', "`":"`", '```':'```', '"""':'"""', "'''":"'''","*":"*"}
-autocmd Filetype markdown map <F8> :MarkdownPreview<CR>
-autocmd Filetype markdown map <F9> :MarkdownPreviewStop<CR>:MarkdownPreview<CR>
+autocmd Filetype markdown nnoremap <buffer> <F8> :lua require('github-preview').fns.toggle()<CR>
+autocmd Filetype markdown nnoremap <buffer> <F9> :lua require('github-preview').fns.stop(); require('github-preview').fns.start()<CR>
 autocmd Filetype markdown inoremap < <Esc><<A
 autocmd Filetype markdown inoremap << <
 autocmd Filetype markdown inoremap > <Esc>>>A
@@ -268,11 +268,7 @@ Plug 'terryma/vim-multiple-cursors'
 	let g:multi_cursor_exit_from_insert_mode=0
 Plug 'dag/vim-fish'
 " live preview Markdown"
-Plug 'iamcco/markdown-preview.nvim', { 'do': 'cd app && yarn install', 'for': 'markdown' }
-  let g:mkdp_auto_start = 0
-  let g:mkdp_theme = 'dark'
-  let g:mkdp_echo_preview_url = 1
-  let g:mkdp_markdown_css = expand('~/.vim/markdown-preview/github-dark.css')
+Plug '{{ .chezmoi.sourceDir }}/vendor/github-preview.nvim'
 " git helper
 Plug 'tpope/vim-fugitive'
 " auto reload file
@@ -354,6 +350,10 @@ Plug 'preservim/nerdcommenter'
 " Mappings [[[ "
 
 call plug#end()
+
+if has('nvim')
+  lua pcall(function() require('km.github_preview').setup() end)
+endif
 
 function! LoadWalPalette() abort
   let l:wal_colors_path = expand('~/.cache/wal/colors-wal.vim')
