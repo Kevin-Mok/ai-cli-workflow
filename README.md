@@ -1167,9 +1167,12 @@ this.
   relative (`in 18m`). `ai-pace --watch 30` selects a different refresh interval.
   Each watch refresh checks the running script, live `~/.local/bin/ai-pace`,
   and repo source `dot_local/bin/executable_ai-pace`; if one is newer than the
-  running copy's startup mtime, it restores the terminal and re-execs the
-  newest script with the same arguments. Edits and deployments apply on the
-  next refresh without restarting the dashboard. Lane pace and throttle status
+  running copy's startup mtime, it keeps the alternate screen active, re-execs
+  the newest script with the same arguments, and holds the old snapshot until
+  the new frame finishes loading. During every refresh the previous frame stays
+  visible until its replacement is ready, then swaps in without flashing the
+  parent terminal. Edits and deployments apply on the next refresh without
+  restarting the dashboard. Lane pace and throttle status
   follow the worst burn across all visible windows (5h/7d/30d), and OpenCode Go
   keeps the worse of live quota burn and local 1214 spend rather than letting
   one estimate hide the other.

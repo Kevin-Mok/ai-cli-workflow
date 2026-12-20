@@ -56,6 +56,7 @@ HISTORY_FILE = os.path.join(STATE_DIR, "history.jsonl")
 BACKUP_DIR = os.path.join(STATE_DIR, "backups")
 LOCK_FILE = os.path.join(STATE_DIR, "sync.lock")
 CONTEXT_FILE = os.path.join(STATE_DIR, "context.md")
+WATCH_ALT_SCREEN_ENV = "AI_PACE_WATCH_ALT_SCREEN"
 OPENCODE_LIVE = os.path.join(HOME, ".config", "opencode", "opencode.json")
 OPENCODE_SRC = os.path.join(LC, "dot_config", "opencode", "opencode.json")
 OPENCODE_BIN = shutil.which("opencode") or os.path.join(HOME, ".opencode", "bin", "opencode")
@@ -1548,32 +1549,37 @@ def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sle
     glyph = "!" if plain else "\u26a0\ufe0f"
     footer = ("[refresh every %gs - Ctrl-C to quit]" % interval if plain else
               "\U0001f504 refresh every %gs \u00b7 Ctrl-C to quit" % interval)
-    entered = False
+    marker = os.environ.pop(WATCH_ALT_SCREEN_ENV, None)
+    entered = bool(is_tty and marker == "1")
     try:
+        if is_tty and not entered:
+            out.write("\x1b[?1049h")
+            out.flush()
+            entered = True
         while True:
+            warning = None
             reload_argv = check_reload() if check_reload is not None else None
             if reload_argv:
                 if entered:
-                    out.write("\x1b[?1049l")
-                    out.flush()
-                    entered = False
+                    os.environ[WATCH_ALT_SCREEN_ENV] = "1"
                 try:
                     execv(reload_argv[0], reload_argv)
                 except OSError as exc:
-                    out.write("%s Reload failed: %s\n" % (glyph, exc))
-                    out.flush()
-            if is_tty:
-                if not entered:
-                    out.write("\x1b[?1049h")
-                    entered = True
-                out.write("\x1b[H\x1b[2J")
+                    if entered:
+                        os.environ.pop(WATCH_ALT_SCREEN_ENV, None)
+                    warning = "%s Reload failed: %s" % (glyph, exc)
             try:
                 frame = render_once()
             except Exception as exc:  # noqa: BLE001 - keep watching through transient failures
-                out.write("%s Refresh failed: %s\n" % (glyph, exc))
+                error = "%s Refresh failed: %s" % (glyph, exc)
             else:
-                out.write(frame.rstrip("\n") + "\n")
+                error = None
+            if is_tty:
+                out.write("\x1b[H\x1b[2J")
+            out.write((error if error is not None else frame.rstrip("\n")) + "\n")
             out.write(footer + "\n")
+            if warning is not None:
+                out.write(warning + "\n")
             out.flush()
             sleep(interval)
     except KeyboardInterrupt:

@@ -1685,6 +1685,34 @@ class AiPaceWatchTest(unittest.TestCase):
         self.assertTrue(text.endswith("\x1b[?1049l"))
         self.assertGreater(out.flushed, 0)
 
+    def test_watch_holds_old_frame_until_next_frame_loads(self):
+        out = self.FakeOut(tty=True)
+        calls = []
+        sleeps = []
+
+        def render():
+            calls.append(1)
+            if len(calls) == 2:
+                self.assertEqual(out.getvalue().count("\x1b[H\x1b[2J"), 1)
+                self.assertIn("first frame", out.getvalue())
+                self.assertNotIn("Reload failed", out.getvalue())
+            return "first frame" if len(calls) == 1 else "second frame"
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise KeyboardInterrupt
+
+        rc = self.mod["watch_dashboard"](
+            render, 5.0, out=out, sleep=sleep, is_tty=True)
+        text = out.getvalue()
+        self.assertEqual(rc, 130)
+        self.assertEqual(text.count("\x1b[H\x1b[2J"), 2)
+        self.assertLess(text.index("first frame"),
+                        text.rindex("\x1b[H\x1b[2J"))
+        self.assertLess(text.rindex("\x1b[H\x1b[2J"),
+                        text.index("second frame"))
+
     def test_watch_retries_refresh_errors_until_next_frame(self):
         out = self.FakeOut(tty=False)
         calls = []
@@ -1784,10 +1812,12 @@ class AiPaceWatchTest(unittest.TestCase):
             self.assertIsNone(self.mod["reload_argv_if_newer"](
                 3000, candidates=[str(old), str(new)], argv=argv))
 
-    def test_watch_reloads_newer_script_and_restores_alternate_screen(self):
+    def test_watch_reloads_newer_script_without_leaving_alternate_screen(self):
         out = self.FakeOut(tty=True)
         checks = []
         exec_calls = []
+        env_name = self.mod["WATCH_ALT_SCREEN_ENV"]
+        before_exec = {}
 
         def check_reload():
             checks.append(1)
@@ -1797,16 +1827,45 @@ class AiPaceWatchTest(unittest.TestCase):
 
         def execv(exe, args):
             exec_calls.append((exe, list(args)))
+            before_exec["text"] = out.getvalue()
+            before_exec["marker"] = os.environ.get(env_name)
             raise KeyboardInterrupt
 
-        rc = self.mod["watch_dashboard"](
-            lambda: "frame", 5.0, out=out, sleep=lambda seconds: None,
-            is_tty=True, check_reload=check_reload, execv=execv)
+        with unittest.mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(env_name, None)
+            rc = self.mod["watch_dashboard"](
+                lambda: "frame", 5.0, out=out, sleep=lambda seconds: None,
+                is_tty=True, check_reload=check_reload, execv=execv)
         self.assertEqual(rc, 130)
         self.assertEqual(checks, [1, 1])
         self.assertEqual(exec_calls, [
             ("/usr/bin/python3", ["/usr/bin/python3", "/new/ai-pace", "--plain"])])
+        self.assertEqual(before_exec["text"].count("\x1b[?1049h"), 1)
+        self.assertEqual(before_exec["text"].count("\x1b[?1049l"), 0)
+        self.assertIn("frame", before_exec["text"])
+        self.assertEqual(before_exec["marker"], "1")
         self.assertEqual(out.getvalue().count("\x1b[?1049l"), 1)
+
+    def test_watch_resumes_existing_alternate_screen_from_env(self):
+        out = self.FakeOut(tty=True)
+        env_name = self.mod["WATCH_ALT_SCREEN_ENV"]
+        sleeps = []
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            raise KeyboardInterrupt
+
+        with unittest.mock.patch.dict(os.environ, {env_name: "1"}):
+            rc = self.mod["watch_dashboard"](
+                lambda: "reloaded frame", 5.0, out=out, sleep=sleep,
+                is_tty=True)
+            self.assertNotIn(env_name, os.environ)
+        text = out.getvalue()
+        self.assertEqual(rc, 130)
+        self.assertEqual(sleeps, [5.0])
+        self.assertEqual(text.count("\x1b[?1049h"), 0)
+        self.assertEqual(text.count("\x1b[?1049l"), 1)
+        self.assertIn("reloaded frame", text)
 
     def test_watch_reload_exec_failure_keeps_dashboard_running(self):
         out = self.FakeOut(tty=False)
