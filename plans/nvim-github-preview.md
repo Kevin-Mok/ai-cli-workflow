@@ -228,11 +228,16 @@ return M
 - Rollback: `git revert` the P5 commit to restore markdown-preview F8; vendor commits are inert without it.
 
 ## Progress
-- [x] P0 [x] H0 [x] P1 [ ] S1 (running) [x] S2 [x] S3 [ ] S4 [ ] P5 [ ] Verification
-(order of execution: P0, H0, P1, then S2 and S3 ran before the one-at-a-time rule; S1 finishing; then S4, P5)
+- [x] P0 [x] H0 [x] P1 [x] S1 [x] S2 [x] S3 [x] S4 [x] P5 [x] Verification
+(order: P0, H0, P1, S2, S3, S1, S4, P5; S1-S3 ran in worktrees before the one-at-a-time rule, S4 and P5 sequentially in the main checkout)
 
 ## Evidence / review notes
-- P0 `4bd0c91`; H0 `aee537e` (`bash tests/test_handoff_sa.sh` PASS, trigger-eval PASS 64/70; pre-existing failures: `xqc-swarm costs stale`, 16 sync-vetted-skills entries, same on clean HEAD).
+- P0 `4bd0c91`; H0 `aee537e` (`bash tests/test_handoff_sa.sh` PASS 5/5 after review flag; trigger-eval PASS 64/70; pre-existing failures: `xqc-swarm costs stale`, 16 sync-vetted-skills entries, same on clean HEAD).
 - P1 `0c07181`: `bun run check` exit 0 (26 tests); `chezmoi managed | grep -c "^vendor"` = 0.
 - S2 `e59133c`: `bun run check` exit 0; diff = the one-line events array.
 - S3 `07d0aad`: `bun run check` exit 0 (31 tests); diff reviewed.
+- S1 `5e7e229`: worker hung after committing (killed); `!important` added to link color because the headless profile showed visited-purple links.
+- S4 `a5cdfc6`: `bun run check` exit 0; `rg "opener\(" app` empty.
+- P5 `9537b78` + smoke doc `docs(smoke)` commit; `rg mkdp dot_vimrc.tmpl` empty. `~/.vimrc` is a chezmoi-preserved target (not applied by refresh-config), so its F8/F9/Plug/setup lines were patched by hand; backup at `~/.vimrc.bak-pre-github-preview`; `PlugClean` removed markdown-preview.nvim.
+- Verification (live, headless nvim + preview server + chrome-devtools-axi): style probe 17/17 PASS; live edit appears in `h1`; nvim `150G` moves page scrollTop 0 -> 3021; browser scrollTop 300 moves nvim line 150 -> 31, no feedback bounce.
+- Not yet verified by hand: F8 in your real nvim opening the Chrome app window; the left explorer sidebar of upstream is still visible (GitHub has none).
