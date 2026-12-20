@@ -1165,6 +1165,11 @@ this.
   one-shot. In the `Resets` column, non-5h windows show local Toronto clock
   labels (`6pm`, `6pm tmr`, `Thu 12pm`, `Dec 24 6pm`) while 5h windows stay
   relative (`in 18m`). `ai-pace --watch 30` selects a different refresh interval.
+  Each watch refresh checks the running script, live `~/.local/bin/ai-pace`,
+  and repo source `dot_local/bin/executable_ai-pace`; if one is newer than the
+  running copy's startup mtime, it restores the terminal and re-execs the
+  newest script with the same arguments. Edits and deployments apply on the
+  next refresh without restarting the dashboard.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The

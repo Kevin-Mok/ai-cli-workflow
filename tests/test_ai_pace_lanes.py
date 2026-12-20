@@ -1716,6 +1716,93 @@ class AiPaceWatchTest(unittest.TestCase):
         self.assertEqual(watched["interval"], 7.5)
         self.assertFalse(watched["is_tty"])
 
+    def test_dashboard_watch_passes_script_reload_check(self):
+        out = self.FakeOut(tty=True)
+        watched = {}
+
+        def fake_watch(render_once, interval, **kwargs):
+            watched["check_reload"] = kwargs.get("check_reload")
+            return 0
+
+        with unittest.mock.patch.object(self.mod["sys"], "argv",
+                                        ["ai-pace", "--plain"]), \
+                unittest.mock.patch.object(self.mod["sys"], "stdout", out), \
+                unittest.mock.patch.dict(self.mod["main"].__globals__,
+                                          {"watch_dashboard": fake_watch}):
+            rc = self.mod["main"]()
+        self.assertEqual(rc, 0)
+        self.assertTrue(callable(watched["check_reload"]))
+
+    def test_reload_argv_picks_newest_script_only_when_newer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "old-ai-pace"
+            new = Path(tmp) / "new-ai-pace"
+            old.write_text("old")
+            new.write_text("new")
+            os.utime(old, (1000, 1000))
+            os.utime(new, (2000, 2000))
+            argv = ["ai-pace", "--plain", "--watch", "1"]
+            self.assertEqual(
+                self.mod["reload_argv_if_newer"](
+                    1500, candidates=[str(old), str(new)], argv=argv,
+                    executable="/usr/bin/python3"),
+                ["/usr/bin/python3", str(new), "--plain", "--watch", "1"])
+            self.assertIsNone(self.mod["reload_argv_if_newer"](
+                2000, candidates=[str(old), str(new)], argv=argv))
+            self.assertIsNone(self.mod["reload_argv_if_newer"](
+                3000, candidates=[str(old), str(new)], argv=argv))
+
+    def test_watch_reloads_newer_script_and_restores_alternate_screen(self):
+        out = self.FakeOut(tty=True)
+        checks = []
+        exec_calls = []
+
+        def check_reload():
+            checks.append(1)
+            if len(checks) == 1:
+                return None
+            return ["/usr/bin/python3", "/new/ai-pace", "--plain"]
+
+        def execv(exe, args):
+            exec_calls.append((exe, list(args)))
+            raise KeyboardInterrupt
+
+        rc = self.mod["watch_dashboard"](
+            lambda: "frame", 5.0, out=out, sleep=lambda seconds: None,
+            is_tty=True, check_reload=check_reload, execv=execv)
+        self.assertEqual(rc, 130)
+        self.assertEqual(checks, [1, 1])
+        self.assertEqual(exec_calls, [
+            ("/usr/bin/python3", ["/usr/bin/python3", "/new/ai-pace", "--plain"])])
+        self.assertEqual(out.getvalue().count("\x1b[?1049l"), 1)
+
+    def test_watch_reload_exec_failure_keeps_dashboard_running(self):
+        out = self.FakeOut(tty=False)
+        checks = []
+        sleeps = []
+
+        def check_reload():
+            checks.append(1)
+            if len(checks) == 1:
+                return ["/usr/bin/python3", "/new/ai-pace"]
+            return None
+
+        def execv(exe, args):
+            raise OSError("not executable")
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise KeyboardInterrupt
+
+        rc = self.mod["watch_dashboard"](
+            lambda: "still here", 5.0, plain=True, out=out, sleep=sleep,
+            is_tty=False, check_reload=check_reload, execv=execv)
+        self.assertEqual(rc, 130)
+        self.assertEqual(len(checks), 2)
+        self.assertIn("! Reload failed: not executable", out.getvalue())
+        self.assertEqual(out.getvalue().count("still here"), 2)
+
     def test_once_prints_one_dashboard_snapshot_without_watching(self):
         out = self.FakeOut(tty=True)
         state = self.mod["build"](

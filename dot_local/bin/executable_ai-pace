@@ -37,7 +37,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+SCRIPT_FILE = os.path.abspath(__file__)
+SCRIPT_DIR = os.path.dirname(SCRIPT_FILE)
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 import ai_pace_benchmark as benchmark  # noqa: E402
@@ -1502,8 +1503,37 @@ def positive_watch_seconds(value):
     return seconds
 
 
+def newest_script_path(candidates=None):
+    if candidates is None:
+        candidates = (SCRIPT_FILE,
+                      os.path.join(HOME, ".local", "bin", "ai-pace"),
+                      os.path.join(LC, "dot_local", "bin", "executable_ai-pace"))
+    best_path = None
+    best_mtime = None
+    for path in candidates:
+        try:
+            mtime = os.path.getmtime(path)
+        except OSError:
+            continue
+        if best_mtime is None or mtime > best_mtime:
+            best_path, best_mtime = path, mtime
+    return best_path, best_mtime
+
+
+def reload_argv_if_newer(baseline_mtime, candidates=None, argv=None,
+                         executable=None):
+    path, mtime = newest_script_path(candidates)
+    if path is None or mtime is None or mtime <= baseline_mtime:
+        return None
+    argv = sys.argv if argv is None else argv
+    executable = sys.executable if executable is None else executable
+    if executable:
+        return [executable, path] + list(argv[1:])
+    return [path] + list(argv[1:])
+
+
 def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sleep,
-                    is_tty=None):
+                    is_tty=None, check_reload=None, execv=os.execv):
     out = sys.stdout if out is None else out
     if is_tty is None:
         try:
@@ -1516,6 +1546,17 @@ def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sle
     entered = False
     try:
         while True:
+            reload_argv = check_reload() if check_reload is not None else None
+            if reload_argv:
+                if entered:
+                    out.write("\x1b[?1049l")
+                    out.flush()
+                    entered = False
+                try:
+                    execv(reload_argv[0], reload_argv)
+                except OSError as exc:
+                    out.write("%s Reload failed: %s\n" % (glyph, exc))
+                    out.flush()
             if is_tty:
                 if not entered:
                     out.write("\x1b[?1049h")
@@ -1981,8 +2022,15 @@ def main():
                      and sys.stdout.isatty())
             return render(state, plain=args.plain, color=color,
                           details=args.details, debug=args.debug)
+        try:
+            script_mtime = os.path.getmtime(SCRIPT_FILE)
+        except OSError:
+            script_mtime = None
+        check_reload = (None if script_mtime is None else
+                        lambda: reload_argv_if_newer(script_mtime))
         return watch_dashboard(watch_frame, watch_interval, plain=args.plain,
-                               out=sys.stdout, is_tty=tty)
+                               out=sys.stdout, is_tty=tty,
+                               check_reload=check_reload)
 
     if args.at:
         try:
