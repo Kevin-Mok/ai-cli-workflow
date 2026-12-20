@@ -112,10 +112,17 @@ routing logic.
 ## Follow-up 2026-12-20 (`/usage` slash command)
 
 - Added read-only `/usage` (`/u`) Jarvis slash command registered under the
-  `commands` capability; it defers the interaction, runs `ai-usage --json` and
-  `ai-pace --once --json`, and formats daily running time rows, quota lanes,
-  OpenCode Free status, and one ai-pace `Use now` line for Discord.
-- Missing/failed command data omits that section with a logged warning.
+  `commands` capability; it defers the interaction, runs `ai-pace --once --json`,
+  and formats a Discord code-block quota table (`Lane` / `Left`) with OpenCode
+  Free plus one ai-pace `Use now` line.
+- Missing/failed ai-pace data returns an unavailable notice and logs a warning.
 - Updated `commands.json`, `bridge.ts`, `bridge.test.ts`,
   `setup-server.test.ts`, `contract.md`, `docs/jarvis.md`, and
   `docs/jarvis-smoke-tests.md`.
+
+## Follow-up 2026-12-20 (quota table only)
+
+- Per feedback, `/usage` drops the daily `ai-usage` running-time section and
+  renders only the `📊 **Quota**` lanes as a Discord code-block table (`Lane` /
+  `Left`) followed by the `👉 **Use now:**` line.
+- Command no longer invokes `ai-usage`; formatter tests updated for the table.

@@ -572,72 +572,56 @@ export function modelChoices(h: any = loadHarnesses(), _opencodeModels?: string[
 
 // ---------- usage slash command ----------
 
-export function formatUsageDuration(seconds: number): string {
-  const total = Math.max(0, Math.floor(Number(seconds) || 0));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  if (hours) return `${hours}h${String(minutes).padStart(2, "0")}m${String(secs).padStart(2, "0")}s`;
-  if (minutes) return `${minutes}m${String(secs).padStart(2, "0")}s`;
-  return `${secs}s`;
+function usageDisplayWidth(text: string): number {
+  let width = 0;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp === 0xfe0f || (cp >= 0x0300 && cp <= 0x036f)) continue;
+    width += cp >= 0x1f000 || (cp >= 0x2600 && cp <= 0x27bf) ? 2 : 1;
+  }
+  return width;
 }
 
-const USAGE_BADGES: Record<string, string> = {
-  OpenCode: "🟢",
-  "Z.ai": "🔷",
-  "OpenCode free": "🆓",
-  "Claude Code": "🟠",
-};
+function padUsageCell(text: string, width: number): string {
+  return text + " ".repeat(Math.max(0, width - usageDisplayWidth(text)));
+}
 
-export function formatUsageReport(usage: any | null, pace: any | null): string {
-  const lines: string[] = [];
-  if (usage && Array.isArray(usage.sources)) {
-    const date = usage.window?.date ?? "today";
-    lines.push(`⏱️ **AI usage · ${date}**`);
-    for (const row of usage.sources) {
-      const badge = USAGE_BADGES[row.source] ?? "❔";
-      const sessions = Number(row.sessions) || 0;
-      const duration = formatUsageDuration(Number(row.duration_seconds) || 0);
-      lines.push(`${badge} ${row.source} · ${duration} · ${sessions} ${sessions === 1 ? "session" : "sessions"}`);
-    }
-    const totalSessions = Number(usage.total?.sessions ?? usage.sources.reduce((a: number, r: any) => a + (Number(r.sessions) || 0), 0));
-    const totalDuration = Number(
-      usage.total?.duration_seconds ?? usage.sources.reduce((a: number, r: any) => a + (Number(r.duration_seconds) || 0), 0),
-    );
-    lines.push(
-      `🧮 **Total** · ${formatUsageDuration(totalDuration)} · ${totalSessions} ${totalSessions === 1 ? "session" : "sessions"}`,
-    );
+export function formatUsageReport(pace: any | null): string {
+  if (!pace || !Array.isArray(pace.lanes)) return "usage unavailable: ai-pace returned no data";
+  const rows: Array<[string, string]> = [];
+  for (const lane of pace.lanes) {
+    const windows = (lane.windows ?? []).filter((w: any) => w && w.status !== "INFO");
+    if (!windows.length) continue;
+    const lowest = Math.min(...windows.map((w: any) => Number(w.remaining_pct) || 0));
+    const icon = usageIconFromRemaining(lowest);
+    const name = lane.name ?? lane.provider ?? "Unknown";
+    const suffix = lane.available === false ? " · unavailable" : "";
+    const parts = windows.map((w: any) => `${w.label ?? w.id ?? "quota"} ${Math.round(Number(w.remaining_pct) || 0)}% left`);
+    rows.push([`${icon} ${name}`, parts.join(" · ") + suffix]);
   }
-  if (pace && Array.isArray(pace.lanes)) {
-    if (lines.length) lines.push("");
-    lines.push("📊 **Quota**");
-    for (const lane of pace.lanes) {
-      const windows = (lane.windows ?? []).filter((w: any) => w && w.status !== "INFO");
-      if (!windows.length) continue;
-      const lowest = Math.min(...windows.map((w: any) => Number(w.remaining_pct) || 0));
-      const icon = usageIconFromRemaining(lowest);
-      const parts = windows.map((w: any) => `${w.label ?? w.id ?? "quota"} ${Math.round(Number(w.remaining_pct) || 0)}% left`);
-      const name = lane.name ?? lane.provider ?? "Unknown";
-      const suffix = lane.available === false ? " · unavailable" : "";
-      lines.push(`${icon} **${name}** · ${parts.join(" · ")}${suffix}`);
+  const free = pace.free_pool;
+  if (free && typeof free === "object" && free.status) {
+    let detail = String(free.status).toLowerCase();
+    if (free.status === "FREE") detail = "open";
+    else if (typeof free.remaining_steps === "number") {
+      detail += ` · ${free.remaining_steps} steps / ${free.remaining_tokens ?? 0} tok left`;
     }
-    const free = pace.free_pool;
-    if (free && typeof free === "object" && free.status) {
-      const status = String(free.status).toLowerCase();
-      let detail = status;
-      if (free.status === "FREE") detail = "open";
-      else if (typeof free.remaining_steps === "number") {
-        detail += ` · ${free.remaining_steps} steps / ${free.remaining_tokens ?? 0} tok left`;
-      }
-      lines.push(`🆓 **OpenCode Free** · ${detail}`);
-    }
-    const useNow = paceUseNow(pace);
-    if (useNow) {
-      lines.push("");
-      lines.push(useNow);
-    }
+    rows.push(["🆓 OpenCode Free", detail]);
   }
-  if (!lines.length) return "usage unavailable: ai-usage and ai-pace returned no data";
+  if (!rows.length) return "usage unavailable: ai-pace returned no quota lanes";
+  const laneWidth = Math.min(
+    24,
+    Math.max(usageDisplayWidth("Lane"), ...rows.map(([lane]) => usageDisplayWidth(lane))),
+  );
+  const table = [
+    `${padUsageCell("Lane", laneWidth)}   Left`,
+    ...rows.map(([lane, left]) => `${padUsageCell(lane, laneWidth)}   ${left}`),
+  ];
+  const lines = ["📊 **Quota**", "```", ...table, "```"];
+  const useNow = paceUseNow(pace);
+  if (useNow) {
+    lines.push("", useNow);
+  }
   return lines.join("\n");
 }
 
@@ -1415,11 +1399,8 @@ export async function startBridge(opts: { client?: any } = {}) {
     }
     if (canonical === "usage") {
       const state = stateFor(chatId, parentId);
-      const [usage, pace] = await Promise.all([
-        runUsageJson("ai-usage", "AI_USAGE_BIN", ["--json"]),
-        runUsageJson("ai-pace", "AI_PACE_BIN", ["--once", "--json"]),
-      ]);
-      return { state, reply: formatUsageReport(usage, pace) };
+      const pace = await runUsageJson("ai-pace", "AI_PACE_BIN", ["--once", "--json"]);
+      return { state, reply: formatUsageReport(pace) };
     }
     if (canonical === "approve" || canonical === "deny") {
       const id = args[0] ?? "";

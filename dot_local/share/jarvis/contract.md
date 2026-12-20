@@ -219,6 +219,6 @@ spawn an agent inline. Every interaction checks `user.id == owner`; others get
 an ephemeral refusal. DM fallback: `!<name-or-alias> [args]`. `/remind` accepts
 an optional `user` option; omitted, it targets the invoking owner. `!remind`/
 `!r` accepts a leading `<@userId>` mention for the same target behavior.
-`/usage` (`/u`) defers its reply, then formats read-only `ai-usage --json` and
-`ai-pace --once --json` output as Discord markdown; failed lookups omit that
-section with a logged warning.
+`/usage` (`/u`) defers its reply, then formats read-only `ai-pace --once --json`
+as a Discord code-block quota table plus one `Use now` line; a failed lookup
+returns an unavailable notice and logs a warning.

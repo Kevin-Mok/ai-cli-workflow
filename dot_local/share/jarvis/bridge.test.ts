@@ -44,7 +44,6 @@ import {
   outboundPayload,
   chatMode,
   hasGroupChatConflict,
-  formatUsageDuration,
   formatUsageReport,
   paceUseNow,
 } from "./bridge";
@@ -369,16 +368,6 @@ describe("4. applyCommand", () => {
 });
 
 describe("4b. usage command formatting", () => {
-  const usagePayload = () => ({
-    window: { date: "2026-12-19", timezone: "America/Toronto" },
-    sources: [
-      { source: "OpenCode", sessions: 58, duration_seconds: 15697.415 },
-      { source: "Z.ai", sessions: 1, duration_seconds: 2655.187 },
-      { source: "OpenCode free", sessions: 3, duration_seconds: 585.744 },
-      { source: "Claude Code", sessions: 4, duration_seconds: 435.73 },
-    ],
-    total: { sessions: 66, duration_seconds: 19374.076 },
-  });
   const pacePayload = () => ({
     roles: { planning: { command: "claude --model sonnet --effort low -p" } },
     codex: { model: "gpt-6-luna" },
@@ -406,26 +395,18 @@ describe("4b. usage command formatting", () => {
     ],
   });
 
-  test("formats durations like ai-usage", () => {
-    expect(formatUsageDuration(15697.415)).toBe("4h21m37s");
-    expect(formatUsageDuration(2655.187)).toBe("44m15s");
-    expect(formatUsageDuration(435.73)).toBe("7m15s");
-    expect(formatUsageDuration(45)).toBe("45s");
-  });
-
-  test("formats ai-usage rows and ai-pace lanes for Discord", () => {
-    const report = formatUsageReport(usagePayload(), pacePayload());
-    expect(report).toContain("⏱️ **AI usage · 2026-12-19**");
-    expect(report).toContain("🟢 OpenCode · 4h21m37s · 58 sessions");
-    expect(report).toContain("🔷 Z.ai · 44m15s · 1 session");
-    expect(report).toContain("🧮 **Total** · 5h22m54s · 66 sessions");
-    expect(report).toContain("📊 **Quota**");
-    expect(report).toContain("🟩 **Claude Pro** · 5h 100% left · 7d 98% left");
-    expect(report).toContain("🟨 **Z.ai Lite** · 5h 56% left · 7d 38% left");
-    expect(report).toContain("🟩 **OpenCode Go** · 5h 78% left");
-    expect(report).toContain("🆓 **OpenCode Free** · buffer · 0 steps / 0 tok left");
-    expect(report).toContain("👉 **Use now:** sonnet · Claude Pro (7d 98% left · push 10x)");
-    expect(report).not.toContain("```");
+  test("formats quota lanes as a Discord code-block table plus Use now", () => {
+    const report = formatUsageReport(pacePayload());
+    expect(report).toContain("📊 **Quota**\n```");
+    expect(report).toContain("Lane");
+    expect(report).toContain("Left");
+    expect(report).toMatch(/🟩 Claude Pro\s+5h 100% left · 7d 98% left/);
+    expect(report).toMatch(/🟨 Z\.ai Lite\s+5h 56% left · 7d 38% left/);
+    expect(report).toMatch(/🟩 OpenCode Go\s+5h 78% left/);
+    expect(report).toMatch(/🆓 OpenCode Free\s+buffer · 0 steps \/ 0 tok left/);
+    expect(report).toContain("```\n\n👉 **Use now:** sonnet · Claude Pro (7d 98% left · push 10x)");
+    expect(report).not.toContain("AI usage");
+    expect(report).not.toContain("sessions");
   });
 
   test("pace use-now picks free pool first and honors expiring and throttle", () => {
@@ -442,11 +423,9 @@ describe("4b. usage command formatting", () => {
     expect(paceUseNow(allThrottled)).toBe("👉 **Use now:** no usable quota lane");
   });
 
-  test("handles missing usage or pace data without throwing", () => {
-    expect(formatUsageReport(usagePayload(), null)).toContain("AI usage");
-    expect(formatUsageReport(usagePayload(), null)).not.toContain("Quota");
-    expect(formatUsageReport(null, pacePayload())).toContain("Quota");
-    expect(formatUsageReport(null, null)).toBe("usage unavailable: ai-usage and ai-pace returned no data");
+  test("handles missing pace data without throwing", () => {
+    expect(formatUsageReport(null)).toBe("usage unavailable: ai-pace returned no data");
+    expect(formatUsageReport({ lanes: [] })).toBe("usage unavailable: ai-pace returned no quota lanes");
   });
 
   test("registers /usage and /u with the commands capability", () => {
