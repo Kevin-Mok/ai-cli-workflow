@@ -1183,6 +1183,12 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   dry-run. The script downloads the official x.ai installer, links `grok` under
   `~/.local/bin`, and verifies `grok --version` prints a 2.x version. Add
   `--login` (or `grok login`) to authenticate; no sudo is required.
+- Action: Run `./scripts/executable_install-gitea-cli.sh --help`, then
+  `./scripts/executable_install-gitea-cli.sh --dry-run --json`, then install
+  with `--bin-dir /tmp/gitea-cli-test` and run `/tmp/gitea-cli-test/tea --version`.
+  Expected: Help lists version, bin-dir, dry-run, plain and JSON flags; the dry
+  run names a release asset without downloading; the install verifies the
+  SHA-256 checksum and the binary prints its version.
 - Action: Run `refresh-config`, then `gpgconf --kill gpg-agent`; open a new terminal and run `pass edit <non-sensitive-test-entry>`.
   Expected: When GPG needs the store password, `pinentry-curses` prompts in that initiating terminal and `pass` continues to the configured editor after successful authentication.
 - Action: Run `/home/example/scripts/apply-desktop-display-layout`, reload i3, and inspect `xrandr --query`.
