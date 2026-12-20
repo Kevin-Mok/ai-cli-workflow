@@ -102,10 +102,18 @@ LANES = [
         "rolling": ("5h", 12.0), "weekly": ("7d", 30.0),
         "monthly": ("30d", 60.0)}),
     ("codex", "Codex Free", None, {"window:720h": ("720h", None)}),
+    ("agy", "Antigravity", None, {
+        "gemini_5h": ("Gemini 5h", None), "gemini_weekly": ("Gemini 7d", None),
+        "claude_gpt_5h": ("Claude/GPT 5h", None),
+        "claude_gpt_weekly": ("Claude/GPT 7d", None),
+        "gemini_argon_5h": ("Argon 5h", None),
+        "gemini_argon_weekly": ("Argon 7d", None)}),
 ]
-SESSION_IDS = {"five_hour", "rolling"}
+SESSION_IDS = {"five_hour", "rolling", "gemini_5h", "claude_gpt_5h",
+               "gemini_argon_5h"}
 WINDOW_DAYS = {"seven_day": 7.0, "weekly": 7.0, "monthly": 30.0,
-               "window:720h": 30.0}
+               "window:720h": 30.0, "gemini_weekly": 7.0,
+               "claude_gpt_weekly": 7.0, "gemini_argon_weekly": 7.0}
 SEVERITY = {"USE NOW (EXPIRING)": 0, "SURPLUS": 1, "ON PACE": 2, "THROTTLE": 3}
 STATUS_TEXT = {"USE NOW (EXPIRING)": "Use now", "SURPLUS": "Surplus",
                "ON PACE": "On pace", "THROTTLE": "Throttle", "INFO": "Info",
@@ -125,6 +133,7 @@ STATUS_COLOR = {"USE NOW (EXPIRING)": "green", "SURPLUS": "green", "ON PACE": "g
 BEST_FOR = {
     "claude": "Planning", "zai": "Vision",
     "opencode-go": "Editor / overflow", "codex": "Backup",
+    "agy": "Helium worker",
 }
 THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2}
 DEFAULT_WATCH_SECONDS = 5.0
@@ -849,9 +858,14 @@ def build(now, local, quota, free_flash=None):
                 (a.get("runway") or {}).get("limitingWindowId") for a in sem
                 if (a.get("runway") or {}).get("status") == "projected_exhaustion"}
             for win in prov.get("windows", []):
-                if win.get("id") not in spec:
+                wid = win.get("id")
+                if pid == "agy" and isinstance(wid, str) and wid.startswith("model:"):
+                    label = win.get("label") or wid[len("model:"):]
+                    pool = None
+                elif wid in spec:
+                    label, pool = spec[wid]
+                else:
                     continue
-                label, pool = spec[win.get("id")]
                 m = window_metric(win, label, pool, unit, now)
                 if not m:
                     continue
@@ -885,8 +899,11 @@ def build(now, local, quota, free_flash=None):
                     m["status"] = classify(m, exhausted)
                 lane["windows"].append(m)
             longs = [m for m in lane["windows"] if m["id"] not in SESSION_IDS and m["status"] != "INFO"]
-            lane["status"] = max(longs or lane["windows"] or [{"status": "ON PACE"}],
-                                 key=lambda m: SEVERITY.get(m["status"], 2))["status"]
+            if lane["windows"]:
+                lane["status"] = max(longs or lane["windows"],
+                                     key=lambda m: SEVERITY.get(m["status"], 2))["status"]
+            else:
+                lane["status"] = "UNKNOWN"
             lane["exhausted_before_reset"] = (
                 bool(exhausted_ids & {m["id"] for m in lane["windows"]})
                 and not (pid == "opencode-go" and go_flash_available))
@@ -1220,6 +1237,8 @@ def lane_use_now(lane, state):
         model = GO_FLASH
     elif pid == "codex":
         model = state["codex"]["model"] or "codex"
+    elif pid == "agy":
+        model = "gemini-helium-high"
     else:
         return "\u2014"
     return short_model(model, pid)

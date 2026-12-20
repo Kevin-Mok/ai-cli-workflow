@@ -2393,6 +2393,11 @@ Do not use real credentials for this check.
 - Action: Run `scripts/executable_setup-agy-runner --install --login --yes`; test failover with `agy-runner --fallback-cmd 'printf ""'`; inspect `~/.cache/agy-runner/outcomes.jsonl`; run `python3 -B -m unittest tests.test_agy_runner tests.test_agy_setup -v`.
   Expected: Setup captures live payloads and both smokes print `OK`; failover logs quota/error/result events without prompt text; tests pass.
 
+## Antigravity quota lane in ai-pace
+
+- Action: With `agy login --status` signed in, run `quota-axi --provider agy --full --json`, `ai-pace --once --plain --details`, and `python3 -B -m unittest tests.test_ai_pace_agy -v`.
+  Expected: The JSON includes an `Antigravity` lane with the provider's normalized windows (`gemini_*`, `claude_gpt_*`, or `model:*`) and `gemini-helium-high` as `Use now`; editor/planning/vision/overflow roles stay unchanged. When `agy` is unavailable, the lane is hidden with no fake rows or `THROTTLE Antigravity` warning.
+
 ## Fish startup guard and terminal watchdog
 
 - Action: Run `~/scripts/fish-startup-guard --apply --quiet` with the USB drive present, then disconnect it or simulate an autofs mount with a temporary fixture, and inspect `ls -l ~/Android ~/Android.symlink-parked` and `grep last_dir ~/.config/fish/fish_variables`.

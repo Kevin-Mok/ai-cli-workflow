@@ -107,6 +107,25 @@ content-free JSON lines to `~/.cache/agy-runner/outcomes.jsonl` (`--log PATH` or
 `AGY_RUNNER_LOG` overrides the path), including fallback start/result or
 fallback-unavailable events.
 
+## Quota Visibility In ai-pace
+
+When `agy` is installed and signed in, `quota-axi --json` includes a provider
+`agy` entry with normalized windows such as `gemini_5h`, `gemini_weekly`,
+`claude_gpt_5h`, `claude_gpt_weekly`, `gemini_argon_5h`,
+`gemini_argon_weekly`, or `model:*`. `ai-pace` renders these as a read-only
+`Antigravity` lane (best for `Helium worker`, use now `gemini-helium-high`).
+It does not auto-switch routing roles. When `agy` is absent or unauthenticated,
+`quota-axi` returns empty windows, and `ai-pace` hides the lane without fake
+quota or throttle alerts.
+
+Check the lane directly:
+
+```bash
+quota-axi --provider agy --full --json
+ai-pace --once --plain --details
+python3 -B -m unittest tests.test_ai_pace_agy -v
+```
+
 ## Scoped Permissions
 
 Do not use blanket permission bypass. For routine non-sandbox work, keep
