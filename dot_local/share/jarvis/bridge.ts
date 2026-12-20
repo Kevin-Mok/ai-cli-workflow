@@ -17,7 +17,7 @@ import {
   createTweetUnfurler,
   discordUploadLimitBytes,
 } from "./tweet-unfurl";
-import { createChat } from "./chat";
+import { createChat, type Personality } from "./chat";
 import { loadUsers } from "./users";
 
 // ---------- paths / config ----------
@@ -26,6 +26,10 @@ export const SCRIPT_DIR = import.meta.dir;
 
 export function configDir(): string {
   return process.env.JARVIS_CONFIG_DIR ?? join(homedir(), ".config", "jarvis");
+}
+
+export function mePersonaPath(): string {
+  return process.env.JARVIS_ME_PERSONA_FILE ?? join(configDir(), "personality-me.md");
 }
 
 export function stateDir(): string {
@@ -375,6 +379,7 @@ export interface ChatState {
   effort: string;
   workdir: string;
   session_id: string | null;
+  personality: Personality;
 }
 
 export interface PendingJob {
@@ -406,6 +411,7 @@ export function resolveChat(
     effort: merged.effort ?? harnessDefaults.effort ?? def.effort,
     workdir: expandHome(merged.workdir ?? defaultWorkdir()),
     session_id: sess.session_id ?? null,
+    personality: merged.personality === "me" ? "me" : "jarvis",
   };
 }
 
@@ -424,6 +430,7 @@ export interface CommandOpts {
   harnesses?: any;
   aliases?: Record<string, string>;
   opencodeModels?: string[];
+  mePersonaAvailable?: boolean;
 }
 
 function argsToStrings(args: unknown): string[] {
@@ -500,7 +507,25 @@ export function applyCommand(
       next.harness = def.harness;
       next.model = def.model;
       next.effort = def.effort;
-      return { state: next, reply: `reset to default: ${def.harness} ${def.model} ${def.effort}` };
+      next.personality = "jarvis";
+      return { state: next, reply: `reset to default: ${def.harness} ${def.model} ${def.effort}, personality jarvis` };
+    }
+    case "personality": {
+      const requested = first.trim().toLowerCase();
+      if (!requested) {
+        return {
+          state,
+          reply: `personality: ${state.personality ?? "jarvis"}\nusage: personality <jarvis|me>`,
+        };
+      }
+      if (requested !== "jarvis" && requested !== "me") {
+        return errorReply(state, `unknown personality "${first}". Available: jarvis, me`);
+      }
+      if (requested === "me" && opts.mePersonaAvailable === false) {
+        return errorReply(state, `personality "me" unavailable: private persona file missing or empty`);
+      }
+      next.personality = requested;
+      return { state: next, reply: `personality set to ${requested}` };
     }
     case "new": {
       next.session_id = null;
@@ -527,12 +552,16 @@ export function applyCommand(
         `model: ${state.model}`,
         `effort: ${state.effort}`,
         `workdir: ${state.workdir}`,
+        `personality: ${state.personality ?? "jarvis"}`,
         `session: ${state.session_id ?? "(none)"}`,
       ];
       return { state, reply: lines.join("\n") };
     }
     case "bind": {
-      return { state, reply: `bound channel to ${state.harness} ${state.model} ${state.effort} in ${state.workdir}` };
+      return {
+        state,
+        reply: `bound channel to ${state.harness} ${state.model} ${state.effort} in ${state.workdir}, personality ${state.personality ?? "jarvis"}`,
+      };
     }
     case "approve": {
       if (!first) return errorReply(state, "usage: approve <id>");
@@ -1084,6 +1113,12 @@ export async function startBridge(opts: { client?: any } = {}) {
     persona = "";
     console.error("chat disabled: persona file unreadable or empty");
   }
+  let mePersona = "";
+  try { mePersona = readFileSync(mePersonaPath(), "utf8"); } catch {}
+  if (!mePersona.trim()) {
+    mePersona = "";
+    console.warn("me personality unavailable: private persona file missing or empty");
+  }
   const sessionResets = new Map<string, number>();
   const bumpReset = (chatId: string) => sessionResets.set(chatId, (sessionResets.get(chatId) ?? 0) + 1);
   const pendingPath = join(stDir, "pending.json");
@@ -1188,6 +1223,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       effort: state.effort,
       workdir: state.workdir,
       session_id: state.session_id,
+      personality: state.personality ?? "jarvis",
     };
     persistSessions();
   }
@@ -1389,13 +1425,18 @@ export async function startBridge(opts: { client?: any } = {}) {
       return { state: stateFor(chatId, parentId), reply };
     }
     const state = stateFor(chatId, parentId);
-    const res = applyCommand(state, name, args, { harnesses: h, opencodeModels });
+    const res = applyCommand(state, name, args, {
+      harnesses: h,
+      opencodeModels,
+      mePersonaAvailable: Boolean(mePersona.trim()),
+    });
     if (canonical === "bind") {
       channels[chatId] = {
         harness: res.state.harness,
         model: res.state.model,
         effort: res.state.effort,
         workdir: res.state.workdir,
+        personality: res.state.personality ?? "jarvis",
         ...(channels[chatId]?.key ? { key: channels[chatId].key } : {}),
       };
       persistChannels();
@@ -1657,6 +1698,8 @@ export async function startBridge(opts: { client?: any } = {}) {
       users,
       stateDir: stDir,
       persona,
+      mePersona,
+      personalityFor: (channelId, parentId) => stateFor(channelId, parentId).personality,
       queue,
       run: async ({ argv, cwd, env, timeoutMs }) => {
         const proc = Bun.spawn(argv, {

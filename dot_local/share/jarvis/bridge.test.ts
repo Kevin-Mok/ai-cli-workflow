@@ -55,6 +55,7 @@ const defaultState = () => ({
   effort: "low",
   workdir: "/tmp/work",
   session_id: null as string | null,
+  personality: "jarvis" as "jarvis" | "me",
 });
 
 describe("1. buildArgv", () => {
@@ -221,21 +222,24 @@ describe("3. resolveChat", () => {
       effort: "low",
       workdir: "/tmp/jarvis-test-state/home",
       session_id: null,
+      personality: "jarvis",
     });
   });
 
   test("channel binding overrides default; parent binding for threads", () => {
     const channels = {
-      c1: { harness: "claude", model: "opus", effort: "high", workdir: "/repo" },
+      c1: { harness: "claude", model: "opus", effort: "high", workdir: "/repo", personality: "me" },
     };
     const s = resolveChat({}, channels, "c1");
     expect(s.harness).toBe("claude");
     expect(s.model).toBe("opus");
     expect(s.workdir).toBe("/repo");
+    expect(s.personality).toBe("me");
     const t = resolveChat({}, channels, "thread1", "c1");
     expect(t.harness).toBe("claude");
     expect(t.model).toBe("opus");
     expect(t.workdir).toBe("/repo");
+    expect(t.personality).toBe("me");
   });
 
   test("thread session state overrides channel binding", () => {
@@ -325,13 +329,36 @@ describe("4. applyCommand", () => {
     expect(bad.reply).toContain("unknown effort");
   });
 
-  test("default resets harness/model/effort", () => {
-    const cur = { ...defaultState(), harness: "claude", model: "opus", effort: "high", workdir: "/keep" };
+  test("default resets harness/model/effort/personality", () => {
+    const cur = {
+      ...defaultState(),
+      harness: "claude",
+      model: "opus",
+      effort: "high",
+      workdir: "/keep",
+      personality: "me" as const,
+    };
     const r = applyCommand(cur, "d", []);
     expect(r.state.harness).toBe("opencode");
     expect(r.state.model).toBe("opencode-go/deepseek-v4.1-flash");
     expect(r.state.effort).toBe("low");
     expect(r.state.workdir).toBe("/keep");
+    expect(r.state.personality).toBe("jarvis");
+  });
+
+  test("personality switches between jarvis and me and validates", () => {
+    const cur = defaultState();
+    const me = applyCommand(cur, "p", ["me"]);
+    expect(me.state.personality).toBe("me");
+    expect(me.reply).toContain("me");
+    const jarvis = applyCommand(me.state, "personality", ["jarvis"]);
+    expect(jarvis.state.personality).toBe("jarvis");
+    const bad = applyCommand(me.state, "personality", ["other"]);
+    expect(bad.state).toEqual(me.state);
+    expect(bad.reply).toContain("unknown personality");
+    const unavailable = applyCommand(cur, "personality", ["me"], { mePersonaAvailable: false });
+    expect(unavailable.state).toEqual(cur);
+    expect(unavailable.reply).toContain("unavailable");
   });
 
   test("new clears session_id", () => {
@@ -355,10 +382,11 @@ describe("4. applyCommand", () => {
   });
 
   test("status, bind, approve, deny aliases", () => {
-    const cur = { ...defaultState(), session_id: "ses_x" };
+    const cur = { ...defaultState(), session_id: "ses_x", personality: "me" as const };
     const st = applyCommand(cur, "s", []);
     expect(st.reply).toContain("opencode-go/deepseek-v4.1-flash");
     expect(st.reply).toContain("ses_x");
+    expect(st.reply).toContain("personality: me");
     expect(applyCommand(cur, "b", []).reply).toContain("bound");
     expect(applyCommand(cur, "a", ["abc123"]).reply).toContain("abc123");
     expect(applyCommand(cur, "x", ["abc123"]).reply).toContain("abc123");

@@ -6,6 +6,8 @@
       { "name": "id", "type": "string", "required": true, "description": "Model id or alias", "autocomplete": true } ] },
     { "name": "effort", "aliases": ["e"], "description": "Set reasoning effort", "options": [
       { "name": "level", "type": "string", "required": true, "description": "Effort", "choices": ["low", "medium", "high"] } ] },
+    { "name": "personality", "aliases": ["p"], "description": "Switch mention-chat personality", "options": [
+      { "name": "name", "type": "string", "required": true, "description": "Personality", "choices": ["jarvis", "me"] } ] },
     { "name": "default", "aliases": ["d"], "description": "Reset chat to the 1214 messenger default", "options": [] },
     { "name": "new", "aliases": ["n"], "description": "Start a fresh session", "options": [] },
     { "name": "cd", "aliases": ["c"], "description": "Set working directory", "options": [

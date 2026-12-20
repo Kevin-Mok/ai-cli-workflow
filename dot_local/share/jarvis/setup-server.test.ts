@@ -208,7 +208,7 @@ describe("applyLayout", () => {
     const names = mock.commands.map((c: any) => c.name);
     expect(names).toContain("harness");
     expect(names).toContain("h");
-    expect(names.length).toBe(24);
+    expect(names.length).toBe(26);
     expect(names).toContain("usage");
     expect(names).toContain("u");
     const remind = mock.commands.find((c: any) => c.name === "remind");

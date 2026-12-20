@@ -33,6 +33,7 @@ import {
   saveMemory,
   stripBotMention,
 } from "./chat";
+import { loadGroupConversation } from "./group-chat";
 import { DENY_ALL_PERMISSIONS } from "./tweet-unfurl";
 import { usersPath, type UsersFile } from "./users";
 
@@ -344,6 +345,105 @@ describe("chat storage and handle", () => {
     );
     expect(requests[2].argv.slice(-2)).toEqual(["-s", "ses_1"]);
     expect(loadConversation(dir, "200000000000000001", "chan-1").status).toBe("ended");
+  });
+
+  test("selects me persona, isolates its home, and starts a fresh session on personality change", async () => {
+    const dir = tempDir();
+    const requests: any[] = [];
+    let personality: "jarvis" | "me" = "jarvis";
+    const queue = { enqueue: (_k: string, job: () => any) => Promise.resolve().then(job) };
+    const chat = createChat({
+      botId: "12345",
+      owner: "owner-1",
+      users: { users: {}, reminder_ping_users: [] },
+      stateDir: dir,
+      persona: "JARVIS PERSONA",
+      mePersona: "ME PERSONA",
+      personalityFor: () => personality,
+      queue: queue as any,
+      run: async (req) => {
+        requests.push({ ...req, prompt: req.argv[3] ?? "" });
+        const isExtract = req.cwd.endsWith("chat-extract-home");
+        const text = isExtract
+          ? JSON.stringify({ facts_add: [], summary: "", open_loops: [] })
+          : "reply";
+        return {
+          code: 0,
+          timedOut: false,
+          stderr: "",
+          stdout: JSON.stringify({ type: "text", sessionID: "ses_persona", part: { type: "text", text } }),
+        };
+      },
+      send: async () => {},
+    });
+    const channel = { id: "chan-1", name: "general", sendTyping: () => {} };
+    const base = {
+      guildId: "guild-1",
+      channelId: "chan-1",
+      author: { id: "owner-1", username: "kevin", bot: false },
+    };
+    await chat.handle({ ...base, id: "m1", content: "<@12345> hi" }, channel);
+    expect(readFileSync(join(dir, "chat-home", "AGENTS.md"), "utf8")).toBe("JARVIS PERSONA");
+    expect(requests[0].cwd).toBe(join(dir, "chat-home"));
+    expect(requests[0].prompt).toContain("addressed as sir");
+    expect(loadConversation(dir, "owner-1", "chan-1").personality).toBe("jarvis");
+
+    personality = "me";
+    await chat.handle({ ...base, id: "m2", content: "<@12345> again" }, channel);
+    expect(readFileSync(join(dir, "chat-home-me", "AGENTS.md"), "utf8")).toBe("ME PERSONA");
+    expect(requests[2].cwd).toBe(join(dir, "chat-home-me"));
+    expect(requests[2].argv).not.toContain("-s");
+    expect(requests[2].prompt).not.toContain("addressed as sir");
+    expect(loadConversation(dir, "owner-1", "chan-1").personality).toBe("me");
+  });
+
+  test("group chat honors me persona and resets its session on switch", async () => {
+    const dir = tempDir();
+    const requests: any[] = [];
+    let personality: "jarvis" | "me" = "jarvis";
+    const queue = { enqueue: (_k: string, job: () => any) => Promise.resolve().then(job) };
+    const chat = createChat({
+      botId: "12345",
+      owner: "owner-1",
+      users: { users: {}, reminder_ping_users: [] },
+      stateDir: dir,
+      persona: "JARVIS PERSONA",
+      mePersona: "ME PERSONA",
+      personalityFor: () => personality,
+      queue: queue as any,
+      run: async (req) => {
+        requests.push({ ...req, prompt: req.argv[3] ?? "" });
+        const isExtract = req.cwd.endsWith("chat-extract-home");
+        const text = isExtract
+          ? JSON.stringify({ facts_add: [], summary: "", open_loops: [] })
+          : "group reply";
+        return {
+          code: 0,
+          timedOut: false,
+          stderr: "",
+          stdout: JSON.stringify({ type: "text", sessionID: "ses_group", part: { type: "text", text } }),
+        };
+      },
+      send: async () => {},
+    });
+    const channel = { id: "chan-g", name: "group", sendTyping: () => {} };
+    const msg = {
+      id: "g1",
+      guildId: "guild-1",
+      channelId: "chan-g",
+      content: "<@12345> hello",
+      author: { id: "owner-1", username: "kevin", bot: false },
+    };
+    await chat.handleGroup(msg, channel);
+    expect(requests[0].cwd).toBe(join(dir, "chat-home"));
+    expect(loadGroupConversation(dir, "chan-g").personality).toBe("jarvis");
+
+    personality = "me";
+    await chat.handleGroup({ ...msg, id: "g2" }, channel);
+    expect(requests[2].cwd).toBe(join(dir, "chat-home-me"));
+    expect(requests[2].argv).not.toContain("-s");
+    expect(requests[2].prompt).not.toContain("addressed as sir");
+    expect(loadGroupConversation(dir, "chan-g").personality).toBe("me");
   });
 
   test("handle downloads direct and referenced images, passes them to reply only, and cleans up", async () => {

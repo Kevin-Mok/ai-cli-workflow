@@ -86,6 +86,14 @@ describe("group chat pure helpers", () => {
     expect(loaded.session_id).toBe("ses_group_1");
     expect(loaded.participants).toHaveLength(MAX_GROUP_PARTICIPANTS);
     expect(loaded.recent).toHaveLength(MAX_GROUP_RECENT);
+    expect(loaded.personality).toBeUndefined();
+
+    conversation.personality = "me";
+    saveGroupConversation(dir, "chan-1", conversation);
+    expect(loadGroupConversation(dir, "chan-1").personality).toBe("me");
+    expect(() =>
+      parseGroupConversation({ schema: 1, status: "active", turns: 0, last_active: 0, participants: [], recent: [], personality: "bad" }),
+    ).toThrow();
 
     writeFileSync(path, "{not json", { mode: 0o600 });
     expect(loadGroupConversation(dir, "chan-1")).toEqual(freshGroupConversation());

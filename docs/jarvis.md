@@ -116,7 +116,8 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/harness` | `/h` | `opencode\|claude` | Setting claude with no model picks haiku medium |
 | `/model` | `/m` | model id or alias | Autocomplete lists short aliases (`1214`, `1214-free`, `glm`, ...) and real ids; picking a Claude model switches harness to claude, anything else to opencode |
 | `/effort` | `/e` | `low\|medium\|high` | |
-| `/default` | `/d` | none | Reset chat to the 1214 messenger default |
+| `/personality` | `/p` | `jarvis\|me` | Switch mention/group chat persona; `me` requires private `~/.config/jarvis/personality-me.md` |
+| `/default` | `/d` | none | Reset chat to the 1214 messenger default, including personality `jarvis` |
 | `/new` | `/n` | none | Start a fresh session |
 | `/cd` | `/c` | directory | Autocomplete `~/coding/*`, `~/linux-config` (25 choices, filtered) |
 | `/status` | `/s` | none | Ephemeral chat state |
@@ -330,6 +331,13 @@ not loaded for chat, and task channels never get the `chat` capability. A
 failed reply sends a fixed unavailable warning; extraction failures leave
 memory unchanged.
 
+`/personality <jarvis|me>` switches the chat persona between the default
+JARVIS voice and a private Kevin-voice style document at
+`~/.config/jarvis/personality-me.md` (or `JARVIS_ME_PERSONA_FILE`). Switching
+starts a fresh reply session, and group chat honors the selected personality
+too. If the private `me` file is missing or empty, `/personality me` returns an
+unavailable error and leaves state unchanged.
+
 User identity lives in private `~/.config/jarvis/users.json` (0600), managed
 with `jarvis users add <userId> <name> [--notes <text>] [--ping]` and listed
 with masked IDs by `jarvis users list`. Memory lives outside the repository
@@ -379,10 +387,11 @@ to temp directories.
 |---|---|---|---|
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...`, copied once from `~/.claude/channels/discord/.env` |
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": [...]}}}}` |
-| `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
+| `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir", "personality"}}` |
+| `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me`; never committed (`JARVIS_ME_PERSONA_FILE` overrides) |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity data, never committed |
-| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id"}}`; channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
+| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id","personality"}}`; channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
 | `~/.local/state/jarvis/message-sessions.json` | 0600 | bridge | `{"<discordMessageId>": "<sessionKey>"}` for reply-based continuation of a task session |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` |
@@ -390,9 +399,10 @@ to temp directories.
 | `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` seeding the `caveman` and `discord-output` skills |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | bridge chat | Private per-user facts, preferences, summary, and open threads; never committed |
-| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | bridge chat | Private conversation session, status, turns, and last 6 messages; never committed |
-| `~/.local/state/jarvis/memory/conversations/group/<channelId>.json` | 0600 | bridge group-chat | Shared group session, status, turns, participants (up to 25), and last 6 speaker-labeled messages; never committed |
+| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | bridge chat | Private conversation session, status, turns, personality, and last 6 messages; never committed |
+| `~/.local/state/jarvis/memory/conversations/group/<channelId>.json` | 0600 | bridge group-chat | Shared group session, status, turns, personality, participants (up to 25), and last 6 speaker-labeled messages; never committed |
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | bridge chat | Isolated reply workdir with the installed JARVIS persona `AGENTS.md` |
+| `~/.local/state/jarvis/chat-home-me/` | dir, `AGENTS.md` 0600 | bridge chat | Isolated reply workdir with the private Kevin-voice persona `AGENTS.md` |
 | `~/.local/state/jarvis/chat-extract-home/` | dir | bridge chat | Empty isolated workdir for stateless memory extraction |
 | `~/.local/state/jarvis/chat-config/` | dir | bridge chat | Empty `XDG_CONFIG_HOME` for chat subprocesses |
 

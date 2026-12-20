@@ -76,7 +76,10 @@ Group turns reuse the private chat model path: ds-1214 low
 `opencode run --standalone ... --format json --archived --title ...`, with
 every OpenCode tool denied and an empty isolated `XDG_CONFIG_HOME`. No `--auto`
 is used, and the caveman skill is not loaded for chat. The persona is installed
-as the reply home's `AGENTS.md`.
+as the reply home's `AGENTS.md`; `/personality <jarvis|me>` switches group chat
+between the JARVIS persona and the private Kevin-voice persona, and a switch
+starts a fresh shared session. The selected personality is stored in the group
+conversation file and uses `chat-home-me/` in `me` mode.
 
 The group reply prompt labels the current speaker with their `users.json`
 name, notes, and owner marker, includes the participant directory with each
@@ -107,10 +110,10 @@ and files written atomically with mode 0600:
 
 | Path | Content |
 |---|---|
-| `~/.local/state/jarvis/memory/conversations/group/<channelId>.json` | Shared group conversation: `schema` (1), `channel_id`, `session_id`, `status`, `turns`, `last_active`, `participants` (`[{id, name}]`, capped at the 25 most recent speakers), and `recent` (last 6 `{role, speaker_id?, speaker_name?, text}` entries) |
+| `~/.local/state/jarvis/memory/conversations/group/<channelId>.json` | Shared group conversation: `schema` (1), `channel_id`, `session_id`, `status`, `turns`, `last_active`, optional `personality`, `participants` (`[{id, name}]`, capped at the 25 most recent speakers), and `recent` (last 6 `{role, speaker_id?, speaker_name?, text}` entries) |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | Per-user memory shared with private chat: `facts`, `preferences`, `summary`, `open_loops`; updated only for the speaker after each turn |
 | `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | Private `chat` conversation state, unchanged |
-| `~/.local/state/jarvis/chat-home/`, `chat-extract-home/`, `chat-config/` | Isolated reply/extraction homes and empty `XDG_CONFIG_HOME` shared with private chat |
+| `~/.local/state/jarvis/chat-home/`, `chat-home-me/`, `chat-extract-home/`, `chat-config/` | Isolated reply homes per personality, extraction home, and empty `XDG_CONFIG_HOME` shared with private chat |
 
 Loads validate schema, caps, and field drift. A malformed group conversation
 logs a warning and starts fresh without crashing the bridge. The private

@@ -52,8 +52,8 @@ Run `refresh-config` (`rf`) and `jarvis restart`. A channel with no policy
 keeps the legacy four capabilities (`remind`, `commands`, `agent`,
 `approvals`) and excludes `tweet-unfurl`, `chat`, and `group-chat`. If a policy
 lists both `chat` and `group-chat`, `group-chat` takes precedence and the
-bridge logs a warning at startup. Restart the bridge after changing the policy
-or the persona file.
+bridge logs a warning at startup. Restart the bridge after changing the policy;
+the `me` persona file is read at bridge startup too.
 
 ## Conversation lifecycle
 
@@ -99,7 +99,16 @@ global instructions do not load.
 
 The reply subprocess runs in `chat-home/`, whose `AGENTS.md` is the JARVIS
 persona from `prompts/jarvis-iron-man-persona.md` (installed beside the bridge
-by chezmoi). The extraction subprocess runs in the empty `chat-extract-home/`.
+by chezmoi). `/personality <jarvis|me>` (alias `/p`) switches chat state; `me`
+loads the private style document from `~/.config/jarvis/personality-me.md` (or
+`JARVIS_ME_PERSONA_FILE`), which is never committed. If that file is missing or
+empty, `/personality me` returns an unavailable error and leaves state
+unchanged. The selected personality is persisted in `sessions.json` and
+`channels.json` via `/bind`, shown by `/status`, and reset to `jarvis` by
+`/default`. Changing personality starts a fresh reply session and uses
+`chat-home-me/` for `me` replies so the two persona `AGENTS.md` files never
+overwrite each other; group chat honors the same setting. The extraction
+subprocess runs in the empty `chat-extract-home/`.
 The caveman skill is not loaded for chat; task channels keep their existing
 persona and their `chat` capability is never granted. See
 [JARVIS persona metaprompt](jarvis-persona-metaprompt.md) and
@@ -114,9 +123,11 @@ under `JARVIS_STATE_DIR` (default `~/.local/state/jarvis`) and
 | Path | Mode | Content |
 |---|---|---|
 | `~/.config/jarvis/users.json` | 0600 | `users.<id>.{name, notes}` and `reminder_ping_users`; managed by `jarvis users add/list` |
+| `~/.config/jarvis/personality-me.md` | 0600 | Private Kevin-voice style persona for `/personality me`; never committed |
+| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | One conversation: `session_id`, `status`, `turns`, `last_active`, `personality`, and the last 6 `{role, text}` messages |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | User memory: `facts` (`{text}` objects), `preferences` (`{text}` objects), `summary`, and `open_loops`; capped at 50 facts, 20 preferences, 5 open loops, 200 characters per entry, and 400 characters for summary |
-| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | One conversation: `session_id`, `status`, `turns`, `last_active`, and the last 6 `{role, text}` messages |
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | Isolated reply home with the JARVIS persona |
+| `~/.local/state/jarvis/chat-home-me/` | dir, `AGENTS.md` 0600 | Isolated reply home with the private Kevin-voice persona |
 | `~/.local/state/jarvis/chat-extract-home/` | dir | Empty isolated extraction home |
 | `~/.local/state/jarvis/chat-config/` | dir | Empty `XDG_CONFIG_HOME` for chat subprocesses |
 | `~/.local/state/jarvis/chat-images-<random>/` | dir 0700, files 0600 | Transient downloaded chat images for one reply turn; removed after the reply call |

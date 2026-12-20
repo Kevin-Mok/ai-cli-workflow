@@ -10,17 +10,19 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 |---|---|---|---|
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...` (copied once from `~/.claude/channels/discord/.env`) |
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": ["remind"]}}}}` |
-| `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir"}}` |
+| `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir", "personality"}}` |
+| `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me`; never committed with the repository |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
-| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id"}}`; keys are channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
+| `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id","personality"}}`; keys are channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
 | `~/.local/state/jarvis/message-sessions.json` | 0600 | bridge | `{"<discordMessageId>": "<sessionKey>"}` mapping user and bot messages to their task session for reply-based follow-ups |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` (`target` is optional user id; absent defaults to owner) |
 | `~/.local/state/jarvis/home/` | dir | launcher | neutral default workdir with a tiny `AGENTS.md` + `CLAUDE.md` |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | bridge chat | private per-user memory: `facts`/`preferences` `{text}` entries, `summary`, `open_loops` |
-| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | bridge chat | private per-channel conversation: `session_id`, `status`, `turns`, `last_active`, last 6 `{role,text}` messages |
+| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | bridge chat | private per-channel conversation: `session_id`, `status`, `turns`, `last_active`, optional `personality`, last 6 `{role,text}` messages |
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | bridge chat | isolated reply workdir whose `AGENTS.md` is the JARVIS persona |
+| `~/.local/state/jarvis/chat-home-me/` | dir, `AGENTS.md` 0600 | bridge chat | isolated reply workdir whose `AGENTS.md` is the private Kevin-voice persona |
 | `~/.local/state/jarvis/chat-extract-home/` | dir | bridge chat | empty isolated workdir for stateless memory extraction |
 | `~/.local/state/jarvis/chat-config/` | dir | bridge chat | empty `XDG_CONFIG_HOME` for chat subprocesses |
 | `~/.local/state/jarvis/chat-images-<random>/` | dir 0700, files 0600 | bridge chat | transient downloaded direct/referenced chat images for one reply turn; removed after the reply call |
@@ -121,7 +123,10 @@ Each turn makes two headless `opencode run` calls on ds-1214 low
 with `-s` while active, and a stateless extraction call after the reply posts.
 Both use `--archived`, never `--auto`, deny every tool through
 `OPENCODE_CONFIG_CONTENT`, and isolate config with `XDG_CONFIG_HOME=chat-config`.
-The reply runs in `chat-home/` where `AGENTS.md` is the JARVIS persona; the
+`/personality <jarvis|me>` switches chat state between the default JARVIS
+persona and the private `personality-me.md` style document; switching starts a
+fresh session and `me` replies run in `chat-home-me/`. The reply runs in
+`chat-home/` where `AGENTS.md` is the JARVIS persona in the default mode; the
 extraction runs in empty `chat-extract-home/`. The caveman skill is not loaded
 for chat. Image attachments on the triggering message or its referenced message
 (up to 4 images, 10 MiB each) are downloaded to a private transient directory
