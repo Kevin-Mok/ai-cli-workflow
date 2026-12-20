@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up private personal context hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+AccuracySec=1min
+Unit=personal-context-sync.service
+
+[Install]
+WantedBy=timers.target

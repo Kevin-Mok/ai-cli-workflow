@@ -676,6 +676,10 @@ checks use invented temporary data; real notes are never repository fixtures.
   Expected: Frontmatter and implicit metadata parse, relevant choice triggers and mechanical-work exclusion are documented, supporting references resolve, and a fresh layout links the whole skill. Python 3.12+ and PyYAML are required.
 - Action: python3 ~/.agents/skills/personal-context/scripts/context_store.py validate
   Expected: Initialized storage reports safe validation/revision/count metadata only. Missing or invalid authoritative storage produces an actionable error without replacing it or printing private records.
+- Action: personal-context-sync --dry-run --json
+  Expected: Reports whether the private personal-context repository has uncommitted or unpushed changes, excludes `ai-context/.context.lock` and `ai-context/cache/`, and performs no writes, commits, or pushes.
+- Action: systemctl --user list-timers personal-context-sync.timer
+  Expected: The hourly private context sync timer is active and scheduled; `personal-context-sync` commits and pushes eligible changes while excluding runtime lock/cache files.
 - Action: python3 ~/.agents/skills/personal-context/scripts/context_store.py topics
   Expected: A compact topic index supports selective retrieval. Missing storage reads empty without creating directories.
 - Action: python3 ~/.agents/skills/personal-context/scripts/context_store.py projects --query python

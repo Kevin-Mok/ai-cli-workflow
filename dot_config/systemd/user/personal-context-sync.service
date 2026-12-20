@@ -1,0 +1,11 @@
+[Unit]
+Description=Commit and push private personal-context changes
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/personal-context-sync --quiet
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=personal-context-sync

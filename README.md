@@ -371,6 +371,10 @@ Representative highlights:
   records and payloads stay in that external directory, outside tracked feedback,
   Second Brain, and Graphiti. Normal chezmoi apply installs the skill and implicit
   metadata; missing private storage supports empty reads and conversation.
+  The private directory is itself a Git repository backed up to a private remote.
+  `personal-context-sync` commits eligible context changes, rebases onto its
+  tracked upstream, and pushes; runtime `.context.lock` and `cache/` files stay
+  ignored. A `personal-context-sync.timer` user timer runs the sync hourly.
 - [`readme-recruiter-sync`](dot_agents/skills/readme-recruiter-sync/SKILL.md)
   checks install, usage, command flags, stack rationale, and recruiter-facing
   value on explicit request. It never runs automatically before commits or pushes.

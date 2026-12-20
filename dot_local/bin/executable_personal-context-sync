@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# Commit and push private personal-context changes to its private Git remote.
+#
+# Usage:
+#   personal-context-sync [--root PATH] [--dry-run] [--no-push] [--json] [--quiet]
+#
+# Environment:
+#   PERSONAL_CONTEXT_ROOT  Default private store path (default: $HOME/coding/personal-context)
+#
+# Examples:
+#   personal-context-sync --dry-run --json
+#   personal-context-sync --no-push
+#   personal-context-sync --quiet
+set -euo pipefail
+
+root="${PERSONAL_CONTEXT_ROOT:-$HOME/coding/personal-context}"
+dry_run=0
+no_push=0
+json=0
+quiet=0
+
+usage() {
+    cat <<'EOF'
+Commit and push changes in the private personal-context Git repository.
+
+Usage:
+  personal-context-sync [OPTIONS]
+
+Options:
+  --root PATH     Private context repository path (default: $PERSONAL_CONTEXT_ROOT
+                  or $HOME/coding/personal-context)
+  --dry-run       Report what would change without writing or pushing
+  --no-push       Commit locally without fetching or pushing
+  --json          Print one JSON result object to stdout
+  --quiet         Suppress normal output; errors still go to stderr
+  -h, --help      Show this help
+
+Environment:
+  PERSONAL_CONTEXT_ROOT  Default repository path; --root overrides it.
+
+Excludes runtime files (ai-context/.context.lock and ai-context/cache/) from commits.
+Rebases onto the tracked upstream before pushing; never force-pushes.
+Exit codes: 0 success/no changes, 1 runtime failure, 2 usage error.
+EOF
+}
+
+die() {
+    local code="$1"
+    shift
+    printf 'personal-context-sync: %s\n' "$*" >&2
+    exit "$code"
+}
+
+while (($#)); do
+    case "$1" in
+        --root)
+            (($# >= 2)) || die 2 "--root requires a path"
+            root="$2"
+            shift 2
+            ;;
+        --dry-run)
+            dry_run=1
+            shift
+            ;;
+        --no-push)
+            no_push=1
+            shift
+            ;;
+        --json)
+            json=1
+            shift
+            ;;
+        --quiet)
+            quiet=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            die 2 "unknown argument: $1 (try --help)"
+            ;;
+    esac
+done
+
+command -v git >/dev/null 2>&1 || die 1 "git is required"
+[[ -n "$root" ]] || die 2 "--root must not be empty"
+[[ -d "$root" ]] || die 1 "private context root does not exist: $root"
+git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1 || die 1 "not a Git repository: $root"
+
+branch="$(git -C "$root" symbolic-ref --short HEAD 2>/dev/null)" || die 1 "repository is on a detached HEAD: $root"
+upstream="$(git -C "$root" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)" || die 1 "branch $branch has no tracked upstream"
+
+mutated=0
+committed=0
+pushed=0
+commit=""
+ahead=0
+
+if ((! dry_run)); then
+    command -v flock >/dev/null 2>&1 || die 1 "flock is required"
+    lock="$root/.git/personal-context-sync.lock"
+    exec 9>"$lock"
+    flock -n 9 || die 1 "another personal-context-sync run is active"
+fi
+
+dirty=0
+if ! git -C "$root" diff --quiet --cached || ! git -C "$root" diff --quiet; then
+    dirty=1
+fi
+if [[ -n "$(git -C "$root" ls-files --others --exclude-standard | grep -v -E '^ai-context/(\.context\.lock|cache/)' || true)" ]]; then
+    dirty=1
+fi
+
+if ((! dry_run && ! no_push)); then
+    git -C "$root" fetch --quiet origin || die 1 "failed to fetch $upstream"
+fi
+
+if ((dry_run)); then
+    ahead="$(git -C "$root" rev-list --count '@{u}..HEAD' 2>/dev/null || printf '0')"
+    changed_files="$(git -C "$root" status --porcelain | wc -l | tr -d ' ')"
+else
+    if ! git -C "$root" diff --quiet --cached || ! git -C "$root" diff --quiet \
+        || [[ -n "$(git -C "$root" ls-files --others --exclude-standard | grep -v -E '^ai-context/(\.context\.lock|cache/)' || true)" ]]; then
+        git -C "$root" add -A -- . || die 1 "failed to stage changes"
+        git -C "$root" reset --quiet -- ai-context/.context.lock ai-context/cache >/dev/null 2>&1 || true
+        if ! git -C "$root" diff --cached --quiet; then
+            git -C "$root" commit --quiet -m "chore(context): sync private memory" || die 1 "failed to commit changes"
+            committed=1
+            mutated=1
+            commit="$(git -C "$root" rev-parse --short HEAD)"
+        fi
+    fi
+
+    ahead="$(git -C "$root" rev-list --count '@{u}..HEAD' 2>/dev/null || printf '0')"
+    if ((ahead > 0)); then
+        if ((! no_push)); then
+            if ! git -C "$root" rebase --quiet '@{u}'; then
+                git -C "$root" rebase --abort >/dev/null 2>&1 || true
+                die 1 "rebase onto $upstream failed; local commit preserved, resolve manually"
+            fi
+            git -C "$root" push --quiet || die 1 "failed to push $branch to $upstream; local commit preserved"
+            pushed=1
+            mutated=1
+            ahead=0
+        fi
+    fi
+    changed_files="$(git -C "$root" status --porcelain | wc -l | tr -d ' ')"
+fi
+
+if ((json)); then
+    printf '{"ok":true,"root":"%s","branch":"%s","upstream":"%s","dry_run":%s,"dirty":%s,"changed_files":%s,"committed":%s,"commit":"%s","pushed":%s,"ahead":%s,"mutated":%s}\n' \
+        "$root" "$branch" "$upstream" \
+        "$( ((dry_run)) && echo true || echo false)" \
+        "$( ((dirty)) && echo true || echo false)" \
+        "$changed_files" \
+        "$( ((committed)) && echo true || echo false)" \
+        "$commit" \
+        "$( ((pushed)) && echo true || echo false)" \
+        "$ahead" \
+        "$( ((mutated)) && echo true || echo false)"
+elif ((! quiet)); then
+    if ((dry_run)); then
+        printf 'dry-run: dirty=%s changed_files=%s ahead=%s upstream=%s\n' "$dirty" "$changed_files" "$ahead" "$upstream"
+    else
+        printf 'committed=%s pushed=%s ahead=%s upstream=%s\n' "$committed" "$pushed" "$ahead" "$upstream"
+    fi
+fi
