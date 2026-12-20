@@ -50,3 +50,4 @@ CLAUDE.md
 # Generated prompt upload archives.
 /prompts/**/*.zip
 dot_local/share/jarvis/node_modules/
+vendor/github-preview.nvim/node_modules/

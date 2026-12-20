@@ -33,3 +33,4 @@ references
 .local/share/jarvis/node_modules
 
 .local/share/jarvis/node_modules/**
+vendor/
