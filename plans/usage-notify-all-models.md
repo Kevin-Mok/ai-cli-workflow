@@ -126,3 +126,16 @@ routing logic.
   renders only the `📊 **Quota**` lanes as a Discord code-block table (`Lane` /
   `Left`) followed by the `👉 **Use now:**` line.
 - Command no longer invokes `ai-usage`; formatter tests updated for the table.
+
+## Follow-up 2026-12-20 (mobile quota cards + push rate)
+
+- Per feedback, `/usage` replaces the wrapping code-block table with narrow
+  stacked cards: icon + bold lane name + push rate (`push 10x`, `on pace 0.9x ·
+  hold`, `2.5x fast · ease off`) on one line, then remaining windows joined
+  with ` · ` on the next. OpenCode Free splits status and remaining capacity.
+- Formatter tests updated for narrow lines, push rates, and no code fence;
+  `commands.json`, `docs/jarvis.md`, `contract.md`, and
+  `docs/jarvis-smoke-tests.md` updated.
+- Status: implementation and verification complete (`bun test`: 225 pass, 1
+  skip; live `ai-pace --once --json` sample renders narrow cards; `refresh-config`
+  complete; bridge restarted and active). Commit/push next.

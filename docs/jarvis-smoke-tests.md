@@ -50,7 +50,7 @@ row names another channel.
 | 25 | Reset default again | `/default` (alias `/d`) | `reset to default: opencode opencode-go/deepseek-v4.1-flash low` |
 | 25a | Select free Flash alias | `/model 1214-free` (alias `/m`) | `model set to opencode/deepseek-v4.1-flash-free (opencode)`; next turn reads back and replies with `opencode/deepseek-v4.1-flash-free` |
 | 26 | Reject bad model | `/model not-a-real-model` (alias `/m`) | reply starts `unknown model "not-a-real-model". Available:`; `/status` keeps previous model |
-| 26a | Usage report | `/usage` (alias `/u`) | `📊 **Quota**` followed by a code-block table with `Lane` and `Left` columns for each quota lane (`<window> <pct>% left`), an OpenCode Free row, then one `👉 **Use now:** <model> · <lane> (<window> <pct>% left · <pace>)` line; no daily running-time section |
+| 26a | Usage report | `/usage` (alias `/u`) | `📊 **Quota**` followed by narrow stacked cards per quota lane: icon + bold lane name + push rate (`push 10x`, `push 1.4x`, `on pace 0.9x · hold`, or `2.5x fast · ease off`) then `<window> <pct>% left` lines joined with ` · `; OpenCode Free card with status and separate remaining steps/tokens line when not open; then one `👉 **Use now:** <model> · <lane> (<window> <pct>% left · <pace>)` line; no code fence or daily running-time section |
 | 27 | Store session token | `Remember this token: JARVIS_SESSION_7A. Reply with exactly: STORED` | `STORED` |
 | 28 | Recall session token | `Reply with only the token I asked you to remember.` | `JARVIS_SESSION_7A` |
 | 29 | Restart bridge (terminal) | `jarvis restart; sleep 2; journalctl --user -u jarvis-bridge.service -n 20 --no-pager` | journal includes `jarvis bridge online` |

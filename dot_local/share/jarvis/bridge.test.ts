@@ -395,16 +395,28 @@ describe("4b. usage command formatting", () => {
     ],
   });
 
-  test("formats quota lanes as a Discord code-block table plus Use now", () => {
+  test("formats quota lanes as mobile-friendly cards with push rate plus Use now", () => {
     const report = formatUsageReport(pacePayload());
-    expect(report).toContain("📊 **Quota**\n```");
-    expect(report).toContain("Lane");
-    expect(report).toContain("Left");
-    expect(report).toMatch(/🟩 Claude Pro\s+5h 100% left · 7d 98% left/);
-    expect(report).toMatch(/🟨 Z\.ai Lite\s+5h 56% left · 7d 38% left/);
-    expect(report).toMatch(/🟩 OpenCode Go\s+5h 78% left/);
-    expect(report).toMatch(/🆓 OpenCode Free\s+buffer · 0 steps \/ 0 tok left/);
-    expect(report).toContain("```\n\n👉 **Use now:** sonnet · Claude Pro (7d 98% left · push 10x)");
+    expect(report).toBe(
+      [
+        "📊 **Quota**",
+        "",
+        "🟩 **Claude Pro** · push 10x",
+        "5h 100% left · 7d 98% left",
+        "",
+        "🟨 **Z.ai Lite** · push 1.4x",
+        "5h 56% left · 7d 38% left",
+        "",
+        "🟩 **OpenCode Go** · 2.5x fast · ease off",
+        "5h 78% left",
+        "",
+        "🆓 **OpenCode Free** · buffer",
+        "0 steps / 0 tok left",
+        "",
+        "👉 **Use now:** sonnet · Claude Pro (7d 98% left · push 10x)",
+      ].join("\n"),
+    );
+    expect(report).not.toContain("```");
     expect(report).not.toContain("AI usage");
     expect(report).not.toContain("sessions");
   });
