@@ -11,6 +11,7 @@ export type RefData = {
    currentEntries: string[] | undefined;
    ws: ReconnectingWebSocket;
    skipScroll: boolean;
+   programmaticScrollUntil: number;
    hash: {
       value: string | undefined;
       lineStart: number | undefined;

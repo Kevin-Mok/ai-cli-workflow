@@ -85,6 +85,10 @@ export type WsBrowserMessage =
    | {
         type: "update_config";
         action: UpdateConfigAction;
+     }
+   | {
+        type: "browser_scroll";
+        line: number;
      };
 
 export type GithubPreviewConfig = {

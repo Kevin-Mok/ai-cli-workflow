@@ -38,6 +38,15 @@ function getAttrs(markdownContainerElement: HTMLElement, element: HTMLElement): 
 
 export type Offsets = [number, HTMLElement][];
 
+export function lineAtScroll(offsets: Offsets, y: number): number | null {
+   let line: number | null = null;
+   for (let i = 0; i < offsets.length; i++) {
+      const offset = offsets[i];
+      if (offset !== undefined && offset[0] <= y) line = i;
+   }
+   return line;
+}
+
 export function getScrollOffsets(
    markdownContainerElement: HTMLElement,
    markdownElement: HTMLElement,
@@ -163,6 +172,7 @@ export function scroll(
 
    if (scrollToLine === null) {
       if (!window.location.hash) {
+         refObject.current.programmaticScrollUntil = performance.now() + 800;
          markdownContainerElement.scrollTo({ top: 0, behavior: "instant" });
          return;
       }
@@ -193,6 +203,7 @@ export function scroll(
    }
 
    const percent = topOffsetPct / 100;
+   refObject.current.programmaticScrollUntil = performance.now() + 800;
    markdownContainerElement.scrollTo({
       top:
          cursorLineOffset[0] + markdownContainerElement.offsetTop - window.screen.height * percent,

@@ -32,6 +32,7 @@ export const WebsocketProvider = ({ children }: Props) => {
       currentEntries: undefined,
       ws: createWs(window.location.host),
       skipScroll: false,
+      programmaticScrollUntil: 0,
       hash: {
          value: undefined,
          lineStart: undefined,

@@ -39,6 +39,7 @@ export class GithubPreview {
    repoName: string;
    server: Server<undefined>;
    cursorLine: null | number = null;
+   suppressCursorUntil = 0;
    lines: ContentChange["lines"] = [];
 
    private constructor(nvim: Nvim, augroupId: number, repoName: string, props: PluginProps) {

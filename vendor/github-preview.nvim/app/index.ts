@@ -22,6 +22,7 @@ await onBeforeExit(app, async () => {
 await onCursorMove(
    app,
    async ([buffer, path, cursor_line]: CustomEvents["notifications"]["cursor_move"]) => {
+      if (Date.now() < app.suppressCursorUntil) return;
       const relativePath = relative(app.root, path);
       if (!path || (app.config.overrides.single_file && relativePath !== app.currentPath)) return;
       app.nvim.logger?.verbose({

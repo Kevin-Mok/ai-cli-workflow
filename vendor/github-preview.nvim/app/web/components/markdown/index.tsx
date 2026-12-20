@@ -9,7 +9,7 @@ import { Explorer } from "./explorer.tsx";
 import { LINE_NUMBERS_ELEMENT_ID, LineNumbers } from "./line-numbers.tsx";
 import { myMermaid } from "./mermaid.ts";
 import { postProcessHrefs, updateElementsStyles } from "./post-process.ts";
-import { getScrollOffsets, type Offsets } from "./scroll.ts";
+import { getScrollOffsets, lineAtScroll, type Offsets } from "./scroll.ts";
 
 const MARKDOWN_CONTAINER_ID = "markdown-container-id";
 const MARKDOWN_ELEMENT_ID = "markdown-element-id";
@@ -122,6 +122,39 @@ export const Markdown = ({ className }: { className: string }) => {
       lineNumbersElement,
       markdownContainerElement,
    ]);
+
+   useEffect(() => {
+      if (!markdownContainerElement) return;
+      const scrollConfig = config?.overrides.scroll;
+      if (!scrollConfig || scrollConfig.disable) return;
+
+      let frameId: number | null = null;
+      let lastSentLine: number | null = null;
+
+      const onScroll = () => {
+         if (frameId !== null) return;
+         frameId = requestAnimationFrame(() => {
+            frameId = null;
+            if (performance.now() < refObject.current.programmaticScrollUntil) return;
+            const y =
+               markdownContainerElement.scrollTop -
+               markdownContainerElement.offsetTop +
+               window.screen.height * (scrollConfig.top_offset_pct / 100);
+            const line = lineAtScroll(offsets, y);
+            if (line !== null && line !== lastSentLine) {
+               lastSentLine = line;
+               wsRequest({ type: "browser_scroll", line });
+            }
+         });
+      };
+
+      markdownContainerElement.addEventListener("scroll", onScroll);
+
+      return () => {
+         markdownContainerElement.removeEventListener("scroll", onScroll);
+         if (frameId !== null) cancelAnimationFrame(frameId);
+      };
+   }, [markdownContainerElement, offsets, config, refObject, wsRequest]);
 
    useEffect(() => {
       // recalculate offsets whenever markdownElement's height changes

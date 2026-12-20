@@ -1,6 +1,7 @@
 import { type WebSocketHandler } from "bun";
 import { type GithubPreview } from "../github-preview.ts";
 import { type WsBrowserMessage, type WsServerMessage } from "../types.ts";
+import { applyBrowserScroll } from "./browser-scroll.ts";
 
 export const EDITOR_EVENTS_TOPIC = "editor_events";
 
@@ -86,6 +87,10 @@ export function websocketHandler<T>(app: GithubPreview): WebSocketHandler<T> {
             };
 
             wsSend(message);
+         }
+
+         if (browserMessage.type === "browser_scroll") {
+            await applyBrowserScroll(app, browserMessage.line);
          }
 
          if (browserMessage.type === "update_config") {
