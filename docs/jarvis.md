@@ -462,8 +462,8 @@ fallback. Approval records live in `approvals.json`.
 
 `claude-usage-notify` (systemd user timer `claude-usage-notify.timer`, every 5
 minutes) reads all quota providers through `quota-axi --json --max-age 4m`
-(Claude, Codex, Z.ai, OpenCode Go, Cursor, and any other provider with usage
-windows) and posts to the channel in
+(Claude, Codex, Z.ai, OpenCode Go, Cursor, Antigravity, and any other provider
+with usage windows) and posts to the channel in
 `~/.config/jarvis/claude-usage-notify.json` (`{"channelId": "..."}`) using the
 bot token. For each provider it announces the first reading, each new reset
 window with prior usage, and every 10% used crossing (10, 20, ..., 100) across
@@ -474,7 +474,7 @@ Notifications include only the
 provider usage rows (changed/current windows) plus one `👉 **Use now:**` line
 naming the next lane/model to push from `ai-pace --once --json` (expiring
 first, otherwise slowest burn, skipping throttled lanes; usable free pool
-wins) with its lowest remaining window labeled `% left` and ai-pace's pace
+wins; Antigravity uses `gemini-helium-high`) with its lowest remaining window labeled `% left` and ai-pace's pace
 advice such as `push 10x` or `on pace 0.9x · hold`. Failed `ai-pace` lookups
 omit the line. Idle windows whose `resetsAt` is missing, and bare
 resets from 0% used, update state silently instead of alerting. Stale quota readings are skipped

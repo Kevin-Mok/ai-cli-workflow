@@ -411,6 +411,41 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             "👉 **Use now:** ds-1214-free · OpenCode Free (24h open)",
         )
 
+    def test_agy_uses_antigravity_label_and_helium_model(self):
+        windows = {
+            "gemini_weekly": {
+                "used": 30,
+                "label": "Gemini weekly",
+                "resetsAt": "2026-12-27T22:06:48.000Z",
+            },
+        }
+        message = self.mod.compose_message(
+            windows, [("gemini_weekly", None, "initial")], "agy"
+        )
+        self.assertTrue(message.startswith("📊 **Antigravity usage** · baseline\n"))
+        state = pace_state()
+        state["lanes"] = [
+            {
+                "provider": "agy",
+                "name": "Antigravity",
+                "available": True,
+                "status": "ON PACE",
+                "windows": [
+                    {
+                        "id": "gemini_weekly",
+                        "label": "Gemini 7d",
+                        "remaining_pct": 70.0,
+                        "burn_multiple": 0.2,
+                        "status": "ON PACE",
+                    }
+                ],
+            }
+        ]
+        self.assertEqual(
+            self.mod.render_use_now(state),
+            "👉 **Use now:** gemini-helium-high · Antigravity (Gemini 7d 70% left · push 5.0x)",
+        )
+
     def test_missing_ai_pace_still_posts_usage_rows(self):
         with open(self.pace, "w", encoding="utf-8") as f:
             f.write("#!/usr/bin/env python3\nraise SystemExit(5)\n")
