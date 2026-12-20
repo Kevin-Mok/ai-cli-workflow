@@ -1189,6 +1189,11 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   Expected: Help lists version, bin-dir, dry-run, plain and JSON flags; the dry
   run names a release asset without downloading; the install verifies the
   SHA-256 checksum and the binary prints its version.
+- Action: After `tea logins add`, run
+  `python3 tests/check_gitea_login_live.py --json`.
+  Expected: Exit 0 with `"result": "PASS"` and each valid login's name, URL,
+  user and auth method. Use `--login NAME` to require a specific login; exit 1
+  names the missing or invalid login without printing tokens.
 - Action: Run `refresh-config`, then `gpgconf --kill gpg-agent`; open a new terminal and run `pass edit <non-sensitive-test-entry>`.
   Expected: When GPG needs the store password, `pinentry-curses` prompts in that initiating terminal and `pass` continues to the configured editor after successful authentication.
 - Action: Run `/home/example/scripts/apply-desktop-display-layout`, reload i3, and inspect `xrandr --query`.
