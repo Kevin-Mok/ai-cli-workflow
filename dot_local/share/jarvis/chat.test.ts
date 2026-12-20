@@ -446,6 +446,108 @@ describe("chat storage and handle", () => {
     expect(loadGroupConversation(dir, "chan-g").personality).toBe("me");
   });
 
+  function leoChat(dir: string, opts: { leoAssets?: { thinking?: string; speaking?: string }; leoPersona?: string } = {}) {
+    const requests: any[] = [];
+    const sends: any[] = [];
+    const deleted: string[] = [];
+    const queue = { enqueue: (_k: string, job: () => any) => Promise.resolve().then(job) };
+    const chat = createChat({
+      botId: "12345",
+      owner: "owner-1",
+      users: { users: {}, reminder_ping_users: [] },
+      stateDir: dir,
+      persona: "JARVIS PERSONA",
+      leoPersona: "leoPersona" in opts ? opts.leoPersona : "LEO PERSONA",
+      ...(opts.leoAssets ? { leoAssets: opts.leoAssets } : {}),
+      personalityFor: () => "leo",
+      queue: queue as any,
+      run: async (req) => {
+        requests.push({ ...req, prompt: req.argv[3] ?? "" });
+        const isExtract = req.cwd.endsWith("chat-extract-home");
+        const text = isExtract ? JSON.stringify({ facts_add: [], summary: "", open_loops: [] }) : "leo reply";
+        return {
+          code: 0,
+          timedOut: false,
+          stderr: "",
+          stdout: JSON.stringify({ type: "text", sessionID: "ses_leo", part: { type: "text", text } }),
+        };
+      },
+      send: async (_c, text, o) => {
+        sends.push({ text, opts: o });
+        return [`sent-${sends.length}`];
+      },
+    });
+    const channel = {
+      id: "chan-1",
+      name: "general",
+      sendTyping: () => {},
+      messages: { delete: async (id: string) => { deleted.push(id); } },
+    };
+    return { chat, channel, requests, sends, deleted };
+  }
+
+  test("leo persona uses its own home, thinking placeholder, and speaking gif", async () => {
+    const dir = tempDir();
+    const { chat, channel, requests, sends, deleted } = leoChat(dir, {
+      leoAssets: { thinking: "/t.gif", speaking: "/s.gif" },
+    });
+    await chat.handle(
+      { id: "m1", guildId: "g", channelId: "chan-1", content: "<@12345> hi", author: { id: "owner-1", username: "kevin", bot: false } },
+      channel,
+    );
+    expect(readFileSync(join(dir, "chat-home-leo", "AGENTS.md"), "utf8")).toBe("LEO PERSONA");
+    expect(requests[0].cwd).toBe(join(dir, "chat-home-leo"));
+    expect(requests[0].prompt).not.toContain("addressed as sir");
+    expect(sends[0].text).toContain("Leo is thinking");
+    expect(sends[0].opts.files).toEqual(["/t.gif"]);
+    expect(sends[1].text).toBe("leo reply");
+    expect(sends[1].opts.files).toEqual(["/s.gif"]);
+    expect(deleted).toEqual(["sent-1"]);
+    expect(loadConversation(dir, "owner-1", "chan-1").personality).toBe("leo");
+  });
+
+  test("leo persona without gif assets replies text-only with no placeholder", async () => {
+    const dir = tempDir();
+    const { chat, channel, sends, deleted } = leoChat(dir);
+    await chat.handle(
+      { id: "m1", guildId: "g", channelId: "chan-1", content: "<@12345> hi", author: { id: "owner-1", username: "kevin", bot: false } },
+      channel,
+    );
+    expect(sends).toHaveLength(1);
+    expect(sends[0].text).toBe("leo reply");
+    expect(sends[0].opts.files).toBeUndefined();
+    expect(deleted).toEqual([]);
+  });
+
+  test("empty leo persona falls back to jarvis", async () => {
+    const dir = tempDir();
+    const { chat, channel, requests } = leoChat(dir, { leoPersona: "" });
+    await chat.handle(
+      { id: "m1", guildId: "g", channelId: "chan-1", content: "<@12345> hi", author: { id: "owner-1", username: "kevin", bot: false } },
+      channel,
+    );
+    expect(requests[0].cwd).toBe(join(dir, "chat-home"));
+    expect(loadConversation(dir, "owner-1", "chan-1").personality).toBe("jarvis");
+  });
+
+  test("group chat honors leo persona with gifs and Leo prompt", async () => {
+    const dir = tempDir();
+    const { chat, channel, requests, sends, deleted } = leoChat(dir, {
+      leoAssets: { thinking: "/t.gif", speaking: "/s.gif" },
+    });
+    await chat.handleGroup(
+      { id: "g1", guildId: "g", channelId: "chan-1", content: "<@12345> hello", author: { id: "owner-1", username: "kevin", bot: false } },
+      channel,
+    );
+    expect(requests[0].cwd).toBe(join(dir, "chat-home-leo"));
+    expect(requests[0].prompt).toContain("as Leo");
+    expect(requests[0].prompt).not.toContain("as JARVIS");
+    expect(sends[0].opts.files).toEqual(["/t.gif"]);
+    expect(sends[1].opts.files).toEqual(["/s.gif"]);
+    expect(deleted).toEqual(["sent-1"]);
+    expect(loadGroupConversation(dir, "chan-1").personality).toBe("leo");
+  });
+
   test("handle downloads direct and referenced images, passes them to reply only, and cleans up", async () => {
     const dir = tempDir();
     const requests: any[] = [];

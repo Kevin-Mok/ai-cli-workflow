@@ -1,6 +1,6 @@
 import { Client, GatewayIntentBits, Partials, REST } from "discord.js";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -17,7 +17,7 @@ import {
   createTweetUnfurler,
   discordUploadLimitBytes,
 } from "./tweet-unfurl";
-import { createChat, type Personality } from "./chat";
+import { PERSONALITIES, createChat, isPersonality, type LeoAssets, type Personality } from "./chat";
 import { loadUsers } from "./users";
 
 // ---------- paths / config ----------
@@ -30,6 +30,14 @@ export function configDir(): string {
 
 export function mePersonaPath(): string {
   return process.env.JARVIS_ME_PERSONA_FILE ?? join(configDir(), "personality-me.md");
+}
+
+export function leoPersonaPath(): string {
+  return process.env.JARVIS_LEO_PERSONA_FILE ?? join(configDir(), "personality-leo.md");
+}
+
+export function leoAssetDir(): string {
+  return process.env.JARVIS_LEO_ASSET_DIR ?? join(configDir(), "leo");
 }
 
 export function stateDir(): string {
@@ -431,7 +439,7 @@ export function resolveChat(
     effort: merged.effort ?? harnessDefaults.effort ?? def.effort,
     workdir: expandHome(merged.workdir ?? defaultWorkdir()),
     session_id: sess.session_id ?? null,
-    personality: merged.personality === "me" ? "me" : "jarvis",
+    personality: isPersonality(merged.personality) ? merged.personality : "jarvis",
   };
 }
 
@@ -450,7 +458,7 @@ export interface CommandOpts {
   harnesses?: any;
   aliases?: Record<string, string>;
   opencodeModels?: string[];
-  mePersonaAvailable?: boolean;
+  personaAvailable?: Partial<Record<Personality, boolean>>;
 }
 
 function argsToStrings(args: unknown): string[] {
@@ -535,14 +543,14 @@ export function applyCommand(
       if (!requested) {
         return {
           state,
-          reply: `personality: ${state.personality ?? "jarvis"}\nusage: personality <jarvis|me>`,
+          reply: `personality: ${state.personality ?? "jarvis"}\nusage: personality <${PERSONALITIES.join("|")}>`,
         };
       }
-      if (requested !== "jarvis" && requested !== "me") {
-        return errorReply(state, `unknown personality "${first}". Available: jarvis, me`);
+      if (!isPersonality(requested)) {
+        return errorReply(state, `unknown personality "${first}". Available: ${PERSONALITIES.join(", ")}`);
       }
-      if (requested === "me" && opts.mePersonaAvailable === false) {
-        return errorReply(state, `personality "me" unavailable: private persona file missing or empty`);
+      if (opts.personaAvailable?.[requested] === false) {
+        return errorReply(state, `personality "${requested}" unavailable: private persona file missing or empty`);
       }
       next.personality = requested;
       return { state: next, reply: `personality set to ${requested}` };
@@ -1084,16 +1092,23 @@ function listCdChoices(typed: string): string[] {
 
 export function outboundPayload(
   text: string,
-  opts: { replyTo?: string | null; allowedMentions?: { parse: []; repliedUser: false; users: string[] } } = {},
+  opts: {
+    replyTo?: string | null;
+    allowedMentions?: { parse: []; repliedUser: false; users: string[] };
+    files?: string[];
+  } = {},
 ): any {
+  const files = opts.files?.length ? { files: opts.files } : {};
   if (opts.replyTo) {
     return {
       content: text,
       reply: { messageReference: opts.replyTo, failIfNotExists: false },
       allowedMentions: opts.allowedMentions ?? { repliedUser: false },
+      ...files,
     };
   }
-  if (opts.allowedMentions) return { content: text, allowedMentions: opts.allowedMentions };
+  if (opts.allowedMentions) return { content: text, allowedMentions: opts.allowedMentions, ...files };
+  if (files.files) return { content: text, ...files };
   return text;
 }
 
@@ -1132,6 +1147,17 @@ export async function startBridge(opts: { client?: any } = {}) {
   if (!persona.trim()) {
     persona = "";
     console.error("chat disabled: persona file unreadable or empty");
+  }
+  let leoPersona = "";
+  try { leoPersona = readFileSync(leoPersonaPath(), "utf8"); } catch {}
+  if (!leoPersona.trim()) {
+    leoPersona = "";
+    console.warn("leo personality unavailable: private persona file missing or empty");
+  }
+  const leoAssets: LeoAssets = {};
+  for (const kind of ["thinking", "speaking"] as const) {
+    const path = join(leoAssetDir(), `${kind}.gif`);
+    if (existsSync(path)) leoAssets[kind] = path;
   }
   let mePersona = "";
   try { mePersona = readFileSync(mePersonaPath(), "utf8"); } catch {}
@@ -1184,6 +1210,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       interaction?: boolean;
       replyTo?: string | null;
       allowedMentions?: { parse: []; repliedUser: false; users: string[] };
+      files?: string[];
     } = {},
   ): Promise<string[]> {
     const parts = await safeOutbound(text);
@@ -1195,8 +1222,9 @@ export async function startBridge(opts: { client?: any } = {}) {
       return [];
     }
     const ids: string[] = [];
-    for (const p of parts) {
-      const sent = await target.send(outboundPayload(p, opts));
+    for (const [i, p] of parts.entries()) {
+      // Attach files to the first chunk only.
+      const sent = await target.send(outboundPayload(p, i === 0 ? opts : { ...opts, files: [] }));
       if (sent?.id) ids.push(String(sent.id));
     }
     return ids;
@@ -1448,7 +1476,7 @@ export async function startBridge(opts: { client?: any } = {}) {
     const res = applyCommand(state, name, args, {
       harnesses: h,
       opencodeModels,
-      mePersonaAvailable: Boolean(mePersona.trim()),
+      personaAvailable: { me: Boolean(mePersona.trim()), leo: Boolean(leoPersona.trim()) },
     });
     if (canonical === "bind") {
       channels[chatId] = {
@@ -1719,6 +1747,8 @@ export async function startBridge(opts: { client?: any } = {}) {
       stateDir: stDir,
       persona,
       mePersona,
+      leoPersona,
+      leoAssets,
       personalityFor: (channelId, parentId) => stateFor(channelId, parentId).personality,
       queue,
       run: async ({ argv, cwd, env, timeoutMs }) => {
@@ -1735,6 +1765,7 @@ export async function startBridge(opts: { client?: any } = {}) {
         sendOutbound(channel, text, {
           replyTo: opts.replyTo ?? null,
           ...(opts.allowedMentions ? { allowedMentions: opts.allowedMentions } : {}),
+          ...(opts.files ? { files: opts.files } : {}),
         }),
     });
   }

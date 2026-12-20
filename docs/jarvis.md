@@ -116,7 +116,7 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/harness` | `/h` | `opencode\|claude` | Setting claude with no model picks haiku medium |
 | `/model` | `/m` | model id or alias | Autocomplete lists short aliases (`1214`, `1214-free`, `glm`, ...) and real ids; picking a Claude model switches harness to claude, anything else to opencode |
 | `/effort` | `/e` | `low\|medium\|high` | |
-| `/personality` | `/p` | `jarvis\|me` | Switch mention/group chat persona; `me` requires private `~/.config/jarvis/personality-me.md` |
+| `/personality` | `/p` | `jarvis\|me\|leo` | Switch mention/group chat persona; `me` and `leo` require private `~/.config/jarvis/personality-me.md` / `personality-leo.md` |
 | `/default` | `/d` | none | Reset chat to the 1214 messenger default, including personality `jarvis` |
 | `/new` | `/n` | none | Start a fresh session |
 | `/cd` | `/c` | directory | Autocomplete `~/coding/*`, `~/linux-config` (25 choices, filtered) |
@@ -333,12 +333,19 @@ not loaded for chat, and task channels never get the `chat` capability. A
 failed reply sends a fixed unavailable warning; extraction failures leave
 memory unchanged.
 
-`/personality <jarvis|me>` switches the chat persona between the default
+`/personality <jarvis|me|leo>` switches the chat persona between the default
 JARVIS voice and a private Kevin-voice style document at
 `~/.config/jarvis/personality-me.md` (or `JARVIS_ME_PERSONA_FILE`). Switching
 starts a fresh reply session, and group chat honors the selected personality
-too. If the private `me` file is missing or empty, `/personality me` returns an
-unavailable error and leaves state unchanged.
+too. If a private persona file is missing or empty, `/personality me|leo`
+returns an unavailable error and leaves state unchanged.
+
+`leo` is a Blanding's turtle, the family pet and best friend of Harry Pawter and
+Filippe. Persona: `~/.config/jarvis/personality-leo.md` (or
+`JARVIS_LEO_PERSONA_FILE`). Optional GIFs `thinking.gif` and `speaking.gif` in
+`~/.config/jarvis/leo/` (or `JARVIS_LEO_ASSET_DIR`): while Leo works the bot posts
+a `🐢 Leo is thinking…` message with the thinking GIF and deletes it after the
+reply, which carries the speaking GIF. Missing GIFs mean plain text replies.
 
 User identity lives in private `~/.config/jarvis/users.json` (0600), managed
 with `jarvis users add <userId> <name> [--notes <text>] [--ping]` and listed

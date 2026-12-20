@@ -12,6 +12,8 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": ["remind"]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir", "personality"}}` |
 | `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me` and `kevin-dialogue`; never committed with the repository |
+| `~/.config/jarvis/personality-leo.md` | 0600 | private | Leo persona for `/personality leo`; never committed |
+| `~/.config/jarvis/leo/{thinking,speaking}.gif` | 0600 | private | Optional Leo state GIFs (`JARVIS_LEO_ASSET_DIR`); thinking placeholder is deleted after the reply |
 | `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
@@ -126,9 +128,10 @@ Each turn makes two headless `opencode run` calls on ds-1214 low
 with `-s` while active, and a stateless extraction call after the reply posts.
 Both use `--archived`, never `--auto`, deny every tool through
 `OPENCODE_CONFIG_CONTENT`, and isolate config with `XDG_CONFIG_HOME=chat-config`.
-`/personality <jarvis|me>` switches chat state between the default JARVIS
-persona and the private `personality-me.md` style document; switching starts a
-fresh session and `me` replies run in `chat-home-me/`. The reply runs in
+`/personality <jarvis|me|leo>` switches chat state between the default JARVIS
+persona and the private `personality-me.md` / `personality-leo.md` documents;
+switching starts a fresh session and `me` / `leo` replies run in
+`chat-home-me/` / `chat-home-leo/`. The reply runs in
 `chat-home/` where `AGENTS.md` is the JARVIS persona in the default mode; the
 extraction runs in empty `chat-extract-home/`. The caveman skill is not loaded
 for chat. Image attachments on the triggering message or its referenced message

@@ -91,6 +91,9 @@ describe("group chat pure helpers", () => {
     conversation.personality = "me";
     saveGroupConversation(dir, "chan-1", conversation);
     expect(loadGroupConversation(dir, "chan-1").personality).toBe("me");
+    conversation.personality = "leo";
+    saveGroupConversation(dir, "chan-1", conversation);
+    expect(loadGroupConversation(dir, "chan-1").personality).toBe("leo");
     expect(() =>
       parseGroupConversation({ schema: 1, status: "active", turns: 0, last_active: 0, participants: [], recent: [], personality: "bad" }),
     ).toThrow();

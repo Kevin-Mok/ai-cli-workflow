@@ -99,15 +99,16 @@ global instructions do not load.
 
 The reply subprocess runs in `chat-home/`, whose `AGENTS.md` is the JARVIS
 persona from `prompts/jarvis-iron-man-persona.md` (installed beside the bridge
-by chezmoi). `/personality <jarvis|me>` (alias `/p`) switches chat state; `me`
+by chezmoi). `/personality <jarvis|me|leo>` (alias `/p`) switches chat state; `me`
 loads the private style document from `~/.config/jarvis/personality-me.md` (or
-`JARVIS_ME_PERSONA_FILE`), which is never committed. If that file is missing or
-empty, `/personality me` returns an unavailable error and leaves state
+`JARVIS_ME_PERSONA_FILE`), and `leo` loads `~/.config/jarvis/personality-leo.md`
+(or `JARVIS_LEO_PERSONA_FILE`); neither is committed. If a file is missing or
+empty, `/personality me|leo` returns an unavailable error and leaves state
 unchanged. The selected personality is persisted in `sessions.json` and
 `channels.json` via `/bind`, shown by `/status`, and reset to `jarvis` by
 `/default`. Changing personality starts a fresh reply session and uses
-`chat-home-me/` for `me` replies so the two persona `AGENTS.md` files never
-overwrite each other; group chat honors the same setting. The extraction
+`chat-home-me/` / `chat-home-leo/` for `me` / `leo` replies so the persona
+`AGENTS.md` files never overwrite each other; group chat honors the same setting. The extraction
 subprocess runs in the empty `chat-extract-home/`.
 The caveman skill is not loaded for chat; task channels keep their existing
 persona and their `chat` capability is never granted. See
@@ -124,6 +125,8 @@ under `JARVIS_STATE_DIR` (default `~/.local/state/jarvis`) and
 |---|---|---|
 | `~/.config/jarvis/users.json` | 0600 | `users.<id>.{name, notes}` and `reminder_ping_users`; managed by `jarvis users add/list` |
 | `~/.config/jarvis/personality-me.md` | 0600 | Private Kevin-voice style persona for `/personality me`; never committed |
+| `~/.config/jarvis/personality-leo.md` | 0600 | Private Leo persona for `/personality leo`; never committed |
+| `~/.config/jarvis/leo/{thinking,speaking}.gif` | 0600 | Optional Leo state GIFs: thinking placeholder (deleted after reply) and speaking GIF attached to the reply; `JARVIS_LEO_ASSET_DIR` overrides |
 | `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | One conversation: `session_id`, `status`, `turns`, `last_active`, `personality`, and the last 6 `{role, text}` messages |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | User memory: `facts` (`{text}` objects), `preferences` (`{text}` objects), `summary`, and `open_loops`; capped at 50 facts, 20 preferences, 5 open loops, 200 characters per entry, and 400 characters for summary |
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | Isolated reply home with the JARVIS persona |

@@ -56,7 +56,7 @@ const defaultState = () => ({
   effort: "low",
   workdir: "/tmp/work",
   session_id: null as string | null,
-  personality: "jarvis" as "jarvis" | "me",
+  personality: "jarvis" as "jarvis" | "me" | "leo",
 });
 
 describe("1. buildArgv", () => {
@@ -357,7 +357,7 @@ describe("4. applyCommand", () => {
     const bad = applyCommand(me.state, "personality", ["other"]);
     expect(bad.state).toEqual(me.state);
     expect(bad.reply).toContain("unknown personality");
-    const unavailable = applyCommand(cur, "personality", ["me"], { mePersonaAvailable: false });
+    const unavailable = applyCommand(cur, "personality", ["me"], { personaAvailable: { me: false } });
     expect(unavailable.state).toEqual(cur);
     expect(unavailable.reply).toContain("unavailable");
   });
@@ -804,6 +804,33 @@ describe("14. guild capability policies", () => {
     expect(chatMode(legacy)).toBeNull();
     expect(hasGroupChatConflict(access)).toBe(true);
     expect(hasGroupChatConflict({ policies: { channels: { priv: { capabilities: ["chat"] } } } })).toBe(false);
+  });
+
+  test("leo personality resolves, switches, validates, and resets", () => {
+    const s = resolveChat({ c1: { personality: "leo" } }, {}, "c1");
+    expect(s.personality).toBe("leo");
+    expect(resolveChat({ c1: { personality: "bogus" } }, {}, "c1").personality).toBe("jarvis");
+    const cur = defaultState();
+    const leo = applyCommand(cur, "p", ["leo"]);
+    expect(leo.state.personality).toBe("leo");
+    expect(leo.reply).toContain("leo");
+    const unavailable = applyCommand(cur, "personality", ["leo"], { personaAvailable: { leo: false } });
+    expect(unavailable.state).toEqual(cur);
+    expect(unavailable.reply).toContain('personality "leo" unavailable');
+    expect(applyCommand(cur, "personality", ["me"], { personaAvailable: { leo: false } }).state.personality).toBe("me");
+    expect(applyCommand({ ...cur, personality: "leo" as const }, "default", []).state.personality).toBe("jarvis");
+    expect(applyCommand(cur, "personality", ["other"]).reply).toContain("jarvis, me, leo");
+  });
+
+  test("outboundPayload attaches files", () => {
+    expect(outboundPayload("hi", { files: ["/a.gif"] })).toEqual({ content: "hi", files: ["/a.gif"] });
+    expect(outboundPayload("hi", { replyTo: "m1", files: ["/a.gif"] })).toEqual({
+      content: "hi",
+      reply: { messageReference: "m1", failIfNotExists: false },
+      allowedMentions: { repliedUser: false },
+      files: ["/a.gif"],
+    });
+    expect(outboundPayload("hi", { files: [] })).toBe("hi");
   });
 
   test("sendOutbound payload keeps private reply mention behavior and passes group allowlists", () => {

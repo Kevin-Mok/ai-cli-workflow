@@ -175,6 +175,8 @@ Run these in the `hevin` guild's `#jarvis` channel.
 | 50 | Slash command picker | refresh Discord, type `/r` or `/remind` | picker shows `/remind` and `/r`; reminder confirmation appears |
 | 51 | Agent blocked | `Smoke test. Reply with exactly: JARVIS_OK` | no reply, no agent turn |
 | 52 | Commands blocked | `/status` (alias `/s`) | not registered; `/harness claude` is also unavailable |
+| 53 | Leo persona | `/p leo`, `/s`, then `@Jarvis hi` | `/s` shows `personality: leo`; a `🐢 Leo is thinking…` message with the thinking GIF appears, then is deleted; the reply is in Leo's voice with the speaking GIF |
+| 54 | Leo reset | `/default`, `/s` | personality back to `jarvis` |
 
 Notes:
 
