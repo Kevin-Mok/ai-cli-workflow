@@ -82,8 +82,10 @@ Purpose: a reusable way to hand any written plan to 1214 (`opencode-go/deepseek-
 ## Orchestration: run this plan with `handoff-sa`
 - The orchestrator (current session, Claude Code or OpenCode) does P0 itself: copy the plan, commit, push, save the memory note.
 - The orchestrator does H0 itself (gate + skill), then loads `handoff-sa` and follows it for P1..P5. Each card = one 1214 subagent:
-  `handoff-sa plans/nvim-github-preview.md <ID> [--dir .worktrees/ghp-<ID>]` (Bash `run_in_background`).
-- Parallel S1/S2/S3 run in worktrees `.worktrees/ghp-<ID>` (xqc-swarm exception). P1, S4 and P5 run on `main`.
+  `handoff-sa plans/nvim-github-preview.md <ID> [--dir .worktrees/ghp-<ID>]` (background run).
+- Every code card (P1, S1-S4, P5) runs in its own worktree `.worktrees/ghp-<ID>` on branch `ghp-<ID>` (xqc-swarm exception; the main checkout holds other sessions' staged and dirty files). Create it with `git worktree add .worktrees/ghp-<ID> -b ghp-<ID> main` (S4 branches from `main` after S3 merged, P5 after S1-S4).
+- Worker commit rule (every card): `git add <owned paths>` then `git commit -m "<subject>" -- <owned paths>`; never `git add -A` or `git commit -a`. Workers do not push and do not touch the main checkout.
+- Merge: orchestrator rebases `ghp-<ID>` onto `main`, runs the card's done-check, then `git merge --ff-only ghp-<ID>` from the main checkout and pushes.
 - Monitoring: The orchestrator watches each log (Claude Code: `Monitor`; OpenCode: `tail -n 20` then `wait`). No polling sleeps.
 - On exit, the orchestrator itself:
   - reruns the card's done-check;
@@ -106,7 +108,7 @@ Purpose: a reusable way to hand any written plan to 1214 (`opencode-go/deepseek-
   3. Append the line `vendor/` to `.chezmoiignore` (top-level, outside any `{{ if }}` block).
   4. Append the line `vendor/github-preview.nvim/node_modules/` to `.gitignore`.
   5. Create `vendor/github-preview.nvim/KM-CHANGES.md` with: `Upstream: wallpants/github-preview.nvim @ 785fb945981799ca090df25617c3be6f76df5d4c`, empty `## Local changes` list.
-- Done-check: `cd vendor/github-preview.nvim && bun install && bun run check; echo $?` prints `0`. Also `chezmoi managed | grep -c vendor` prints `0`.
+- Done-check: `cd vendor/github-preview.nvim && bun install && bun run check; echo $?` prints `0`. Worker runs only the bun check. After merge the orchestrator also runs `chezmoi managed | grep -c vendor` (expect `0`).
 - Commit: `chore(nvim): vendor github-preview.nvim at 785fb94`.
 
 ## S1: GitHub-exact styling
