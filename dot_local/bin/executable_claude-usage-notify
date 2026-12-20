@@ -141,6 +141,20 @@ def lane_burn(lane):
     return max(burns) if burns else None
 
 
+def lane_pace_text(burn):
+    if burn is None:
+        return None
+    if burn < 0.85:
+        if burn <= 0:
+            return "push"
+        room = 1.0 / burn
+        room_text = ("%.1fx" % room) if room < 10 else ("%.0fx" % room)
+        return "push " + room_text
+    if burn <= 1.25:
+        return "on pace %.1fx · hold" % burn
+    return ("%.1fx fast" % burn if burn < 10 else "%.0fx fast" % burn) + " · ease off"
+
+
 def budget_windows(lane):
     windows = [w for w in (lane.get("windows") or []) if w.get("status") != "INFO"]
     windows.sort(key=lambda w: (w.get("id") not in SESSION_IDS, w.get("remaining_pct", 0)))
@@ -176,7 +190,11 @@ def render_use_now(state):
     pct = float(low.get("remaining_pct", 0))
     model = lane_use_model(top, state)
     name = top.get("name") or top.get("provider") or "Unknown"
-    return f"👉 **Use now:** {model} · {name} ({label} {pct:.0f}%)"
+    pace = lane_pace_text(lane_burn(top))
+    detail = f"{label} {pct:.0f}% left"
+    if pace:
+        detail += f" · {pace}"
+    return f"👉 **Use now:** {model} · {name} ({detail})"
 
 def write_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -335,9 +353,11 @@ def compose_message(windows, changes, provider="claude", use_now=None):
         raw_label = w.get("label") or WINDOWS.get(wid, wid)
         label = str(raw_label).replace("_", " ").capitalize()
         reset = format_reset(w["resetsAt"])
-        if reasons.get(wid, "").startswith("hit "):
+        reason = reasons.get(wid, "")
+        if reason.startswith("hit "):
+            hit = reason.removeprefix("hit ").removesuffix(" used")
             lines.append(
-                f"{usage_icon(w['used'])} **{label} · {w['used']}% used · {reset}**"
+                f"{usage_icon(w['used'])} **{label} · {w['used']}% used · hit {hit} · {reset}**"
             )
         else:
             lines.append(

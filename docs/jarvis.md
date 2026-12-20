@@ -426,10 +426,13 @@ bot token. For each provider it announces the first reading, each new reset
 window with prior usage, and every 10% used crossing (10, 20, ..., 100) across
 every quota window, including session, week, month, rolling, and long windows.
 The window that crossed the 10% boundary is shown first with its full row
-bolded. Notifications include only the provider usage rows (changed/current
-windows) plus one `👉 **Use now:**` line naming the top lane/model from
-`ai-pace --once --json` (expiring first, otherwise slowest burn, skipping
-throttled lanes; usable free pool wins). Failed `ai-pace` lookups omit the line. Idle windows whose `resetsAt` is missing, and bare
+bolded and the crossed step (`hit 70%`). Notifications include only the
+provider usage rows (changed/current windows) plus one `👉 **Use now:**` line
+naming the next lane/model to push from `ai-pace --once --json` (expiring
+first, otherwise slowest burn, skipping throttled lanes; usable free pool
+wins) with its lowest remaining window labeled `% left` and ai-pace's pace
+advice such as `push 10x` or `on pace 0.9x · hold`. Failed `ai-pace` lookups
+omit the line. Idle windows whose `resetsAt` is missing, and bare
 resets from 0% used, update state silently instead of alerting. Stale quota readings are skipped
 without changing state; last-seen buckets live per provider in
 `~/.local/state/jarvis/claude-usage-notify.json`. Legacy Claude-only state is

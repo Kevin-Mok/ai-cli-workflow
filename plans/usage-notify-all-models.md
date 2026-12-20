@@ -93,3 +93,12 @@ routing logic.
   lanes, skipping throttled lanes. Shows the lane's lowest remaining window.
 - Failed `ai-pace` lookup logs a warning and omits the line.
 - Regression coverage in `tests/test_claude_usage_notify.py` (16 pass).
+
+## Follow-up 2026-12-20 (hit step + pace advice)
+
+- Changed-window row now names the crossed 10% step (`hit 70%`) alongside used
+  percentage and reset.
+- `👉 **Use now:**` line now labels remaining `% left` and includes ai-pace's
+  pace advice for the selected lane (`push 10x`, `push 1.4x`, `on pace 0.9x ·
+  hold`, or `ease off`).
+- Regression coverage in `tests/test_claude_usage_notify.py` (16 pass).

@@ -342,7 +342,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         }
         expected = (
             "📊 **Z.ai usage** · update\n"
-            "🟨 **Week · 62% used · resets Dec 20 16:00 EST**\n"
+            "🟨 **Week · 62% used · hit 60% · resets Dec 20 16:00 EST**\n"
             "🟩 **Session** · 43% used · resets Dec 19 23:03 EST"
         )
         self.assertEqual(
@@ -388,10 +388,12 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         second = out.getvalue()
         self.assertTrue(second.startswith(
             "📊 **Z.ai usage** · update\n"
-            "🟨 **Week · 72% used · resets Dec 20 16:00 EST**\n"
+            "🟨 **Week · 72% used · hit 70% · resets Dec 20 16:00 EST**\n"
             "🟩 **Session** · 43% used · resets Dec 19 23:03 EST"
         ), repr(second[:180]))
-        self.assertTrue(second.strip().endswith("\n\n👉 **Use now:** sonnet · Claude Pro (7d 98%)"))
+        self.assertTrue(second.strip().endswith(
+            "\n\n👉 **Use now:** sonnet · Claude Pro (7d 98% left · push 10x)"
+        ))
         self.assertNotIn("Quota & routing", second)
         self.assertNotIn("```", second)
         self.assertNotIn("> ", second)
@@ -401,7 +403,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         state["lanes"][1]["status"] = "USE NOW (EXPIRING)"
         self.assertEqual(
             self.mod.render_use_now(state),
-            "👉 **Use now:** glm-5.4 · Z.ai Lite (7d 38%)",
+            "👉 **Use now:** glm-5.4 · Z.ai Lite (7d 38% left · push 1.4x)",
         )
         state["free_pool"]["status"] = "FREE"
         self.assertEqual(
