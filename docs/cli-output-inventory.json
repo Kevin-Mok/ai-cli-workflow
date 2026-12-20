@@ -1056,6 +1056,11 @@
       "classification": "modified"
     },
     {
+      "path": "scripts/executable_setup-termux-agents.sh",
+      "language": "shell",
+      "classification": "human output modified"
+    },
+    {
       "path": "scripts/executable_setup-termux-mosh.sh",
       "language": "shell",
       "classification": "human output modified"
