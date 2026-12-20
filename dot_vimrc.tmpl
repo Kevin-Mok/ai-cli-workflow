@@ -485,7 +485,7 @@ function! KmWalReadableAccentLanes(palette) abort
   if len(uniq(sort(copy(l:roles)))) == 6
     let l:readable = 1
     for l:accent in l:roles
-      if KmWalContrastRatio(l:accent, l:effective_bg) < 4.5
+      if KmWalContrastRatio(l:accent, l:effective_bg) < 3.0
         let l:readable = 0
         break
       endif

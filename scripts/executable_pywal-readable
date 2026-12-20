@@ -53,10 +53,12 @@ def muted_color(lightness: float, chroma: float, hue: float) -> str:
     raise ValueError('Cannot map muted color into sRGB')
 
 
-ACCENT_HUE_OFFSETS = (-15, -9, -3, 3, 9, 15)
-ACCENT_CHROMA = .16
-ACCENT_BRIGHT_LIFT = .035
+ACCENT_HUE_ARCS = ((-10, -6, -2, 2, 6, 10), (-15, -9, -3, 3, 9, 15))
+ACCENT_CHROMA = .17
+ACCENT_BRIGHT_LIFT = .03
 ACCENT_MIN_DISTANCE = .0205
+ACCENT_CONTRAST_FLOOR = 3.0
+ACCENT_NARROW_LIGHTNESS_LIMIT = .63
 
 
 def oklab_distance(first: str, second: str) -> float:
@@ -85,16 +87,15 @@ def wallpaper_accent_hue(source_colors: dict | None, background: str) -> float:
     return round(degrees / 5) * 5 % 360
 
 
-def comfortable_colors(bound: str, background: str, source_colors: dict | None = None) -> list:
-    """Saturated accents kept readable and distinct near the wallpaper hue."""
-    center = wallpaper_accent_hue(source_colors, background)
+def accent_pairs(bound: str, center: float, offsets) -> list:
+    """Build six normal/bright accent pairs for one symmetric hue arc."""
     pairs = []
     prior = []
-    for offset in ACCENT_HUE_OFFSETS:
+    for offset in offsets:
         hue = center + offset
         for step in range(500):
-            light = .45 + step*.001
-            if contrast_ratio(muted_color(light, ACCENT_CHROMA, hue), bound) >= 4.55:
+            light = .40 + step*.001
+            if contrast_ratio(muted_color(light, ACCENT_CHROMA, hue), bound) >= ACCENT_CONTRAST_FLOOR:
                 break
         else:
             raise ValueError('Background leaves insufficient room for accents')
@@ -109,6 +110,26 @@ def comfortable_colors(bound: str, background: str, source_colors: dict | None =
                 break
         else:
             raise ValueError('Background leaves insufficient room for distinct accents')
+    return pairs
+
+
+def comfortable_colors(bound: str, background: str, source_colors: dict | None = None) -> list:
+    """Saturated accents kept readable and distinct near the wallpaper hue."""
+    center = wallpaper_accent_hue(source_colors, background)
+    pairs = None
+    last_error = None
+    for index, offsets in enumerate(ACCENT_HUE_ARCS):
+        try:
+            candidate = accent_pairs(bound, center, offsets)
+        except ValueError as exc:
+            last_error = exc
+            continue
+        if index == 0 and max(oklab(color)[0] for pair in candidate for color in pair) > ACCENT_NARROW_LIGHTNESS_LIMIT:
+            continue
+        pairs = candidate
+        break
+    if pairs is None:
+        raise last_error or ValueError('Background leaves insufficient room for distinct accents')
     return [normal for normal, _ in pairs] + [bright for _, bright in pairs]
 
 

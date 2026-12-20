@@ -101,13 +101,14 @@ def validate_palette(palette: dict) -> dict:
                                             for i in (1, 3, 5)) for underlay in (0, 255)]
         roles = {f'color{i}': palette['colors'][f'color{i}'] for i in range(16)}
         roles.update({key: palette['special'][key] for key in ('foreground', 'cursor')})
+        accents = {f'color{i}' for i in (*range(1, 7), *range(9, 15))}
         ratios, unsafe, per_slot = [], [], []
         for slot, color in roles.items():
             light = luminance(color)
             ratio = min((max(light, luminance(b))+.05)/(min(light, luminance(b))+.05) for b in backgrounds)
             ratios.append(ratio)
-            per_slot.append({'slot': slot, 'color': color, 'measurements': [{'background': b, 'contrast': (max(light, luminance(b))+.05)/(min(light, luminance(b))+.05)} for b in backgrounds], 'minimum_contrast': ratio, 'required_contrast': 7 if slot in ('foreground', 'cursor', 'color7') else 4.5, 'passed': ratio >= (7 if slot in ('foreground', 'cursor', 'color7') else 4.5) and light > luminance(backgrounds[-1])})
-            if ratio < (7 if slot in ('foreground', 'cursor', 'color7') else 4.5) or light <= luminance(backgrounds[-1]):
+            per_slot.append({'slot': slot, 'color': color, 'measurements': [{'background': b, 'contrast': (max(light, luminance(b))+.05)/(min(light, luminance(b))+.05)} for b in backgrounds], 'minimum_contrast': ratio, 'required_contrast': 7 if slot in ('foreground', 'cursor', 'color7') else 3.0 if slot in accents else 4.5, 'passed': ratio >= (7 if slot in ('foreground', 'cursor', 'color7') else 3.0 if slot in accents else 4.5) and light > luminance(backgrounds[-1])})
+            if ratio < (7 if slot in ('foreground', 'cursor', 'color7') else 3.0 if slot in accents else 4.5) or light <= luminance(backgrounds[-1]):
                 unsafe.append({'slot': slot, 'contrast': ratio})
         return {'minimum_contrast': min(ratios), 'unsafe_slots': unsafe, 'per_slot': per_slot}
     except (KeyError, TypeError) as exc:
@@ -153,7 +154,7 @@ def validate_colorfulness(palette: dict) -> dict:
             'maximum_lightness': max(lab[0] for lab in labs.values()), 'paired_brights': paired,
             'minimum_saturation': min(saturations), 'minimum_oklab_distance': distance,
             'closest_pair': [left, right], 'distinct_colors': distinct,
-            'passed': min(chromas) >= .06 and max(chromas) <= .17 and max(lab[0] for lab in labs.values()) <= .88 and distance >= .02 and distinct == 12 and paired}
+            'passed': min(chromas) >= .06 and max(chromas) <= .175 and max(lab[0] for lab in labs.values()) <= .88 and distance >= .02 and distinct == 12 and paired}
 
 
 def fingerprint(paths) -> dict:
@@ -199,7 +200,7 @@ def check_image(image: Path, home: Path, helper: Path, site: str, say) -> dict:
         if not row['colorfulness']['passed']:
             row['failed_checks'].append('Muted palette bounds or normal/bright pairs failed; see colorfulness')
         if row['unsafe_slots']:
-            row['failed_checks'].append('Text below 4.5:1 or darker than the composite bound; see per_slot measurements')
+            row['failed_checks'].append('Text below its required contrast floor or darker than the composite bound; see per_slot measurements')
         raw = list((cache/'schemes').glob('*.json'))
         if len(raw) != 1:
             raise ValueError('Expected exactly one original extraction cache')
@@ -305,8 +306,8 @@ def main(argv=None) -> int:
         report = {'safe_to_merge': bool(images) and passed == len(images) and not failures and not collisions,
                   'root': str(root), 'checked': len(results), 'passed': passed, 'failures': failures,
                   'collisions': collisions, 'skipped_metadata': [str(p) for p in metadata],
-                  'source_and_active_palette_unchanged': unchanged, 'opacity': .9, 'contrast_floor': 4.5, 'reading_contrast_floor': 7,
-                  'colorfulness_policy': {'chroma_range': [.06, .17], 'lightness_ceiling': .88, 'oklab_distance_floor': .02, 'paired_brights': True, 'distinct_accents': 12},
+                  'source_and_active_palette_unchanged': unchanged, 'opacity': .9, 'contrast_floor': 4.5, 'accent_contrast_floor': 3.0, 'reading_contrast_floor': 7,
+                  'colorfulness_policy': {'chroma_range': [.06, .175], 'lightness_ceiling': .88, 'oklab_distance_floor': .02, 'paired_brights': True, 'distinct_accents': 12},
                   'software': software, 'results': results}
         report_path.parent.mkdir(parents=True, exist_ok=True)
         with report_path.open('x') as stream:

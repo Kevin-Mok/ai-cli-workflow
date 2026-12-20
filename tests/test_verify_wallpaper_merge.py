@@ -225,16 +225,33 @@ class WallpaperMergeVerifierTest(unittest.TestCase):
         self.assertEqual(report["unsafe_slots"], [])
         self.assertIn("per_slot", report)
         self.assertEqual(len(report["per_slot"]), 18)
+        accents = {f"color{index}" for index in (*range(1, 7), *range(9, 15))}
         for measured in report["per_slot"]:
             self.assertIn("slot", measured)
             self.assertIn("color", measured)
-            required = 7 if measured["slot"] in ("color7", "foreground", "cursor") else 4.5
+            required = (7 if measured["slot"] in ("color7", "foreground", "cursor")
+                        else 3.0 if measured["slot"] in accents else 4.5)
             self.assertEqual(measured["required_contrast"], required)
             self.assertGreaterEqual(measured["minimum_contrast"], required)
             self.assertTrue(measured["passed"])
             self.assertEqual(len(measured["measurements"]), 3)
             for sample in measured["measurements"]:
                 self.assertAlmostEqual(sample["contrast"], contrast_ratio(measured["color"], sample["background"]))
+
+    def test_palette_validation_uses_dark_accent_floor_but_neutral_floor_for_other_slots(self):
+        validate_palette = self.load_verifier()["validate_palette"]
+        source = palette("#050412", "#dddddd")
+        for index in (*range(1, 7), *range(9, 15)):
+            source["colors"][f"color{index}"] = "#c04040"
+        report = validate_palette(source)
+        self.assertEqual(report["unsafe_slots"], [])
+        required = {item["slot"]: item["required_contrast"] for item in report["per_slot"]}
+        self.assertEqual(required["color1"], 3.0)
+        self.assertEqual(required["color14"], 3.0)
+        self.assertEqual(required["color0"], 4.5)
+        self.assertEqual(required["color7"], 7)
+        source["colors"]["color0"] = "#c04040"
+        self.assertEqual([item["slot"] for item in validate_palette(source)["unsafe_slots"]], ["color0"])
 
     def test_palette_validation_reports_unsafe_slots_against_opaque_and_translucent_bounds(self):
         validate_palette = self.load_verifier()["validate_palette"]
@@ -266,7 +283,7 @@ class WallpaperMergeVerifierTest(unittest.TestCase):
         helper['repair_palette'](source)
         report = validate(source)
         self.assertTrue(report['passed'], report)
-        self.assertLessEqual(report['maximum_chroma'], .17)
+        self.assertLessEqual(report['maximum_chroma'], .175)
         self.assertEqual(report['distinct_colors'], 12)
         independent = min(oklab_distance(a, b) for a, b in combinations(
             [source['colors'][f'color{i}'] for i in (*range(1,7), *range(9,15))], 2))

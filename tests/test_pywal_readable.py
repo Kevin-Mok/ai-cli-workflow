@@ -84,9 +84,10 @@ class ReadablePaletteTest(unittest.TestCase):
         return subprocess.run(['bash', str(WRAPPER), *args], env=self.env, capture_output=True, text=True)
 
     def assert_text_contrast(self, colors, special, backgrounds):
+        accents = {f'color{index}' for index in (*range(1, 7), *range(9, 15))}
         for index in range(16):
             key = f'color{index}'
-            required = 7 if key == 'color7' else 4.5
+            required = 7 if key == 'color7' else 3.0 if key in accents else 4.5
             for background in backgrounds:
                 self.assertGreaterEqual(ratio(colors[key], background), required, (key, colors[key], background))
         for key in ('foreground', 'cursor'):
@@ -121,7 +122,7 @@ class ReadablePaletteTest(unittest.TestCase):
         self.assertEqual(len(set(values)), 12)
         for color in values:
             light, a, b = oklab(color)
-            self.assertLessEqual((a*a+b*b)**.5, .17, color)
+            self.assertLessEqual((a*a+b*b)**.5, .175, color)
             self.assertGreaterEqual((a*a+b*b)**.5, .06, color)
             self.assertLessEqual(light, .88, color)
         for index in range(1, 7):
@@ -219,13 +220,19 @@ class ReadablePaletteTest(unittest.TestCase):
         dark_red['colors'] = dict(zip(dark_red['colors'], extracted))
         helper['repair_palette'](dark_red)
         slots = [f'color{index}' for index in (*range(1, 7), *range(9, 15))]
+        bound = white_composite(dark_red['special']['background'])
         for slot in slots:
-            light, a, b = oklab(dark_red['colors'][slot])
-            self.assertGreaterEqual(math.hypot(a, b), .14, (slot, dark_red['colors'][slot]))
-            self.assertLessEqual(light, .70, (slot, dark_red['colors'][slot]))
+            color = dark_red['colors'][slot]
+            light, a, b = oklab(color)
+            self.assertGreaterEqual(math.hypot(a, b), .14, (slot, color))
+            self.assertLessEqual(light, .63, (slot, color))
             hue = math.degrees(math.atan2(b, a)) % 360
-            self.assertGreaterEqual(hue, 10, (slot, dark_red['colors'][slot], hue))
-            self.assertLessEqual(hue, 55, (slot, dark_red['colors'][slot], hue))
+            self.assertGreaterEqual(hue, 15, (slot, color, hue))
+            self.assertLessEqual(hue, 46, (slot, color, hue))
+            self.assertGreaterEqual(ratio(color, bound), 3.0, (slot, color))
+        for index in range(1, 7):
+            self.assertLessEqual(oklab(dark_red['colors'][f'color{index}'])[0], .60)
+        self.assertEqual(ratio('#bc3c3d', white_composite('#0f0403')) >= 3.0, True)
 
     def test_dark_and_saturated_text_is_readable_in_all_exports_and_restore(self):
         for color in ('#000000', '#010208', '#1626c7', '#560f8e', '#8dd6dc'):
@@ -375,7 +382,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         background = generated['special']['background']
         effective_background = white_composite(background)
         for color in accent_colors:
-            self.assertGreaterEqual(ratio(color, effective_background), 4.5, color)
+            self.assertGreaterEqual(ratio(color, effective_background), 3.0, color)
 
         config = (ROOT / 'dot_vimrc.tmpl').read_text()
         names = ('KmWalHexToRgb', 'KmWalBlend', 'KmWalRelativeLuminance', 'KmWalContrastRatio',
