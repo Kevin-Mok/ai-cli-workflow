@@ -534,3 +534,11 @@ This document records delivery milestones and verification for completed reposit
 - Verified: `tests/test_fish_alias.py` and `tests/test_usb_8tb_automount.py` passed (29 tests, 19 subtests); no `/mnt/linux-files-2` refs remain in `aliases`, `dot_config`, or `scripts`; mount active as `/dev/sdc1` on `/mnt/usb-8tb`.
 - Rollback: restore the six source files, re-apply managed targets, and regenerate shortcuts.
 - Delivery: focused commit on `main`, then push to `origin/main`; unrelated dirty and untracked work excluded. Pre-existing unpushed `46db647` is also included by the branch push.
+
+## OpenDesign transient invalid_api_key postmortem — docs(postmortem): record transient OpenDesign auth rejection
+
+- Complete: added living postmortem and `local-opendesign-transient-invalid-api-key` operational-drift finding; ledger maps reviewed report hash. Distinguishes transient upstream 401 from stale-service `missing_api_key`.
+- Verified: service env key matched stored key, `fix-opendesign-service --check` exited 0, direct API tests returned HTTP 200 (5 sequential, 16 concurrent), fresh `opencode run` printed `GO-CHECK-218`/`GO-CHECK-219`, and targeted `postmortem_memory.py check` reported no errors.
+- Manual check: if `invalid_api_key` recurs, record UTC timestamps and run the postmortem diagnostics before rotating the key or restarting the service.
+- Rollback: remove the postmortem, finding section, ledger finding/report entries, and this milestone; reapply the skill files.
+- Delivery: focused commit and push to `origin/main`; pre-existing dirty/untracked work and unrelated ledger entry excluded.

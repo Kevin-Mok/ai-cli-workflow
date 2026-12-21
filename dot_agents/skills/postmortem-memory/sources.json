@@ -8561,6 +8561,27 @@
    "sources": [
     "fde8a45986388beff1b79dde1a880ebeaea486a6103689bbe4262f6580255ca9"
    ]
+  },
+  {
+   "id": "local-opendesign-transient-invalid-api-key",
+   "reference": "references/operational-drift.md#local-opendesign-transient-invalid-api-key",
+   "status": "verified_workaround",
+   "confidence": "supported",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "OpenCode OpenDesign session fails with HTTP 401 invalid_api_key / Invalid or revoked API key while the stored OPENDESIGN_API_KEY is present and the background service environment matches it."
+   ],
+   "applicability": "OpenCode v2 plain opendesign/* sessions using the stored key when a fresh request and direct upstream call succeed; distinguishes invalid_api_key transient rejection from stale-service missing_api_key.",
+   "diagnostics": [
+    "Compare OPENDESIGN_API_KEY in /proc/<pid>/environ for opencode serve --service against ~/.config/opencode/.env.local and run fix-opendesign-service --check.",
+    "Test the same key directly against OpenDesign /v1/models and /v1/chat/completions, then run a fresh plain opencode run -m opendesign/... smoke test; inspect opencode.log for near-simultaneous 401 timestamps."
+   ],
+   "remedy": "Do not rotate the key or restart the service solely because of invalid_api_key when the service and stored key match; confirm a direct API call and plain opencode run succeed, then retry the prompt in a fresh turn or session. Rotate or investigate upstream only if fresh calls continue to return 401.",
+   "verification": "On 2026-12-21 20:08:53-54 UTC two OpenCode sessions received 401 invalid_api_key; the same service and key then returned HTTP 200 on direct API tests including 16 concurrent calls, and fresh plain opencode run printed GO-CHECK-218 and GO-CHECK-219 with exit 0.",
+   "limitations": "The brief upstream 401 cause is unproven and the workaround does not prevent recurrence or automatically recover a session left in failed state; no provider incident correlation was available.",
+   "sources": [
+    "6524cd51450392611494ed30ce902efe034a3f3bf803fbf326eb598427156ca4"
+   ]
   }
  ],
  "reports": [
@@ -17371,6 +17392,16 @@
    "reviewed_on": "2026-12-21",
    "findings": [
     "local-software-gain-clipping-static"
+   ]
+  },
+  {
+   "sha256": "6524cd51450392611494ed30ce902efe034a3f3bf803fbf326eb598427156ca4",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-opendesign-transient-invalid-api-key.md"
+   ],
+   "reviewed_on": "2026-12-21",
+   "findings": [
+    "local-opendesign-transient-invalid-api-key"
    ]
   }
  ],
