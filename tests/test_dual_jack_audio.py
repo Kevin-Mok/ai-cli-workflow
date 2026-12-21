@@ -73,6 +73,21 @@ class DualJackAudioTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls.splitlines(), ['pactl get-default-sink'])
 
+    def test_hardware_gain_keeps_desktop_volume_and_restores_master(self):
+        result, calls = self.run_script(ALC, False, '--restore-hardware-gain')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('pactl set-sink-volume alc897_dual_output 50%', calls.splitlines())
+        self.assertEqual(calls.splitlines()[-1], '-q -c 3 sset Master 87')
+        self.assertIn('desktop volume unchanged', result.stdout)
+
+    def test_hardware_gain_restores_saved_output_too(self):
+        result, calls = self.run_script(ALC, False, '--restore-hardware-gain', saved='headphones')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('-q -c 3 sset Front unmute', calls.splitlines())
+        self.assertIn('-q -c 3 sset Surround mute', calls.splitlines())
+        self.assertIn('-q -c 3 sset Master 87', calls.splitlines())
+        self.assertEqual(self.saved, 'headphones')
+
     def test_missing_hardware_sink_is_recreated(self):
         result, calls = self.run_script(ALC, sinks='alc897_dual_output')
         self.assertEqual(result.returncode, 0, result.stderr)

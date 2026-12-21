@@ -32,10 +32,10 @@ SCONTROL=${SCONTROL:-""}
 
 # }}} default vars #
 
-# Match volmix: 5% slider steps mapped to 2x sink gain (50% is unity).
+# Match volmix: 5% slider steps mapped to a 3x sink gain ceiling (50% is unity).
 AUDIO_DELTA=${AUDIO_DELTA:-5}
 HARDWARE_SINK="alsa_output.pci-0000_30_00.6.pro-output-0"
-SINK_MAX=200
+SINK_MAX=300
 
 # LONG_FORMAT=${LONG_FORMAT:-'${SYMB} ${VOL}% [${INDEX}:${NAME}]'}
 LONG_FORMAT=${SHORT_FORMAT:-'${SINK_SYMB}${VOL}%'}
@@ -142,13 +142,35 @@ function sink_muted {
     pactl get-sink-mute "$1" 2>/dev/null | grep -q 'Mute: yes'
 }
 
+function gain_for_slider {
+    local slider=$1
+    (( slider < 0 )) && slider=0
+    (( slider > 100 )) && slider=100
+    if (( slider <= 50 )); then
+        printf '%s' $(( slider * 2 ))
+    else
+        printf '%s' $(( 100 + (slider - 50) * 4 ))
+    fi
+}
+
+function slider_for_gain {
+    local gain=${1:-0}
+    (( gain < 0 )) && gain=0
+    (( gain > SINK_MAX )) && gain=$SINK_MAX
+    if (( gain <= 100 )); then
+        printf '%s' $(( gain / 2 ))
+    else
+        printf '%s' $(( 50 + (gain - 100) / 4 ))
+    fi
+}
+
 function change_sink_volume {
-    local current delta=${2:-$AUDIO_DELTA} target
-    current=$(sink_percent "$1")
-    target=$(( ${current:-0} + 2 * delta ))
+    local current target
+    current=$(slider_for_gain "$(sink_percent "$1")")
+    target=$(( current + ${2:-$AUDIO_DELTA} ))
     (( target < 0 )) && target=0
-    (( target > SINK_MAX )) && target=$SINK_MAX
-    pactl set-sink-volume "$1" "${target}%"
+    (( target > 100 )) && target=100
+    pactl set-sink-volume "$1" "$(gain_for_slider "$target")%"
 }
 
 # }}} functions #
@@ -198,10 +220,10 @@ function print_format {
 
 function print_block {
     JACK_OUTPUT=$("$JACK_HELPER" --output 2>/dev/null)
-    # Use the same PipeWire sink and 0-200% to 0-100% mapping as volmix.
+    # Use the same PipeWire sink and 0-300% to 0-100% mapping as volmix.
     SINK=$(get_sink)
     RAW_VOL=$(sink_percent "$SINK")
-    VOL=$(( (${RAW_VOL:-0} + 1) / 2 ))
+    VOL=$(slider_for_gain "${RAW_VOL:-0}")
     (( VOL > 100 )) && VOL=100
     MUTED='[off]'
     if [[ -n "$SINK" ]] && ! sink_muted "$SINK"; then

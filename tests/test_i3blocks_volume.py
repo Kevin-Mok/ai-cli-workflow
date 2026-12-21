@@ -49,8 +49,9 @@ class VolumeBlock(unittest.TestCase):
                 self.assertEqual(short, f"{icon}44")
 
     def test_master_matches_volmix_slider_mapping(self):
-        for sink_volume, expected, mute in [("100%", "🔉50%", "no"), ("200%", "🔉100%", "no"),
-                                            ("0%", "🔉0%", "no"), ("120%", "🔉60%", "yes")]:
+        for sink_volume, expected, mute in [("100%", "🔉50%", "no"), ("200%", "🔉75%", "no"),
+                                            ("250%", "🔉87%", "no"), ("0%", "🔉0%", "no"),
+                                            ("120%", "🔉55%", "yes")]:
             with self.subTest(sink_volume=sink_volume, mute=mute):
                 result = subprocess.run(
                     ["bash", "-c", PACTL_MOCK + AMIXER_MOCK + 'source "$1"\n', "volume-test", str(SCRIPT)],
@@ -64,7 +65,7 @@ class VolumeBlock(unittest.TestCase):
         actions = {
             1: f"set-sink-mute {HW_SINK} 0",
             3: f"set-sink-mute {HW_SINK} 1",
-            4: f"set-sink-volume {HW_SINK} 110%",
+            4: f"set-sink-volume {HW_SINK} 120%",
             5: f"set-sink-volume {HW_SINK} 90%",
         }
         for button, action in actions.items():
@@ -78,7 +79,7 @@ class VolumeBlock(unittest.TestCase):
                 self.assertIn(f"PACTL: {action}\n", result.stdout)
 
     def test_scroll_clamps_to_volmix_sink_range(self):
-        for button, current, expected in [(4, "200%", "200%"), (5, "0%", "0%")]:
+        for button, current, expected in [(4, "300%", "300%"), (5, "0%", "0%")]:
             with self.subTest(button=button, current=current):
                 result = subprocess.run(
                     ["bash", "-c", PACTL_MOCK + AMIXER_MOCK + 'source "$1"\n', "volume-test", str(SCRIPT)],
@@ -95,7 +96,7 @@ class VolumeBlock(unittest.TestCase):
                  "TEST_HW_SINK": "alsa_output.other", "TEST_SINK_VOL": "100%"},
             capture_output=True, text=True, check=True,
         )
-        self.assertIn("PACTL: set-sink-volume alc897_dual_output 110%\n", result.stdout)
+        self.assertIn("PACTL: set-sink-volume alc897_dual_output 120%\n", result.stdout)
 
     def run_block(self, button, output):
         with tempfile.TemporaryDirectory() as home:

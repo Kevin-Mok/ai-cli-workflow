@@ -1158,6 +1158,9 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 - Action: With **Front and Rear Analog** selected, pause playback and run `./scripts/executable_set-dual-jack-audio --restore-headphone-gain`. Resume a clip and gradually raise the desktop volume while listening to both jacks.
   Expected: The helper sets desktop volume to 50% before restoring hardware Master to 0 dB. Both jacks remain available and ordinary desktop volume controls their listening level.
 
+- Action: Lower desktop volume, then run `./scripts/executable_set-dual-jack-audio --restore-hardware-gain`; check `amixer -c Generic_1 sget Master` and `pactl get-sink-volume "$(pactl get-default-sink)"`.
+  Expected: Hardware Master reads raw 87 / 0 dB, desktop volume is unchanged, and a previously saved jack choice is still restored. `ubs` runs this flag at login, so a fresh login returns Master from raw 56 (−23.25 dB) to 0 dB.
+
 - Action: Press left Super (keycode 133)+M twice while audio is playing.
   Expected: Each press toggles speaker mute/unmute, the volume block updates, and a two-second Audio popup shows Muted or Unmuted. Rapid presses update that popup in place without stacking; the second press restores the original mute state, and no text is typed. Repeat with the mute media key; it shares the same popup. Redshift keeps its separate popup. While `audio-autofix.service` is active, the first press stays muted and the watcher does not undo it.
 
@@ -1224,7 +1227,7 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
   volmix.
 
 - Action: Note the volume block percentage, scroll the wheel up once on it, then open Super+V and compare Master.
-  Expected: Block and volmix Master both rise by 5%; 50% is unity and 100% is 2x software gain, and both stay in sync.
+  Expected: Block and volmix Master both rise by 5%; 50% is unity and 100% is 3x software gain (gain above 200% clips material without headroom), and both stay in sync.
 - Action: Open `volmix` while two apps are playing, then start playback in a third app.
   Expected: Master is the leftmost column, followed by playing apps newest-playback-first, then inactive apps by recency without fixed app pins or rows jumping while playback continues.
 - Action: Open `volmix` with one playing app and one inactive app, then pause and resume playback.

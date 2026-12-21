@@ -14,7 +14,8 @@ HARDWARE_SINK = 'alsa_output.pci-0000_30_00.6.pro-output-0'
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'volmix.json'
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
-SINK_MAX = 200
+SINK_MAX = 300
+UNITY = 50
 IDLE_MS = 1000
 ANIMATION_MS = 125
 CAVA_BLOCKS = '▁▂▃▄▅▆▇█'
@@ -119,14 +120,28 @@ def refresh(history):
     rows = []
     if master in sinks:
         rows.append({'name': 'Master', 'kind': 'sink', 'sink': master,
-                     'volume': round(min(SINK_MAX, level(sinks[master])) / 2),
+                     'volume': slider_from_gain(level(sinks[master])),
                      'mute': sinks[master]['mute'], 'default': master == default})
     return rows + app_rows(history, apps)
 
 
 def sink_volume(volume):
-    """Map the 0-100% master slider onto 0-200% software sink gain."""
-    return min(SINK_MAX, max(0, volume) * 2)
+    """Map the 0-100% master slider onto 0-300% software sink gain.
+
+    50% stays unity; above it each slider point adds 4% gain.
+    """
+    volume = max(0, min(100, volume))
+    if volume <= UNITY:
+        return volume * 2
+    return 100 + (volume - UNITY) * 4
+
+
+def slider_from_gain(gain):
+    """Inverse of sink_volume, clamped to the slider range and floored."""
+    gain = max(0, min(SINK_MAX, gain))
+    if gain <= 100:
+        return gain // 2
+    return UNITY + (gain - 100) // 4
 
 
 def change(history, row, volume=None, mute=None):

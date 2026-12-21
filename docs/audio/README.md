@@ -11,7 +11,9 @@ file is absent, the helper enables both jacks by default. To play both jacks
 again, delete that file and run `~/scripts/set-dual-jack-audio`.
 
 The bar volume block shows and adjusts the same hardware-sink master slider as
-`volmix`: 50% is unity, 100% is 2x software gain, and each scroll step moves 5%.
+`volmix`: 50% is unity, 100% is 3x software gain, and each scroll step moves
+5%. Gain above 200% clips any material without headroom before the DAC, so
+keep loud sources near or below 50%.
 
 **Super+V** runs `~/scripts/volmix`. Master is the physical output and affects
 everything. Desktop is the default output shown on the bar; Spotify bypasses
@@ -95,6 +97,13 @@ the desktop slider before setting the hardware Master to unity.
 ```sh
 ./scripts/executable_set-dual-jack-audio --restore-headphone-gain
 ```
+
+`ubs` runs the helper with `--restore-hardware-gain`, so each login puts the
+hardware Master back at 0 dB and leaves desktop volume where it was. That is
+the clean loudness path: ALSA resets this card's Master to raw 56
+(−23.25 dB) on boot, and software sink gain above unity only adds clipping,
+audible as static on loud material. Raise desktop volume first; keep
+software Master at or below 50% in `volmix` for distortion-free playback.
 
 Use the desktop slider to raise volume gradually. The user confirmed a
 comfortable listening level after this adjustment. Spotify Cable uses its

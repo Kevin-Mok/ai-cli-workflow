@@ -157,12 +157,12 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(volmix.mouse_volume(curses.BUTTON1_PRESSED, bottom, 50, geo, wheel_down), 7)
         self.assertIsNone(volmix.mouse_volume(curses.BUTTON1_PRESSED, 0, 50, geo, wheel_down))
 
-    def refresh_rows(self, default, hw=True):
+    def refresh_rows(self, default, hw=True, hw_volume='100%'):
         sinks = [{'name': 'desk', 'mute': False,
                   'volume': {'left': {'value_percent': '65%'}}}]
         if hw:
             sinks.append({'name': volmix.HARDWARE_SINK, 'mute': False,
-                          'volume': {'aux0': {'value_percent': '100%'}}})
+                          'volume': {'aux0': {'value_percent': hw_volume}}})
 
         def run(*command):
             if command[1:3] == ('-f', 'json') and command[-1] == 'sinks':
@@ -180,17 +180,27 @@ class VolmixTest(unittest.TestCase):
                                  'sink': volmix.HARDWARE_SINK, 'volume': 50,
                                  'mute': False, 'default': False}])
 
+    def test_refresh_clamps_master_gain_to_300_percent(self):
+        rows = self.refresh_rows('desk', hw_volume='250%')
+        self.assertEqual(rows[0]['volume'], 87)
+
     def test_refresh_falls_back_to_default_sink_when_hardware_missing(self):
         rows = self.refresh_rows('desk', hw=False)
         self.assertEqual(rows, [{'name': 'Master', 'kind': 'sink', 'sink': 'desk',
                                  'volume': 32, 'mute': False, 'default': True}])
 
-    def test_master_slider_50_is_unity_and_100_is_double_gain(self):
+    def test_master_slider_50_is_unity_and_100_is_triple_gain(self):
         master = {'name': 'Master', 'kind': 'sink', 'sink': volmix.HARDWARE_SINK,
                   'volume': 50, 'mute': False, 'default': False}
         app = {'name': 'Spotify', 'kind': 'app', 'ids': [1], 'volume': 100, 'mute': False}
+        self.assertEqual(volmix.sink_volume(0), 0)
         self.assertEqual(volmix.sink_volume(50), 100)
-        self.assertEqual(volmix.sink_volume(100), 200)
+        self.assertEqual(volmix.sink_volume(75), 200)
+        self.assertEqual(volmix.sink_volume(100), 300)
+        self.assertEqual(volmix.slider_from_gain(0), 0)
+        self.assertEqual(volmix.slider_from_gain(100), 50)
+        self.assertEqual(volmix.slider_from_gain(200), 75)
+        self.assertEqual(volmix.slider_from_gain(300), 100)
         history = {'Spotify': {'last': 1, 'volume': 100, 'mute': False}}
         with mock.patch.object(volmix, 'apply') as apply:
             volmix.change(history, master, volume=50)
@@ -199,7 +209,7 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(master['volume'], 100)
         self.assertEqual(history['Spotify']['volume'], 100)
         self.assertEqual(apply.call_args_list,
-                         [mock.call(master, 100, None), mock.call(master, 200, None),
+                         [mock.call(master, 100, None), mock.call(master, 300, None),
                           mock.call(app, 100, None)])
 
     def test_playing_row_shows_animated_cava_indicator_in_icon_row(self):

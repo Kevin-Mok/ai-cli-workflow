@@ -10,12 +10,14 @@ if [[ ${1:-} == --help ]]; then
   printf '%sUsage: set-dual-jack-audio [--plain] [--restore-headphone-gain | --toggle-output | --output]\n' "$prefix"
   printf 'Unmute ALC897 front headphones and rear speakers without changing volume.\n'
   printf 'With --restore-headphone-gain, start at 50%% desktop volume and restore 0 dB hardware gain. Pause playback first.\n'
+  printf 'With --restore-hardware-gain, restore 0 dB hardware gain and keep desktop volume.\n'
   printf 'With --toggle-output, switch between rear speakers only and front headphones only; later plain runs keep it.\n'
   printf 'With --output, print speakers, headphones or both.\n'
   printf 'Requires alsa-utils and the installed dual-jack HDA retask mapping. No sudo.\n'
   exit 0
 fi
 restore_gain=0
+hardware_gain=0
 mode=
 if [[ ${1:-} == --toggle-output || ${1:-} == --output ]]; then
   mode=$1
@@ -23,6 +25,10 @@ if [[ ${1:-} == --toggle-output || ${1:-} == --output ]]; then
 fi
 if [[ ${1:-} == --restore-headphone-gain ]]; then
   restore_gain=1
+  shift
+fi
+if [[ ${1:-} == --restore-hardware-gain ]]; then
+  hardware_gain=1
   shift
 fi
 if (( $# )); then
@@ -112,6 +118,13 @@ if (( restore_gain )); then
   fi
   printf '%sFront and rear enabled; desktop volume 50%% and hardware Master 0 dB.\n' "$prefix"
 else
+  if (( hardware_gain )); then
+    if ! amixer -q -c "$card" sset Master 87 2>/dev/null; then
+      printf '%sCould not restore ALC897 hardware Master.\n' "$prefix" >&2
+      exit 1
+    fi
+    printf '%sHardware Master restored to 0 dB; desktop volume unchanged.\n' "$prefix"
+  fi
   saved=
   if [[ -r $state_file ]]; then saved=$(< "$state_file"); fi
   if [[ $saved == speakers || $saved == headphones ]]; then
