@@ -247,6 +247,29 @@
         "existing:imagegen"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-21",
+      "name": "vocab-suggestions",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 229,
+      "body_bytes": 6072,
+      "description_tokens": 57.25,
+      "body_tokens": 1518.0,
+      "weighted_cost": 209.05,
+      "score": 4.78354,
+      "evidence": "2026-12-21 plan-time request; auto trigger chosen over explicit-only.",
+      "distinct": "Plan writes cards; metaprompt authors prompts; no survivor teaches naming.",
+      "case_ids": [
+        "vocab-suggestions-plan"
+      ],
+      "precedents": [
+        "existing:plan",
+        "existing:metaprompt"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [

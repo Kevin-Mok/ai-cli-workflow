@@ -76,6 +76,9 @@ tests and documentation accompany the change they describe.
   without deciding.
 - [`plan-metaprompt`](plan-metaprompt/SKILL.md): Run `plan` and `metaprompt` in one
   pass: fact-check a pasted plan, write the repo plan and compile its worker prompt.
+- [`vocab-suggestions`](vocab-suggestions/SKILL.md): Before a plan or direction is
+  confirmed, name the 3 specialist terms that would sharpen it, with example
+  usage and a rewritten prompt per term.
 - [`img-gen`](img-gen/SKILL.md): Hand Gemini an image job as a context dir of pics,
   plans and prompts.
 - [`night`](night/SKILL.md): Run an explicitly requested unattended overnight job

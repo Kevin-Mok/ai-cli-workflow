@@ -487,6 +487,13 @@
       "expected": [
         "img-gen"
       ]
+    },
+    {
+      "id": "vocab-suggestions-plan",
+      "prompt": "Before I approve this plan, give me vocabulary suggestions so I can name what I want more precisely.",
+      "expected": [
+        "vocab-suggestions"
+      ]
     }
   ]
 }

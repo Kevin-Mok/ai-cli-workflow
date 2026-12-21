@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "a982235940706c64309e587052992412056eb6b2f5402011638fdfe17eb047cf",
-  "catalog_sha256": "fdcb60031e8698a9eeff7e8578aad0bbf2e6214d3c470d385ccaef7661673aee",
-  "case_count": 74,
-  "exact_matches": 68,
-  "exact_match_accuracy": 0.918918918918919,
-  "micro_precision": 0.9508196721311475,
-  "micro_recall": 0.9508196721311475,
-  "micro_f1": 0.9508196721311475,
+  "cases_sha256": "51debcd2d41a6467a52cb3267122fc0d076efcbb94a459d537def67619962788",
+  "catalog_sha256": "48e0666dc9162dcfca8ce97a518f7e0d25f4e02a353629ba455fbcd8d069fdda",
+  "case_count": 75,
+  "exact_matches": 69,
+  "exact_match_accuracy": 0.92,
+  "micro_precision": 0.9516129032258065,
+  "micro_recall": 0.9516129032258065,
+  "micro_f1": 0.9516129032258065,
   "per_case": [
     {
       "id": "brand-kit",
@@ -306,11 +306,13 @@
     {
       "id": "img-gen-handoff",
       "exact_match": true
+    },
+    {
+      "id": "vocab-suggestions-plan",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt and img-gen cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
-  "gate_errors": [
-    "case set differs from frozen baseline"
-  ],
-  "baseline_accuracy": 0.9178082191780822
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen and vocab-suggestions cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
+  "gate_errors": [],
+  "baseline_accuracy": 0.92
 }

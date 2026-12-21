@@ -74,6 +74,7 @@ were not individually ranked and do not create extra rows here.
 | existing:work-done | 4 | 2 | 222 | 2660 | 122 | 8.20 | Unique GitHub commit-period summary | 2026-12-19 work-done skill request | none |
 | existing:user-doc | 4 | 2 | 147 | 1971 | 86.0 | 11.62 | Feature-specific testing doc with current-flow usage | 2026-12-20 user-doc skill request | none |
 | existing:recap | 4 | 1 | 308 | 2889 | 149 | 6.03 | Read-only conversation recap distinct from commit summaries | 2026-12-20 recap request | none |
+| existing:vocab-suggestions | 4 | 2 | 229 | 6072 | 209 | 4.78 | Specialist vocabulary named before plan approval | 2026-12-21 vocab-suggestions request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
@@ -785,6 +786,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when asked for a `recap`, \"status\", \"where are we\", or \"summarize this conversation\": a read-only whole-conversation recap with status, recent work, overarching work, open loops and proof commands. Not GitHub commit summaries (`work-done`), resume briefs (`context-handoff`) or next tasks (`next-tasks`).",
       "description_sha256": "dd73147c026a5efb56f82b52fbcfdab5c6ada3879274fd8c81de2a57406f193d",
       "job": "Summarize the running conversation read-only: status now, most recent work, overarching work, open loops and verified proof commands.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:vocab-suggestions": {
+      "candidate": "existing:vocab-suggestions",
+      "description": "Use before a plan, design direction or prompt is confirmed, or when asked for `vocab-suggestions`, lingo, terminology or jargon: name the 3 specialist terms that would sharpen it, with example usage and a rewritten prompt for it.",
+      "description_sha256": "705076b94fa447b5c32e0f2c9bdd72a097a932aac1822b6fce89adce9992d8ef",
+      "job": "Name the specialist vocabulary that sharpens a plan or prompt before confirmation, with example usage and a rewritten request per term.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
