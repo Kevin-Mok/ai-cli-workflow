@@ -146,7 +146,11 @@ newest copy below the new message before deleting the old copies, then re-render
 once and edits the new copy with the newest counts when it already sits below
 every counted message; messages that arrive after the send trigger one more
 repost. Failures to delete or edit an old copy are logged and retried on the
-next pass instead of stopping tracking. Fresh sends and edits carry
+next pass instead of stopping tracking. The first tick after startup reconciles
+the channel: it adopts the newest existing dashboard as the tracked copy and
+deletes older bot-authored duplicates left behind by a restart that interrupted
+the send-then-record sequence (`cap: adopted existing counter ...`). Fresh sends
+and edits carry
 `allowedMentions: {parse: []}`. Reader state, reaction scope, history
 reconciliation, and restart recovery persist per guild in
 `stateDir/twitter-cap/guilds/<guildId>/data.sqlite3`; `config.json` beside it

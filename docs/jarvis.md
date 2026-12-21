@@ -340,7 +340,9 @@ per server, enforces a daily cap with local-midnight rollover, deletes the
 oldest tracked messages when a cap is exceeded, and keeps a sticky "📊 Daily
 tweet summary" dashboard. Personal caps, exemptions, resets, reader/source jump
 state, reaction tracking, history reconciliation, restart recovery, and
-Pistol/Saucy reply-pair cleanup behave like the Python bot.
+Pistol/Saucy reply-pair cleanup behave like the Python bot. Each bridge restart
+also repairs duplicate dashboards: the newest summary is adopted and older
+copies are deleted.
 
 **Enable it.** Add `twitter-cap` to a guild or channel policy in
 `~/.config/jarvis/access.json`:

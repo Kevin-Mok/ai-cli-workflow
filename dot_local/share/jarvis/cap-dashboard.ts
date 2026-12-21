@@ -1,6 +1,6 @@
 // Sticky daily summary: post the newest copy first, then remove the old copies,
 // then refresh the text with the newest counts.
-import { CapStore, compareIds } from "./cap-store";
+import { CapStore, compareIds, iterateHistoryBackwards } from "./cap-store";
 import { MissingMessage, Mutex, Tracker, renderDashboard } from "./cap-tracker";
 
 type Snapshot = {
@@ -22,6 +22,7 @@ export class Dashboard {
   private running = false;
   private pending = false;
   private draining: Promise<void> | null = null;
+  private reconciled = false;
 
   constructor(
     public readonly store: CapStore,
@@ -61,6 +62,51 @@ export class Dashboard {
   /** Resolve when all queued refreshes have settled. */
   idle(): Promise<void> {
     return this.draining ?? Promise.resolve();
+  }
+
+  /**
+   * Startup repair: adopt the newest dashboard as this process's status copy and
+   * delete older duplicates. A send that finishes just before shutdown can lose
+   * its status row, and those copies are then invisible to every later repost.
+   */
+  async reconcile(channel: any, botId: string): Promise<void> {
+    if (this.reconciled) return;
+    this.reconciled = true;
+    if (this.tracker.retired) return;
+    await this.lock.run(async () => {
+      if (this.tracker.retired) return;
+      const header = "📊 Daily tweet summary";
+      const dashboards: string[] = [];
+      for await (const message of iterateHistoryBackwards(channel, { limit: 20 })) {
+        if (this.tracker.retired) return;
+        if (String(message.author?.id ?? "") !== String(botId)) continue;
+        if (!String(message.content ?? "").startsWith(header)) continue;
+        dashboards.push(String(message.id));
+      }
+      const newest = dashboards[0];
+      if (newest === undefined) return;
+      const tracked = new Set(this.store.statusIds().map(([messageId]) => messageId));
+      for (const messageId of dashboards.slice(1)) {
+        if (this.tracker.retired) return;
+        try {
+          await this.del(messageId);
+        } catch (error) {
+          if (!(error instanceof MissingMessage)) {
+            console.warn(
+              `cap: could not remove duplicate counter ${messageId} in channel ${this.tracker.channelId}; leaving it for the next repost`,
+            );
+            continue;
+          }
+        }
+        this.store.forgetStatus(messageId);
+      }
+      if (!tracked.has(newest)) {
+        this.store.rememberStatus(newest, this.tracker.channelId);
+        console.log(`cap: adopted existing counter ${newest} in channel ${this.tracker.channelId}`);
+      }
+      this.batchIds = [[newest, this.tracker.channelId]];
+      this.published = -1;
+    });
   }
 
   private async drain(): Promise<void> {

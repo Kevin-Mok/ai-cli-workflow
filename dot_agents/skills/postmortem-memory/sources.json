@@ -8516,6 +8516,27 @@
    "sources": [
     "4658cd5f46ce1af9df9f89338572413dd6d09b3a09037b817f88f92e934f55ee"
    ]
+  },
+  {
+   "id": "local-jarvis-dashboard-orphan-status",
+   "reference": "references/operational-drift.md#local-jarvis-dashboard-orphan-status",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "symptoms": [
+    "Two daily tweet summary dashboards stay in the monitored channel; the older copy lacks the edit marker, shows the same counts, and never disappears after later refreshes."
+   ],
+   "applicability": "Jarvis twitter-cap sticky dashboard when a bridge restart lands between the Discord send completing and the status row insert, leaving a real dashboard message with no local record.",
+   "diagnostics": [
+    "Compare status rows in the guild data.sqlite3 with the dashboards visible in the channel; count dashboard messages against tracked rows.",
+    "Check journalctl --user -u jarvis-bridge for cap: could not remove old counter and for restart timestamps near the duplicate."
+   ],
+   "remedy": "Dashboard.reconcile(channel, botId) runs once per controller before the first refresh, adopts the newest bot-authored dashboard as the tracked status row, and deletes older dashboard copies; expect cap: adopted existing counter ...",
+   "verification": "Three RED cases failed with dashboard.reconcile is not a function; bun test dot_local/share/jarvis gave 289 pass, 1 skip, 0 fail with 1477 expects; cap.test.ts 33 pass including adoption and orphan-only cases.",
+   "limitations": "Live activation waits for the next bridge restart; delete failures outside Manage Messages keep the row and log could not remove duplicate counter for the next repost.",
+   "sources": [
+    "035d4577ee3425f8bd158216cb7bc3cf5656092b6e3d7b7df7229c2a06259217"
+   ]
   }
  ],
  "reports": [
@@ -17306,6 +17327,16 @@
    "reviewed_on": "2026-12-21",
    "findings": [
     "local-opencode-opendesign-routing-overwrite"
+   ]
+  },
+  {
+   "sha256": "035d4577ee3425f8bd158216cb7bc3cf5656092b6e3d7b7df7229c2a06259217",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-jarvis-duplicate-tweet-dashboard.md"
+   ],
+   "reviewed_on": "2026-12-21",
+   "findings": [
+    "local-jarvis-dashboard-orphan-status"
    ]
   }
  ],

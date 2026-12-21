@@ -705,3 +705,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: A `route_opencode` regression seeded with OpenCode Go failed RED on the old code and passed after the fix; `test_ai_pace_lanes` passed 104 tests, `test_ai_pace_agy` plus `test_ai_pace_mobile` passed 19, and `test_handoff_sa.sh` passed 5/5; live `--route-opencode` and `--sync-if-due` left all four live config knobs on `opendesign/deepseek-v4.1-flash-eco`; plain fish `opencode run` returned `OPENCODE_OK` and session export showed `providerID: opendesign` with model id `deepseek-v4.1-flash-eco`.
 - Limitations: Free/Go failover and lane tracking remain for explicit `ocf`/`ocd` launches; the default no longer switches automatically away from OpenDesign.
 - Source: [ai-pace routed OpenCode to Go](../../../../docs/postmortem/2026-12-21-opencode-ai-pace-routed-to-go.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-jarvis-dashboard-orphan-status
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **code**.
+- Symptoms: Two `📊 Daily tweet summary` dashboards stay in the monitored channel; the older copy lacks the edit marker, shows the same counts, and never disappears after later refreshes.
+- Applicability: Jarvis twitter-cap sticky dashboard when a bridge restart lands between the Discord send completing and the `status` row insert, leaving a real dashboard message with no local record.
+- Diagnostic checks: Compare `status` rows in `~/.local/state/jarvis/twitter-cap/guilds/<guildId>/data.sqlite3` with the dashboards visible in the channel; count dashboard messages against tracked rows; check `journalctl --user -u jarvis-bridge` for `cap: could not remove old counter` and for restart timestamps near the duplicate.
+- Remedy: `Dashboard.reconcile(channel, botId)` runs once per controller before the first refresh, adopts the newest bot-authored dashboard as the tracked status row, and deletes older dashboard copies; expect `cap: adopted existing counter ...`.
+- Verification evidence: Three RED cases failed with `dashboard.reconcile is not a function`; `bun test dot_local/share/jarvis` gave 289 pass, 1 skip, 0 fail (1477 expects); `cap.test.ts` 33 pass including adoption and orphan-only cases.
+- Limitations: Live activation waits for the next bridge restart; delete failures outside Manage Messages keep the row and log `could not remove duplicate counter` for the next repost.
+- Source: [Jarvis posted two daily tweet dashboards](../../../../docs/postmortem/2026-12-21-jarvis-duplicate-tweet-dashboard.md); reviewed hash and aliases in [sources.json](../sources.json).

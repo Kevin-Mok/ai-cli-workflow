@@ -356,6 +356,7 @@ export class CapService {
         if (controller.retired || !controller.channel) continue;
         try {
           await controller.reader.refresh(controller.channel, botId, this.monotonic());
+          await controller.dashboard.reconcile(controller.channel, botId);
           controller.dashboard.request();
           if (await controller.recovery.refresh(controller.channel, botId)) {
             controller.dashboard.kick();

@@ -470,6 +470,84 @@ describe("sticky dashboard placement", () => {
     }
   });
 
+  test("adopts the newest dashboard and deletes untracked duplicate copies", async () => {
+    const dir = tmpDir("cap-sticky-adopt-");
+    try {
+      const { store, tracker } = newTracker(dir, { cap: 50 });
+      await tracker.setUserCap(PISTOL_ID, 50);
+      const dash = (n: number, sent: number) => ({
+        id: id(n),
+        content: `📊 Daily tweet summary\n🐦 ${sent} tweets sent · 📥 ${sent} retained · 🎯 cap 50\n`,
+        author: { id: BOT_ID },
+      });
+      const history = {
+        id: CHANNEL,
+        messages: {
+          fetch: async (opts: { limit?: number } = {}) =>
+            [dash(3, 6), dash(2, 6), dash(1, 5)].slice(0, opts.limit ?? 50),
+        },
+      };
+      const edits: Array<[string, string]> = [];
+      const { dashboard, events } = dashboardFor(store, tracker, {
+        edit: async (messageId: string, text: string) => {
+          edits.push([messageId, text]);
+        },
+      });
+      await dashboard.reconcile(history, BOT_ID);
+      expect(events).toEqual([`del:${id(2)}`, `del:${id(1)}`]);
+      expect(store.statusIds()).toEqual([[id(3), CHANNEL]]);
+      await dashboard.refresh();
+      expect(events.filter((event) => event === "send")).toHaveLength(0);
+      expect(edits.at(-1)?.[0]).toBe(id(3));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("keeps the tracked dashboard and deletes only orphan copies", async () => {
+    const dir = tmpDir("cap-sticky-adopt-tracked-");
+    try {
+      const { store, tracker } = newTracker(dir, { cap: 50 });
+      await tracker.setUserCap(PISTOL_ID, 50);
+      store.rememberStatus(id(3), CHANNEL);
+      const dash = (n: number, sent: number) => ({
+        id: id(n),
+        content: `📊 Daily tweet summary\n🐦 ${sent} tweets sent · 📥 ${sent} retained · 🎯 cap 50\n`,
+        author: { id: BOT_ID },
+      });
+      const history = {
+        id: CHANNEL,
+        messages: { fetch: async () => [dash(3, 6), dash(2, 5)] },
+      };
+      const { dashboard, events } = dashboardFor(store, tracker);
+      await dashboard.reconcile(history, BOT_ID);
+      expect(events).toEqual([`del:${id(2)}`]);
+      expect(store.statusIds()).toEqual([[id(3), CHANNEL]]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("leaves the channel alone when no dashboard is found", async () => {
+    const dir = tmpDir("cap-sticky-adopt-empty-");
+    try {
+      const { store, tracker } = newTracker(dir, { cap: 50 });
+      await tracker.setUserCap(PISTOL_ID, 50);
+      const history = {
+        id: CHANNEL,
+        messages: {
+          fetch: async () => [{ id: id(9), content: "hello", author: { id: "42" } }],
+        },
+      };
+      const { dashboard, events } = dashboardFor(store, tracker);
+      await dashboard.reconcile(history, BOT_ID);
+      expect(events).toEqual([]);
+      expect(store.statusIds()).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("reposts when a new message lands after the sent summary", async () => {
     const dir = tmpDir("cap-sticky-late-");
     try {
