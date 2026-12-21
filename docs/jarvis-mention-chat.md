@@ -105,16 +105,16 @@ persona. All three personalities live in the private personalities checkout at
 `JARVIS_PERSONA_FILE` / `JARVIS_ME_PERSONA_FILE` / `JARVIS_LEO_PERSONA_FILE`
 overrides. None are committed to the public repository.
 `/personality <jarvis|me|leo> [version]` (alias `/p`) switches chat state; the
-optional `version` option autocompletes committed persona versions and omitting
+optional `version` option autocompletes manual persona version tags and omitting
 it selects the current latest file. If a file is missing or empty,
 `/personality me|leo` returns an unavailable error and leaves state unchanged;
 an invalid or unavailable version also leaves state unchanged. Historical
-content is read with `git show <commit>:personas/<name>.md` from the private
-checkout without touching its working tree. `/version` (`/v`) returns
-ephemeral personality versions derived from commits touching
-`personas/<name>.md` in the private checkout (`v<count>.0.0`; current `jarvis`
-is `v2.0.0`, `me` and `leo` are `v1.0.0`), listing all three when no name is
-given or one with `/version <jarvis|me|leo>`. The selected personality and
+content is read with `git show personas/<name>/<version>:personas/<name>.md`
+from the private checkout without touching its working tree. `/version` (`/v`)
+returns ephemeral latest manual personality version tags from the private
+checkout (`personas/<name>/v<major>.<minor>.<patch>`, or `unavailable` when no
+tag exists), listing all three when no name is given or one with `/version
+<jarvis|me|leo>`. Commits never create or bump versions automatically. The selected personality and
 optional version are persisted in `sessions.json`, chat/group conversations,
 and `channels.json` via `/bind`, shown by `/status`, and reset to `jarvis`
 latest by `/default`. Changing personality or version starts a fresh reply

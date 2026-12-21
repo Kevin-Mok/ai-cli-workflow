@@ -396,7 +396,12 @@ describe("4. applyCommand", () => {
     expect(latest.state.personality_version).toBeNull();
     expect(latest.reply).toBe("personality set to jarvis");
 
-    const invalid = applyCommand(cur, "p", ["jarvis", "v1.1.0"], {
+    const minor = applyCommand(cur, "p", ["me", "v1.1.0"], {
+      personalityVersionCheck: () => true,
+    });
+    expect(minor.state.personality_version).toBe("v1.1.0");
+
+    const invalid = applyCommand(cur, "p", ["jarvis", "v1.1"], {
       personalityVersionCheck: () => true,
     });
     expect(invalid.state).toEqual(cur);
@@ -1132,7 +1137,7 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
   });
 });
 
-test("personality versions count commits touching each persona file", () => {
+test("personality versions come from explicit manual tags", () => {
   const root = mkdtempSync(join(tmpdir(), "jarvis-persona-versions-"));
   const repo = join(root, "repo");
   const git = (args: string[]) =>
@@ -1153,6 +1158,12 @@ test("personality versions count commits touching each persona file", () => {
     writeFileSync(join(repo, "personas", "me.md"), "me one\n");
     git(["add", "."]);
     git(["commit", "-q", "-m", "initial"]);
+    expect(personalityVersion("jarvis", repo)).toBeNull();
+    expect(personalityVersion("me", repo)).toBeNull();
+    expect(personalityVersion("leo", repo)).toBeNull();
+
+    git(["tag", "personas/jarvis/v1.0.0"]);
+    git(["tag", "personas/me/v1.0.0"]);
     expect(personalityVersion("jarvis", repo)).toBe("v1.0.0");
     expect(personalityVersion("me", repo)).toBe("v1.0.0");
     expect(personalityVersion("leo", repo)).toBeNull();
@@ -1160,24 +1171,41 @@ test("personality versions count commits touching each persona file", () => {
     writeFileSync(join(repo, "personas", "jarvis.md"), "jarvis two\n");
     git(["add", "personas/jarvis.md"]);
     git(["commit", "-q", "-m", "update jarvis"]);
-    expect(personalityVersion("jarvis", repo)).toBe("v2.0.0");
+    expect(personalityVersion("jarvis", repo)).toBe("v1.0.0");
     expect(personalityVersion("me", repo)).toBe("v1.0.0");
     expect(personalityVersion("leo", repo)).toBeNull();
+
+    git(["tag", "personas/jarvis/v2.0.0"]);
+    expect(personalityVersion("jarvis", repo)).toBe("v2.0.0");
     expect(personalityVersions(repo)).toEqual({ jarvis: "v2.0.0", me: "v1.0.0", leo: null });
 
     writeFileSync(join(repo, "personas", "leo.md"), "leo one\n");
     git(["add", "personas/leo.md"]);
     git(["commit", "-q", "-m", "add leo"]);
+    expect(personalityVersion("leo", repo)).toBeNull();
+    git(["tag", "personas/leo/v1.0.0"]);
     expect(personalityVersion("leo", repo)).toBe("v1.0.0");
 
-    expect(parsePersonalityVersion("v1.0.0")).toBe(1);
-    expect(parsePersonalityVersion("v12.0.0")).toBe(12);
+    writeFileSync(join(repo, "personas", "me.md"), "me two\n");
+    git(["add", "personas/me.md"]);
+    git(["commit", "-q", "-m", "update me 1.1"]);
+    git(["tag", "personas/me/v1.1.0"]);
+    writeFileSync(join(repo, "personas", "me.md"), "me three\n");
+    git(["add", "personas/me.md"]);
+    git(["commit", "-q", "-m", "update me 1.10"]);
+    git(["tag", "personas/me/v1.10.0"]);
+    expect(personalityVersion("me", repo)).toBe("v1.10.0");
+
+    expect(parsePersonalityVersion("v1.0.0")).toEqual([1, 0, 0]);
+    expect(parsePersonalityVersion("v1.1.0")).toEqual([1, 1, 0]);
+    expect(parsePersonalityVersion("v12.3.4")).toEqual([12, 3, 4]);
     expect(parsePersonalityVersion("v0.0.0")).toBeNull();
-    expect(parsePersonalityVersion("v1.1.0")).toBeNull();
+    expect(parsePersonalityVersion("v01.0.0")).toBeNull();
+    expect(parsePersonalityVersion("v1.1")).toBeNull();
     expect(parsePersonalityVersion("latest")).toBeNull();
 
     expect(personalityVersionHistory("jarvis", repo)).toEqual(["v2.0.0", "v1.0.0"]);
-    expect(personalityVersionHistory("me", repo)).toEqual(["v1.0.0"]);
+    expect(personalityVersionHistory("me", repo)).toEqual(["v1.10.0", "v1.1.0", "v1.0.0"]);
     expect(personalityVersionAvailable("jarvis", "v1.0.0", repo)).toBe(true);
     expect(personalityVersionAvailable("jarvis", "v2.0.0", repo)).toBe(true);
     expect(personalityVersionAvailable("jarvis", "v3.0.0", repo)).toBe(false);
@@ -1185,6 +1213,8 @@ test("personality versions count commits touching each persona file", () => {
     expect(personalityContentAtVersion("jarvis", "v1.0.0", repo)).toBe("jarvis one");
     expect(personalityContentAtVersion("jarvis", "v2.0.0", repo)).toBe("jarvis two");
     expect(personalityContentAtVersion("jarvis", "v3.0.0", repo)).toBeNull();
+    expect(personalityContentAtVersion("me", "v1.1.0", repo)).toBe("me two");
+    expect(personalityContentAtVersion("me", "v1.10.0", repo)).toBe("me three");
     expect(personalityVersionChoices("jarvis", "", repo)).toEqual([
       { name: "v2.0.0 (current)", value: "v2.0.0" },
       { name: "v1.0.0", value: "v1.0.0" },
@@ -1193,6 +1223,8 @@ test("personality versions count commits touching each persona file", () => {
       { name: "v1.0.0", value: "v1.0.0" },
     ]);
     expect(personalityVersionChoices("", "me", repo)).toEqual([
+      { name: "me v1.10.0", value: "v1.10.0" },
+      { name: "me v1.1.0", value: "v1.1.0" },
       { name: "me v1.0.0", value: "v1.0.0" },
     ]);
     expect(personalityVersionChoices("", "leo", repo)).toEqual([

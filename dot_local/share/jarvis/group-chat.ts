@@ -10,7 +10,7 @@ export function isPersonality(value: unknown): value is Personality {
   return PERSONALITIES.includes(value as Personality);
 }
 
-const PERSONALITY_VERSION_RE = /^v[1-9]\d*\.0\.0$/;
+const PERSONALITY_VERSION_RE = /^v[1-9]\d*\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export function isPersonalityVersion(value: unknown): value is string {
   return typeof value === "string" && PERSONALITY_VERSION_RE.test(value);

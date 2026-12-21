@@ -59,16 +59,49 @@ export function leoAssetDir(): string {
   return existsSync(external) ? external : join(configDir(), "leo");
 }
 
+export type PersonalityVersionParts = [number, number, number];
+
+const PERSONALITY_VERSION_RE = /^v([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const PERSONALITY_VERSION_TAG_PREFIX = "personas";
+
+export function parsePersonalityVersion(version: string): PersonalityVersionParts | null {
+  const match = PERSONALITY_VERSION_RE.exec(String(version ?? "").trim());
+  if (!match) return null;
+  const parts: PersonalityVersionParts = [
+    Number.parseInt(match[1], 10),
+    Number.parseInt(match[2], 10),
+    Number.parseInt(match[3], 10),
+  ];
+  return parts.every(Number.isFinite) ? parts : null;
+}
+
+function comparePersonalityVersions(a: PersonalityVersionParts, b: PersonalityVersionParts): number {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+type PersonalityVersionTag = { version: string; tag: string; parts: PersonalityVersionParts };
+
+function personalityVersionTags(name: Personality, repoDir: string): PersonalityVersionTag[] {
+  const res = spawnSync("git", ["-C", repoDir, "tag", "--list"], { encoding: "utf8" });
+  if (res.status !== 0) return [];
+  const prefix = `${PERSONALITY_VERSION_TAG_PREFIX}/${name}/`;
+  const tags: PersonalityVersionTag[] = [];
+  for (const line of (res.stdout ?? "").split(/\r?\n/)) {
+    const tag = line.trim();
+    if (!tag.startsWith(prefix)) continue;
+    const version = tag.slice(prefix.length);
+    const parts = parsePersonalityVersion(version);
+    if (!parts) continue;
+    tags.push({ version, tag, parts });
+  }
+  return tags.sort((a, b) => comparePersonalityVersions(b.parts, a.parts));
+}
+
 export function personalityVersion(name: Personality, repoDir: string = personalitiesDir()): string | null {
-  const res = spawnSync(
-    "git",
-    ["-C", repoDir, "rev-list", "--count", "HEAD", "--", `personas/${name}.md`],
-    { encoding: "utf8" },
-  );
-  if (res.status !== 0) return null;
-  const count = Number.parseInt((res.stdout ?? "").trim(), 10);
-  if (!Number.isFinite(count) || count < 1) return null;
-  return `v${count}.0.0`;
+  return personalityVersionTags(name, repoDir)[0]?.version ?? null;
 }
 
 export function personalityVersions(repoDir: string = personalitiesDir()): Record<Personality, string | null> {
@@ -77,32 +110,11 @@ export function personalityVersions(repoDir: string = personalitiesDir()): Recor
   return out;
 }
 
-const PERSONALITY_VERSION_RE = /^v([1-9]\d*)\.0\.0$/;
-
-export function parsePersonalityVersion(version: string): number | null {
-  const match = PERSONALITY_VERSION_RE.exec(String(version ?? "").trim());
-  if (!match) return null;
-  const count = Number.parseInt(match[1], 10);
-  return Number.isFinite(count) && count >= 1 ? count : null;
-}
-
-function personalityVersionCommits(name: Personality, repoDir: string): string[] {
-  const res = spawnSync(
-    "git",
-    ["-C", repoDir, "rev-list", "--reverse", "HEAD", "--", `personas/${name}.md`],
-    { encoding: "utf8" },
-  );
-  if (res.status !== 0) return [];
-  return (res.stdout ?? "").split(/\s+/).map((s) => s.trim()).filter(Boolean);
-}
-
 export function personalityVersionHistory(
   name: Personality,
   repoDir: string = personalitiesDir(),
 ): string[] {
-  return personalityVersionCommits(name, repoDir)
-    .map((_, index) => `v${index + 1}.0.0`)
-    .reverse();
+  return personalityVersionTags(name, repoDir).map((tag) => tag.version);
 }
 
 export function personalityVersionAvailable(
@@ -110,9 +122,10 @@ export function personalityVersionAvailable(
   version: string,
   repoDir: string = personalitiesDir(),
 ): boolean {
-  const count = parsePersonalityVersion(version);
-  if (count === null) return false;
-  return personalityVersionCommits(name, repoDir).length >= count && personalityContentAtVersion(name, version, repoDir) !== null;
+  const cleaned = String(version ?? "").trim();
+  if (parsePersonalityVersion(cleaned) === null) return false;
+  return personalityVersionTags(name, repoDir).some((tag) => tag.version === cleaned)
+    && personalityContentAtVersion(name, cleaned, repoDir) !== null;
 }
 
 export function personalityContentAtVersion(
@@ -120,13 +133,13 @@ export function personalityContentAtVersion(
   version: string,
   repoDir: string = personalitiesDir(),
 ): string | null {
-  const count = parsePersonalityVersion(version);
-  if (count === null) return null;
-  const commit = personalityVersionCommits(name, repoDir)[count - 1];
-  if (!commit) return null;
+  const cleaned = String(version ?? "").trim();
+  if (parsePersonalityVersion(cleaned) === null) return null;
+  const tag = personalityVersionTags(name, repoDir).find((candidate) => candidate.version === cleaned);
+  if (!tag) return null;
   const res = spawnSync(
     "git",
-    ["-C", repoDir, "show", `${commit}:personas/${name}.md`],
+    ["-C", repoDir, "show", `${tag.tag}:personas/${name}.md`],
     { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 },
   );
   if (res.status !== 0) return null;
@@ -299,7 +312,7 @@ export function canRunCommand(capabilities: Set<Capability>, commandName: string
   const canonical = commandAliases()[commandName] ?? commandName;
   if (canonical === "remind") return capabilities.has("remind");
   if (canonical === "approve" || canonical === "deny") return capabilities.has("approvals");
-  if (canonical.startsWith("cap_")) return capabilities.has("twitter-cap");
+  if (canonical.startsWith("tweet_")) return capabilities.has("twitter-cap");
   return capabilities.has("commands");
 }
 
@@ -682,7 +695,7 @@ export function applyCommand(
       if (!requested) {
         return {
           state,
-          reply: `personality: ${state.personality ?? "jarvis"}\nusage: personality <${PERSONALITIES.join("|")}> [v<count>.0.0]`,
+          reply: `personality: ${state.personality ?? "jarvis"}\nusage: personality <${PERSONALITIES.join("|")}> [v<major>.<minor>.<patch>]`,
         };
       }
       if (!isPersonality(requested)) {
@@ -690,7 +703,7 @@ export function applyCommand(
       }
       if (version) {
         if (parsePersonalityVersion(version) === null) {
-          return errorReply(state, `invalid personality version "${version}"; expected v<count>.0.0`);
+          return errorReply(state, `invalid personality version "${version}"; expected v<major>.<minor>.<patch>`);
         }
         const available = opts.personalityVersionCheck
           ? opts.personalityVersionCheck(requested, version)

@@ -27,8 +27,10 @@ options use prefilled personality choices and dynamic version autocomplete.
 
 ## Assumptions And Decisions
 
-- Version identifiers remain `v<commit-count>.0.0`; only committed history
-  counts. Historical content is read with `git show <commit>:personas/<name>.md`.
+- Version identifiers are explicit manual tags
+  `personas/<name>/v<major>.<minor>.<patch>`; commits never bump versions.
+  Historical content is read with
+  `git show personas/<name>/<version>:personas/<name>.md`.
 - Omitting a version selects the current latest file (including file/env
   overrides), preserving existing behavior.
 - Slash command `/personality name` has prefilled `jarvis|me|leo` choices;

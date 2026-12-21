@@ -24,8 +24,8 @@ row names another channel.
 | # | Test | Copy-paste command | Expected output |
 |---|---|---|---|
 | 3 | Default state (Discord) | `/status` (alias `/s`) | `harness: opencode`; `model: opencode-go/deepseek-v4.1-flash`; `effort: low`; `workdir: /home/kevin/.local/state/jarvis/home`; `session: (none)` |
-| 3b | Personality versions | `/version` (alias `/v`), then `/version leo` | ephemeral `jarvis: v2.0.0`, `me: v1.0.0`, `leo: v1.0.0`; then ephemeral `leo: v1.0.0` |
-| 3c | Personality version swap | `/p jarvis <TAB>` then `/p jarvis v1.0.0`; `/s`; then `/p jarvis`; `/status` | version option autocompletes `v2.0.0 (current)` and `v1.0.0`; `/s` shows `personality: jarvis (v1.0.0)`; `/p jarvis` restores latest and `/status` omits the version |
+| 3b | Personality versions | `/version` (alias `/v`), then `/version leo` | ephemeral latest manual tag per persona (`personas/<name>/v<major>.<minor>.<patch>`) or `unavailable` when no tag exists; then ephemeral `leo: <latest tag or unavailable>` |
+| 3c | Personality version swap | After creating a manual tag such as `personas/jarvis/v1.0.0`, run `/p jarvis <TAB>` then `/p jarvis v1.0.0`; `/s`; then `/p jarvis`; `/status` | version option autocompletes the manual tags with the highest marked `(current)`; `/s` shows `personality: jarvis (v1.0.0)`; `/p jarvis` restores latest and `/status` omits the version |
 | 4 | Reset default | `/default` (alias `/d`) | `reset to default: opencode opencode-go/deepseek-v4.1-flash low` |
 | 5 | Clear session | `/new` (alias `/n`) | `started a fresh session` |
 | 6 | Default OpenCode reply J1 | `Smoke test J1. Do not use tools. Reply with exactly: JARVIS_OK J1` | No echoed `read:` message. A Discord reply to your message with the AI's `🪨 understood:` paraphrase (posted as soon as OpenCode emits its first leading text event, before the turn finishes); a second reply with `JARVIS_OK J1`; then a separate reply containing only `cd <workdir> && opencode -s <id>` (no label, code fence, `run`, or `"continue"`). Running it opens the completed session without adding a new message |
@@ -179,7 +179,7 @@ Run these in the `hevin` guild's `#jarvis` channel.
 | 52 | Commands blocked | `/status` (alias `/s`) | not registered; `/harness claude` is also unavailable |
 | 53 | Leo persona | `/p leo`, `/s`, then `@Jarvis hi` | `/s` shows `personality: leo`; a `🐢 Leo is thinking…` message with the thinking GIF appears, then is deleted; the reply is in Leo's voice with the speaking GIF |
 | 54 | Leo reset | `/default`, `/s` | personality back to `jarvis` |
-| 55 | Kevin dialogue personas | `kevin-dialogue --dry-run --messages 2 --p1 jarvis --p2 me --topic smoke` | two Discord-markdown messages; first opens with bold `**Topic: smoke**` header, then bold labels `**Jarvis:**` and `**Kevin:**`, each on its own line above a `> ` quoted message, using those voices (default dual `me` latest labels `**Kevin 1:**` / `**Kevin 2:**`; `--v1`/`--v2` select historical versions; default message count is 10) |
+| 55 | Kevin dialogue personas | `kevin-dialogue --dry-run --messages 2 --p1 jarvis --p2 me --topic smoke` | two Discord-markdown messages; first opens with bold `**Topic: smoke**` header, then bold labels `**Jarvis:**` and `**Kevin:**`, each on its own line above a `> ` quoted message, using those voices (default dual `me` latest labels `**Kevin 1:**` / `**Kevin 2:**`; `--v1`/`--v2` select tagged historical versions; default message count is 10) |
 | 55a | Default meme topic | `kevin-dialogue --dry-run --messages 2` twice | no `--topic` needed; each run picks a built-in Gen Z meme, the second run differs from the first, and speaker labels remain persona-based |
 
 Notes:

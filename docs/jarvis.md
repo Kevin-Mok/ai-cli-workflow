@@ -110,7 +110,7 @@ registered under its canonical name and each alias, because Discord has no
 native aliases; the bridge maps alias -> canonical. Interactions are
 acknowledged within 3 seconds and never spawn an agent inline. Every ordinary
 interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
-`/cap_*` commands are the exception: they use the `twitter-cap` capability's
+`/tweet_*` commands are the exception: they use the `twitter-cap` capability's
 server/channel permissions instead (see [Twitter message caps](#twitter-message-caps)).
 
 | Command | Alias | Argument | Notes |
@@ -118,26 +118,26 @@ server/channel permissions instead (see [Twitter message caps](#twitter-message-
 | `/harness` | `/h` | `opencode\|claude` | Setting claude with no model picks haiku medium |
 | `/model` | `/m` | model id or alias | Autocomplete lists short aliases (`1214`, `1214-free`, `glm`, ...) and real ids; picking a Claude model switches harness to claude, anything else to opencode |
 | `/effort` | `/e` | `low\|medium\|high` | |
-| `/personality` | `/p` | `jarvis\|me\|leo` [version] | Switch mention/group chat persona; optional `version` autocompletes historical persona versions from the private checkout (`JARVIS_PERSONALITIES_DIR`) and omitting it selects the current latest |
+| `/personality` | `/p` | `jarvis\|me\|leo` [version] | Switch mention/group chat persona; optional `version` autocompletes manual persona version tags from the private checkout (`JARVIS_PERSONALITIES_DIR`) and omitting it selects the current latest |
 | `/default` | `/d` | none | Reset chat to the 1214 messenger default, including personality `jarvis` |
 | `/new` | `/n` | none | Start a fresh session |
 | `/cd` | `/c` | directory | Autocomplete `~/coding/*`, `~/linux-config` (25 choices, filtered) |
 | `/status` | `/s` | none | Ephemeral chat state |
-| `/version` | `/v` | optional `jarvis\|me\|leo` | Ephemeral personality version(s) derived from commits touching `personas/<name>.md` (`jarvis` is `v2.0.0`; each persona commit bumps the major version) |
+| `/version` | `/v` | optional `jarvis\|me\|leo` | Ephemeral latest manual personality version tag(s) (`personas/<name>/v<major>.<minor>.<patch>`) or `unavailable` when no tag exists |
 | `/bind` | `/b` | none | Save current state as this channel's default |
 | `/approve` | `/a` | approval id | Approve/Deny buttons also work |
 | `/deny` | `/x` | approval id | |
 | `/usage` | `/u` | none | Deferred read-only reply with one horizontal quota line per lane from `ai-pace --once --json` (window percentages, pace/push rate, model) plus an `OpenCode Free` line and one `Use now` line |
 | `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
-| `/cap_channel` | none | channel | Set the server's monitored message-cap channel (Manage Server) |
-| `/cap_reader` | none | optional user | Moderator (Manage Messages) choice for the direct jump button |
-| `/cap_source` | none | optional user | Moderator choice for the unreacted jump source |
-| `/cap_user` | none | user, limit | Moderator personal daily cap; positive integer |
-| `/cap_default` | none | limit | Moderator default daily cap for the channel |
-| `/cap_clear` | none | user | Moderator exemption from all message caps |
-| `/cap_status` | none | optional user | Members may check themselves; moderators may check others |
-| `/cap_reset` | none | optional user | Moderator reset with confirmation buttons; blank resets everyone |
-| `/cap_help` | none | none | Explain caps, commands, and random replacement |
+| `/tweet_channel` | none | channel | Set the server's monitored tweet channel (Manage Server) |
+| `/tweet_reader` | none | optional user | Moderator (Manage Messages) choice for the direct jump button |
+| `/tweet_source` | none | optional user | Moderator choice for the unreacted jump source |
+| `/tweet_member_limit` | none | user, limit | Moderator personal daily cap; positive integer |
+| `/tweet_default_limit` | none | limit | Moderator default daily cap for the channel |
+| `/tweet_exempt` | none | user | Moderator exemption from all tweet caps |
+| `/tweet_status` | none | optional user | Members may check themselves; moderators may check others |
+| `/tweet_reset` | none | optional user | Moderator reset with confirmation buttons; blank resets everyone |
+| `/tweet_help` | none | none | Explain caps, commands, and random replacement |
 
 **Plain messages:** no read-back echo is posted. Every harness turn is prompted
 to start its reply with a one-line `🪨 understood:` paraphrase. The bridge posts
@@ -350,17 +350,17 @@ Pistol/Saucy reply-pair cleanup behave like the Python bot.
 }
 ```
 
-Then configure the monitored channel once per server with `/cap_channel`
+Then configure the monitored channel once per server with `/tweet_channel`
 (channel option, Manage Server required) or by posting
 `@Jarvis channel here`, `@Jarvis channel #channel`, or
 `@Jarvis channel <id>` in the server. The monitored channel itself does not
 need to be in `access.json.channels`.
 
 **Permissions.** The bot needs View Channel, Send Messages, Read Message
-History, and Manage Messages in the monitored channel. `/cap_reader`,
-`/cap_source`, `/cap_user`, `/cap_default`, `/cap_clear`, and `/cap_reset`
-require Manage Messages or Administrator; `/cap_channel` requires Manage
-Server or Administrator; `/cap_status` and `/cap_help` are available to
+History, and Manage Messages in the monitored channel. `/tweet_reader`,
+`/tweet_source`, `/tweet_member_limit`, `/tweet_default_limit`, `/tweet_exempt`, and `/tweet_reset`
+require Manage Messages or Administrator; `/tweet_channel` requires Manage
+Server or Administrator; `/tweet_status` and `/tweet_help` are available to
 members. Discord's command visibility uses matching default permissions, but
 the runtime checks are authoritative.
 
@@ -377,8 +377,9 @@ the channel, default cap, timezone, reader/source ids, and dashboard state but
 never a Discord token. A failed database update retires that guild's tracking
 and logs a repair hint instead of retrying in a loop.
 
-**Cutover from the Python bot.** Keep `twitter-cap-bot.service` running while
-migrating. Import the existing guild data without modifying it:
+**Cutover from the Python bot.** Stop `twitter-cap-bot.service` before enabling
+Jarvis caps so only one bot enforces them, then import the existing guild data
+without modifying it:
 
 ```bash
 cd ~/linux-config/dot_local/share/jarvis
@@ -390,9 +391,10 @@ copies under `~/.local/state/jarvis/twitter-cap/guilds/`, strips legacy bot
 tokens, and skips destination guilds that already exist unless `--force` is
 passed. `--json` prints machine-readable results. Setting
 `JARVIS_CAP_LEGACY_DIR=~/coding/twitter-cap-bot` on the bridge opts into the
-same migration at startup. After verifying `/cap_status`, stop the Python
-service and start/enable `jarvis-bridge.service`; rollback is removing
-`twitter-cap` from the policy and restarting the bridge.
+same migration at startup. After enabling the policy, restart
+`jarvis-bridge.service` and verify `/tweet_status`; rollback is removing
+`twitter-cap` from the policy, restarting the bridge, and re-enabling the Python
+service.
 
 ## Mention chat
 
@@ -414,7 +416,7 @@ memory unchanged.
 
 `/personality <jarvis|me|leo> [version]` switches the chat persona between the
 default `jarvis` persona and the private `me` / `leo` personas; the optional
-`version` autocompletes committed persona versions and omitting it selects the
+`version` autocompletes tagged persona versions and omitting it selects the
 current latest file. Switching personality or version starts a fresh reply
 session, and group chat honors the selected personality and version too. If a
 private persona file is missing or empty, `/personality me|leo` returns an
@@ -432,17 +434,20 @@ override individual paths. While a `leo` turn runs, the bot posts a placeholder
 message with `thinking.gif`, deletes it after the reply, and attaches
 `speaking.gif` to the reply when present; missing GIFs mean plain text replies.
 
-Personality versions are derived from the private checkout's Git history:
-each commit touching `personas/<name>.md` increments the major version
-(`v<commit-count>.0.0`), so current `jarvis` (`v2.0.0`) is ahead of `me` and
-`leo` (`v1.0.0` each). `/version` (`/v`) shows all three; `/version
-<jarvis|me|leo>` shows one. `/personality <name> <version>` swaps to that
-historical committed persona without touching the private working tree, and
-`/personality <name>` restores the current latest file. The selected
-`personality` and optional `personality_version` persist in sessions, channel
-bindings, `/status` output, and chat/group conversations, and reset to
-`jarvis` latest by `/default`. Missing git history reports `unavailable`. The
-`/version` reply is ephemeral like `/status`.
+Personality versions are manual Git tags in the private checkout, named
+`personas/<name>/v<major>.<minor>.<patch>`. Commits touching
+`personas/<name>.md` never bump a version automatically; a tag is created only
+when an explicit version number is requested, for example
+`git tag personas/jarvis/v1.1.0` and `git push origin personas/jarvis/v1.1.0`.
+`/version` (`/v`) shows the highest tag for each persona, or `unavailable`
+when no tag exists; `/version <jarvis|me|leo>` shows one. `/personality
+<name> <version>` swaps to the persona content at that tag
+(`git show personas/<name>/<version>:personas/<name>.md`) without touching the
+private working tree, and `/personality <name>` restores the current latest
+file. The selected `personality` and optional `personality_version` persist in
+sessions, channel bindings, `/status` output, and chat/group conversations,
+and reset to `jarvis` latest by `/default`. Missing git history reports
+`unavailable`. The `/version` reply is ephemeral like `/status`.
 
 User identity lives in private `~/.config/jarvis/users.json` (0600), managed
 with `jarvis users add <userId> <name> [--notes <text>] [--ping]` and listed
@@ -462,7 +467,7 @@ participant memories, and participant-only mention allowlists, see
 [--version-2 V2] [--messages N] [--topic TOPIC ...] [TOPIC ...]` generates a
 bounded Discord back-and-forth between two selectable personalities and posts
 the lines in order. `--p1`/`--p2` accept `jarvis`, `me`, or `leo`
-(default `me`), and `--v1`/`--v2` accept a committed persona version such as
+(default `me`), and `--v1`/`--v2` accept a tagged persona version such as
 `v1.0.0` (default latest); each speaker gets their own voice notes. The
 legacy `--persona`/`JARVIS_ME_PERSONA_FILE` file override applies to both
 speakers. Odd messages use speaker 1's persona label and even messages speaker 2's, with

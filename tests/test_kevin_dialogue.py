@@ -57,9 +57,7 @@ def write_fake_opencode(directory: Path) -> Path:
     return path
 
 
-def init_personality_repo(root: Path, commits: list[tuple[str, str]]) -> Path:
-    repo = root / "personalities"
-    (repo / "personas").mkdir(parents=True, exist_ok=True)
+def personality_git_env() -> dict[str, str]:
     env = os.environ.copy()
     env.update({
         "GIT_AUTHOR_NAME": "Test",
@@ -67,6 +65,21 @@ def init_personality_repo(root: Path, commits: list[tuple[str, str]]) -> Path:
         "GIT_COMMITTER_NAME": "Test",
         "GIT_COMMITTER_EMAIL": "test@example.com",
     })
+    return env
+
+
+def tag_persona(repo: Path, name: str, version: str, env: dict[str, str] | None = None) -> None:
+    subprocess.run(
+        ["git", "-C", str(repo), "tag", f"personas/{name}/{version}"],
+        env=env or personality_git_env(),
+        check=True,
+    )
+
+
+def init_personality_repo(root: Path, commits: list[tuple[str, str]]) -> Path:
+    repo = root / "personalities"
+    (repo / "personas").mkdir(parents=True, exist_ok=True)
+    env = personality_git_env()
     subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
     for name, content in commits:
         (repo / "personas" / f"{name}.md").write_text(content, encoding="utf-8")
@@ -444,19 +457,14 @@ class CliTests(unittest.TestCase):
     def test_selects_two_personalities_and_historical_versions(self):
         fixture = CliFixture(messages=["alpha", "beta"])
         try:
-            init_personality_repo(fixture.root, [
+            repo = init_personality_repo(fixture.root, [
                 ("jarvis", "JARVIS-V1-MARKER"),
                 ("me", "ME-V1-MARKER"),
                 ("leo", "LEO-V1-MARKER"),
             ])
-            update_env = {
-                **fixture.env,
-                "GIT_AUTHOR_NAME": "Test",
-                "GIT_AUTHOR_EMAIL": "test@example.com",
-                "GIT_COMMITTER_NAME": "Test",
-                "GIT_COMMITTER_EMAIL": "test@example.com",
-            }
-            repo = fixture.root / "personalities"
+            update_env = personality_git_env()
+            for name in ("jarvis", "me", "leo"):
+                tag_persona(repo, name, "v1.0.0", update_env)
             (repo / "personas" / "jarvis.md").write_text("JARVIS-V2-MARKER", encoding="utf-8")
             subprocess.run(["git", "-C", str(repo), "add", "."], env=update_env, check=True)
             subprocess.run(
@@ -493,10 +501,12 @@ class CliTests(unittest.TestCase):
     def test_defaults_me_latest_but_personality_flag_uses_checkout_latest(self):
         fixture = CliFixture(messages=["alpha", "beta"])
         try:
-            init_personality_repo(fixture.root, [
+            repo = init_personality_repo(fixture.root, [
                 ("jarvis", "JARVIS-V1-MARKER"),
                 ("me", "ME-V1-MARKER"),
             ])
+            for name in ("jarvis", "me"):
+                tag_persona(repo, name, "v1.0.0")
             res = fixture.run(
                 "--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet",
                 "--p2", "jarvis",
@@ -514,10 +524,60 @@ class CliTests(unittest.TestCase):
         finally:
             fixture.cleanup()
 
+    def test_manual_version_tags_do_not_auto_bump_after_commits(self):
+        fixture = CliFixture(messages=["alpha", "beta"])
+        try:
+            repo = init_personality_repo(fixture.root, [("me", "ME-V1-MARKER")])
+            tag_persona(repo, "me", "v1.0.0")
+            env = personality_git_env()
+            (repo / "personas" / "me.md").write_text("ME-EDITED-MARKER", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], env=env, check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-q", "-m", "edit me"],
+                env=env, check=True,
+            )
+            capture = fixture.root / "capture.json"
+            res = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet",
+                env={"FAKE_OPENCODE_CAPTURE": str(capture)},
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["version_1"], "v1.0.0")
+            prompt = " ".join(json.loads(capture.read_text(encoding="utf-8"))["argv"])
+            self.assertIn("ME-EDITED-MARKER", prompt)
+
+            tag_persona(repo, "me", "v1.1.0", env)
+            (repo / "personas" / "me.md").write_text("ME-AFTER-TAG-MARKER", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], env=env, check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-q", "-m", "edit after tag"],
+                env=env, check=True,
+            )
+            capture2 = fixture.root / "capture-2.json"
+            latest = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet",
+                env={"FAKE_OPENCODE_CAPTURE": str(capture2)},
+            )
+            self.assertEqual(latest.returncode, 0, latest.stderr)
+            self.assertEqual(json.loads(latest.stdout)["version_1"], "v1.1.0")
+            prompt2 = " ".join(json.loads(capture2.read_text(encoding="utf-8"))["argv"])
+            self.assertIn("ME-AFTER-TAG-MARKER", prompt2)
+
+            old = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet",
+                "--v1", "v1.0.0",
+            )
+            self.assertEqual(old.returncode, 0, old.stderr)
+            self.assertEqual(json.loads(old.stdout)["version_1"], "v1.0.0")
+        finally:
+            fixture.cleanup()
+
     def test_version_errors_are_actionable(self):
         fixture = CliFixture(messages=["alpha", "beta"])
         try:
-            init_personality_repo(fixture.root, [("me", "ME-V1-MARKER")])
+            repo = init_personality_repo(fixture.root, [("me", "ME-V1-MARKER")])
+            tag_persona(repo, "me", "v1.0.0")
             bad = fixture.run("--dry-run", "--messages", "2", "--topic", "x", "--v1", "latest")
             self.assertEqual(bad.returncode, 2)
             self.assertIn("version", bad.stderr.lower())

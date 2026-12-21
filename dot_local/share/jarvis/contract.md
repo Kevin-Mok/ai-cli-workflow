@@ -135,11 +135,11 @@ from machine-local `JARVIS_CAP_PISTOL_ID` (source poster) and
 `JARVIS_CAP_SAUCY_ID` (replier); unset disables pairing. Deletions in
 a channel require Manage Messages and failures log without stopping the
 process. A failed database update retires that guild's controller and instructs
-`/cap_channel` repair rather than retrying forever.
+`/tweet_channel` repair rather than retrying forever.
 
 A sticky `📊 Daily tweet summary` dashboard is sent and edited in the monitored
 channel, with one row per personally capped user and a reader jump button when
-`/cap_reader` and `/cap_source` are configured. Fresh sends and edits carry
+`/tweet_reader` and `/tweet_source` are configured. Fresh sends and edits carry
 `allowedMentions: {parse: []}`. Reader state, reaction scope, history
 reconciliation, and restart recovery persist per guild in
 `stateDir/twitter-cap/guilds/<guildId>/data.sqlite3`; `config.json` beside it
@@ -149,10 +149,10 @@ are routed through the discord.js `raw` event; the client enables the
 `GuildMessageReactions` intent and Message/Reaction partials but not the
 privileged `GuildMembers` intent.
 
-`/cap_channel` (Manage Server), `@Jarvis channel here|#channel|id` (Manage
-Server), the moderator commands `/cap_reader`, `/cap_source`, `/cap_user`,
-`/cap_default`, `/cap_clear`, and `/cap_reset` (Manage Messages or
-Administrator), and member commands `/cap_status` and `/cap_help` all run
+`/tweet_channel` (Manage Server), `@Jarvis channel here|#channel|id` (Manage
+Server), the moderator commands `/tweet_reader`, `/tweet_source`, `/tweet_member_limit`,
+`/tweet_default_limit`, `/tweet_exempt`, and `/tweet_reset` (Manage Messages or
+Administrator), and member commands `/tweet_status` and `/tweet_help` all run
 without the owner-only gate; `canRunCommand` maps them to `twitter-cap` and
 `handleInteraction` enforces guild/channel and permission checks. A reset
 creates a 30-second, one-use confirmation button owned by the invoking
@@ -187,10 +187,10 @@ Both use `--archived`, never `--auto`, deny every tool through
 `OPENCODE_CONFIG_CONTENT`, and isolate config with `XDG_CONFIG_HOME=chat-config`.
 `/personality <jarvis|me|leo> [version]` switches chat state between the default
 JARVIS persona and the private `personality-me.md` / `personality-leo.md`
-documents; the optional `version` autocompletes committed persona versions and
+documents; the optional `version` autocompletes manual persona version tags and
 omitting it selects the current latest. Historical content is read with
-`git show <commit>:personas/<name>.md` from the private checkout without
-mutating its working tree. Switching personality or version starts a fresh
+`git show personas/<name>/<version>:personas/<name>.md` from the private
+checkout without mutating its working tree. Switching personality or version starts a fresh
 session; `me` / `leo` replies run in `chat-home-me/` / `chat-home-leo/`, and
 versioned replies in `chat-home-<personality>-<version>/` (dots sanitized to
 `_`). The reply runs in
@@ -313,10 +313,10 @@ as one horizontal line per lane (window percentages, pace/push rate, model),
 an `OpenDesign` spend line, an `OpenCode Free` line with its reset time, and one
 `Use now` line; a failed lookup returns an unavailable notice and logs a
 warning. `/version` (`/v`) returns ephemeral personality versions for all
-three personas or an optional `jarvis|me|leo` name; each version is
-`v<commit-count>.0.0` from the private checkout's `git rev-list --count HEAD --
-personas/<name>.md`, or `unavailable` without history (current: `jarvis
-v2.0.0`, `me`/`leo` `v1.0.0`). `/personality` (`/p`) accepts the same optional
+three personas or an optional `jarvis|me|leo` name; each version is the highest
+manual tag `personas/<name>/v<major>.<minor>.<patch>` in the private checkout, or
+`unavailable` when no tag exists. Commits touching persona files never bump
+versions automatically. `/personality` (`/p`) accepts the same optional
 persona versions as a second autocomplete option, persists
 `personality_version` in sessions, bindings, `/status`, and chat/group
 conversations, resets sessions on version change, and `/default` clears it to

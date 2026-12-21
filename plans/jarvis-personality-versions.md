@@ -4,15 +4,15 @@
 
 Expose per-personality versions from the private
 `~/coding/jarvis-personalities` checkout through Discord, with a slash command
-that lists all versions or one personality. Every commit touching
-`personas/<name>.md` produces a new major version automatically, so the current
-`jarvis` history reports `v2.0.0` while `me` and `leo` report `v1.0.0`.
+that lists all versions or one personality. Versions are explicit manual Git
+tags (`personas/<name>/v<major>.<minor>.<patch>`) created only when Kevin gives
+a version number; commits never bump versions automatically.
 
 ## Scope
 
-- Derive each version from `git rev-list --count HEAD -- personas/<name>.md` in
-  the personalities checkout (`JARVIS_PERSONALITIES_DIR` overrides), formatted
-  as `v<count>.0.0`; return unavailable when git history is missing.
+- Resolve each version from manual tags `personas/<name>/v<major>.<minor>.<patch>`
+  in the personalities checkout (`JARVIS_PERSONALITIES_DIR` overrides), taking
+  the highest semver tag; return unavailable when no tag or git history exists.
 - Add `/version` (alias `/v`) with optional `name` choice
   (`jarvis|me|leo`); no argument lists all three, ephemeral like `/status`.
 - Wire the command through `commands.json`, `applyCommand`, and `runCommand`;
@@ -22,18 +22,18 @@ that lists all versions or one personality. Every commit touching
 
 ## Assumptions And Decisions
 
-- Version is derived from committed history only; uncommitted persona edits do
-  not change the reported version until committed.
-- Each commit touching a persona increments the major number (`v2.0.0` ->
-  `v3.0.0`) with minor/patch at zero; existing history makes `jarvis` `v2.0.0`.
-- Missing git checkout or zero touching commits reports `unavailable`.
+- Version is manual: editing or committing persona files never changes the
+  reported version. Create a tag only when Kevin explicitly supplies the number.
+- Version identifiers accept any `v<major>.<minor>.<patch>` such as `v1.1.0`;
+  historical content is loaded from `git show personas/<name>/<version>:personas/<name>.md`.
+- Missing git checkout or no matching tag reports `unavailable`.
 - Preserve pre-existing dirty/untracked linux-config work; stage only intended
   files.
 
 ## Checklist
 
-- [x] Add RED tests for version derivation and `/version` command behavior.
-- [x] Implement version derivation and command in bridge/commands.json.
+- [x] Add RED tests for manual tag version lookup and `/version` command behavior.
+- [x] Implement manual tag lookup in bridge/commands and `kevin-dialogue`.
 - [x] Update setup-server command test, docs, contract, smoke tests.
 - [x] Update private repo README version/live-wiring notes.
 - [x] Run Bun and Python tests, apply managed files live, verify Jarvis/Discord
@@ -41,18 +41,18 @@ that lists all versions or one personality. Every commit touching
 
 ## Risks And Rollback
 
-- Git lookup runs per `/version` invocation; failure is fail-safe to
+- Tag lookup runs per `/version` invocation; failure is fail-safe to
   `unavailable` without affecting chat state.
 - Existing dirty linux-config files (`docs/smoke-tests.md`, untracked `docs/*`,
   `cap-*`, `os`, `subprocess`, `sys`, tailscale/twitter files) stay untouched.
 - Rollback: revert bridge/commands/docs/test/plan commit and private README doc
-  commit; versions are read-only derived data with no state migration.
+  commit; no version tags were created, so no snapshot state changes.
 
 ## Verification
 
-- `cd dot_local/share/jarvis && bun test` -> 247 pass, 1 skip, 0 fail.
-- `python3 -m unittest tests/test_kevin_dialogue.py` -> 15 tests OK.
-- Applied managed files live via scoped `chezmoi apply`; `jarvis restart &&
-  jarvis doctor --plain` -> 20/20 OK; journal shows `synced 28 commands` (was
-  26), confirming `/version` and `/v` registration.
-- Live check `personalityVersions()` -> `{"jarvis":"v2.0.0","me":"v1.0.0","leo":"v1.0.0"}`.
+- `cd dot_local/share/jarvis && bun test bridge.test.ts group-chat.test.ts chat.test.ts setup-server.test.ts` -> 134 pass, 0 fail.
+- Full `bun test` -> 260 pass, 1 skip, 1 unrelated fail in `cap.test.ts` from pre-existing dirty cap/tweet work; untouched here.
+- `python3 -B -m unittest tests/test_kevin_dialogue.py` -> 25 tests OK.
+- Applied live via scoped `chezmoi apply` plus the contract versioning hunks; `jarvis restart && jarvis doctor --plain` -> all 20 checks passed; journal shows `jarvis bridge online` and synced 28 + 33 commands.
+- Live `personalityVersions()` -> `{"jarvis":null,"me":null,"leo":null}` (no tags exist); live `kevin-dialogue --dry-run` succeeded with `version_1: null`.
+- Gen Z `me.md` rewrite is live through the config symlink; no version tag created.
