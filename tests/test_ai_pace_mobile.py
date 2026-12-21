@@ -83,7 +83,7 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         text = "\n".join(self.lines(width=44, plain=True))
         for fragment in ("Quota", "claude", "z.ai", "oc",
                          "codex", "agy", "od",
-                         "OpenCode Free", "5h 88%", "7d 90%", "30d 25%",
+                         "oc-free", "5h 88%", "7d 90%", "30d 25%",
                          "24h 0%", "glm-5.4", "ds-1214", "gpt-6-luna",
                          "17h 2m", "back off"):
             self.assertIn(fragment, text)
@@ -107,11 +107,12 @@ class AiPaceMobileRenderTest(unittest.TestCase):
             block = []
             for line in plain[start:start + 5]:
                 block.append(line)
-                if "rolling 7d" in line:
+                if "reset " in line:
                     break
             text = "\n".join(block)
             self.assertIn("%/d", text)
-            self.assertIn("rolling 7d", text)
+            self.assertIn("reset ", text)
+            self.assertNotIn("rolling 7d", text)
             self.assertNotIn("$", text)
             self.assertNotIn("manual check", text)
 

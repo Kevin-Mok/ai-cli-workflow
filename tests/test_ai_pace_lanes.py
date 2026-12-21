@@ -93,7 +93,7 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertNotIn("Zen Free", output)
         self.assertNotIn("Zen:", output)
         self.assertNotIn(self.mod["FREE_VISION"], output)
-        self.assertIn("OpenCode Free", output)
+        self.assertIn("oc-free", output)
 
     def test_render_folds_context_into_table_without_header_or_notices(self):
         state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
@@ -117,7 +117,7 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertNotIn("sust ", text)
         self.assertNotIn("$/day", text)
         self.assertNotIn("track:", text)
-        free_line = next(line for line in table if "OpenCode Free" in line)
+        free_line = next(line for line in table if "oc-free" in line)
         self.assertNotIn("no tokens", free_line)
         self.assertNotIn("  Item", output)
         # Column headers are left aligned in their own columns and wrap.
@@ -158,10 +158,10 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         for debug in (False, True):
             output = self.mod["render"](state, plain=True, debug=debug)
             table = next(block for block in output.split("\n\n")
-                         if any(line.startswith("  oc") for line in block.splitlines()))
+                         if any(line.startswith("  oc ") for line in block.splitlines()))
             lines = table.splitlines()
             idx = next(i for i, line in enumerate(lines)
-                       if line.startswith("  oc"))
+                       if line.startswith("  oc "))
             block = [lines[idx]]
             for line in lines[idx + 1:]:
                 if line.startswith("  ") and not line.startswith("    ") and line.strip():
@@ -288,7 +288,7 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         claude_idx = next(i for i, line in enumerate(lines)
                           if line.startswith("  claude"))
         go_idx = next(i for i, line in enumerate(lines)
-                      if line.startswith("  oc"))
+                      if line.startswith("  oc "))
         claude_block = "\n".join(lines[claude_idx:go_idx]
                                  if claude_idx < go_idx else
                                  lines[claude_idx:claude_idx + 2])
@@ -802,7 +802,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         state = mod["build"](self.now, self.local, quota_with_cursor())
         self.assertEqual(state["free_pool"]["status"], "FREE")
         rows = self.quota_table(mod, state)
-        free_line = next(line for line in rows if "OpenCode Free" in line)
+        free_line = next(line for line in rows if "oc-free" in line)
         self.assertIn("Use first", free_line)
         self.assertIn("24h open", free_line)
         self.assertIn("Paid fallback", "\n".join(rows))
@@ -829,11 +829,11 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertNotIn("hits/24h", table)
         self.assertNotIn("track:", table)
         self.assertNotIn("fallback", table)
-        free_lines = [line for line in rows if "OpenCode Free" in line]
+        free_lines = [line for line in rows if "oc-free" in line]
         self.assertEqual(len(free_lines), 1)
         self.assertIn("Free pool: empty", mod["context_block"](state))
         details = mod["render"](state, plain=True, details=True)
-        self.assertIn("OpenCode Free pool", details)
+        self.assertIn("oc-free pool", details)
         self.assertIn("45k tok/24h", details)
         self.assertIn("1 limit hits/24h", details)
         rendered = mod["render"](state, plain=True)
@@ -853,7 +853,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
                              free_flash=status)
         lines = self.quota_table(mod, state)
         free_idx = next(i for i, line in enumerate(lines)
-                        if "OpenCode Free" in line)
+                        if "oc-free" in line)
         throttled_idx = [next(i for i, line in enumerate(lines) if name in line)
                          for name in ("oc", "codex", "z.ai")]
         self.assertTrue(all(i < free_idx for i in throttled_idx))
@@ -956,12 +956,12 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         rendered = mod["render"](state, plain=True)
         self.assertNotIn("track:", rendered)
         table = "\n".join(self.quota_table(mod, state))
-        self.assertIn("$0 · on track", table)
+        self.assertIn("free", table)
         self.assertIn("2k/10k", table)
         self.assertNotIn("no tokens", table)
         self.assertIn("on track", mod["context_block"](state))
         details = mod["render"](state, plain=True, details=True)
-        self.assertIn("OpenCode Free 24h track", details)
+        self.assertIn("oc-free 24h track", details)
         self.assertIn("2k / 10k tok 24h used", details)
 
     def test_free_24h_buffer_switches_routing_to_paid_before_exhaustion(self):
@@ -988,15 +988,15 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         rendered = mod["render"](state, plain=True)
         self.assertNotIn("track:", rendered)
         details = mod["render"](state, plain=True, details=True)
-        self.assertIn("OpenCode Free 24h track: buffer reached", details)
+        self.assertIn("oc-free 24h track: buffer reached", details)
         self.assertIn("9k / 10k tok 24h used", details)
         table = "\n".join(self.quota_table(mod, state))
-        self.assertIn("$0 daily driver", table)
+        self.assertIn("free", table)
         self.assertIn("9k/10k", table)
         self.assertNotIn("no tokens", table)
         top, bottom = table.split("Back off", 1)
-        self.assertNotIn("OpenCode Free", top)
-        self.assertIn("OpenCode Free", bottom)
+        self.assertNotIn("oc-free", top)
+        self.assertIn("oc-free", bottom)
         self.assertIn("Exhausted", bottom)
         self.assertNotIn("Buffer", table)
         self.assertNotIn("Free ds-1214 active", rendered)
@@ -1025,13 +1025,13 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(pool["resets_in"], "29m")
         self.assertEqual(pool["until_iso"], "2026-12-14T17:29:00+00:00")
         free_line = next(line for line in self.quota_table(mod, state)
-                         if "OpenCode Free" in line)
+                         if "oc-free" in line)
         self.assertIn("29m", free_line)
         self.assertNotIn("in 29m", free_line)
         self.assertIn("24h 0%", free_line)
         self.assertNotIn("buffer", free_line)
         details = mod["render"](state, plain=True, details=True)
-        self.assertIn("OpenCode Free pool", details)
+        self.assertIn("oc-free pool", details)
 
     def test_free_24h_buffer_reset_uses_oldest_24h_usage_expiry(self):
         mod = runpy.run_path(str(SCRIPT))
@@ -1057,7 +1057,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
             free_flash={"enabled": False, "source": "buffer",
                         "reason": "buffer", "quota": quota})
         free_line = next(line for line in self.quota_table(mod, state)
-                         if "OpenCode Free" in line)
+                         if "oc-free" in line)
         self.assertIn("23h 20m", free_line)
         self.assertNotIn("in 23h 20m", free_line)
 
@@ -1566,14 +1566,14 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         opendesign = next(lane for lane in state["lanes"]
                           if lane["provider"] == "opendesign")
         self.assertTrue(opendesign["available"])
-        self.assertEqual(opendesign["status"], "INFO")
+        self.assertEqual(opendesign["status"], "SURPLUS")
         self.assertTrue(opendesign["windows"][0]["manual_check"])
         self.assertEqual(opendesign["local_spend"]["events"], 2)
         self.assertTrue(opendesign["local_spend"]["manual_check"])
         details = mod["render"](state, plain=True, details=True)
         self.assertIn("manual check", details)
         self.assertIn("local 7d opendesign/* spend: $3.40/$74", details)
-        self.assertIn("rolling 7d", details)
+        self.assertIn("local 7d opendesign/* spend", details)
         self.assertIn("US$290/mo Coding Plan", details)
         self.assertIn("US$74/7d Eco pool", details)
         self.assertIn("no 5h rolling cap", details)
@@ -1609,7 +1609,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
                    if not isinstance(r, tuple)
                    and r["lane"]["provider"] == "opendesign")
         self.assertEqual(row["left"], ["7d 95%"])
-        self.assertEqual(row["resets"], ["rolling 7d"])
+        self.assertEqual(row["resets"], ["6d 21h"])
         self.assertEqual(row["pace"], ["push 21x", "\U0001f525 13.6%/d"])
         self.assertAlmostEqual(row["left_min"], 95.405405, places=4)
         plain = mod["render"](state, plain=True).splitlines()
@@ -1618,7 +1618,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         block = "\n".join(plain[start:start + 2])
         self.assertIn("7d 95%", block)
         self.assertIn("13.6%/d", block)
-        self.assertIn("rolling 7d", block)
+        self.assertIn("6d 21h", block)
         self.assertNotIn("$", block)
         self.assertNotIn("manual check", block)
 

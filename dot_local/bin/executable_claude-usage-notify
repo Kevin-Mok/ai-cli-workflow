@@ -166,7 +166,7 @@ def budget_windows(lane):
 def render_use_now(state):
     free = state.get("free_pool") or {}
     if free.get("status") == "FREE":
-        return "👉 **Use now:** ds-1214-free · OpenCode Free (24h open · push)"
+        return "👉 **Use now:** ds-1214-free · oc-free (24h open · push)"
     candidates = []
     for lane in state.get("lanes") or []:
         if not lane.get("available"):
