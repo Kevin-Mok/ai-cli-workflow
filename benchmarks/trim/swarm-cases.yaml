@@ -473,6 +473,13 @@
       "expected": [
         "recap"
       ]
+    },
+    {
+      "id": "plan-metaprompt-paste",
+      "prompt": "plan + metaprompt this pasted AI plan into a repo plan and worker prompt",
+      "expected": [
+        "plan-metaprompt"
+      ]
     }
   ]
 }

@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "f4ca912fba84a4be32a083f7f4dea00cc9d7e71aede9cfcd7914641449cb0b48",
-  "catalog_sha256": "714c0990121b1867e842d1828a5a04cfc3e0a42ae1e87eae1ecb4e823e3bbdb4",
-  "case_count": 72,
-  "exact_matches": 66,
-  "exact_match_accuracy": 0.9166666666666666,
-  "micro_precision": 0.9491525423728814,
-  "micro_recall": 0.9491525423728814,
-  "micro_f1": 0.9491525423728814,
+  "cases_sha256": "a0dae0e4b3ce342829bce006d68d6688bd93f8f94cc6fb5a9523fbc98fa14d21",
+  "catalog_sha256": "cb2759ad77bd98e2dc8c9f791adca68f9f9c351003d79681a143fc3f46d22599",
+  "case_count": 73,
+  "exact_matches": 67,
+  "exact_match_accuracy": 0.9178082191780822,
+  "micro_precision": 0.95,
+  "micro_recall": 0.95,
+  "micro_f1": 0.9500000000000001,
   "per_case": [
     {
       "id": "brand-kit",
@@ -298,9 +298,13 @@
     {
       "id": "recap-session-status",
       "exact_match": true
+    },
+    {
+      "id": "plan-metaprompt-paste",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa and user-doc cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap and plan-metaprompt cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
   "gate_errors": [
     "case set differs from frozen baseline"
   ],

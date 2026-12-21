@@ -197,8 +197,8 @@ class SkillAdmissionsTest(unittest.TestCase):
                          ['dot-firstmate-coordinated-plan', 'plan-only-no-coordinator'])
         self.assertEqual(cases[:len(frozen_coordinated)], frozen_coordinated)
         self.assertEqual([case['id'] for case in cases[len(frozen_coordinated):]],
-                         ['swarm-lint', 'swarm-slash-audit', 'swarm-slash-xqc', 'swarm-none-paper', 'swarm-none-pasted', 'swarm-subagents', 'cli-output-script', 'web-handoff-prompt', 'discord-output-alert', 'reusable-script-cli', 'cli-output-tui', 'plan-worker-repo', 'gh-prior-repos-search', 'discord-msg-friends', 'work-done-summary', 'handoff-sa-run', 'user-doc-feature', 'recap-session-status'])
-        self.assertEqual(baseline['exact_matches'], 66)
+                         ['swarm-lint', 'swarm-slash-audit', 'swarm-slash-xqc', 'swarm-none-paper', 'swarm-none-pasted', 'swarm-subagents', 'cli-output-script', 'web-handoff-prompt', 'discord-output-alert', 'reusable-script-cli', 'cli-output-tui', 'plan-worker-repo', 'gh-prior-repos-search', 'discord-msg-friends', 'work-done-summary', 'handoff-sa-run', 'user-doc-feature', 'recap-session-status', 'plan-metaprompt-paste'])
+        self.assertEqual(baseline['exact_matches'], 67)
         self.assertTrue(any(not case['expected'] for case in cases))
         self.assertTrue(any(len(case['expected']) > 1 for case in cases))
         catalog = TRIGGER['load_catalog'](ROOT)

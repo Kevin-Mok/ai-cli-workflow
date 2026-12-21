@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rough-idea
+expected_outcome: |
+  Turns one casual line into a complete plan and one worker prompt, with decided behavior for undated and clashing file names. Starts no workers.
+context:
+  scaffold_script: place-files.sh

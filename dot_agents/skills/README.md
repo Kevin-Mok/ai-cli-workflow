@@ -74,6 +74,8 @@ tests and documentation accompany the change they describe.
 - [`plan`](plan/SKILL.md): Write decision-complete repo plan files with worker
   cards, contracts, RED/GREEN tests and done-checks so 1214 workers can execute
   without deciding.
+- [`plan-metaprompt`](plan-metaprompt/SKILL.md): Run `plan` and `metaprompt` in one
+  pass: fact-check a pasted plan, write the repo plan and compile its worker prompt.
 - [`night`](night/SKILL.md): Run an explicitly requested unattended overnight job
   on a local branch, continue independent work around blockers, and preserve
   manual actions in the private handoff note alongside commit/push checkpoints.

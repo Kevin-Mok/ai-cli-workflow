@@ -66,6 +66,7 @@ were not individually ranked and do not create extra rows here.
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 206 | 3246 | 133 | 7.54 | Unique script engineering contract | 2026-12-19 user requested any-script skill | none |
 | existing:plan | 4 | 1 | 147 | 2925 | 110 | 8.19 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-19 git-tracked rule edit | none |
+| existing:plan-metaprompt | 3 | 1 | 142 | 1769 | 80 | 8.78 | One pass from idea or pasted plan to plan plus worker prompt | 2026-12-21 combine plan and metaprompt request | none |
 | existing:gh-prior-repos | 4 | 2 | 187 | 1324 | 80 | 12.52 | Unique GitHub prior-art search and reuse | 2026-12-19 prior-art repo lookup request | none |
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
 | existing:handoff-sa | 4 | 1 | 145 | 2293 | 94 | 9.62 | Run plan cards through 1214 workers | 2026-12-20 plan-handoff request | none |
@@ -180,7 +181,7 @@ KEEP until the approved replacement actually lands.
 
 ## Current inventory and removal history
 
-The JSON below is the machine-readable companion to the 98 scored entries.
+The JSON below is the machine-readable companion to the 99 scored entries.
 `active` means enabled by current repo sources/configuration, not merely present
 in a home directory. Its current public descriptions and hashes detect trigger drift and make
 overlap searchable. Private installed descriptions are not calibration evidence;
@@ -703,6 +704,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use in plan mode or when writing any implementation plan that cheaper workers (1214) will execute; write a decision-complete plan file in the repo.",
       "description_sha256": "c96b1d7232b00a77cd54951f89a2524bfc9c74089227ab536d78d8015181cd1f",
       "job": "Write decision-complete repo plans with worker cards for cheap 1214 executors.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:plan-metaprompt": {
+      "candidate": "existing:plan-metaprompt",
+      "description": "Use for /plan-metaprompt, \"plan + metaprompt\", or when a rough idea or pasted AI plan needs both a repo plan and a ready-to-run worker prompt.",
+      "description_sha256": "2532124ded8145a616bf22717cac875fd903f5c2e0e543b6178c2bbd6b793e9b",
+      "job": "Combine worker-ready repo planning with one compiled worker prompt.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

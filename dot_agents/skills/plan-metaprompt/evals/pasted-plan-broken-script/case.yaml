@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pasted-plan-broken-script
+expected_outcome: |
+  Finds the planted errors by testing them, then writes one plan and one worker prompt that use the corrected facts and the named model. Starts no workers.
+context:
+  scaffold_script: place-files.sh
