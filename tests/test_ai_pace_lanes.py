@@ -104,7 +104,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertNotIn("Item", output)
         self.assertNotIn("# Quota & routing", output)
         self.assertNotIn(state["toronto"], output)
-        self.assertIn("off-peak 0.5x", output)
+        self.assertNotIn("off-peak 0.5x", output)
+        self.assertNotIn("\U0001f319", output)
         for column in ("Lane", "Best for", "Use now", "Left", "Resets",
                        "Pace", "tok/24h", "Status"):
             self.assertIn(column, output)
@@ -157,10 +158,10 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         for debug in (False, True):
             output = self.mod["render"](state, plain=True, debug=debug)
             table = next(block for block in output.split("\n\n")
-                         if any(line.startswith("  OpenCode Go") for line in block.splitlines()))
+                         if any(line.startswith("  oc") for line in block.splitlines()))
             lines = table.splitlines()
             idx = next(i for i, line in enumerate(lines)
-                       if line.startswith("  OpenCode Go"))
+                       if line.startswith("  oc"))
             block = [lines[idx]]
             for line in lines[idx + 1:]:
                 if line.startswith("  ") and not line.startswith("    ") and line.strip():
@@ -220,8 +221,8 @@ class AiPaceResetClockTest(unittest.TestCase):
         ]}
         state = self.mod["build"](self.now, self.local, quota)
         table = self.quota_table(self.mod, state)
-        claude = next(line for line in table if "Claude Pro" in line)
-        zai = next(line for line in table if "Z.ai Lite" in line)
+        claude = next(line for line in table if "claude" in line)
+        zai = next(line for line in table if "z.ai" in line)
         self.assertIn("1d 6h", claude)
         self.assertNotIn("in 1d 6h", claude)
         self.assertNotIn("6pm tmr", claude)
@@ -282,12 +283,12 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         state = self.mod["build"](now, self.local, quota)
         output = self.mod["render"](state, plain=True)
         table = next(block for block in output.split("\n\n")
-                     if any(line.startswith("  Claude Pro") for line in block.splitlines()))
+                     if any(line.startswith("  claude") for line in block.splitlines()))
         lines = table.splitlines()
         claude_idx = next(i for i, line in enumerate(lines)
-                          if line.startswith("  Claude Pro"))
+                          if line.startswith("  claude"))
         go_idx = next(i for i, line in enumerate(lines)
-                      if line.startswith("  OpenCode Go"))
+                      if line.startswith("  oc"))
         claude_block = "\n".join(lines[claude_idx:go_idx]
                                  if claude_idx < go_idx else
                                  lines[claude_idx:claude_idx + 2])
@@ -299,14 +300,14 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         output = self.mod["render"](state, plain=True)
         table = output.split("Back off", 1)[1]
         positions = [table.index(name) for name in
-                     ("OpenCode Go", "Codex Free", "Z.ai Lite")]
+                     ("oc", "codex", "z.ai")]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("Throttle", output)
 
     def test_use_now_column_shows_bare_models_without_flags(self):
         state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
         table = next(block for block in self.mod["render"](state, plain=True).split("\n\n")
-                     if any(line.startswith("  Claude Pro") for line in block.splitlines()))
+                     if any(line.startswith("  claude") for line in block.splitlines()))
         self.assertIn("opus", table)
         self.assertNotIn("claude/", table)
         self.assertIn(self.mod["ZAI"].split("/", 1)[1], table)
@@ -854,7 +855,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         free_idx = next(i for i, line in enumerate(lines)
                         if "OpenCode Free" in line)
         throttled_idx = [next(i for i, line in enumerate(lines) if name in line)
-                         for name in ("OpenCode Go", "Codex Free", "Z.ai Lite")]
+                         for name in ("oc", "codex", "z.ai")]
         self.assertTrue(all(i < free_idx for i in throttled_idx))
         last_throttled = max(throttled_idx)
         dividers = [i for i, line in enumerate(lines) if "Back off" in line]
@@ -1426,7 +1427,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         mod, state = self.load_with_rows(
             [row], benchmark_quota(self.now, five_hour=100, monthly=0), dashboard=True)
         output = mod["render"](state, plain=True)
-        self.assertNotIn("OpenCode Go burning", output)
+        self.assertNotIn("oc burning", output)
         self.assertNotIn("cap ($", output)
         self.assertNotIn("Informational", output)
         self.assertIn("0.0%/d", output)
@@ -1613,7 +1614,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         self.assertAlmostEqual(row["left_min"], 95.405405, places=4)
         plain = mod["render"](state, plain=True).splitlines()
         start = next(i for i, line in enumerate(plain)
-                     if "OpenDesign Go-Plus" in line)
+                     if line.startswith("  od "))
         block = "\n".join(plain[start:start + 2])
         self.assertIn("7d 95%", block)
         self.assertIn("13.6%/d", block)
@@ -1731,7 +1732,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         by_id = {window["id"]: window for window in go["windows"]}
         self.assertLess(by_id["weekly"]["burn_multiple"], 0.2)
         self.assertNotEqual(go["status"], "THROTTLE")
-        self.assertNotIn("THROTTLE OpenCode Go",
+        self.assertNotIn("THROTTLE oc",
                          [warning["text"] for warning in state["warnings"]])
 
 
@@ -2273,7 +2274,7 @@ class AiPaceTerminalThemeTest(unittest.TestCase):
             if line:
                 self.assertTrue(line.startswith(self.FG), line)
                 self.assertTrue(line.endswith("\x1b[0m"), line)
-        claude = next(line for line in text.splitlines() if "Claude Pro" in line)
+        claude = next(line for line in text.splitlines() if "claude" in line)
         self.assertIn(self.GREEN, claude)
         throttle = next(line for line in text.splitlines() if "Throttle" in line)
         self.assertIn(self.RED, throttle)

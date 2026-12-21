@@ -1,4 +1,4 @@
-"""Antigravity (`agy`) quota lane regressions for ai-pace."""
+"""agy (`agy`) quota lane regressions for ai-pace."""
 import contextlib
 import io
 import json
@@ -18,7 +18,7 @@ def quota_with_agy(now):
         return datetime.fromtimestamp(now + hours * 3600, timezone.utc).isoformat()
 
     return {"providers": [
-        {"provider": "agy", "label": "Antigravity", "source": "cli",
+        {"provider": "agy", "label": "agy", "source": "cli",
          "windows": [
              {"id": "gemini_5h", "label": "Gemini 5-hour",
               "kind": "session", "percentRemaining": 72,
@@ -54,10 +54,10 @@ def quota_with_agy_models(now):
 
 def quota_without_agy():
     return {"providers": [
-        {"provider": "agy", "label": "Antigravity", "source": "unavailable",
+        {"provider": "agy", "label": "agy", "source": "unavailable",
          "windows": [], "notSetUp": True,
          "state": {"status": "unavailable",
-                   "error": "Antigravity/agy is not running"}},
+                   "error": "agy/agy is not running"}},
         {"provider": "opencode-go", "windows": [
             {"id": "monthly", "percentRemaining": 80,
              "resetsAt": "2027-01-10T00:00:00+00:00",
@@ -103,17 +103,17 @@ class AiPaceAgyLaneTest(unittest.TestCase):
         self.assertEqual(self.mod["lane_use_now"](lane, state),
                          "gemini-helium-low")
         output = self.mod["render"](state, plain=True)
-        self.assertIn("Antigravity", output)
+        self.assertIn("agy", output)
         self.assertIn("Helium worker", output)
         self.assertIn("gemini-helium-low", output)
         self.assertIn("Gemini 5h 72%", output)
         self.assertIn("Gemini 7d 55%", output)
         self.assertIn("Claude/GPT 5h 90%", output)
         self.assertIn("Argon 7d 40%", output)
-        self.assertNotIn("THROTTLE Antigravity", output)
+        self.assertNotIn("THROTTLE agy", output)
 
     def test_early_projection_does_not_throttle_or_warn(self):
-        quota = {"providers": [{"provider": "agy", "label": "Antigravity",
+        quota = {"providers": [{"provider": "agy", "label": "agy",
             "source": "cli", "windows": [{
                 "id": "gemini_weekly", "label": "Gemini weekly",
                 "kind": "weekly", "percentRemaining": 96,
@@ -141,11 +141,11 @@ class AiPaceAgyLaneTest(unittest.TestCase):
                              for w in state["warnings"]))
         output = self.mod["render"](state, plain=True)
         self.assertNotIn("ease off", output)
-        self.assertNotIn("THROTTLE Antigravity", output)
+        self.assertNotIn("THROTTLE agy", output)
         self.assertIn("push 3.6x", output)
 
     def test_early_weekly_burn_uses_daily_floor_for_pace(self):
-        quota = {"providers": [{"provider": "agy", "label": "Antigravity",
+        quota = {"providers": [{"provider": "agy", "label": "agy",
             "source": "cli", "windows": [{
                 "id": "gemini_weekly", "label": "Gemini weekly",
                 "kind": "weekly", "windowSeconds": 604800,
@@ -200,7 +200,7 @@ class AiPaceAgyLaneTest(unittest.TestCase):
         self.assertFalse(any(w.get("text", "").startswith("THROTTLE ")
                              for w in state["warnings"]))
         output = self.mod["render"](state, plain=True)
-        self.assertNotIn("Antigravity", output)
+        self.assertNotIn("agy", output)
         self.assertFalse(any(l["provider"] == "agy" and l["status"] == "THROTTLE"
                              for l in state["lanes"]))
 

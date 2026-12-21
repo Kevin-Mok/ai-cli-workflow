@@ -41,9 +41,9 @@ PROVIDERS = {
     "claude": "Claude",
     "codex": "Codex",
     "zai": "Z.ai",
-    "opencode-go": "OpenCode Go",
+    "opencode-go": "oc",
     "cursor": "Cursor",
-    "agy": "Antigravity",
+    "agy": "agy",
 }
 
 

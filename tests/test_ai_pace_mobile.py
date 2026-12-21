@@ -81,8 +81,8 @@ class AiPaceMobileRenderTest(unittest.TestCase):
 
     def test_cards_name_every_lane_and_keep_model_and_quota(self):
         text = "\n".join(self.lines(width=44, plain=True))
-        for fragment in ("Quota", "Claude Pro", "Z.ai Lite", "OpenCode Go",
-                         "Codex Free", "Antigravity", "OpenDesign Go-Plus",
+        for fragment in ("Quota", "claude", "z.ai", "oc",
+                         "codex", "agy", "od",
                          "OpenCode Free", "5h 88%", "7d 90%", "30d 25%",
                          "24h 0%", "glm-5.4", "ds-1214", "gpt-6-luna",
                          "17h 2m", "back off"):
@@ -94,7 +94,7 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         plain = self.lines(width=44, plain=True)
         self.assertEqual(plain.count("-" * 44), len(rows))
         for index, line in enumerate(plain):
-            if "OpenCode Go" in line or "Z.ai Lite" in line:
+            if "oc" in line or "z.ai" in line:
                 self.assertEqual(plain[index - 1], "-" * 44, plain[index - 1])
         color = self.lines(width=44, color=True)
         self.assertEqual(sum(line.count("\u2500" * 44) for line in color), len(rows))
@@ -103,7 +103,7 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         for width in (44, 32):
             plain = self.lines(width=width, plain=True)
             start = next(i for i, line in enumerate(plain)
-                         if "OpenDesign Go-Plus" in line)
+                         if "od" in line)
             block = []
             for line in plain[start:start + 5]:
                 block.append(line)

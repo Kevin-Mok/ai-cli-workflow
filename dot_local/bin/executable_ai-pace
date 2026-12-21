@@ -103,18 +103,18 @@ CAVEMAN_RULE = ("Output style: caveman. Load and follow the `caveman` skill for 
                 "unchanged.")
 
 LANES = [
-    ("claude", "Claude Pro", None, {
+    ("claude", "claude", None, {
         "five_hour": ("5h", None), "seven_day": ("7d", None),
         "extra_usage": ("extra $", 20.0)}),
-    ("zai", "Z.ai Lite", "cr", {
+    ("zai", "z.ai", "cr", {
         "five_hour": ("5h", 2000.0), "weekly": ("7d", 10000.0)}),
-    ("opencode-go", "OpenCode Go", "$", {
+    ("opencode-go", "oc", "$", {
         "rolling": ("5h", 20.0), "weekly": ("7d", 50.0),
         "monthly": ("30d", 100.0)}),
-    ("opendesign", "OpenDesign Go-Plus", "$", {
+    ("opendesign", "od", "$", {
         "rolling_7d": ("7d", OPENDESIGN_POOL_7D_USD)}),
-    ("codex", "Codex Free", None, {"window:720h": ("720h", None)}),
-    ("agy", "Antigravity", None, {
+    ("codex", "codex", None, {"window:720h": ("720h", None)}),
+    ("agy", "agy", None, {
         "gemini_5h": ("Gemini 5h", None), "gemini_weekly": ("Gemini 7d", None),
         "claude_gpt_5h": ("Claude/GPT 5h", None),
         "claude_gpt_weekly": ("Claude/GPT 7d", None),
@@ -151,7 +151,7 @@ STATUS_COLOR = {"USE NOW (EXPIRING)": "green", "SURPLUS": "green", "ON PACE": "g
 BEST_FOR = {
     "claude": "Planning", "zai": "Vision",
     "opencode-go": "Editor / overflow",
-    "opendesign": "Swarm / ds-1214",
+    "opendesign": "swarm",
     "codex": "Backup", "agy": "Helium worker",
 }
 THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2,
@@ -1182,7 +1182,7 @@ def build(now, local, quota, free_flash=None):
                 "role": "Primary swarm / ds-1214",
                 "recommended": prefer_opendesign,
                 "reason": go_pressure,
-                "note": ("Use %s when OpenCode Go is throttled or below 20%% 30d remaining"
+                "note": ("Use %s when oc is throttled or below 20%% 30d remaining"
                          % OPENDESIGN_ECO),
             },
             "opendesign_go_plus": {
@@ -1227,10 +1227,10 @@ def context_block(state):
         "- Free pool: %s; paid Go Flash is fallback only." % free_pool_line(
             state.get("free_pool") or free_pool_summary(state.get("free_flash", {}), state["generated_ts"])),
         "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30% AND weekly>15%.",
-        "- OpenDesign Go-Plus (Primary swarm / ds-1214): %s; local 7d spend $%.2f/$%.0f is a manual check estimate, not a server percentage." % (
+        "- od (Primary swarm / ds-1214): %s; local 7d spend $%.2f/$%.0f is a manual check estimate, not a server percentage." % (
             OPENDESIGN_ECO, state.get("opendesign", {}).get("spend_7d_usd", 0.0),
             state.get("opendesign", {}).get("pool_7d_usd", OPENDESIGN_POOL_7D_USD)),
-        "- When OpenCode Go is throttled or below 20%% 30d remaining, route Primary swarm / ds-1214 to %s." % OPENDESIGN_ECO,
+        "- When oc is throttled or below 20%% 30d remaining, route Primary swarm / ds-1214 to %s." % OPENDESIGN_ECO,
         "- MiniMax rolling 24h >$0.50/day Go or >$2.00/day Go Plus or 5h<25%% -> use ocf (free Flash) -> ocd (paid DeepSeek Flash). Cycle burn is informational only.",
         "- Never use opencode-go/gemini-4-argon for resumes; use %s." % FREE_VISION,
         "- Claude Opus -p only before 15:00 Toronto; skip Opus 14:30-20:00 and save it for the 20:30 Firstmate kickoff.",
@@ -1248,7 +1248,7 @@ def context_block(state):
             detail += "; " + promo
         lines.insert(-3, "- Free Flash 1214 limits: %s." % detail)
     if state.get("opendesign", {}).get("recommended"):
-        lines.append("- OpenCode Go %s: recommend %s for Primary swarm / ds-1214." % (
+        lines.append("- oc %s: recommend %s for Primary swarm / ds-1214." % (
             state["opendesign"].get("reason") or "pressure", OPENDESIGN_ECO))
     if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 3.3:
         lines.append("- Informational cycle pace: Go monthly %.0f%% left, burn %.1f%%/day (%.2f%%/day sustainable); worst-window burn drives any Go throttle." % (
@@ -1433,8 +1433,6 @@ def window_budget(lane):
 
 def assemble_rows(state, plain=False, debug=False):
     """Ordered dashboard rows shared by the wide table and mobile cards."""
-    zai = ("peak 1.0x" if state["zai_window"].startswith("peak")
-           else "off-peak 0.5x")
     go = state["opencode_go"]
 
     def tagged(glyph, text):
@@ -1460,7 +1458,7 @@ def assemble_rows(state, plain=False, debug=False):
                     "\U0001f525", "%.1f%%/d" % window["sustain_pct_day"]))
             rows.append({
                 "lane": lane,
-                "best": [BEST_FOR.get("opendesign", "Swarm / ds-1214")],
+                "best": [BEST_FOR.get("opendesign", "swarm")],
                 "use": [lane_use_now(lane, state)],
                 "left": ["%s %.0f%%" % (window["label"],
                                        window["remaining_pct"])],
@@ -1479,10 +1477,6 @@ def assemble_rows(state, plain=False, debug=False):
         best_lines = [("Paid fallback" if lane["provider"] == "opencode-go"
                        and state.get("free_pool", {}).get("status") == "FREE"
                        else BEST_FOR.get(lane["provider"], "\u2014"))]
-        if lane["provider"] == "zai":
-            best_lines.append(tagged(
-                "\u2600\ufe0f" if state["zai_window"].startswith("peak")
-                else "\U0001f319", zai))
         left_lines = ["%s %.0f%%" % (m["label"], m["remaining_pct"])
                       for m in budget]
         advice = pace_advice(burn)

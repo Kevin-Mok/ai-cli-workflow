@@ -44,7 +44,7 @@ def pace_state():
         "opencode_go": {"interactive_model": "opencode-go/deepseek-v4.1-flash"},
         "lanes": [
             {
-                "provider": "claude", "name": "Claude Pro", "available": True,
+                "provider": "claude", "name": "claude", "available": True,
                 "status": "ON PACE",
                 "windows": [
                     {"id": "five_hour", "label": "5h", "remaining_pct": 100.0,
@@ -54,7 +54,7 @@ def pace_state():
                 ],
             },
             {
-                "provider": "zai", "name": "Z.ai Lite", "available": True,
+                "provider": "zai", "name": "z.ai", "available": True,
                 "status": "SURPLUS",
                 "windows": [
                     {"id": "five_hour", "label": "5h", "remaining_pct": 56.0,
@@ -64,7 +64,7 @@ def pace_state():
                 ],
             },
             {
-                "provider": "opencode-go", "name": "OpenCode Go", "available": True,
+                "provider": "opencode-go", "name": "oc", "available": True,
                 "status": "THROTTLE",
                 "windows": [
                     {"id": "rolling", "label": "5h", "remaining_pct": 78.0,
@@ -321,7 +321,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         self.assertEqual(state["providers"]["opencode-go"]["windows"]["monthly"]["bucket"], 5)
         self.assertNotIn("codex", state["providers"])
 
-        # Cross 10% on Z.ai weekly while OpenCode Go stays unchanged.
+        # Cross 10% on z.ai weekly while oc stays unchanged.
         data["providers"][0]["windows"][1]["percentRemaining"] = 30
         self.assertEqual(self.run_cli(data), 0)
         state = json.load(open(self.state, encoding="utf-8"))
@@ -392,7 +392,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             "🟩 **Session** · 43% used · resets Dec 19 23:03 EST"
         ), repr(second[:180]))
         self.assertTrue(second.strip().endswith(
-            "\n\n👉 **Use now:** sonnet · Claude Pro (7d 98% left · push 10x)"
+            "\n\n👉 **Use now:** sonnet · claude (7d 98% left · push 10x)"
         ))
         self.assertNotIn("Quota & routing", second)
         self.assertNotIn("```", second)
@@ -403,7 +403,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         state["lanes"][1]["status"] = "USE NOW (EXPIRING)"
         self.assertEqual(
             self.mod.render_use_now(state),
-            "👉 **Use now:** glm-5.4 · Z.ai Lite (7d 38% left · push 1.4x)",
+            "👉 **Use now:** glm-5.4 · z.ai (7d 38% left · push 1.4x)",
         )
         state["free_pool"]["status"] = "FREE"
         self.assertEqual(
@@ -422,12 +422,12 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         message = self.mod.compose_message(
             windows, [("gemini_weekly", None, "initial")], "agy"
         )
-        self.assertTrue(message.startswith("📊 **Antigravity usage** · baseline\n"))
+        self.assertTrue(message.startswith("📊 **agy usage** · baseline\n"))
         state = pace_state()
         state["lanes"] = [
             {
                 "provider": "agy",
-                "name": "Antigravity",
+                "name": "agy",
                 "available": True,
                 "status": "ON PACE",
                 "windows": [
@@ -443,7 +443,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         ]
         self.assertEqual(
             self.mod.render_use_now(state),
-            "👉 **Use now:** gemini-helium-low · Antigravity (Gemini 7d 70% left · push 5.0x)",
+            "👉 **Use now:** gemini-helium-low · agy (Gemini 7d 70% left · push 5.0x)",
         )
 
     def test_missing_ai_pace_still_posts_usage_rows(self):
