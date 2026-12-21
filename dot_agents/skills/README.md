@@ -76,6 +76,8 @@ tests and documentation accompany the change they describe.
   without deciding.
 - [`plan-metaprompt`](plan-metaprompt/SKILL.md): Run `plan` and `metaprompt` in one
   pass: fact-check a pasted plan, write the repo plan and compile its worker prompt.
+- [`img-gen`](img-gen/SKILL.md): Hand Gemini an image job as a context dir of pics,
+  plans and prompts.
 - [`night`](night/SKILL.md): Run an explicitly requested unattended overnight job
   on a local branch, continue independent work around blockers, and preserve
   manual actions in the private handoff note alongside commit/push checkpoints.

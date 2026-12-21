@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "a0dae0e4b3ce342829bce006d68d6688bd93f8f94cc6fb5a9523fbc98fa14d21",
-  "catalog_sha256": "cb2759ad77bd98e2dc8c9f791adca68f9f9c351003d79681a143fc3f46d22599",
-  "case_count": 73,
-  "exact_matches": 67,
-  "exact_match_accuracy": 0.9178082191780822,
-  "micro_precision": 0.95,
-  "micro_recall": 0.95,
-  "micro_f1": 0.9500000000000001,
+  "cases_sha256": "a982235940706c64309e587052992412056eb6b2f5402011638fdfe17eb047cf",
+  "catalog_sha256": "fdcb60031e8698a9eeff7e8578aad0bbf2e6214d3c470d385ccaef7661673aee",
+  "case_count": 74,
+  "exact_matches": 68,
+  "exact_match_accuracy": 0.918918918918919,
+  "micro_precision": 0.9508196721311475,
+  "micro_recall": 0.9508196721311475,
+  "micro_f1": 0.9508196721311475,
   "per_case": [
     {
       "id": "brand-kit",
@@ -302,11 +302,15 @@
     {
       "id": "plan-metaprompt-paste",
       "exact_match": true
+    },
+    {
+      "id": "img-gen-handoff",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap and plan-metaprompt cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt and img-gen cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
   "gate_errors": [
     "case set differs from frozen baseline"
   ],
-  "baseline_accuracy": 0.9154929577464789
+  "baseline_accuracy": 0.9178082191780822
 }

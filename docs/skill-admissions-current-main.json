@@ -223,6 +223,30 @@
         "existing:metaprompt-run"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-21",
+      "name": "img-gen",
+      "verdict": "PASS",
+      "value": 3,
+      "uniqueness": 1,
+      "description_bytes": 108,
+      "body_bytes": 1640,
+      "description_tokens": 27.0,
+      "body_tokens": 410.0,
+      "weighted_cost": 68.0,
+      "score": 10.294118,
+      "evidence": "2026-12-21 explicit request for an image skill to hand Gemini a context dir, after one session assembled that by hand.",
+      "distinct": "Packages and runs an image job from pics, plans and prompts; web-handoff drafts a decision question and imagegen calls the OpenAI API.",
+      "case_ids": [
+        "img-gen-handoff"
+      ],
+      "precedents": [
+        "existing:web-handoff",
+        "existing:grok-cli-handoff",
+        "existing:imagegen"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [

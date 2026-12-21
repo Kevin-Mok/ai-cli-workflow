@@ -480,6 +480,13 @@
       "expected": [
         "plan-metaprompt"
       ]
+    },
+    {
+      "id": "img-gen-handoff",
+      "prompt": "img-gen: hand this image generation job to gemini with a context dir of pics, plans and prompts",
+      "expected": [
+        "img-gen"
+      ]
     }
   ]
 }
