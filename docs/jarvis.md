@@ -434,11 +434,12 @@ override individual paths. While a `leo` turn runs, the bot posts a placeholder
 message with `thinking.gif`, deletes it after the reply, and attaches
 `speaking.gif` to the reply when present; missing GIFs mean plain text replies.
 
-Personality versions are manual Git tags in the private checkout, named
-`personas/<name>/v<major>.<minor>.<patch>`. Commits touching
-`personas/<name>.md` never bump a version automatically; a tag is created only
-when an explicit version number is requested, for example
-`git tag personas/jarvis/v1.1.0` and `git push origin personas/jarvis/v1.1.0`.
+Personality versions are patch-incrementing Git tags in the private checkout,
+named `personas/<name>/v<major>.<minor>.<patch>`. Every change to
+`personas/<name>.md` bumps the patch by one and tags that exact commit, so any
+change can be reverted; `~/coding/jarvis-personalities/scripts/persona-version.sh`
+(`show`, `bump`, `set`, `restore`, `tag`, `check`) keeps the `**Version:**` line
+in the file and the tag in sync, while major/minor move only when raised by hand.
 `/version` (`/v`) shows the highest tag for each persona, or `unavailable`
 when no tag exists; `/version <jarvis|me|leo>` shows one. `/personality
 <name> <version>` swaps to the persona content at that tag
