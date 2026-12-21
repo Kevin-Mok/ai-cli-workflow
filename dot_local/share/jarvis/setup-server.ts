@@ -43,6 +43,7 @@ export type CommandDef = {
   name: string;
   aliases?: string[];
   description: string;
+  default_member_permissions?: string;
   options?: Array<{
     name: string;
     type: string;
@@ -50,6 +51,8 @@ export type CommandDef = {
     description: string;
     choices?: string[] | Array<{ name: string; value: string }>;
     autocomplete?: boolean;
+    min_value?: number;
+    channel_types?: number[];
   }>;
 };
 
@@ -83,11 +86,19 @@ function webhookEnvName(key: string): string {
   return `JARVIS_WEBHOOK_${key.toUpperCase().replace(/-/g, "_")}`;
 }
 
+const OPTION_TYPES: Record<string, number> = {
+  string: 3,
+  integer: 4,
+  boolean: 5,
+  user: 6,
+  channel: 7,
+};
+
 function mapOption(opt: NonNullable<CommandDef["options"]>[number]): Record<string, any> {
   const mapped: Record<string, any> = {
     name: opt.name,
     description: opt.description,
-    type: opt.type === "user" ? 6 : opt.type === "boolean" ? 5 : 3, // USER, BOOLEAN or STRING
+    type: OPTION_TYPES[opt.type] ?? 3,
     required: Boolean(opt.required),
   };
   if (opt.choices) {
@@ -96,6 +107,8 @@ function mapOption(opt: NonNullable<CommandDef["options"]>[number]): Record<stri
     );
   }
   if (opt.autocomplete) mapped.autocomplete = true;
+  if (opt.min_value != null) mapped.min_value = opt.min_value;
+  if (opt.channel_types) mapped.channel_types = opt.channel_types;
   return mapped;
 }
 
@@ -111,7 +124,11 @@ export function buildCommands(
         name,
         description: cmd.description,
         type: 1, // CHAT_INPUT
-        ...(adminOnly ? { default_member_permissions: "8" } : {}),
+        ...(cmd.default_member_permissions
+          ? { default_member_permissions: cmd.default_member_permissions }
+          : adminOnly
+            ? { default_member_permissions: "8" }
+            : {}),
       };
       if (cmd.options?.length) body.options = cmd.options.map(mapOption);
       out.push(body);

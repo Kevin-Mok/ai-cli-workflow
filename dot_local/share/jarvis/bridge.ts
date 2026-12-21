@@ -20,6 +20,7 @@ import {
 } from "./tweet-unfurl";
 import { PERSONALITIES, createChat, isPersonality, type LeoAssets, type Personality } from "./chat";
 import { loadUsers } from "./users";
+import { CapService } from "./cap";
 
 // ---------- paths / config ----------
 
@@ -226,10 +227,16 @@ export const ALL_CAPABILITIES = [
   "tweet-unfurl",
   "chat",
   "group-chat",
+  "twitter-cap",
 ] as const;
 export const AUTO_APPROVE_TURNS = true;
 export type Capability = (typeof ALL_CAPABILITIES)[number];
-const OPT_IN_CAPABILITIES = new Set<Capability>(["tweet-unfurl", "chat", "group-chat"]);
+const OPT_IN_CAPABILITIES = new Set<Capability>([
+  "tweet-unfurl",
+  "chat",
+  "group-chat",
+  "twitter-cap",
+]);
 
 function policyCapabilities(entry: unknown): Set<Capability> {
   const caps = new Set<Capability>();
@@ -292,6 +299,7 @@ export function canRunCommand(capabilities: Set<Capability>, commandName: string
   const canonical = commandAliases()[commandName] ?? commandName;
   if (canonical === "remind") return capabilities.has("remind");
   if (canonical === "approve" || canonical === "deny") return capabilities.has("approvals");
+  if (canonical.startsWith("cap_")) return capabilities.has("twitter-cap");
   return capabilities.has("commands");
 }
 
@@ -1463,8 +1471,16 @@ export async function startBridge(opts: { client?: any } = {}) {
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.MessageContent,
       GatewayIntentBits.DirectMessages,
+      GatewayIntentBits.GuildMessageReactions,
     ],
-    partials: [Partials.Channel],
+    partials: [Partials.Channel, Partials.Message, Partials.Reaction],
+  });
+
+  const cap = new CapService({
+    client,
+    stateDir: stDir,
+    legacyDir: process.env.JARVIS_CAP_LEGACY_DIR ?? null,
+    log: (message, error) => console.error(message, error ?? ""),
   });
 
   async function executeTurn(
@@ -1680,12 +1696,13 @@ export async function startBridge(opts: { client?: any } = {}) {
 
   client.on("messageCreate", async (msg) => {
     try {
-      if (msg.author.bot) return;
       const isDM = !msg.guildId;
       const channel: any = msg.channel;
       const parentId: string | null = channel?.isThread?.() ? channel.parentId ?? null : null;
-      if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
       const caps = capabilitiesFor(access, msg.guildId ?? null, msg.channelId, parentId);
+      if (!isDM && (await cap.handleMessage(msg, caps))) return;
+      if (msg.author.bot) return;
+      if (!isDM && !allowedChannels.has(msg.channelId) && !(parentId && allowedChannels.has(parentId))) return;
       const mode = chatMode(caps);
       if (mode === "group" && (await chat?.handleGroup(msg, channel))) return;
       if (mode === "private" && (await chat?.handle(msg, channel))) return;
@@ -1764,6 +1781,17 @@ export async function startBridge(opts: { client?: any } = {}) {
 
   client.on("interactionCreate", async (interaction: any) => {
     try {
+      const interactionChannel: any = interaction.channel;
+      const interactionParentId = interactionChannel?.isThread?.()
+        ? interactionChannel.parentId ?? null
+        : null;
+      const interactionCaps = capabilitiesFor(
+        access,
+        interaction.guildId ?? null,
+        interaction.channelId,
+        interactionParentId,
+      );
+      if (await cap.handleInteraction(interaction, interactionCaps)) return;
       if (interaction.isAutocomplete?.()) {
         if (!isOwner(interaction.user.id, owner)) {
           await interaction.respond([]).catch(() => {});
@@ -1890,6 +1918,10 @@ export async function startBridge(opts: { client?: any } = {}) {
     }
   });
 
+  client.on("raw", (packet: any) => {
+    cap.handleRaw(packet).catch((err) => console.error("cap raw event error:", err));
+  });
+
   let remindersBusy = false;
   async function deliverDueReminders() {
     if (remindersBusy) return;
@@ -1932,6 +1964,33 @@ export async function startBridge(opts: { client?: any } = {}) {
   }
 
   await client.login(token);
+
+  // twitter-cap: load only guilds that opted into the capability.
+  try {
+    const capGuilds: string[] = [];
+    const capGuildPolicies = access?.policies?.guilds;
+    for (const guildId of Object.keys(capGuildPolicies ?? {})) {
+      if (policyCapabilities(capGuildPolicies[guildId]).has("twitter-cap")) capGuilds.push(guildId);
+    }
+    const capChannelPolicies = access?.policies?.channels;
+    for (const channelId of Object.keys(capChannelPolicies ?? {})) {
+      if (!policyCapabilities(capChannelPolicies[channelId]).has("twitter-cap")) continue;
+      let channel: any = client.channels.cache.get(channelId);
+      if (!channel) {
+        try {
+          channel = await client.channels.fetch(channelId);
+        } catch {
+          channel = null;
+        }
+      }
+      const guildId = String(channel?.guildId ?? "");
+      if (guildId && !capGuilds.includes(guildId)) capGuilds.push(guildId);
+    }
+    await cap.loadConfigured(capGuilds);
+    cap.start();
+  } catch (err) {
+    console.error("cap startup failed:", err);
+  }
   if (persona) {
     chat = createChat({
       botId: String(client.user?.id ?? client.application?.id ?? ""),

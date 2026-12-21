@@ -46,8 +46,9 @@ Owner id: `access.json.owner`. When absent, setup seeds it from
 Capabilities: `remind` (reminder commands), `commands` (other slash and `!`
 commands), `agent` (normal agent replies), `approvals` (`APPROVE`/`DENY`,
 `/approve`, `/deny`, approval buttons), `tweet-unfurl` (SaucyBot-style
-X/Twitter link embeds), and `chat` (opt-in mention chat with private memory).
-Shape:
+X/Twitter link embeds), `chat` (opt-in mention chat with private memory),
+`group-chat` (shared mention chat), and `twitter-cap` (per-guild message caps,
+dashboards, and jump buttons). Shape:
 
 ```json
 {
@@ -60,8 +61,9 @@ Shape:
 
 Resolution precedence is channel id, thread parent channel id, guild id, then
 the legacy four capabilities (`remind`, `commands`, `agent`, `approvals`) when
-no policy matches (backwards-compatible); `tweet-unfurl` and `chat` are
-excluded unless a policy explicitly lists them. An explicit policy grants exactly its listed
+no policy matches (backwards-compatible); `tweet-unfurl`, `chat`,
+`group-chat`, and `twitter-cap` are excluded unless a policy explicitly lists
+them. An explicit policy grants exactly its listed
 capabilities. Unknown capability names are ignored; an explicit empty or invalid
 capability list denies everything. Threads inherit the parent channel policy. A
 reminders-only guild uses `["remind"]`: `!r`/`!remind` work, while plain
@@ -110,6 +112,56 @@ Constraints:
   tool-less `opencode run`; translation failures fail open to the original text.
   Non-English video and quoted-video tweets use a translated embed with the
   attached MP4 instead of the link reply; an English quote-video still links.
+
+## Twitter message caps
+
+`twitter-cap` is opt-in and lives in `cap.ts` plus `cap-store.ts`,
+`cap-tracker.ts`, `cap-dashboard.ts`, `cap-reader.ts`, and `cap-recovery.ts`;
+`bridge.ts` keeps thin hooks. When the resolved policy has the capability,
+`messageCreate` counts messages in that guild's configured channel before the
+owner check and before the `access.json.channels` allow-list gate; the
+configured channel therefore does not need to be listed there. Only one channel
+is monitored per guild. Bot messages other than Jarvis itself are counted, so
+SaucyBot output participates in caps. Webhook messages are ignored.
+
+The tracker uses `bun:sqlite` with `safeIntegers: true`, binds snowflakes as
+BigInt, and exposes decimal strings at module boundaries. Counting is
+idempotent per message id, rolls over at local midnight in the configured
+timezone, honors per-user caps and exemptions, and suppresses messages at or
+before a reset window. When a count exceeds the cap, the oldest retained
+message is deleted; configured reply pairs are removed together, unpaired
+messages go first, and replies from uncapped users are protected. Pair ids come
+from machine-local `JARVIS_CAP_PISTOL_ID` (source poster) and
+`JARVIS_CAP_SAUCY_ID` (replier); unset disables pairing. Deletions in
+a channel require Manage Messages and failures log without stopping the
+process. A failed database update retires that guild's controller and instructs
+`/cap_channel` repair rather than retrying forever.
+
+A sticky `📊 Daily tweet summary` dashboard is sent and edited in the monitored
+channel, with one row per personally capped user and a reader jump button when
+`/cap_reader` and `/cap_source` are configured. Fresh sends and edits carry
+`allowedMentions: {parse: []}`. Reader state, reaction scope, history
+reconciliation, and restart recovery persist per guild in
+`stateDir/twitter-cap/guilds/<guildId>/data.sqlite3`; `config.json` beside it
+stores the channel, cap, timezone, reader/source ids, and dashboard state, never
+a token. Raw `MESSAGE_DELETE`, reaction add/remove, and reaction-clear packets
+are routed through the discord.js `raw` event; the client enables the
+`GuildMessageReactions` intent and Message/Reaction partials but not the
+privileged `GuildMembers` intent.
+
+`/cap_channel` (Manage Server), `@Jarvis channel here|#channel|id` (Manage
+Server), the moderator commands `/cap_reader`, `/cap_source`, `/cap_user`,
+`/cap_default`, `/cap_clear`, and `/cap_reset` (Manage Messages or
+Administrator), and member commands `/cap_status` and `/cap_help` all run
+without the owner-only gate; `canRunCommand` maps them to `twitter-cap` and
+`handleInteraction` enforces guild/channel and permission checks. A reset
+creates a 30-second, one-use confirmation button owned by the invoking
+moderator.
+
+`cap-migrate.ts` imports `guild_data/<guildId>/{config.json,data.sqlite3}` from
+the legacy bot read-only, strips tokens, skips existing destinations unless
+`--force`, and reports `migrated|skipped|invalid` per guild.
+`JARVIS_CAP_LEGACY_DIR` opts the bridge into the same import at startup.
 
 ## Mention chat
 
@@ -245,10 +297,15 @@ as the bare message (`health`).
 
 Defined in `commands.json`. Each entry registers its `name` and each `aliases`
 entry as separate guild commands; the bridge maps alias -> canonical name.
-Options with `"type": "user"` register as Discord USER options (type 6) and pass
-the selected user id. Interactions must be acknowledged within 3 s and never
-spawn an agent inline. Every interaction checks `user.id == owner`; others get
-an ephemeral refusal. DM fallback: `!<name-or-alias> [args]`. `/remind` accepts
+Options with `"type": "user"` register as Discord USER options (type 6);
+`"integer"` registers as INTEGER (type 4, optional `min_value`); `"channel"`
+registers as CHANNEL (type 7, optional `channel_types`). A command may set
+`default_member_permissions` to override the setup default of `"8"` for slash
+visibility. Interactions must be acknowledged within 3 s and never spawn an
+agent inline. Every ordinary interaction checks `user.id == owner`; others get
+an ephemeral refusal. `/cap_*` commands are the exception and enforce their own
+Manage Server / Manage Messages / member checks inside `cap.ts`. DM fallback:
+`!<name-or-alias> [args]`. `/remind` accepts
 an optional `user` option; omitted, it targets the invoking owner. `!remind`/
 `!r` accepts a leading `<@userId>` mention for the same target behavior.
 `/usage` (`/u`) defers its reply, then formats read-only `ai-pace --once --json`

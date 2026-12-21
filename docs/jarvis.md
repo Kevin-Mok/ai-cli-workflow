@@ -108,8 +108,10 @@ resume content and PII never go to Discord.
 Definitions live in `dot_local/share/jarvis/commands.json`. Every command is
 registered under its canonical name and each alias, because Discord has no
 native aliases; the bridge maps alias -> canonical. Interactions are
-acknowledged within 3 seconds and never spawn an agent inline. Every
+acknowledged within 3 seconds and never spawn an agent inline. Every ordinary
 interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
+`/cap_*` commands are the exception: they use the `twitter-cap` capability's
+server/channel permissions instead (see [Twitter message caps](#twitter-message-caps)).
 
 | Command | Alias | Argument | Notes |
 |---|---|---|---|
@@ -127,6 +129,15 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/deny` | `/x` | approval id | |
 | `/usage` | `/u` | none | Deferred read-only reply with one horizontal quota line per lane from `ai-pace --once --json` (window percentages, pace/push rate, model) plus an `OpenCode Free` line and one `Use now` line |
 | `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
+| `/cap_channel` | none | channel | Set the server's monitored message-cap channel (Manage Server) |
+| `/cap_reader` | none | optional user | Moderator (Manage Messages) choice for the direct jump button |
+| `/cap_source` | none | optional user | Moderator choice for the unreacted jump source |
+| `/cap_user` | none | user, limit | Moderator personal daily cap; positive integer |
+| `/cap_default` | none | limit | Moderator default daily cap for the channel |
+| `/cap_clear` | none | user | Moderator exemption from all message caps |
+| `/cap_status` | none | optional user | Members may check themselves; moderators may check others |
+| `/cap_reset` | none | optional user | Moderator reset with confirmation buttons; blank resets everyone |
+| `/cap_help` | none | none | Explain caps, commands, and random replacement |
 
 **Plain messages:** no read-back echo is posted. Every harness turn is prompted
 to start its reply with a one-line `🪨 understood:` paraphrase. The bridge posts
@@ -160,8 +171,8 @@ chat (mentioning the target user in guild channels) through the privacy filter.
 
 **Guild capabilities:** `~/.config/jarvis/access.json` can include a
 `policies` object to limit guilds or channels to specific capabilities:
-`remind`, `commands`, `agent`, `approvals`, `tweet-unfurl`, `chat`, and
-`group-chat`. Example
+`remind`, `commands`, `agent`, `approvals`, `tweet-unfurl`, `chat`,
+`group-chat`, and `twitter-cap`. Example
 reminders-only guild (for example `hevin`, guild `430798446723727367`):
 
 ```json
@@ -175,8 +186,8 @@ reminders-only guild (for example `hevin`, guild `430798446723727367`):
 Channel policies override guild policies, threads inherit the parent channel
 policy, and an explicit policy grants exactly its listed capabilities. A guild
 or channel with no policy keeps the legacy four capabilities (`remind`,
-`commands`, `agent`, `approvals`) and excludes `tweet-unfurl`, `chat`, and
-`group-chat` until a policy lists them. Unknown capability names are ignored; an empty capability
+`commands`, `agent`, `approvals`) and excludes `tweet-unfurl`, `chat`,
+`group-chat`, and `twitter-cap` until a policy lists them. Unknown capability names are ignored; an empty capability
 list denies everything. In a reminders-only guild the owner can use `!r`/`!remind` and
 `/remind`; on start the bridge syncs each policy guild's slash commands from its
 capabilities plus any channel-policy overrides for channels in that guild
@@ -185,9 +196,9 @@ policy). A reminders-only guild with no channel command override gets only
 `remind`/`r`, without admin-only visibility. Plain messages and other commands get no agent turn, approval, or
 PC control. The PC `Jarvis` guild (`1582831201968980202`) is controlled by its
 configured policy: it keeps full control over the capabilities listed there and
-gains `tweet-unfurl`, `chat`, or `group-chat` only if its policy explicitly
-lists them. If a policy lists both `chat` and `group-chat`, `group-chat` takes
-precedence and the bridge logs one warning at startup.
+gains `tweet-unfurl`, `chat`, `group-chat`, or `twitter-cap` only if its policy
+explicitly lists them. If a policy lists both `chat` and `group-chat`,
+`group-chat` takes precedence and the bridge logs one warning at startup.
 
 
 ## Tweet unfurling
@@ -317,6 +328,71 @@ repo, so the change is never committed.
 - Suppressing the source message's native embed requires the bot to have
   `Manage Messages` in that channel; a permission failure logs
   `tweet_suppress_failed` and leaves the reply in place.
+
+## Twitter message caps
+
+`twitter-cap` is opt-in per guild or channel and replaces the standalone
+`twitter-cap-bot` inside Jarvis. It counts messages in one configured channel
+per server, enforces a daily cap with local-midnight rollover, deletes the
+oldest tracked messages when a cap is exceeded, and keeps a sticky "📊 Daily
+tweet summary" dashboard. Personal caps, exemptions, resets, reader/source jump
+state, reaction tracking, history reconciliation, restart recovery, and
+Pistol/Saucy reply-pair cleanup behave like the Python bot.
+
+**Enable it.** Add `twitter-cap` to a guild or channel policy in
+`~/.config/jarvis/access.json`:
+
+```json
+"policies": {
+  "channels": {
+    "1555750085101494272": { "capabilities": ["twitter-cap"] }
+  }
+}
+```
+
+Then configure the monitored channel once per server with `/cap_channel`
+(channel option, Manage Server required) or by posting
+`@Jarvis channel here`, `@Jarvis channel #channel`, or
+`@Jarvis channel <id>` in the server. The monitored channel itself does not
+need to be in `access.json.channels`.
+
+**Permissions.** The bot needs View Channel, Send Messages, Read Message
+History, and Manage Messages in the monitored channel. `/cap_reader`,
+`/cap_source`, `/cap_user`, `/cap_default`, `/cap_clear`, and `/cap_reset`
+require Manage Messages or Administrator; `/cap_channel` requires Manage
+Server or Administrator; `/cap_status` and `/cap_help` are available to
+members. Discord's command visibility uses matching default permissions, but
+the runtime checks are authoritative.
+
+Reply-pair cleanup is configured with machine-local bridge environment values,
+never committed: `JARVIS_CAP_PISTOL_ID` is the source poster and
+`JARVIS_CAP_SAUCY_ID` is the bot that replies to it. When both are set, deleting
+either side of a recorded reply pair removes both; when unset, pairing is
+disabled and ordinary per-user cleanup still applies.
+
+**Files.** State lives under
+`~/.local/state/jarvis/twitter-cap/guilds/<guildId>/config.json` and
+`data.sqlite3` (0600; `JARVIS_STATE_DIR` overrides the root). Configs store
+the channel, default cap, timezone, reader/source ids, and dashboard state but
+never a Discord token. A failed database update retires that guild's tracking
+and logs a repair hint instead of retrying in a loop.
+
+**Cutover from the Python bot.** Keep `twitter-cap-bot.service` running while
+migrating. Import the existing guild data without modifying it:
+
+```bash
+cd ~/linux-config/dot_local/share/jarvis
+bun cap-migrate.ts --from ~/coding/twitter-cap-bot
+```
+
+The command reads `guild_data/<guildId>/{config.json,data.sqlite3}`, writes
+copies under `~/.local/state/jarvis/twitter-cap/guilds/`, strips legacy bot
+tokens, and skips destination guilds that already exist unless `--force` is
+passed. `--json` prints machine-readable results. Setting
+`JARVIS_CAP_LEGACY_DIR=~/coding/twitter-cap-bot` on the bridge opts into the
+same migration at startup. After verifying `/cap_status`, stop the Python
+service and start/enable `jarvis-bridge.service`; rollback is removing
+`twitter-cap` from the policy and restarting the bridge.
 
 ## Mention chat
 
@@ -466,6 +542,8 @@ to temp directories.
 | `~/.local/state/jarvis/message-sessions.json` | 0600 | bridge | `{"<discordMessageId>": "<sessionKey>"}` for reply-based continuation of a task session |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` |
+| `~/.local/state/jarvis/twitter-cap/guilds/<guildId>/config.json` | 0600 | bridge twitter-cap | Monitored channel, default cap, timezone, reader/source ids, dashboard state; no token |
+| `~/.local/state/jarvis/twitter-cap/guilds/<guildId>/data.sqlite3` | 0600 | bridge twitter-cap | Counting events, caps, exemptions, resets, pairs, and reader state |
 | `~/.local/state/jarvis/pending.json` | 0600 | bridge | Queued and in-flight prompts waiting for a turn; replayed on restart |
 | `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` seeding the `caveman` and `discord-output` skills |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |

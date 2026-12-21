@@ -26,6 +26,24 @@
       { "name": "description", "type": "string", "required": true, "description": "What to remind you about" },
       { "name": "when", "type": "string", "required": true, "description": "12h, 15m, 2d, or military time like 17:30 / 17.30" },
       { "name": "user", "type": "user", "required": false, "description": "User to remind (defaults to you)" },
-      { "name": "both", "type": "boolean", "required": false, "description": "Also ping the configured reminder users" } ] }
+      { "name": "both", "type": "boolean", "required": false, "description": "Also ping the configured reminder users" } ] },
+    { "name": "cap_channel", "description": "Set this server's message-cap channel.", "default_member_permissions": "32", "options": [
+      { "name": "channel", "type": "channel", "required": true, "description": "Text channel to monitor in this server", "channel_types": [0] } ] },
+    { "name": "cap_reader", "description": "Choose whose reactions the summary jump button follows.", "default_member_permissions": "8192", "options": [
+      { "name": "user", "type": "user", "required": false, "description": "Reader for the direct jump button; leave blank to remove the button" } ] },
+    { "name": "cap_source", "description": "Choose whose posts the unreacted jump button targets.", "default_member_permissions": "8192", "options": [
+      { "name": "user", "type": "user", "required": false, "description": "Posting member or bot, e.g. SaucyBot; leave blank to disable the jump" } ] },
+    { "name": "cap_user", "description": "Set a personal daily message cap for a member.", "default_member_permissions": "8192", "options": [
+      { "name": "user", "type": "user", "required": true, "description": "Member or bot whose daily cap you want to change" },
+      { "name": "limit", "type": "integer", "required": true, "min_value": 1, "description": "Positive daily limit; takes effect on their next message" } ] },
+    { "name": "cap_default", "description": "Change the default daily cap for this channel.", "default_member_permissions": "8192", "options": [
+      { "name": "limit", "type": "integer", "required": true, "min_value": 1, "description": "Positive daily limit for members without a personal cap" } ] },
+    { "name": "cap_clear", "description": "Exempt a member from all message caps.", "default_member_permissions": "8192", "options": [
+      { "name": "user", "type": "user", "required": true, "description": "Member or bot to exempt from message caps" } ] },
+    { "name": "cap_status", "description": "Check your message allowance or another member's status.", "default_member_permissions": "0", "options": [
+      { "name": "user", "type": "user", "required": false, "description": "Member to check; leave blank to check yourself" } ] },
+    { "name": "cap_reset", "description": "Reset one member's counters, or everyone's; confirmation required.", "default_member_permissions": "8192", "options": [
+      { "name": "user", "type": "user", "required": false, "description": "Member to reset; leave blank to reset everyone in this channel" } ] },
+    { "name": "cap_help", "description": "Learn the message-cap commands and how random replacement works.", "default_member_permissions": "0" }
   ]
 }

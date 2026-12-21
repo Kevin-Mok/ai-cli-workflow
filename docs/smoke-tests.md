@@ -2417,3 +2417,10 @@ Do not use real credentials for this check.
   Expected: The guard exits 0, parks home PATH symlinks whose targets under the unavailable autofs mount are unreachable, resets an unreachable universal `last_dir` to home, and restores the symlink once the target is reachable. It never mounts or repairs filesystems.
 - Action: Open a new Kitty terminal normally, then run a temporary stalled shell with `python3 -B -m unittest tests.test_terminal_watchdog tests.test_fish_startup_guard -v`.
   Expected: A normal new Kitty fish prompt becomes interactive before 10 seconds and is not killed; a new Kitty child fish that does not write `$XDG_RUNTIME_DIR/terminal-watchdog/ready/$fish_pid` within 10 seconds has its process tree terminated (SIGTERM then SIGKILL), while pre-existing, nested, and non-Kitty shells are ignored. Check `systemctl --user status terminal-watchdog.service fish-startup-guard.timer`.
+
+## Jarvis Twitter message caps
+
+- Action: In a staging guild, add `twitter-cap` to a channel or guild policy in `~/.config/jarvis/access.json`, apply config, and restart `jarvis-bridge.service`. Run `/cap_channel channel:#staging-caps`, then post more than the default cap.
+  Expected: `/cap_channel` confirms tracking; `/cap_status` shows the current count and cap; the oldest tracked messages are deleted once the cap is exceeded, with Pistol/Saucy reply pairs removed together; a sticky `📊 Daily tweet summary` dashboard stays updated; `/cap_help` and `/cap_status` work for a non-owner member while moderator commands refuse without Manage Messages.
+- Action: Run `cd ~/linux-config/dot_local/share/jarvis && bun test cap.test.ts`; then run `bun cap-migrate.ts --from ~/coding/twitter-cap-bot --to /tmp/jarvis-cap-migrate-check --json` and inspect the destination.
+  Expected: Tests pass; migration reports each legacy guild as migrated/skipped/invalid, writes `config.json` plus `data.sqlite3` under the destination, leaves the legacy `guild_data` unchanged, and neither config contains a bot token.
