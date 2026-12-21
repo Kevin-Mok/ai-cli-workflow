@@ -223,8 +223,9 @@ probe profile never grants full-PC bypass: claude uses `--restricted` with
 any non-zero exit or timeout = do not post. Every outbound Discord text
 (bridge replies, `jarvis post`, `kevin-dialogue`) passes through it. Fail closed.
 `kevin-dialogue` (`dot_local/bin/executable_kevin-dialogue`) generates one
-tool-less OpenCode JSONL call, prefixes alternating `Kevin 1: ` / `Kevin 2: `
-lines, filters all lines before posting, and posts with
+tool-less OpenCode JSONL call, prefixes alternating selected persona labels
+(`Jarvis: `, `Kevin: `, `Leo: `; numeric suffixes when both speakers share one
+persona), filters all lines before posting, and posts with
 `allowed_mentions: {"parse": []}` and HTTP 429 `retry_after` handling.
 
 An optional leading `jarvis` address (for example `jarvis health`) is stripped

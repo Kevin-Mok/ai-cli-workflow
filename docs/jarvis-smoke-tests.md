@@ -179,7 +179,7 @@ Run these in the `hevin` guild's `#jarvis` channel.
 | 52 | Commands blocked | `/status` (alias `/s`) | not registered; `/harness claude` is also unavailable |
 | 53 | Leo persona | `/p leo`, `/s`, then `@Jarvis hi` | `/s` shows `personality: leo`; a `🐢 Leo is thinking…` message with the thinking GIF appears, then is deleted; the reply is in Leo's voice with the speaking GIF |
 | 54 | Leo reset | `/default`, `/s` | personality back to `jarvis` |
-| 55 | Kevin dialogue personas | `kevin-dialogue --dry-run --messages 2 --p1 jarvis --p2 me --topic smoke` | two labeled lines using jarvis and me voices (default dual `me` latest when flags omitted; `--v1`/`--v2` select historical versions) |
+| 55 | Kevin dialogue personas | `kevin-dialogue --dry-run --messages 2 --p1 jarvis --p2 me --topic smoke` | two lines labeled `Jarvis:` and `Kevin:` using those voices (default dual `me` latest labels `Kevin 1:` / `Kevin 2:`; `--v1`/`--v2` select historical versions) |
 
 Notes:
 

@@ -1,4 +1,4 @@
-"""kevin-dialogue generates and posts alternating Kevin 1/Kevin 2 Discord lines.
+"""kevin-dialogue generates and posts alternating persona Discord lines.
 
 Fixtures are synthetic: temporary persona files, a fake `opencode` executable,
 and a local HTTP server standing in for the Discord REST API. No real channel
@@ -242,6 +242,24 @@ class ParsingAndFormattingTests(unittest.TestCase):
             "Kevin 1: plain third",
         ])
 
+    def test_speaker_labels_use_persona_names_and_disambiguate_duplicates(self):
+        self.assertEqual(self.mod.speaker_labels("jarvis", "me"), ("Jarvis", "Kevin"))
+        self.assertEqual(self.mod.speaker_labels("me", "leo"), ("Kevin", "Leo"))
+        self.assertEqual(self.mod.speaker_labels("jarvis", "jarvis"), ("Jarvis 1", "Jarvis 2"))
+        self.assertEqual(self.mod.speaker_labels("me", "me"), ("Kevin 1", "Kevin 2"))
+
+    def test_format_dialogue_uses_selected_labels_and_strips_them(self):
+        lines = self.mod.format_dialogue(
+            ["Leo: wrong first", "Jarvis: still wrong", "plain third"],
+            "Jarvis",
+            "Leo",
+        )
+        self.assertEqual(lines, [
+            "Jarvis: wrong first",
+            "Leo: still wrong",
+            "Jarvis: plain third",
+        ])
+
     def test_format_dialogue_handles_long_dialogue_split(self):
         count = 20
         lines = self.mod.format_dialogue([f"line {i}" for i in range(count)])
@@ -389,7 +407,11 @@ class CliTests(unittest.TestCase):
             self.assertEqual(payload["version_1"], "v1.0.0")
             self.assertEqual(payload["personality_2"], "leo")
             self.assertEqual(payload["version_2"], "v1.0.0")
+            self.assertEqual(payload["messages"], ["Jarvis: alpha", "Leo: beta"])
             prompt = " ".join(json.loads(capture.read_text(encoding="utf-8"))["argv"])
+            self.assertIn("Jarvis voice/style notes", prompt)
+            self.assertIn("Leo voice/style notes", prompt)
+            self.assertNotIn("Kevin 1", prompt)
             self.assertIn("JARVIS-V1-MARKER", prompt)
             self.assertIn("LEO-V1-MARKER", prompt)
             self.assertNotIn("JARVIS-V2-MARKER", prompt)
@@ -413,6 +435,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(payload["version_1"], "v1.0.0")
             self.assertEqual(payload["personality_2"], "jarvis")
             self.assertEqual(payload["version_2"], "v1.0.0")
+            self.assertEqual(payload["messages"], ["Kevin: alpha", "Jarvis: beta"])
         finally:
             fixture.cleanup()
 

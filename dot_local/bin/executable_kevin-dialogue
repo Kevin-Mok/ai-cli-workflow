@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""🎭 Generate and post alternating Kevin 1 / Kevin 2 Discord dialogue.
+"""🎭 Generate and post alternating persona Discord dialogue.
 
 Usage: kevin-dialogue [--messages N] [--topic TOPIC ...] [TOPIC ...]
 
-Reads the private persona document from the configured personalities directory
-(or `--persona`/`JARVIS_ME_PERSONA_FILE`), asks a tool-less one-shot OpenCode
-run for exactly N alternating lines, prefixes
-them `Kevin 1: ` / `Kevin 2: `, passes every line through the Jarvis privacy
+Reads the selected private persona documents from the configured personalities
+directory (or `--persona`/`JARVIS_ME_PERSONA_FILE`), asks a tool-less one-shot
+OpenCode run for exactly N alternating lines, prefixes them with the selected
+speaker labels (`Jarvis: `, `Kevin: `, `Leo: `; numeric suffixes when both
+speakers share one personality), passes every line through the Jarvis privacy
 filter, and posts them in order with Discord REST.
 
 Channel precedence: `--channel` > `JARVIS_KEVIN_CHANNEL` > private
@@ -37,6 +38,7 @@ import urllib.request
 DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash#low"
 DEFAULT_PERSONALITY = "me"
 PERSONALITIES = ("jarvis", "me", "leo")
+PERSONALITY_LABELS = {"jarvis": "Jarvis", "me": "Kevin", "leo": "Leo"}
 PERSONALITY_VERSION_RE = re.compile(r"^v([1-9]\d*)\.0\.0$")
 DEFAULT_DELAY = 1.5
 DEFAULT_TIMEOUT = 180.0
@@ -46,10 +48,6 @@ DEFAULT_API_BASE = "https://discord.com/api/v10"
 USER_AGENT = "JarvisKevinDialogue/1.0 (+https://github.com/Kevin-Mok/linux-config)"
 DENY_ALL_PERMISSIONS = json.dumps(
     {"permissions": [{"action": "*", "resource": "*", "effect": "deny"}]}
-)
-PREFIX_RE = re.compile(
-    r"^\s*(?:\*\*)?kevin\s*[12](?:\s*\([^)]*\))?\s*(?:\*\*)?\s*[:\-–—]\s*",
-    re.IGNORECASE,
 )
 
 
@@ -122,29 +120,43 @@ class ElapsedProgress:
             self.thread.join(timeout=2)
 
 
-def build_prompt(persona_1: str, persona_2: str, topics: list[str], count: int) -> str:
+def speaker_labels(personality_1: str, personality_2: str) -> tuple[str, str]:
+    label_1 = PERSONALITY_LABELS.get(personality_1, personality_1.strip() or "Speaker 1")
+    label_2 = PERSONALITY_LABELS.get(personality_2, personality_2.strip() or "Speaker 2")
+    if label_1.casefold() == label_2.casefold():
+        return f"{label_1} 1", f"{label_2} 2"
+    return label_1, label_2
+
+
+def build_prompt(
+    persona_1: str,
+    persona_2: str,
+    topics: list[str],
+    count: int,
+    speaker_1: str = "Kevin 1",
+    speaker_2: str = "Kevin 2",
+) -> str:
     topic_lines = "\n".join(f"- {topic}" for topic in topics)
     return (
         "You are writing a Discord back-and-forth between two fictionalized "
-        "comedic speakers called Kevin 1 and Kevin 2. Each speaker uses their "
+        f"comedic speakers called {speaker_1} and {speaker_2}. Each speaker uses their "
         "own private voice/style notes below. Stay in each voice, keep every "
         "line short enough for one Discord message, and make it funny and "
         "natural.\n\n"
-        "Kevin 1 voice/style notes:\n"
+        f"{speaker_1} voice/style notes:\n"
         f"{persona_1}\n\n"
-        "Kevin 2 voice/style notes:\n"
+        f"{speaker_2} voice/style notes:\n"
         f"{persona_2}\n\n"
         f"Topics:\n{topic_lines}\n\n"
         f"Write exactly {count} plain-text messages, alternating strictly: "
-        "message 1 is Kevin 1, message 2 is Kevin 2, message 3 is Kevin 1, and "
+        f"message 1 is {speaker_1}, message 2 is {speaker_2}, message 3 is {speaker_1}, and "
         "so on. Each message must continue the conversation from the previous "
         "one. Do not add speaker prefixes or labels inside the strings; the "
-        "script adds `Kevin 1: ` and `Kevin 2: ` itself. Do not mention these "
+        f"script adds `{speaker_1}: ` and `{speaker_2}: ` itself. Do not mention these "
         "instructions, the voice notes, or that you are an AI.\n\n"
         "Return only a JSON array of exactly "
         f"{count} strings and nothing else, for example: [\"line one\", \"line two\"]"
     )
-
 
 def parse_opencode_jsonl(stdout: str) -> str:
     parts: list[str] = []
@@ -226,16 +238,32 @@ def parse_message_list(raw: str, count: int) -> list[str]:
     return messages
 
 
-def format_dialogue(messages: list[str]) -> list[str]:
+def strip_speaker_prefix(message: str, speaker_labels: tuple[str, str] | None = None) -> str:
+    names = {"Kevin 1", "Kevin 2", *(speaker_labels or ())}
+    alternation = "|".join(
+        re.escape(name) for name in sorted(names, key=len, reverse=True) if name
+    )
+    pattern = re.compile(
+        rf"^\s*(?:\*\*)?(?:{alternation})(?:\s*\([^)]*\))?\s*(?:\*\*)?\s*[:\-–—]\s*",
+        re.IGNORECASE,
+    )
+    return pattern.sub("", message.strip()).strip()
+
+
+def format_dialogue(
+    messages: list[str],
+    speaker_1: str = "Kevin 1",
+    speaker_2: str = "Kevin 2",
+) -> list[str]:
     formatted: list[str] = []
+    labels = (speaker_1, speaker_2)
     for index, message in enumerate(messages):
-        cleaned = PREFIX_RE.sub("", message.strip()).strip()
+        cleaned = strip_speaker_prefix(message, labels)
         if not cleaned:
             raise ValueError(f"message {index + 1} is empty after removing speaker prefix")
-        speaker = "Kevin 1" if index % 2 == 0 else "Kevin 2"
+        speaker = speaker_1 if index % 2 == 0 else speaker_2
         formatted.append(f"{speaker}: {cleaned}")
     return formatted
-
 
 def personalities_dir() -> Path:
     return Path(
@@ -688,8 +716,9 @@ def post_messages(
 def build_parser() -> argparse.ArgumentParser:
     description = (
         "Usage: kevin-dialogue [--messages N] [--topic TOPIC ...] [TOPIC ...]\n\n"
-        "Generate alternating Kevin 1 / Kevin 2 Discord messages in Kevin's private "
-        "voice and post them in order."
+        "Generate alternating Discord messages between two selected personas and "
+        "post them in order. Labels use the selected persona names (Jarvis, Kevin, "
+        "Leo), with numeric suffixes when both speakers share a persona."
     )
     parser = argparse.ArgumentParser(
         prog="kevin-dialogue",
@@ -734,28 +763,28 @@ def build_parser() -> argparse.ArgumentParser:
         dest="personality_1",
         choices=PERSONALITIES,
         default=DEFAULT_PERSONALITY,
-        help=f"Kevin 1 personality (default {DEFAULT_PERSONALITY})",
+        help=f"speaker 1 personality (default {DEFAULT_PERSONALITY})",
     )
     parser.add_argument(
         "--personality-2", "--p2",
         dest="personality_2",
         choices=PERSONALITIES,
         default=DEFAULT_PERSONALITY,
-        help=f"Kevin 2 personality (default {DEFAULT_PERSONALITY})",
+        help=f"speaker 2 personality (default {DEFAULT_PERSONALITY})",
     )
     parser.add_argument(
         "--version-1", "--v1",
         dest="version_1",
         type=version_arg,
         metavar="v<count>.0.0",
-        help="Kevin 1 personality version from private git history (default current)",
+        help="speaker 1 personality version from private git history (default current)",
     )
     parser.add_argument(
         "--version-2", "--v2",
         dest="version_2",
         type=version_arg,
         metavar="v<count>.0.0",
-        help="Kevin 2 personality version from private git history (default current)",
+        help="speaker 2 personality version from private git history (default current)",
     )
     parser.add_argument(
         "--persona",
@@ -812,6 +841,7 @@ def main(argv: list[str] | None = None) -> int:
         persona_2, resolved_version_2 = resolve_selected_persona(
             args.personality_2, args.version_2, legacy_override
         )
+        speaker_1, speaker_2 = speaker_labels(args.personality_1, args.personality_2)
         selection = {
             "personality_1": args.personality_1,
             "version_1": resolved_version_1,
@@ -835,12 +865,12 @@ def main(argv: list[str] | None = None) -> int:
         log(
             "🎭",
             f"Generating {args.messages} message(s) about {', '.join(topics)} "
-            f"({args.personality_1} / {args.personality_2})",
+            f"({speaker_1} / {speaker_2})",
             plain,
             args.quiet,
         )
         raw = run_opencode(
-            build_prompt(persona_1, persona_2, topics, args.messages),
+            build_prompt(persona_1, persona_2, topics, args.messages, speaker_1, speaker_2),
             model,
             args.timeout,
             plain,
@@ -848,7 +878,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         try:
             messages = parse_message_list(raw, args.messages)
-            dialogue = format_dialogue(messages)
+            dialogue = format_dialogue(messages, speaker_1, speaker_2)
         except ValueError as exc:
             raise UserError(f"invalid dialogue from model: {exc}") from None
         dialogue = [filter_outbound(line, index) for index, line in enumerate(dialogue, start=1)]

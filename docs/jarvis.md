@@ -378,7 +378,7 @@ shared conversation per opted-in channel, with per-speaker extraction, shared
 participant memories, and participant-only mention allowlists, see
 [Jarvis group chat](jarvis-group-chat.md).
 
-### Kevin 1 / Kevin 2 dialogue poster
+### Persona dialogue poster
 
 `kevin-dialogue [--personality-1 P1] [--version-1 V1] [--personality-2 P2]
 [--version-2 V2] [--messages N] [--topic TOPIC ...] [TOPIC ...]` generates a
@@ -387,11 +387,14 @@ the lines in order. `--p1`/`--p2` accept `jarvis`, `me`, or `leo`
 (default `me`), and `--v1`/`--v2` accept a committed persona version such as
 `v1.0.0` (default latest); each speaker gets their own voice notes. The
 legacy `--persona`/`JARVIS_ME_PERSONA_FILE` file override applies to both
-speakers. Odd messages are prefixed `Kevin 1: ` and even messages `Kevin 2: `;
+speakers. Odd messages use speaker 1's persona label and even messages speaker 2's, with
+numeric suffixes when both label names match;
 `--messages` defaults to 20 and accepts 1-100. Topics may be positional or
-repeated with `--topic`/`-t`. The generator is one tool-less `opencode run`
-call, and every line passes through `privacy-filter.py` before display or
-posting.
+repeated with `--topic`/`-t`. Line labels use the selected persona names
+(`Jarvis: `, `Kevin: `, `Leo: `), adding numeric suffixes (`Jarvis 1`,
+`Kevin 2`, ...) when both speakers share one persona. The generator is one
+tool-less `opencode run` call, and every line passes through
+`privacy-filter.py` before display or posting.
 
 The destination comes from `--channel`, `JARVIS_KEVIN_CHANNEL`, or private
 `~/.config/jarvis/kevin-dialogue.json` (`{"channel": "<id-or-name>"}`, 0600);
