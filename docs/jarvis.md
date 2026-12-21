@@ -473,7 +473,12 @@ the checkout file); each speaker gets their own voice notes. The
 legacy `--persona`/`JARVIS_ME_PERSONA_FILE` file override applies to both
 speakers. Odd messages use speaker 1's persona label and even messages speaker 2's, with
 numeric suffixes when both label names match;
-`--messages` defaults to 10 and accepts 1-100. Topics may be positional or
+`--messages` defaults to 10 and accepts 1-100. The single tool-less OpenCode
+call uses `opendesign/deepseek-v4.1-flash-eco` unless `--model` or
+`KEVIN_DIALOGUE_MODEL` overrides it. That run isolates `XDG_CONFIG_HOME` and
+denies every tool, but it re-injects the selected provider's own `provider`
+block from `~/.config/opencode/opencode.json`, because a custom provider such
+as `opendesign` has no route without it. Topics may be positional or
 repeated with `--topic`/`-t`; when omitted, `kevin-dialogue` picks a random
 well-known 2010-2026 popular Gen Z meme topic from a built-in list, tracking used topics in 0600
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` so consecutive runs

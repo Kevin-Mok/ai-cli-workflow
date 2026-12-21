@@ -41,7 +41,7 @@ import time
 import urllib.error
 import urllib.request
 
-DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash#low"
+DEFAULT_MODEL = "opendesign/deepseek-v4.1-flash-eco"
 DEFAULT_PERSONALITY = "me"
 DEFAULT_TOPICS = (
     # 2010-2013
@@ -137,9 +137,34 @@ MAX_MESSAGES = 100
 DEFAULT_TOPIC_STATE_FILE = "kevin-dialogue-default-topic.json"
 DEFAULT_API_BASE = "https://discord.com/api/v10"
 USER_AGENT = "JarvisKevinDialogue/1.0 (+https://github.com/Kevin-Mok/linux-config)"
-DENY_ALL_PERMISSIONS = json.dumps(
-    {"permissions": [{"action": "*", "resource": "*", "effect": "deny"}]}
-)
+DENIED_PERMISSIONS = {"permissions": [{"action": "*", "resource": "*", "effect": "deny"}]}
+DENY_ALL_PERMISSIONS = json.dumps(DENIED_PERMISSIONS)
+
+
+def opencode_config_content(model: str) -> str:
+    """Deny all tool permissions, but keep the selected provider's own entry.
+
+    The run uses an isolated `XDG_CONFIG_HOME`, so a custom provider defined in
+    the user's `opencode.json` (for example `opendesign`) would have no route
+    unless its provider block is injected here. Built-in providers are unaffected.
+    """
+    content = dict(DENIED_PERMISSIONS)
+    provider_id, separator, _ = model.partition("/")
+    if separator:
+        path = Path(
+            os.environ.get("OPENCODE_CONFIG")
+            or Path.home() / ".config" / "opencode" / "opencode.json"
+        ).expanduser()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        if isinstance(data, dict):
+            entry = (data.get("provider") or {}).get(provider_id)
+            if isinstance(entry, dict):
+                content["provider"] = {provider_id: entry}
+    return json.dumps(content)
+
 
 
 class UserError(Exception):
@@ -742,7 +767,7 @@ def run_opencode(
         config_home.mkdir(mode=0o700)
         env = os.environ.copy()
         env["XDG_CONFIG_HOME"] = str(config_home)
-        env["OPENCODE_CONFIG_CONTENT"] = DENY_ALL_PERMISSIONS
+        env["OPENCODE_CONFIG_CONTENT"] = opencode_config_content(model)
         with ElapsedProgress("🎭", "Generating dialogue", plain, quiet):
             try:
                 result = subprocess.run(

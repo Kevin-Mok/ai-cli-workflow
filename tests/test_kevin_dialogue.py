@@ -414,6 +414,46 @@ class CliTests(unittest.TestCase):
         finally:
             fixture.cleanup()
 
+    def test_opencode_config_content_injects_selected_provider(self):
+        module = load_module()
+        with tempfile.TemporaryDirectory(prefix="kevin-dialogue-config-") as tmp:
+            config = Path(tmp) / "opencode.json"
+            config.write_text(json.dumps({
+                "provider": {"custom": {"npm": "x", "options": {"baseURL": "u"}}},
+            }), encoding="utf-8")
+            previous = os.environ.get("OPENCODE_CONFIG")
+            os.environ["OPENCODE_CONFIG"] = str(config)
+            try:
+                content = json.loads(module.opencode_config_content("custom/model"))
+                self.assertEqual(
+                    content["permissions"],
+                    [{"action": "*", "resource": "*", "effect": "deny"}],
+                )
+                self.assertEqual(content["provider"]["custom"]["options"], {"baseURL": "u"})
+                missing = json.loads(module.opencode_config_content("absent/model"))
+                self.assertNotIn("provider", missing)
+                self.assertEqual(
+                    missing["permissions"],
+                    [{"action": "*", "resource": "*", "effect": "deny"}],
+                )
+            finally:
+                if previous is None:
+                    os.environ.pop("OPENCODE_CONFIG", None)
+                else:
+                    os.environ["OPENCODE_CONFIG"] = previous
+
+    def test_default_model_is_go_plus_eco_flash(self):
+        fixture = CliFixture(messages=["alpha", "beta"])
+        try:
+            res = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet"
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["model"], "opendesign/deepseek-v4.1-flash-eco")
+        finally:
+            fixture.cleanup()
+
     def test_no_topic_defaults_to_different_random_gen_z_memes(self):
         fixture = CliFixture(messages=["alpha", "beta"])
         try:

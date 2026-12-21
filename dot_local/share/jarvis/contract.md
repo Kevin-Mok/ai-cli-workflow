@@ -286,7 +286,10 @@ any non-zero exit or timeout = do not post. Every outbound Discord text
 (bridge replies, `jarvis post`, `kevin-dialogue`) passes through it. Fail closed.
 `kevin-dialogue` (`dot_local/bin/executable_kevin-dialogue`, also installed as
 `personality-talk` via `dot_local/bin/symlink_personality-talk`) generates one
-tool-less OpenCode JSONL call, picks a random built-in 2010-2026 popular Gen Z meme topic
+tool-less OpenCode JSONL call on `opendesign/deepseek-v4.1-flash-eco` (override
+with `--model` or `KEVIN_DIALOGUE_MODEL`) that isolates `XDG_CONFIG_HOME`,
+denies every tool, and re-injects only the selected provider block from
+`~/.config/opencode/opencode.json`, picks a random built-in 2010-2026 popular Gen Z meme topic
 when no topic is supplied (0600
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` tracks the last pick
 and remaining pool so runs differ and the list cycles only after exhaustion),
