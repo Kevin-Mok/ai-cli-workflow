@@ -181,6 +181,7 @@ Run these in the `hevin` guild's `#jarvis` channel.
 | 54 | Leo reset | `/default`, `/s` | personality back to `jarvis` |
 | 55 | Kevin dialogue personas | `kevin-dialogue --dry-run --messages 2 --p1 jarvis --p2 me --topic smoke` | two Discord-markdown messages; first opens with bold `**Topic: smoke**` header, then bold labels `**Jarvis:**` and `**Kevin:**`, each on its own line above a `> ` quoted message, using those voices (default dual `me` latest labels `**Kevin 1:**` / `**Kevin 2:**`; `--v1`/`--v2` select tagged historical versions; default message count is 10) |
 | 55a | Default meme topic | `kevin-dialogue --dry-run --messages 2` twice | no `--topic` needed; each run picks a built-in Gen Z meme, the second run differs from the first, and speaker labels remain persona-based |
+| 55c | `personality-talk` alias | `personality-talk --dry-run --messages 2 --topic smoke --p1 jarvis --p2 me` | behaves identically to `kevin-dialogue` (same options, defaults, and output) |
 | 55b | Server selector | `kevin-dialogue --dry-run --messages 2 --server jarvis --json` and with `--server hevin` | dry-run exits 0 without a token, `server` reports the selected name, and real runs post to the matching configured channel (`--channel` overrides `--server`) |
 
 Notes:

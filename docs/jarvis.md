@@ -466,7 +466,7 @@ participant memories, and participant-only mention allowlists, see
 `kevin-dialogue [--personality-1 P1] [--version-1 V1] [--personality-2 P2]
 [--version-2 V2] [--messages N] [--topic TOPIC ...] [TOPIC ...]` generates a
 bounded Discord back-and-forth between two selectable personalities and posts
-the lines in order. `--p1`/`--p2` accept `jarvis`, `me`, or `leo`
+the lines in order. `personality-talk` is an alias for `kevin-dialogue`. `--p1`/`--p2` accept `jarvis`, `me`, or `leo`
 (default `me`), and `--v1`/`--v2` accept a tagged persona version such as
 `v1.0.0` (default latest tagged version; personas without tags fall back to
 the checkout file); each speaker gets their own voice notes. The

@@ -52,6 +52,12 @@
   memes, spanning early-2010s classics through 2026-era slang, while keeping
   the no-repeat 0600 topic state behavior.
 
+## Alias
+
+- [x] Install `personality-talk` as a symlink alias for `kevin-dialogue`
+  (`dot_local/bin/symlink_personality-talk`) so both command names run the same
+  script with identical flags, config, defaults, and output.
+
 ## Verification
 
 - RED: `python3 -m unittest tests/test_kevin_dialogue.py` failed with
