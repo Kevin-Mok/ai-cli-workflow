@@ -35,6 +35,8 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 
 - When the user writes `lc` in a prompt, interpret it as `/home/kevin/linux-config`.
 - When the user writes `agents.repo` in a prompt, interpret it as `/home/kevin/linux-config/agents.repo.md` and apply that file's rules.
+- When the user writes `aip` in a prompt, interpret it as `ai-pace` in every harness.
+- When the user writes `a.md` in a prompt, interpret it as this canonical `AGENTS.md`.
 
 - Always select Google Chrome for link previews, never Firefox.
 - Web search is always allowed: use it without asking whenever current external information would help, retry a cancelled search once, and prefer the highest-quality available provider, falling back to fetching authoritative pages directly when results stay thin.
