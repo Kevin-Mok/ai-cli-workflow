@@ -139,7 +139,14 @@ process. A failed database update retires that guild's controller and instructs
 
 A sticky `📊 Daily tweet summary` dashboard is sent and edited in the monitored
 channel, with one row per personally capped user and a reader jump button when
-`/tweet_reader` and `/tweet_source` are configured. Fresh sends and edits carry
+`/tweet_reader` and `/tweet_source` are configured. Its sticky refresh is
+coalesced and non-blocking: `messageCreate` notes activity and returns, and
+`kick()`/`request()` drive at most one drain pass at a time. A pass sends the
+newest copy below the new message before deleting the old copies, then re-renders
+once and edits the new copy with the newest counts when it already sits below
+every counted message; messages that arrive after the send trigger one more
+repost. Failures to delete or edit an old copy are logged and retried on the
+next pass instead of stopping tracking. Fresh sends and edits carry
 `allowedMentions: {parse: []}`. Reader state, reaction scope, history
 reconciliation, and restart recovery persist per guild in
 `stateDir/twitter-cap/guilds/<guildId>/data.sqlite3`; `config.json` beside it

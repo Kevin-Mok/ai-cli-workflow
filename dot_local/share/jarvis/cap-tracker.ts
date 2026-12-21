@@ -78,6 +78,7 @@ export class Tracker {
   public readonly pair: PairIds;
   public readonly lock = new Mutex();
   public revision = 0;
+  public latestMessageId: string | null = null;
   public retired = false;
   public day: string;
   public users = new Map<string, UserRow>();
@@ -124,6 +125,7 @@ export class Tracker {
       .all() as any[]) {
       const mid = String(row.id);
       const uid = String(row.user_id);
+      this._noteLatest(mid);
       this.seen.add(mid);
       if (Number(row.retained)) {
         if (!this.retained.has(uid)) this.retained.set(uid, new Map());
@@ -135,6 +137,13 @@ export class Tracker {
 
   today(): string {
     return localDateKey(this.now(), this.timezone);
+  }
+
+  /** Newest counted message id; the dashboard uses it to prove it is at the bottom. */
+  _noteLatest(mid: string): void {
+    if (this.latestMessageId === null || compareIds(mid, this.latestMessageId) > 0) {
+      this.latestMessageId = mid;
+    }
   }
 
   _rollover(): void {
@@ -193,6 +202,7 @@ export class Tracker {
       if (!countsMessage(uid, content, this.pistolId)) return false;
       if (!this.store.record(mid, uid, name)) return false;
       this.seen.add(mid);
+      this._noteLatest(mid);
       const sent = (this.users.get(uid)?.sent ?? 0) + 1;
       this.users.set(uid, { name, sent });
       if (!this.retained.has(uid)) this.retained.set(uid, new Map());
@@ -338,6 +348,7 @@ export class Tracker {
     });
     for (const [mid, [uid, name]] of added) {
       this.seen.add(mid);
+      this._noteLatest(mid);
       this.users.set(uid, { name, sent: (this.users.get(uid)?.sent ?? 0) + 1 });
       if (!this.retained.has(uid)) this.retained.set(uid, new Map());
       this.retained.get(uid)!.set(mid, null);

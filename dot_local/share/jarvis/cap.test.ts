@@ -355,6 +355,153 @@ describe("cap store schema", () => {
   });
 });
 
+describe("sticky dashboard placement", () => {
+  const id = (n: number) => String(1000000000000000000n + BigInt(n));
+  const tweet = "look https://x.com/a/status/123";
+
+  function dashboardFor(store: CapStore, tracker: Tracker, extras: {
+    send?: (text: string) => Promise<string>;
+    del?: (id: string) => Promise<void>;
+    edit?: (id: string, text: string) => Promise<void>;
+  } = {}) {
+    const events: string[] = [];
+    let seq = 500;
+    const next = () => id(++seq);
+    const monotonic = (() => {
+      let t = 0;
+      return () => (t += 100);
+    })();
+    const send =
+      extras.send ??
+      (async (text: string) => {
+        events.push("send");
+        return next();
+      });
+    const del =
+      extras.del ??
+      (async (messageId: string) => {
+        events.push(`del:${messageId}`);
+      });
+    const edit =
+      extras.edit ??
+      (async (messageId: string, text: string) => {
+        events.push(`edit:${messageId}:${text.includes("tweets") || text.includes("tweet")}`);
+      });
+    const dashboard = new Dashboard(store, tracker, send, del, {
+      monotonic,
+      edit,
+    });
+    return { dashboard, events };
+  }
+
+  test("sends the new summary before deleting the old copy", async () => {
+    const dir = tmpDir("cap-sticky-order-");
+    try {
+      const { store, tracker } = newTracker(dir, { cap: 50 });
+      await tracker.setUserCap(PISTOL_ID, 5);
+      store.rememberStatus(id(1), CHANNEL);
+      const { dashboard, events } = dashboardFor(store, tracker);
+      await dashboard.refresh();
+      expect(events[0]).toBe("send");
+      expect(events[1]).toBe(`del:${id(1)}`);
+      await tracker.process(id(50), PISTOL_ID, "Pistol", dateOnly("2026-12-20T15:00:00Z"), {
+        content: tweet,
+      });
+      dashboard.kick();
+      await dashboard.idle();
+      const last = events.slice(-2);
+      expect(last[0]).toBe("send");
+      expect(last[1]!.startsWith("del:")).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("coalesces a burst and then edits the posted copy with the newest counts", async () => {
+    const dir = tmpDir("cap-sticky-burst-");
+    try {
+      const { store, tracker } = newTracker(dir, { cap: 50 });
+      await tracker.setUserCap(PISTOL_ID, 5);
+      let release!: () => void;
+      let gate: Promise<void> | null = null;
+      let seq = 500;
+      const sent: string[] = [];
+      const edits: string[] = [];
+      const next = () => id(++seq);
+      const send = async (text: string) => {
+        if (gate) {
+          const held = gate;
+          gate = null;
+          await held;
+        }
+        sent.push(text);
+        return next();
+      };
+      const { dashboard } = dashboardFor(store, tracker, {
+        send,
+        edit: async (_messageId: string, text: string) => {
+          edits.push(text);
+        },
+      });
+      await dashboard.refresh();
+      const initialSends = sent.length;
+      gate = new Promise<void>((resolve) => (release = resolve));
+      await tracker.process(id(50), PISTOL_ID, "Pistol", dateOnly("2026-12-20T15:00:00Z"), {
+        content: tweet,
+      });
+      dashboard.kick();
+      await Bun.sleep(0);
+      await tracker.process(id(60), PISTOL_ID, "Pistol", dateOnly("2026-12-20T15:00:01Z"), {
+        content: tweet,
+      });
+      dashboard.kick();
+      await tracker.process(id(61), PISTOL_ID, "Pistol", dateOnly("2026-12-20T15:00:02Z"), {
+        content: tweet,
+      });
+      dashboard.kick();
+      release();
+      await dashboard.idle();
+      expect(sent.length - initialSends).toBe(1);
+      expect(sent.at(-1)).toContain("1 tweet sent");
+      expect(edits.at(-1)).toContain("3 tweets");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("reposts when a new message lands after the sent summary", async () => {
+    const dir = tmpDir("cap-sticky-late-");
+    try {
+      const { store, tracker } = newTracker(dir, { cap: 50 });
+      await tracker.setUserCap(PISTOL_ID, 5);
+      let seq = 1;
+      const sent: string[] = [];
+      const { dashboard } = dashboardFor(store, tracker, {
+        send: async (text: string) => {
+          sent.push(text);
+          return id(++seq);
+        },
+      });
+      await dashboard.refresh();
+      await tracker.process(id(50), PISTOL_ID, "Pistol", dateOnly("2026-12-20T15:00:00Z"), {
+        content: tweet,
+      });
+      dashboard.kick();
+      await dashboard.idle();
+      // Message id 50 is far above the low summary ids, so the summary is not bottom.
+      await tracker.process(id(90), PISTOL_ID, "Pistol", dateOnly("2026-12-20T15:00:03Z"), {
+        content: tweet,
+      });
+      dashboard.kick();
+      await dashboard.idle();
+      expect(sent.length).toBeGreaterThanOrEqual(2);
+      expect(sent.at(-1)).toContain("2 tweets");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 // ---------- CapService integration ----------
 
 const BOT_ID = "900000000000000001";

@@ -232,6 +232,8 @@ export class CapService {
     }
     const store = new CapStore(this.databasePath(id));
     let controller: CapController | null = null;
+    // Sent summary messages, so status edits skip an extra fetch round trip.
+    const statusObjects = new Map<string, any>();
     const deleteMessage = async (messageId: string) => {
       try {
         if (typeof channel.messages?.delete === "function") {
@@ -243,12 +245,19 @@ export class CapService {
       } catch (error) {
         if (controller?.retired) throw new DeleteFailed("Channel changed.");
         mapDiscordError(error);
+      } finally {
+        statusObjects.delete(String(messageId));
       }
     };
     const editStatus = async (messageId: string, text: string) => {
       try {
-        const message = await channel.messages.fetch(String(messageId));
-        if (!message) throw new MissingMessage();
+        const id = String(messageId);
+        let message = statusObjects.get(id);
+        if (!message) {
+          message = await channel.messages.fetch(id);
+          if (!message) throw new MissingMessage();
+          statusObjects.set(id, message);
+        }
         const controllerView = controller?.reader.view() ?? null;
         await message.edit({
           content: text,
@@ -269,6 +278,7 @@ export class CapService {
           allowedMentions: ALLOWED_MENTIONS,
           ...(view ? { components: readerComponents(view) } : {}),
         });
+        if (sent?.id != null) statusObjects.set(String(sent.id), sent);
         return String(sent?.id ?? "");
       } catch (error) {
         if (controller?.retired) throw new DeleteFailed("Channel changed.");
@@ -351,8 +361,10 @@ export class CapService {
         if (controller.retired || !controller.channel) continue;
         try {
           await controller.reader.refresh(controller.channel, botId, this.monotonic());
-          await controller.dashboard.refresh();
-          await controller.recovery.refresh(controller.channel, botId);
+          controller.dashboard.request();
+          if (await controller.recovery.refresh(controller.channel, botId)) {
+            controller.dashboard.kick();
+          }
         } catch (error) {
           this.log(
             `cap: refresh failed in channel ${controller.channel?.id}; retrying next tick`,
@@ -466,8 +478,7 @@ export class CapService {
         { replyTo, content: String(message.content ?? "") },
       );
       if (changed) {
-        controller.dashboard.noteActivity();
-        await controller.dashboard.refresh();
+        controller.dashboard.kick();
       }
     } catch (error) {
       this.log(
@@ -958,26 +969,26 @@ export class CapService {
         if (String(data.user_id) !== String(controller.reader.readerId)) return false;
         controller.reader.reaction(data.message_id, true);
         controller.tracker.revision++;
-        await controller.dashboard.refresh();
+        controller.dashboard.request();
         return true;
       }
       case "MESSAGE_REACTION_REMOVE": {
         if (String(data.user_id) !== String(controller.reader.readerId)) return false;
         controller.reader.reaction(data.message_id, null);
         controller.tracker.revision++;
-        await controller.dashboard.refresh();
+        controller.dashboard.request();
         return true;
       }
       case "MESSAGE_REACTION_REMOVE_ALL": {
         controller.reader.reaction(data.message_id, false);
         controller.tracker.revision++;
-        await controller.dashboard.refresh();
+        controller.dashboard.request();
         return true;
       }
       case "MESSAGE_REACTION_REMOVE_EMOJI": {
         controller.reader.reaction(data.message_id, null);
         controller.tracker.revision++;
-        await controller.dashboard.refresh();
+        controller.dashboard.request();
         return true;
       }
       default:
@@ -990,7 +1001,7 @@ export class CapService {
       controller.reader.removed(ids);
       controller.dashboard.removed(ids);
       await controller.tracker.removed(ids);
-      await controller.dashboard.refresh();
+      controller.dashboard.request();
     } catch (error) {
       this.log(
         `cap: deletion accounting failed in channel ${controller.channel?.id}; stopping this guild's tracking`,

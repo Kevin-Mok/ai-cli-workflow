@@ -30,7 +30,7 @@ cd ~/linux-config/dot_local/share/jarvis && bun test cap.test.ts
 ## Expected Output
 
 ```text
-17 pass
+20 pass
 0 fail
 ```
 
@@ -42,6 +42,14 @@ journalctl --user -u jarvis-bridge.service --since "-2m" --no-pager -o cat | gre
 
 Shows `cap: recovered today's surviving messages in channel 443954787038265344; saved sent counts preserved`,
 and the channel keeps a `📊 Daily tweet summary` dashboard with the current cap.
+
+To check sticky placement, post a tweet link in the monitored channel:
+
+1. The summary appears below the new message within the next second.
+2. Its count updates to include the new message without the old copy reappearing.
+
+Bursts of links must not queue one full delete-plus-send per link; the summary
+moves once per drain pass and then edits.
 
 ## Open In Viewer
 
