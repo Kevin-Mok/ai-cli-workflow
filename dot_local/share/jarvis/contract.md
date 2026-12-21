@@ -322,8 +322,9 @@ persona versions as a second autocomplete option, persists
 conversations, resets sessions on version change, and `/default` clears it to
 the latest `jarvis`. `kevin-dialogue` accepts `--personality-1`/`--p1`,
 `--personality-2`/`--p2`, `--version-1`/`--v1`, and `--version-2`/`--v2`
-(default both `me` latest; legacy `--persona` / `JARVIS_ME_PERSONA_FILE`
-override applies to both speakers) and includes the chosen personalities and
+(default both `me` latest tagged version, falling back to the checkout file
+when no tag exists; legacy `--persona` / `JARVIS_ME_PERSONA_FILE` override
+applies to both speakers) and includes the chosen personalities and
 versions in `--json` output; omitted topics default to a random built-in
 well-known Gen Z meme, avoiding repeats until the list is exhausted.
 `--server <name>` selects the destination channel from the private

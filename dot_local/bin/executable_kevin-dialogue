@@ -437,6 +437,10 @@ def resolve_selected_persona(
     if version:
         return load_versioned_persona(name, version), version
     path = resolve_persona_path(name, explicit)
+    if not (name == "me" and explicit):
+        latest = current_personality_version(name)
+        if latest:
+            return load_versioned_persona(name, latest), latest
     return load_persona(path), current_personality_version(name)
 
 
@@ -867,14 +871,14 @@ def build_parser() -> argparse.ArgumentParser:
         dest="version_1",
         type=version_arg,
         metavar="v<major>.<minor>.<patch>",
-        help="speaker 1 tagged personality version from private repo (default current)",
+        help="speaker 1 tagged personality version from private repo (default latest tag)",
     )
     parser.add_argument(
         "--version-2", "--v2",
         dest="version_2",
         type=version_arg,
         metavar="v<major>.<minor>.<patch>",
-        help="speaker 2 tagged personality version from private repo (default current)",
+        help="speaker 2 tagged personality version from private repo (default latest tag)",
     )
     parser.add_argument(
         "--persona",

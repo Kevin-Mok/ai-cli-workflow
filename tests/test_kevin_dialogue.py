@@ -530,7 +530,7 @@ class CliTests(unittest.TestCase):
         finally:
             fixture.cleanup()
 
-    def test_manual_version_tags_do_not_auto_bump_after_commits(self):
+    def test_default_uses_latest_tagged_version_not_untagged_edits(self):
         fixture = CliFixture(messages=["alpha", "beta"])
         try:
             repo = init_personality_repo(fixture.root, [("me", "ME-V1-MARKER")])
@@ -551,7 +551,8 @@ class CliTests(unittest.TestCase):
             payload = json.loads(res.stdout)
             self.assertEqual(payload["version_1"], "v1.0.0")
             prompt = " ".join(json.loads(capture.read_text(encoding="utf-8"))["argv"])
-            self.assertIn("ME-EDITED-MARKER", prompt)
+            self.assertIn("ME-V1-MARKER", prompt)
+            self.assertNotIn("ME-EDITED-MARKER", prompt)
 
             tag_persona(repo, "me", "v1.1.0", env)
             (repo / "personas" / "me.md").write_text("ME-AFTER-TAG-MARKER", encoding="utf-8")
@@ -568,7 +569,8 @@ class CliTests(unittest.TestCase):
             self.assertEqual(latest.returncode, 0, latest.stderr)
             self.assertEqual(json.loads(latest.stdout)["version_1"], "v1.1.0")
             prompt2 = " ".join(json.loads(capture2.read_text(encoding="utf-8"))["argv"])
-            self.assertIn("ME-AFTER-TAG-MARKER", prompt2)
+            self.assertIn("ME-EDITED-MARKER", prompt2)
+            self.assertNotIn("ME-AFTER-TAG-MARKER", prompt2)
 
             old = fixture.run(
                 "--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet",

@@ -39,7 +39,15 @@
   script and contract.
 - [x] Verify focused tests, live dry-runs for both servers, Discord command
   registration, and bridge restart/reload state.
-- [ ] Commit intended files only and push via fetch-rebase-push.
+- [x] Commit intended files only and push via fetch-rebase-push.
+
+## Follow-up
+
+- [x] Default `kevin-dialogue` speakers load the latest tagged personality
+  version (`personas/<name>/v...`) rather than untagged working-tree edits;
+  personas with no tags still fall back to the checkout/config file, and the
+  legacy explicit persona file override stays file-based. Covered by
+  `test_default_uses_latest_tagged_version_not_untagged_edits`.
 
 ## Verification
 

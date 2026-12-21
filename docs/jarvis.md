@@ -468,7 +468,8 @@ participant memories, and participant-only mention allowlists, see
 bounded Discord back-and-forth between two selectable personalities and posts
 the lines in order. `--p1`/`--p2` accept `jarvis`, `me`, or `leo`
 (default `me`), and `--v1`/`--v2` accept a tagged persona version such as
-`v1.0.0` (default latest); each speaker gets their own voice notes. The
+`v1.0.0` (default latest tagged version; personas without tags fall back to
+the checkout file); each speaker gets their own voice notes. The
 legacy `--persona`/`JARVIS_ME_PERSONA_FILE` file override applies to both
 speakers. Odd messages use speaker 1's persona label and even messages speaker 2's, with
 numeric suffixes when both label names match;
