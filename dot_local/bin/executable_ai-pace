@@ -1124,13 +1124,7 @@ def build(now, local, quota, free_flash=None):
                      "command": "opencode --model " + overflow_model},
     }
 
-    cutoff = local.hour == 14 and local.minute >= 30 or 15 <= local.hour < 20
     warnings = []
-    if cutoff:
-        resets = next((m["resets_in"] for l in lanes for m in l["windows"]
-                       if l["provider"] == "claude" and m["id"] == "five_hour"), "?")
-        warnings.append({"text": "Save Opus for 20:30 Firstmate",
-                         "sub": "use %s (5h resets %s)" % (text_model, resets)})
     for lane in lanes:
         if lane["status"] == "THROTTLE":
             warnings.append({"text": "THROTTLE %s" % lane["name"]})

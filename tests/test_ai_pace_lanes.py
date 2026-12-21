@@ -131,18 +131,15 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         for line in colored.splitlines():
             self.assertLessEqual(self.mod["dwidth"](line), 120, line)
 
-    def test_cutoff_warning_is_a_direct_action(self):
+    def test_cutoff_warning_is_not_rendered(self):
         now = datetime(2026, 12, 14, 19, 35, tzinfo=timezone.utc).timestamp()
         local = datetime.fromtimestamp(now, self.mod["TORONTO"])
         state = self.mod["build"](now, local, throttled_quota(now))
         output = self.mod["render"](state, plain=True)
-        alt = state["recommendations"]["feature_slice"]["model"]
-        self.assertIn("Save Opus for 20:30 Firstmate", output)
-        self.assertIn("→ use %s (5h resets in 2h 24m)" % alt.replace(
-            "deepseek-v4.1-flash-free", "1214-free"), output)
-        self.assertNotIn("in in ", output)
-        self.assertEqual(self.mod["dwidth"]("⚠️"), 2)
-        self.assertEqual(self.mod["dwidth"]("🔥"), 2)
+        self.assertNotIn("Save Opus for 20:30 Firstmate", output)
+        self.assertNotIn("Critical", output)
+        self.assertNotIn("→ use", output)
+        self.assertTrue(output.startswith("  Lane"))
 
     def test_kimi_debug_block_is_flag_gated(self):
         state = self.mod["build"](self.now, self.local, benchmark_quota(self.now, five_hour=50))

@@ -2,6 +2,14 @@
 
 This document records delivery milestones and verification for completed repository work.
 
+## aip cutoff warning — fix(ai-pace): remove Opus cutoff warning
+
+- Complete: removed the `Save Opus for 20:30 Firstmate` Critical warning from `aip`; the live dashboard starts at the quota table.
+- Scope: direct-write fallback because the scope helper lacked `CODEX_THREAD_ID`; include the observed `ai-pace` script, regression test, and this status entry. Pre-existing dirty aliases, untracked `docs/command-code.md`, and stray `os`/`subprocess`/`sys` files stay excluded.
+- Verification: focused cutoff-warning regression passes; ai-pace lane/mobile/agy suites passed 125 tests; live `~/.local/bin/ai-pace --plain --once` starts at the table with no warning; scoped `chezmoi apply` hash matches source.
+- Delivery: focused commit on `main`, then push to `origin/main` after the privacy gate and rebase.
+- Rollback: restore the cutoff warning block in `executable_ai-pace` and the old regression assertions, apply live, and revert this status entry.
+
 ## work-done concise summaries — docs(skills): make work-done summaries succinct prose
 
 - Updated `work-done` Summarize rules: simple local dates, separate `Commits` and `Avg/day` header lines, short high-level bullet points per repo, few representative short SHA links.
