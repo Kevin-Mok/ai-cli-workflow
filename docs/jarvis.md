@@ -485,9 +485,13 @@ well-known 2010-2026 popular Gen Z meme topic from a built-in list, tracking use
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` so consecutive runs
 differ and the list does not repeat until exhausted. The first Discord message
 opens with the largest topic heading (`# Topic: ...`), and each message formats the
-selected persona name as a heading (`## Jarvis`, `## Kevin`, `## Leo`) above a
+selected persona name plus a per-persona identity emoji as a heading
+(`## 🎩 Jarvis:`, `## 🧢 Kevin:`, `## 🐢 Leo:`) above a
 blank line and the plain message text (no quote block), adding numeric suffixes
-(`## Jarvis 1`, `## Kevin 2`, ...) when both speakers share one persona.
+(`## 🎩 Jarvis 1:`, `## 🧢 Kevin 2:`, ...) when both speakers share one persona.
+`--plain` omits the identity emoji so output stays ASCII. The emoji values are
+placeholders in `PERSONALITY_EMOJIS` at the top of `kevin-dialogue` until Kevin
+picks final ones.
 The generator is one
 tool-less `opencode run` call, and every line passes through
 `privacy-filter.py` before display or posting.

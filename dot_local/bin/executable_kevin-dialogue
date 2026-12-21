@@ -6,8 +6,8 @@ Usage: kevin-dialogue [--messages N] [--topic TOPIC ...] [TOPIC ...]
 Reads the selected private persona documents from the configured personalities
 directory (or `--persona`/`JARVIS_ME_PERSONA_FILE`), asks a tool-less one-shot
 OpenCode run for exactly N alternating lines, prefixes them with the largest topic heading (`# Topic: ...`) and smaller Discord heading
-speaker names (`## Jarvis`, `## Kevin`, `## Leo`; numeric suffixes when
-both speakers share one personality) followed by a blank line and plain message text (no `>` quote block), passes every line through the Jarvis privacy
+speaker labels (`## 🎩 Jarvis:`, `## 🧢 Kevin:`, `## 🐢 Leo:`; numeric suffixes
+when both speakers share one personality) followed by a blank line and plain message text (no `>` quote block), passes every line through the Jarvis privacy
 filter, and posts them in order with Discord REST. When no topic is supplied,
 a random well-known 2010-2026 popular Gen Z meme topic is chosen, avoiding
 repeats until the built-in
@@ -129,6 +129,9 @@ DEFAULT_TOPICS = (
 )
 PERSONALITIES = ("jarvis", "me", "leo")
 PERSONALITY_LABELS = {"jarvis": "Jarvis", "me": "Kevin", "leo": "Leo"}
+# Placeholder identity emoji per persona; swap the values here when Kevin picks
+# final ones.
+PERSONALITY_EMOJIS = {"jarvis": "🎩", "me": "🧢", "leo": "🐢"}
 PERSONALITY_VERSION_RE = re.compile(r"^v([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 DEFAULT_DELAY = 1.5
 DEFAULT_TIMEOUT = 180.0
@@ -236,9 +239,13 @@ class ElapsedProgress:
             self.thread.join(timeout=2)
 
 
-def speaker_labels(personality_1: str, personality_2: str) -> tuple[str, str]:
+def speaker_labels(personality_1: str, personality_2: str, plain: bool = False) -> tuple[str, str]:
     label_1 = PERSONALITY_LABELS.get(personality_1, personality_1.strip() or "Speaker 1")
     label_2 = PERSONALITY_LABELS.get(personality_2, personality_2.strip() or "Speaker 2")
+    emoji_1 = "" if plain else PERSONALITY_EMOJIS.get(personality_1, "")
+    emoji_2 = "" if plain else PERSONALITY_EMOJIS.get(personality_2, "")
+    label_1 = f"{emoji_1} {label_1}".strip()
+    label_2 = f"{emoji_2} {label_2}".strip()
     if label_1.casefold() == label_2.casefold():
         return f"{label_1} 1", f"{label_2} 2"
     return label_1, label_2
@@ -355,7 +362,10 @@ def parse_message_list(raw: str, count: int) -> list[str]:
 
 
 def strip_speaker_prefix(message: str, speaker_labels: tuple[str, str] | None = None) -> str:
-    names = {"Kevin 1", "Kevin 2", *(speaker_labels or ())}
+    labels = {"Kevin 1", "Kevin 2", *(speaker_labels or ())}
+    # Also accept the name without its leading identity emoji when a model
+    # echoes "Jarvis: ..." instead of the full "🎩 Jarvis:" label.
+    names = labels | {re.sub(r"^[^\w]+", "", label) for label in labels}
     alternation = "|".join(
         re.escape(name) for name in sorted(names, key=len, reverse=True) if name
     )
@@ -368,8 +378,8 @@ def strip_speaker_prefix(message: str, speaker_labels: tuple[str, str] | None = 
 
 def format_dialogue(
     messages: list[str],
-    speaker_1: str = "Kevin 1",
-    speaker_2: str = "Kevin 2",
+    speaker_1: str = "🧢 Kevin 1",
+    speaker_2: str = "🧢 Kevin 2",
 ) -> list[str]:
     formatted: list[str] = []
     labels = (speaker_1, speaker_2)
@@ -378,7 +388,7 @@ def format_dialogue(
         if not cleaned:
             raise ValueError(f"message {index + 1} is empty after removing speaker prefix")
         speaker = speaker_1 if index % 2 == 0 else speaker_2
-        formatted.append(f"## {speaker}\n\n{cleaned}")
+        formatted.append(f"## {speaker}:\n\n{cleaned}")
     return formatted
 
 def personalities_dir() -> Path:
@@ -1073,7 +1083,7 @@ def main(argv: list[str] | None = None) -> int:
         persona_2, resolved_version_2 = resolve_selected_persona(
             args.personality_2, args.version_2, legacy_override
         )
-        speaker_1, speaker_2 = speaker_labels(args.personality_1, args.personality_2)
+        speaker_1, speaker_2 = speaker_labels(args.personality_1, args.personality_2, plain)
         selection = {
             "personality_1": args.personality_1,
             "version_1": resolved_version_1,
