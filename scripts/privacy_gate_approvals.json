@@ -676,6 +676,22 @@
         "ip_address"
       ],
       "reason": "Reviewed synthetic privacy/redaction fixtures or environment lookups; no live credential. Any byte edit requires review."
+    },
+    {
+      "path_ref": "6346efa416b2",
+      "content_sha256": "7a445f751c62df1e3a48fc9d17a3280f20a693ff423ecdb8092516a0be2a52f6",
+      "categories": [
+        "credential"
+      ],
+      "reason": "Reviewed OpenDesign config: credential match is the env reference {env:OPENDESIGN_API_KEY}, not a stored credential. Exact bytes only; any edit requires fresh review."
+    },
+    {
+      "path_ref": "85c3bf5a31f8",
+      "content_sha256": "a940d63738d192aa6b710cd91a40e0098eb1ec2d71f06b23a7f531d4a9aefe42",
+      "categories": [
+        "credential"
+      ],
+      "reason": "Reviewed OpenDesign config: credential match is the env reference {env:OPENDESIGN_API_KEY}, not a stored credential. Exact bytes only; any edit requires fresh review."
     }
   ]
 }

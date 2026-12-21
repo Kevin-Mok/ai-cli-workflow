@@ -672,3 +672,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: RED unit/e2e failures preceded implementation; after the follow-up discord.js `Collection` fix, full `bun test` passed 201 tests with 1 skip (894 expectations across 10 files) covering direct/referenced images including `Collection` attachments, file modes, `--file` isolation, failure skipping, and cleanup; deployed source matched repo after `refresh-config`, bridge restarted online, and runtime probes of the deployed handler with real Discord attachments and real ds-1214 calls described the image and left no temp directory.
 - Limitations: The original Discord reply was not reposted during verification; the runtime probe used the deployed handler and real model without a new Discord send. Task-agent paths and pre-fix messages are not covered.
 - Source: [Jarvis chat image attachments](../../../../docs/postmortem/2026-12-18-jarvis-chat-image-attachments.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-opencode-service-stale-env
+
+- Status: **verified_fix**; confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: OpenDesign setup printed success via `opencode --standalone run` while normal `opencode run` failed with `missing_api_key` / `missing or invalid authorization header`.
+- Applicability: OpenCode v2 background service handling plain `opencode run`, especially after a provider key is added to an untracked env file sourced by the shell; setup scripts that mask failed first checks with a `--standalone` retry.
+- Diagnostics: Compare the `opencode serve --service` process start time with key export/sourcing time; reproduce with plain `opencode run` versus `opencode --standalone run`; inspect setup output for standalone fallback masking.
+- Remedy: Source the key, run `opencode service restart` so the background service inherits `OPENDESIGN_API_KEY`, validate plain `opencode models` output filtering, and run the plain `opencode run` smoke test; keep `--standalone` only as a documented fallback.
+- Verification evidence: `python3 -m unittest tests.test_setup_opendesign tests.test_ai_pace_lanes -q` passed 108 tests; after service restart with the key sourced, plain `opencode run -m opendesign/deepseek-v4.1-flash-eco` printed `GO-CHECK-218` and exited 0.
+- Limitations: Restarting the shared service can interrupt commands hosted inside an OpenCode session; run setup from a terminal and reopen sessions that need the provider.
+- Source: [OpenDesign stale service](../../../../docs/postmortem/2026-12-20-opendesign-setup-stale-service.md); reviewed hash and aliases in [sources.json](../sources.json).

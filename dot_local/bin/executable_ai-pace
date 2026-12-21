@@ -65,6 +65,8 @@ CODEX_CONFIG = os.path.join(HOME, ".codex", "config.toml")
 CODEX_CONFIG_SRC = os.path.join(LC, "dot_codex", "config.toml")
 
 GO_FLASH = "opencode-go/deepseek-v4.1-flash"
+OPENDESIGN_ECO = "opendesign/deepseek-v4.1-flash-eco"
+OPENDESIGN_POOL_7D_USD = 74.0
 FREE_FLASH = "opencode/deepseek-v4.1-flash-free"
 FREE_FLASH_MODEL_ID = "deepseek-v4.1-flash-free"
 FREE_FLASH_CATALOG_URL = "https://opencode.ai/zen/v1/models"
@@ -90,6 +92,7 @@ render_kimi = benchmark.render_kimi
 build_usage_history = history.build_usage_history
 export_usage_history = history.export_usage_history
 load_go_flash_spend = history.load_go_flash_spend
+load_opendesign_spend = history.load_opendesign_spend
 CAVEMAN_RULE = ("Output style: caveman. Load and follow the `caveman` skill for every "
                 "reply, including Plan mode; keep technical terms exact and commands "
                 "unchanged.")
@@ -101,8 +104,10 @@ LANES = [
     ("zai", "Z.ai Lite", "cr", {
         "five_hour": ("5h", 2000.0), "weekly": ("7d", 10000.0)}),
     ("opencode-go", "OpenCode Go", "$", {
-        "rolling": ("5h", 12.0), "weekly": ("7d", 30.0),
-        "monthly": ("30d", 60.0)}),
+        "rolling": ("5h", 20.0), "weekly": ("7d", 50.0),
+        "monthly": ("30d", 100.0)}),
+    ("opendesign", "OpenDesign Go-Plus", "$", {
+        "rolling_7d": ("7d", OPENDESIGN_POOL_7D_USD)}),
     ("codex", "Codex Free", None, {"window:720h": ("720h", None)}),
     ("agy", "Antigravity", None, {
         "gemini_5h": ("Gemini 5h", None), "gemini_weekly": ("Gemini 7d", None),
@@ -140,10 +145,12 @@ STATUS_COLOR = {"USE NOW (EXPIRING)": "green", "SURPLUS": "green", "ON PACE": "g
                 "BUFFER": "yellow"}
 BEST_FOR = {
     "claude": "Planning", "zai": "Vision",
-    "opencode-go": "Editor / overflow", "codex": "Backup",
-    "agy": "Helium worker",
+    "opencode-go": "Editor / overflow",
+    "opendesign": "Swarm / ds-1214",
+    "codex": "Backup", "agy": "Helium worker",
 }
-THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2}
+THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2,
+                  "opendesign": 3}
 DEFAULT_WATCH_SECONDS = 5.0
 
 
@@ -227,6 +234,19 @@ def _calendar_month_before(ts):
         day=min(reset.day, previous.day)).timestamp()
 
 
+def calendar_month_elapsed_days(metric, now):
+    """Elapsed days in the current monthly cycle (31d for Dec->Jan)."""
+    reset_ts = metric.get("resets_ts")
+    if not reset_ts or reset_ts <= now:
+        return None
+    start = _calendar_month_before(reset_ts)
+    duration = max(reset_ts - start, 0.0)
+    if duration <= 0:
+        return None
+    elapsed = max(min(now - start, duration), 0.0)
+    return elapsed / 86400.0
+
+
 def early_burn_multiple(win, metric, now):
     """Dampen early-cycle projections with an elapsed-time floor."""
     window_seconds = win.get("windowSeconds")
@@ -270,10 +290,13 @@ def go_flash_burn_multiple(metric, events, now):
     if duration <= 0:
         return None
     elapsed = max(min(now - start, duration), 0.0)
+    # A full day of elapsed-time basis prevents tiny post-reset spend from
+    # projecting as a huge weekly/monthly burn multiple.
+    basis = max(elapsed, min(86400.0, duration))
     spent = sum(cost for ts, cost in events if start <= ts <= now)
-    if elapsed <= 0:
+    if basis <= 0:
         return 0.0 if not spent else None
-    return spent / (pool * (elapsed / duration))
+    return spent / (pool * (basis / duration))
 
 
 CLAUDE_TOKEN_RATES = {
@@ -873,9 +896,42 @@ def build(now, local, quota, free_flash=None):
     free_enabled = bool(free_flash.get("enabled"))
     go_usage = load_go_flash_spend(now)
     go_flash_available = bool(go_usage.get("available"))
+    opendesign_usage = None
+    opendesign_spend = 0.0
     claude_usage = None
     lanes, by_provider = [], {}
     for pid, name, unit, spec in LANES:
+        if pid == "opendesign":
+            if opendesign_usage is None:
+                opendesign_usage = load_opendesign_spend(now)
+            opendesign_spend = float(
+                opendesign_usage.get("spend_7d_usd") or 0.0)
+            by_provider[pid] = None
+            lane = {
+                "provider": pid, "name": name, "available": True,
+                "windows": [{
+                    "id": "rolling_7d", "label": "7d",
+                    "remaining_pct": None,
+                    "resets_in": "rolling 7d", "resets_in_seconds": None,
+                    "resets_at": None, "days_left": None,
+                    "sustain_pct_day": None, "sustain_abs_day": None,
+                    "unit": "$", "burn_multiple": None,
+                    "pool": OPENDESIGN_POOL_7D_USD, "resets_ts": None,
+                    "status": "INFO", "pace_source": "local-opendesign",
+                    "local_spend_usd": round(opendesign_spend, 6),
+                    "manual_check": True,
+                }],
+                "status": "INFO",
+                "local_spend": {
+                    "available": bool(opendesign_usage.get("available")),
+                    "spend_7d_usd": round(opendesign_spend, 6),
+                    "pool_7d_usd": OPENDESIGN_POOL_7D_USD,
+                    "events": len(opendesign_usage.get("events") or []),
+                    "manual_check": True,
+                },
+            }
+            lanes.append(lane)
+            continue
         prov = next((p for p in quota.get("providers", []) if p.get("provider") == pid), None)
         by_provider[pid] = prov
         lane = {"provider": pid, "name": name, "available": prov is not None, "windows": []}
@@ -976,9 +1032,22 @@ def build(now, local, quota, free_flash=None):
 
     go_burn = None
     if go_month and go_month["days_left"] is not None:
-        elapsed = 30.0 - go_month["days_left"]
+        elapsed = calendar_month_elapsed_days(go_month, now)
+        if elapsed is None:
+            elapsed = 30.0 - go_month["days_left"]
         if elapsed > 0.05:
             go_burn = (100.0 - go_month["remaining_pct"]) / elapsed
+    go_throttled = any(lane["provider"] == "opencode-go"
+                       and lane["status"] == "THROTTLE" for lane in lanes)
+    go_month_rem = go_month["remaining_pct"] if go_month else None
+    prefer_opendesign = (go_throttled or
+                         (go_month_rem is not None and go_month_rem < 20.0))
+    if go_throttled:
+        go_pressure = "throttled"
+    elif go_month_rem is not None and go_month_rem < 20.0:
+        go_pressure = "below 20% 30d remaining"
+    else:
+        go_pressure = None
 
     # Free Flash is always recommended while its independent free quota is
     # available; Z.ai and paid Go are fallbacks, not overrides.
@@ -1003,6 +1072,13 @@ def build(now, local, quota, free_flash=None):
     overflow_model = FREE_FLASH if free_enabled else GO_FLASH
 
     roles = {
+        "primary_swarm": {
+            "model": OPENDESIGN_ECO,
+            "role": "Primary swarm / ds-1214",
+            "command": "opencode --model " + OPENDESIGN_ECO,
+            "recommended": prefer_opendesign,
+            "reason": go_pressure,
+        },
         "editor": {"model": editor[0], "abbr": editor[1],
                    "command": "opencode --model " + editor[0]},
         "planning": {"model": ("opencode-go/deepseek-v4.1-flash" if "glm" in planning_cmd else
@@ -1043,7 +1119,29 @@ def build(now, local, quota, free_flash=None):
                         "sustainable_pct_day": go_month and go_month["sustain_pct_day"],
                         "sustainable_usd_day": go_month and go_month["sustain_abs_day"],
                         "free_tier": go_free,
+                        "throttled": go_throttled,
                         "interactive_model": editor[0]},
+        "opendesign": {
+            "model": OPENDESIGN_ECO,
+            "role": "Primary swarm / ds-1214",
+            "monthly_plan_usd": 290.0,
+            "eco_pool_7d_usd": OPENDESIGN_POOL_7D_USD,
+            "no_5h_rolling_cap": True,
+            "concurrency": 20,
+            "top_credits_monthly_usd": 20.0,
+            "top_credits_window_free": True,
+            "top_credits_separate_wallet": True,
+            "cost_first_month_usd": 16.0,
+            "cost_first_month_cad_billed": 23.99,
+            "cost_regular_usd": 20.0,
+            "cost_regular_cad_billed": 29.99,
+            "spend_7d_usd": round(opendesign_spend, 6),
+            "pool_7d_usd": OPENDESIGN_POOL_7D_USD,
+            "spend_source": "local opencode.db (rolling 7d)",
+            "manual_check": True,
+            "recommended": prefer_opendesign,
+            "reason": go_pressure,
+        },
         "kimi_bench": kimi_bench,
         "codex": {"model": codex_model()},
         "lanes": lanes,
@@ -1062,6 +1160,20 @@ def build(now, local, quota, free_flash=None):
             "architecture": {"model": planning_cmd},
             "firstmate": {"text_model": text_model, "vision_model": vision_model,
                           "text_command": fm_text},
+            "primary_swarm": {
+                "model": OPENDESIGN_ECO if prefer_opendesign else GO_FLASH,
+                "recommended_model": OPENDESIGN_ECO,
+                "role": "Primary swarm / ds-1214",
+                "recommended": prefer_opendesign,
+                "reason": go_pressure,
+                "note": ("Use %s when OpenCode Go is throttled or below 20%% 30d remaining"
+                         % OPENDESIGN_ECO),
+            },
+            "opendesign_go_plus": {
+                "model": OPENDESIGN_ECO,
+                "recommended": prefer_opendesign,
+                "reason": go_pressure,
+            },
         },
         "warnings": warnings,
     }
@@ -1101,6 +1213,10 @@ def context_block(state):
         "- Free pool: %s; paid Go Flash is fallback only." % free_pool_line(
             state.get("free_pool") or free_pool_summary(state.get("free_flash", {}), state["generated_ts"])),
         "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30% AND weekly>15%.",
+        "- OpenDesign Go-Plus (Primary swarm / ds-1214): %s; local 7d spend $%.2f/$%.0f is a manual check estimate, not a server percentage." % (
+            OPENDESIGN_ECO, state.get("opendesign", {}).get("spend_7d_usd", 0.0),
+            state.get("opendesign", {}).get("pool_7d_usd", OPENDESIGN_POOL_7D_USD)),
+        "- When OpenCode Go is throttled or below 20%% 30d remaining, route Primary swarm / ds-1214 to %s." % OPENDESIGN_ECO,
         "- MiniMax rolling 24h >$0.50/day Go or >$2.00/day Go Plus or 5h<25%% -> use ocf (free Flash) -> ocd (paid DeepSeek Flash). Cycle burn is informational only.",
         "- Never use opencode-go/gemini-4-argon for resumes; use %s." % FREE_VISION,
         "- Claude Opus -p only before 15:00 Toronto; skip Opus 14:30-20:00 and save it for the 20:30 Firstmate kickoff.",
@@ -1114,6 +1230,9 @@ def context_block(state):
         if promo:
             detail += "; " + promo
         lines.insert(-3, "- Free Flash 1214 limits: %s." % detail)
+    if state.get("opendesign", {}).get("recommended"):
+        lines.append("- OpenCode Go %s: recommend %s for Primary swarm / ds-1214." % (
+            state["opendesign"].get("reason") or "pressure", OPENDESIGN_ECO))
     if go["daily_burn_pct"] is not None and go["daily_burn_pct"] > 3.3:
         lines.append("- Informational cycle pace: Go monthly %.0f%% left, burn %.1f%%/day (%.2f%%/day sustainable); worst-window burn drives any Go throttle." % (
             go["monthly_remaining_pct"], go["daily_burn_pct"], go["sustainable_pct_day"]))
@@ -1256,7 +1375,8 @@ def limiting_window(lane):
 
 
 LANE_MODEL_PREFIX = {"claude": "claude", "zai": "zai-coding-plan",
-                     "opencode-go": "opencode-go", "codex": "openai"}
+                     "opencode-go": "opencode-go", "opendesign": "opendesign",
+                     "codex": "openai"}
 
 
 def short_model(model, provider):
@@ -1275,6 +1395,8 @@ def lane_use_now(lane, state):
         model = ZAI
     elif pid == "opencode-go":
         model = GO_FLASH
+    elif pid == "opendesign":
+        model = OPENDESIGN_ECO
     elif pid == "codex":
         model = state["codex"]["model"] or "codex"
     elif pid == "agy":
@@ -1339,6 +1461,21 @@ def render(state, plain=False, color=True, details=False, debug=False):
     rows = []
     for lane in state["lanes"]:
         if not lane["available"]:
+            continue
+        if lane["provider"] == "opendesign":
+            disc = state.get("opendesign", {})
+            spend = float(disc.get("spend_7d_usd") or 0.0)
+            rows.append({
+                "lane": lane,
+                "best": [BEST_FOR.get("opendesign", "Swarm / ds-1214")],
+                "use": [lane_use_now(lane, state)],
+                "left": ["manual check"],
+                "resets": ["rolling 7d"],
+                "pace": ["local $%.2f/$%.0f" % (
+                    spend, OPENDESIGN_POOL_7D_USD)],
+                "pace_burn": None, "left_min": 100,
+                "status": "INFO", "throttle": False,
+            })
             continue
         budget = window_budget(lane)
         if not budget:
@@ -1511,6 +1648,16 @@ def render(state, plain=False, color=True, details=False, debug=False):
             if not lane["available"]:
                 continue
             out.append("  %s (%s)" % (lane["name"], lane["status"]))
+            if lane["provider"] == "opendesign":
+                disc = state.get("opendesign", {})
+                out.append("    role: Primary swarm / ds-1214 · model %s" % OPENDESIGN_ECO)
+                out.append("    plan: US$290/mo Coding Plan · US$74/7d Eco pool · no 5h rolling cap · 20 concurrent")
+                out.append("    top credits: US$20/mo window-free separate wallet")
+                out.append("    cost: US$16 mo1 (CA$23.99 billed) / US$20 reg (CA$29.99 billed)")
+                out.append("    local 7d opendesign/* spend: $%.2f/$%.0f (manual check; local estimate, not server %%)" % (
+                    float(disc.get("spend_7d_usd") or 0.0),
+                    float(disc.get("pool_7d_usd") or OPENDESIGN_POOL_7D_USD)))
+                continue
             for m in lane["windows"]:
                 extra = " [%s]" % m["spent"] if m.get("spent") else ""
                 out.append("    %-7s %3.0f%%  %-9s %-28s %-22s %s%s" % (

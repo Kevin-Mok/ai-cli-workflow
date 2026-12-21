@@ -616,7 +616,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         ]}]}
         row = message_row(
             self.now, "opencode-go/deepseek-v4.1-flash",
-            input_tokens=150_000_000, age_hours=1)
+            input_tokens=200_000_000, age_hours=1)
         _, state = self.load_with_rows([row], quota=quota, dashboard=True)
         go = next(lane for lane in state["lanes"]
                   if lane["provider"] == "opencode-go")
@@ -1483,6 +1483,203 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         output = "\n".join(mod["render_kimi"](
             {"kimi_bench": bench}, detailed=False, plain=True))
         self.assertEqual([line for line in output.splitlines() if len(line) > 120], [])
+
+
+class AiPaceOpenDesignLaneTest(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 20, 17, 0, tzinfo=timezone.utc).timestamp()
+        self.local = datetime.fromtimestamp(self.now, timezone.utc)
+        db_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(db_tmp.cleanup)
+        self.missing_db = str(Path(db_tmp.name) / "missing.db")
+        patcher = unittest.mock.patch.dict(
+            os.environ, {"AI_PACE_OPENCODE_DB": self.missing_db})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def build_with_rows(self, quota, rows=None):
+        if rows is None:
+            mod = runpy.run_path(str(SCRIPT))
+            return mod, mod["build"](self.now, self.local, quota)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db_path = Path(tmp.name) / "opencode.db"
+        db = sqlite3.connect(db_path)
+        db.execute("CREATE TABLE session_message (time_created INTEGER, data TEXT)")
+        db.executemany("INSERT INTO session_message VALUES (?, ?)", rows)
+        db.commit()
+        db.close()
+        with unittest.mock.patch.dict(
+                os.environ, {"AI_PACE_OPENCODE_DB": str(db_path)}):
+            mod = runpy.run_path(str(SCRIPT))
+            return mod, mod["build"](self.now, self.local, quota)
+
+    def test_go_pool_limits_use_go_plus_constants(self):
+        mod, state = self.build_with_rows(benchmark_quota(self.now, monthly=80))
+        specs = {pid: spec for pid, _name, _unit, spec in mod["LANES"]}
+        self.assertEqual(specs["opencode-go"]["rolling"], ("5h", 20.0))
+        self.assertEqual(specs["opencode-go"]["weekly"], ("7d", 50.0))
+        self.assertEqual(specs["opencode-go"]["monthly"], ("30d", 100.0))
+        self.assertEqual(specs["opendesign"]["rolling_7d"], ("7d", 74.0))
+        go = next(lane for lane in state["lanes"]
+                  if lane["provider"] == "opencode-go")
+        pools = {window["id"]: window["pool"] for window in go["windows"]}
+        self.assertEqual(pools, {"rolling": 20.0, "weekly": 50.0,
+                                 "monthly": 100.0})
+
+    def test_opendesign_lane_details_and_local_rolling_spend(self):
+        cheap = message_row(
+            self.now, "opendesign/deepseek-v4.1-flash-eco",
+            input_tokens=1_000_000, age_hours=2)
+        explicit_ms, explicit_raw = message_row(
+            self.now, "opendesign/deepseek-v4.1-flash", age_hours=3)
+        explicit = json.loads(explicit_raw)
+        explicit["cost"] = 3.25
+        old = message_row(
+            self.now, "opendesign/deepseek-v4.1-flash-eco",
+            input_tokens=50_000_000, age_hours=8 * 24)
+        other = message_row(
+            self.now, "opencode-go/deepseek-v4.1-flash",
+            input_tokens=50_000_000, age_hours=2)
+        mod, state = self.build_with_rows(
+            benchmark_quota(self.now, monthly=80),
+            rows=[cheap, (explicit_ms, json.dumps(explicit)), old, other])
+        self.assertAlmostEqual(state["opendesign"]["spend_7d_usd"], 3.4,
+                               places=5)
+        opendesign = next(lane for lane in state["lanes"]
+                          if lane["provider"] == "opendesign")
+        self.assertTrue(opendesign["available"])
+        self.assertEqual(opendesign["status"], "INFO")
+        self.assertTrue(opendesign["windows"][0]["manual_check"])
+        self.assertEqual(opendesign["local_spend"]["events"], 2)
+        self.assertTrue(opendesign["local_spend"]["manual_check"])
+        details = mod["render"](state, plain=True, details=True)
+        self.assertIn("manual check", details)
+        self.assertIn("local $3.40/$74", details)
+        self.assertIn("rolling 7d", details)
+        self.assertIn("US$290/mo Coding Plan", details)
+        self.assertIn("US$74/7d Eco pool", details)
+        self.assertIn("no 5h rolling cap", details)
+        self.assertIn("20 concurrent", details)
+        self.assertIn("US$20/mo window-free separate wallet", details)
+        self.assertIn("US$16 mo1 (CA$23.99 billed)", details)
+        self.assertIn("US$20 reg (CA$29.99 billed)", details)
+        self.assertIn("local estimate, not server %", details)
+        self.assertEqual(
+            [line for line in details.splitlines() if len(line) > 120], [])
+
+    def test_routing_recommends_opendesign_when_go_below_20pct_monthly(self):
+        mod, state = self.build_with_rows(benchmark_quota(self.now, monthly=10))
+        self.assertFalse(state["opencode_go"]["throttled"])
+        self.assertTrue(state["opendesign"]["recommended"])
+        self.assertEqual(state["opendesign"]["reason"],
+                         "below 20% 30d remaining")
+        self.assertEqual(state["roles"]["primary_swarm"]["model"],
+                         mod["OPENDESIGN_ECO"])
+        self.assertEqual(state["recommendations"]["primary_swarm"]["model"],
+                         mod["OPENDESIGN_ECO"])
+        self.assertTrue(state["recommendations"]["primary_swarm"]["recommended"])
+        self.assertTrue(state["recommendations"]["opendesign_go_plus"]["recommended"])
+        ctx = mod["context_block"](state)
+        self.assertIn("recommend opendesign/ds-1214-eco", ctx)
+
+    def test_routing_recommends_opendesign_when_go_throttled(self):
+        def resets(seconds):
+            return datetime.fromtimestamp(
+                self.now + seconds, timezone.utc).isoformat()
+
+        quota = {"providers": [{"provider": "opencode-go", "windows": [
+            {"id": "rolling", "percentRemaining": 50,
+             "resetsAt": resets(5 * 3600), "pace": {"burnMultiple": 3.0}},
+            {"id": "weekly", "percentRemaining": 80,
+             "resetsAt": resets(5 * 86400), "pace": {"burnMultiple": 0.5}},
+            {"id": "monthly", "percentRemaining": 80,
+             "resetsAt": resets(20 * 86400), "pace": {"burnMultiple": 0.5}},
+        ]}]}
+        mod, state = self.build_with_rows(quota)
+        self.assertTrue(state["opencode_go"]["throttled"])
+        self.assertTrue(state["opendesign"]["recommended"])
+        self.assertEqual(state["opendesign"]["reason"], "throttled")
+        self.assertEqual(state["recommendations"]["primary_swarm"]["model"],
+                         mod["OPENDESIGN_ECO"])
+        ctx = mod["context_block"](state)
+        self.assertIn("recommend opendesign/ds-1214-eco", ctx)
+
+    def test_routing_keeps_go_recommendation_without_go_pressure(self):
+        mod, state = self.build_with_rows(benchmark_quota(self.now, monthly=80))
+        self.assertFalse(state["opendesign"]["recommended"])
+        self.assertIsNone(state["opendesign"]["reason"])
+        self.assertEqual(state["recommendations"]["primary_swarm"]["model"],
+                         mod["GO_FLASH"])
+        self.assertEqual(
+            state["recommendations"]["primary_swarm"]["recommended_model"],
+            mod["OPENDESIGN_ECO"])
+        self.assertFalse(
+            state["recommendations"]["primary_swarm"]["recommended"])
+        ctx = mod["context_block"](state)
+        self.assertNotIn("recommend opendesign/", ctx)
+
+    def test_calendar_month_elapsed_days_uses_31_day_dec_to_jan_cycle(self):
+        mod = runpy.run_path(str(SCRIPT))
+        reset = datetime(2027, 1, 12, 0, 0, tzinfo=timezone.utc).timestamp()
+        now = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc).timestamp()
+        elapsed = mod["calendar_month_elapsed_days"](
+            {"resets_ts": reset}, now)
+        self.assertAlmostEqual(elapsed, 20.0, places=6)
+        # Naive 30 - days_left would report 19 days here.
+        metric = {"resets_ts": reset, "days_left": (reset - now) / 86400.0}
+        self.assertAlmostEqual(metric["days_left"], 11.0, places=6)
+        self.assertAlmostEqual(elapsed, 20.0, places=6)
+
+    def test_go_burn_uses_calendar_month_elapsed_for_daily_burn(self):
+        mod = runpy.run_path(str(SCRIPT))
+        now = datetime(2027, 1, 15, 12, 0, tzinfo=timezone.utc).timestamp()
+        reset = datetime(2027, 1, 31, 12, 0, tzinfo=timezone.utc)
+        quota = {"providers": [{"provider": "opencode-go", "windows": [
+            {"id": "monthly", "percentRemaining": 70,
+             "resetsAt": reset.isoformat(), "pace": {"burnMultiple": 1.0}},
+        ]}]}
+        state = mod["build"](
+            now, datetime.fromtimestamp(now, timezone.utc), quota)
+        self.assertAlmostEqual(
+            state["opencode_go"]["daily_burn_pct"], 2.0, places=3)
+
+    def test_go_burn_multiple_has_24h_elapsed_floor(self):
+        mod = runpy.run_path(str(SCRIPT))
+        reset = self.now + (7 * 86400.0 - 3600.0)
+        metric = {"id": "weekly", "pool": 50.0, "resets_ts": reset}
+        burn = mod["go_flash_burn_multiple"](
+            metric, [(self.now - 60, 1.0)], self.now)
+        self.assertAlmostEqual(burn, 1.0 / (50.0 * (1.0 / 7.0)), places=4)
+        self.assertLess(burn, 0.2)
+
+    def test_recent_go_spend_after_reset_does_not_trigger_false_weekly_throttle(self):
+        def reset_hours(hours):
+            return datetime.fromtimestamp(
+                self.now + hours * 3600, timezone.utc).isoformat()
+
+        quota = {"providers": [{"provider": "opencode-go", "windows": [
+            {"id": "rolling", "percentRemaining": 95,
+             "resetsAt": reset_hours(5), "pace": {"burnMultiple": 0.1}},
+            {"id": "weekly", "percentRemaining": 99,
+             "resetsAt": reset_hours(7 * 24 - 1),
+             "pace": {"burnMultiple": 0.1}},
+            {"id": "monthly", "percentRemaining": 99,
+             "resetsAt": "2027-01-12T00:00:00+00:00",
+             "pace": {"burnMultiple": 0.1}},
+        ]}]}
+        # Enough input to cost ~$1 at reviewed DeepSeek rates.
+        row = message_row(
+            self.now, "opencode-go/deepseek-v4.1-flash",
+            input_tokens=6_666_667, age_hours=0.5)
+        mod, state = self.build_with_rows(quota, rows=[row])
+        go = next(lane for lane in state["lanes"]
+                  if lane["provider"] == "opencode-go")
+        by_id = {window["id"]: window for window in go["windows"]}
+        self.assertLess(by_id["weekly"]["burn_multiple"], 0.2)
+        self.assertNotEqual(go["status"], "THROTTLE")
+        self.assertNotIn("THROTTLE OpenCode Go",
+                         [warning["text"] for warning in state["warnings"]])
 
 
 class FirstmateDaytimePoolTest(unittest.TestCase):

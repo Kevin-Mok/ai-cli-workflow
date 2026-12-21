@@ -402,3 +402,8 @@ if set -q XDG_RUNTIME_DIR; and isatty 0
         printf '%s\n' $fish_pid > "$ready_dir/$fish_pid" 2>/dev/null
     end
 end
+
+# OpenDesign Go-Plus API key (untracked local env)
+if test -f "$HOME/.config/opencode/.env.local"
+    source "$HOME/.config/opencode/.env.local"
+end

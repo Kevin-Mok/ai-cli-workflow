@@ -8451,6 +8451,27 @@
    "sources": [
     "4d605dd1aa4a956e896e3f748f2c03124496b6057b284860a536af71dfe9fc82"
    ]
+  },
+  {
+   "id": "local-opencode-service-stale-env",
+   "reference": "references/operational-drift.md#local-opencode-service-stale-env",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "OpenDesign setup reports success via opencode --standalone run while plain opencode run fails with missing_api_key/missing or invalid authorization header because the background service lacks OPENDESIGN_API_KEY."
+   ],
+   "applicability": "OpenCode v2 background service routing plain run through an already-running server after an API key was added to an untracked env file; setup scripts that retry failed smoke checks with --standalone.",
+   "diagnostics": [
+    "Compare process start time of opencode serve --service with when the env key was exported or sourced.",
+    "Confirm plain opencode run returns missing_api_key while opencode --standalone run with the same environment succeeds; check setup retry output for standalone fallback masking."
+   ],
+   "remedy": "Store the key in the untracked mode-600 env file, source it, restart the background service with opencode service restart, then validate plain opencode models filtering and plain opencode run without requiring --standalone.",
+   "verification": "python3 -m unittest tests.test_setup_opendesign tests.test_ai_pace_lanes -q passed 108 tests; after opencode service restart with OPENDESIGN_API_KEY sourced, plain opencode run -m opendesign/deepseek-v4.1-flash-eco printed GO-CHECK-218 with exit 0.",
+   "limitations": "Restarting the shared service can interrupt commands hosted by the active OpenCode session; run setup from a normal terminal and reopen sessions needing the new provider.",
+   "sources": [
+    "9255dbe8ab53db6b394aa7051ba48280f493a1cddfe5e12fa82efe4759567fb9"
+   ]
   }
  ],
  "reports": [
@@ -17211,6 +17232,16 @@
    "reviewed_on": "2026-12-20",
    "findings": [
     "local-ai-pace-early-projection-floor"
+   ]
+  },
+  {
+   "sha256": "9255dbe8ab53db6b394aa7051ba48280f493a1cddfe5e12fa82efe4759567fb9",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-20-opendesign-setup-stale-service.md"
+   ],
+   "reviewed_on": "2026-12-20",
+   "findings": [
+    "local-opencode-service-stale-env"
    ]
   }
  ],

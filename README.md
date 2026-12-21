@@ -1189,6 +1189,23 @@ this.
   and continues it when the free limit hits mid-task. Paid Go exhaustion
   never disables free; set `AI_PACE_FREE_FLASH=off` to force the paid route.
   Run `opencode service restart` after changing it.
+  OpenDesign Go-Plus is optional: run `./scripts/setup-opendesign.sh` from the
+  repository root, paste the `sk-amr-...` key at the hidden prompt, and the
+  script stores it only in untracked `~/.config/opencode/.env.local` (mode 600,
+  sourced from `~/.bashrc`/`~/.zshrc`), backs up and merges the schema-matched
+  `opendesign` provider without storing the key or changing the default model,
+  restarts the OpenCode background service to load the key, checks `opencode models` for `opendesign/*`, and runs a live `GO-CHECK-218` smoke test.
+  `ai-pace` adds an `OpenDesign Go-Plus` lane for Primary swarm / ds-1214
+  (`opendesign/deepseek-v4.1-flash-eco`): US$290/mo Coding Plan with US$74/7d
+  Eco pool, no 5h rolling cap, 20 concurrent, and a separate window-free
+  US$20/mo Top Credits wallet; cost is US$16 first month (CA$23.99 billed) /
+  US$20 regular (CA$29.99 billed). Local `opendesign/*` rolling-7d spend is
+  read from OpenCode's SQLite logs as a manual-check estimate
+  (`local $x/$74`), not a server percentage; routing recommends OpenDesign
+  when OpenCode Go is throttled or below 20% 30d remaining. OpenCode Go pools
+  are $20/5h, $50/7d, and $100/30d, with calendar-month elapsed days and a 24h
+  elapsed floor for local burn so post-reset spend does not trigger false
+  weekly throttle alerts.
 
 - [Monitor-aware Kitty fonts](docs/kitty-monitor-font-sizing.md) preserve each
   terminal's main-display size (new terminals default to19pt) and

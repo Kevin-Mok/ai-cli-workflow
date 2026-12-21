@@ -121,6 +121,34 @@
           }
         }
       }
+    },
+    "opendesign": {
+      "name": "OpenDesign Go-Plus",
+      "npm": "@opencode/ai/providers/openai-compatible",
+      "options": {
+        "baseURL": "https://amr-link.open-design.ai/v1",
+        "apiKey": "{env:OPENDESIGN_API_KEY}"
+      },
+      "models": {
+        "deepseek-v4.1-flash-eco": {
+          "name": "DeepSeek V4.1 Flash Eco (Go-Plus)",
+          "tool_call": true,
+          "limit": {
+            "context": 128000,
+            "input": 112000,
+            "output": 16000
+          }
+        },
+        "deepseek-v4.1-flash": {
+          "name": "DeepSeek V4.1 Flash (Go-Plus)",
+          "tool_call": true,
+          "limit": {
+            "context": 128000,
+            "input": 112000,
+            "output": 16000
+          }
+        }
+      }
     }
   },
   "permissions": [

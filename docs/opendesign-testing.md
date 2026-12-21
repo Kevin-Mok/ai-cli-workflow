@@ -1,0 +1,48 @@
+# OpenDesign Go-Plus Testing
+
+## Workflow Usage
+
+From `/home/kevin/linux-config`, store the key and verify the provider:
+
+```bash
+./scripts/setup-opendesign.sh
+```
+
+The script backs up the config, merges the `opendesign` provider without changing the default model, restarts the OpenCode background service so it loads `OPENDESIGN_API_KEY`, lists `opendesign/*` models, and runs the live `GO-CHECK-218` check. Run a prompt with the new lane:
+
+```bash
+opencode run -m opendesign/deepseek-v4.1-flash-eco "Reply with only GO-CHECK-218. Do not use tools."
+```
+
+If a background OpenCode service was started before the key was exported, `opencode run` returns `missing_api_key`. The setup script restarts the service automatically; to repair an existing session manually, run `opencode service restart` from a shell with the key exported. As a fallback, a private server can be used:
+
+```bash
+opencode --standalone run -m opendesign/deepseek-v4.1-flash-eco "Reply with only GO-CHECK-218. Do not use tools."
+```
+
+Check the local rolling-7d spend estimate and routing lane:
+
+```bash
+ai-pace --details
+```
+
+## Smoke Test
+
+```bash
+python3 dot_local/bin/executable_ai-pace --at '2026-12-20T12:00:00' --details | grep -E 'OpenDesign Go-Plus.*manual check|US\$74/7d Eco pool'
+```
+
+## Expected Output
+
+Two matching lines and exit status `0` (the local amount varies with logged spend):
+
+```text
+  OpenDesign Go-Plus  Swarm / ds-1214    ds-1214-eco        manual check   rolling 7d  local $0.01/$74       ℹ️ Info
+    plan: US$290/mo Coding Plan · US$74/7d Eco pool · no 5h rolling cap · 20 concurrent
+```
+
+## Open In Viewer
+
+In Neovim: `nvim docs/opendesign-testing.md`, then press `<F8>` to toggle the
+`github-preview.nvim` Chrome preview window. Press `<F9>` to stop and restart
+the preview if needed.
