@@ -716,3 +716,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: Three RED cases failed with `dashboard.reconcile is not a function`; `bun test dot_local/share/jarvis` gave 289 pass, 1 skip, 0 fail (1477 expects); `cap.test.ts` 33 pass including adoption and orphan-only cases.
 - Limitations: Live activation waits for the next bridge restart; delete failures outside Manage Messages keep the row and log `could not remove duplicate counter` for the next repost.
 - Source: [Jarvis posted two daily tweet dashboards](../../../../docs/postmortem/2026-12-21-jarvis-duplicate-tweet-dashboard.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-software-gain-clipping-static
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: Static or distortion during loud playback at a high desktop volume; clean again after lowering the slider toward software unity; hardware mixer attenuating while software sink gain boosts above 100%.
+- Applicability: PipeWire/PulseAudio desktop sinks with dB-scaled hardware mixer gain and a software sink volume that can exceed 100%.
+- Diagnostic checks: Read the player stream volume and the hardware sink volume together; a boosted sink plus a loud stream is the clipping path; compare `pactl get-sink-volume <hw-sink>` with `amixer -c <card> sget Master`; a mixer far below 0 dB means loudness is being recovered in software.; Confirm the cause by lowering the desktop slider toward unity: static stopping there means software gain above full scale, not routing or capture.
+- Remedy: Restore the hardware mixer to 0 dB and take loudness from that headroom; keep software sink gain at or below 100% for clean playback.
+- Verification evidence: Live, 100% sink gain was quiet but clean, then hardware Master raised from raw 56 to 87 with software at 41% (−23.23 dB) preserved loudness and stayed clean, and the user reported Master 60 with Spotify 70 clean. A login helper (`set-dual-jack-audio --restore-hardware-gain`, run from `ubuntu-start`) restores the mixer because ALSA resets it on boot. Code: 37 volmix/dual-jack tests, 7 i3blocks volume tests with 18 subtests, `py_compile` and `bash -n` passed; installed copies matched sources and `amixer sget Master` read 87 at 0.00 dB.
+- Limitations: Software gain above unity can still clip loud material; no limiter was added. Covers the ALC897 dual-output path only, and the clean-at-60 result is user-reported rather than measured.
+- Source: [Static from software sink gain](../../../../docs/postmortem/2026-12-21-software-gain-clipping-static.md); reviewed hash and aliases in [sources.json](../sources.json).

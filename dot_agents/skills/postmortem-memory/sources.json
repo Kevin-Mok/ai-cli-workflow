@@ -8537,6 +8537,30 @@
    "sources": [
     "035d4577ee3425f8bd158216cb7bc3cf5656092b6e3d7b7df7229c2a06259217"
    ]
+  },
+  {
+   "id": "local-software-gain-clipping-static",
+   "reference": "references/operational-drift.md#local-software-gain-clipping-static",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "static or distortion during loud playback at high desktop volume",
+    "clean again when the desktop slider is lowered toward 100% sink gain",
+    "hardware mixer attenuating while software sink gain boosts above unity"
+   ],
+   "applicability": "PipeWire/PulseAudio desktop sinks with dB-scaled hardware mixer gain and a software sink volume that can exceed 100%.",
+   "diagnostics": [
+    "Read the player stream volume and the hardware sink volume together; a boosted sink plus a loud stream is the clipping path.",
+    "Compare pactl get-sink-volume for the hardware sink with amixer -c <card> sget Master; a mixer well below 0 dB means loudness is being recovered in software.",
+    "Gate the cause by lowering the desktop slider toward software unity: if the static stops, software gain above full scale is the source, not routing or capture."
+   ],
+   "remedy": "Restore the hardware mixer to 0 dB and take loudness from that headroom; keep software sink gain at or below 100% for clean playback.",
+   "verification": "Live: 100% sink gain was quiet but clean, hardware Master raised from raw 56 to 87 with software at 41% (-23.23 dB) preserved loudness and stayed clean, and the user reported Master 60 with Spotify 70 clean. Code: 37 volmix/dual-jack tests, 7 i3blocks volume tests with 18 subtests, py_compile and bash -n passed; installed copies matched sources and amixer sget Master read 87 at 0.00 dB.",
+   "limitations": "Software gain above unity can still clip loud material; no limiter was added. Covers the ALC897 dual-output path only, and the clean-at-60 result is user-reported rather than measured.",
+   "sources": [
+    "fde8a45986388beff1b79dde1a880ebeaea486a6103689bbe4262f6580255ca9"
+   ]
   }
  ],
  "reports": [
@@ -17337,6 +17361,16 @@
    "reviewed_on": "2026-12-21",
    "findings": [
     "local-jarvis-dashboard-orphan-status"
+   ]
+  },
+  {
+   "sha256": "fde8a45986388beff1b79dde1a880ebeaea486a6103689bbe4262f6580255ca9",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-software-gain-clipping-static.md"
+   ],
+   "reviewed_on": "2026-12-21",
+   "findings": [
+    "local-software-gain-clipping-static"
    ]
   }
  ],

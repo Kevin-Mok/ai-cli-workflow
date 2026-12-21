@@ -71,3 +71,36 @@ Revert the focused commit; re-copy the prior installed scripts.
   volmix, set-dual-jack-audio, ubuntu-start (mode 775), i3blocks volume.
 - Live: `pactl get-sink-volume` → 41%, `amixer sget Master` → 87 / 0 dB;
   volmix Master 20% matches block `🔊20`.
+
+## Postmortem lookup record
+
+- Query: `postmortem_memory.py search "static distortion high software gain audio clipping"`, then
+  `"ALC897 hardware Master volume quiet"`, `"pipewire sink gain clipping 200%"`,
+  `"volume slider mapping 2x gain"`.
+- Matches considered: `local-audio-sink-mute` (verified_fix) — not applicable,
+  that is mute and routing, and mute state read clean; `local-mpv-nonlinear-speech-volume`
+  (verified_fix) — not applicable, fixed speech gain for a separate mpv path;
+  `local-pipewire-muted-capture-stream` — not applicable, capture-side mute.
+- No match covered audible clipping from software sink gain above unity with
+  hardware mixer headroom available, so the remedy was derived from a fresh
+  reproducer (slider toward unity removes the static) and live mixer readings.
+- Pre-remediation evidence: `pactl get-sink-volume` hardware sink showed 170% /
+  13.83 dB at the time of the report; `amixer -c 3 sget Master` showed raw 56
+  (−23.25 dB) with `Front`/`Surround` at unity.
+
+## Postmortem learning record
+
+- Report: `docs/postmortem/2026-12-21-software-gain-clipping-static.md`,
+  SHA-256 `fde8a45986388beff1b79dde1a880ebeaea486a6103689bbe4262f6580255ca9`.
+- New finding: `local-software-gain-clipping-static` (`verified_fix`, confidence
+  `confirmed`, scope `runtime`) in
+  `dot_agents/skills/postmortem-memory/references/operational-drift.md`.
+- Tracked edits: ledger report + finding entries in `sources.json`, reference
+  section, and the report file itself.
+- Targeted check:
+  `python3 dot_agents/skills/postmortem-memory/scripts/postmortem_memory.py check --postmortem <report>` → `errors: []`,
+  hash and alias registered, no unregistered aliases.
+- Retrieval re-check returns the new finding as the top match.
+- Whole-corpus `python3 -B tests/test_postmortem_memory.py` still fails one
+  pre-existing case because the ledger roots point at nonexistent
+  `/home/example/...` paths on this host; unrelated to this change.
