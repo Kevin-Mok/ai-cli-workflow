@@ -24,6 +24,7 @@ row names another channel.
 | # | Test | Copy-paste command | Expected output |
 |---|---|---|---|
 | 3 | Default state (Discord) | `/status` (alias `/s`) | `harness: opencode`; `model: opencode-go/deepseek-v4.1-flash`; `effort: low`; `workdir: /home/kevin/.local/state/jarvis/home`; `session: (none)` |
+| 3b | Personality versions | `/version` (alias `/v`), then `/version leo` | ephemeral `jarvis: v2.0.0`, `me: v1.0.0`, `leo: v1.0.0`; then ephemeral `leo: v1.0.0` |
 | 4 | Reset default | `/default` (alias `/d`) | `reset to default: opencode opencode-go/deepseek-v4.1-flash low` |
 | 5 | Clear session | `/new` (alias `/n`) | `started a fresh session` |
 | 6 | Default OpenCode reply J1 | `Smoke test J1. Do not use tools. Reply with exactly: JARVIS_OK J1` | No echoed `read:` message. A Discord reply to your message with the AI's `🪨 understood:` paraphrase (posted as soon as OpenCode emits its first leading text event, before the turn finishes); a second reply with `JARVIS_OK J1`; then a separate reply containing only `cd <workdir> && opencode -s <id>` (no label, code fence, `run`, or `"continue"`). Running it opens the completed session without adding a new message |

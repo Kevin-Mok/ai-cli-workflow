@@ -238,4 +238,8 @@ an optional `user` option; omitted, it targets the invoking owner. `!remind`/
 `/usage` (`/u`) defers its reply, then formats read-only `ai-pace --once --json`
 as narrow mobile-friendly quota cards (lane, windows left, push rate) plus one
 `Use now` line; a failed lookup returns an unavailable notice and logs a
-warning.
+warning. `/version` (`/v`) returns ephemeral personality versions for all
+three personas or an optional `jarvis|me|leo` name; each version is
+`v<commit-count>.0.0` from the private checkout's `git rev-list --count HEAD --
+personas/<name>.md`, or `unavailable` without history (current: `jarvis
+v2.0.0`, `me`/`leo` `v1.0.0`).
