@@ -1,4 +1,5 @@
 import { Client, GatewayIntentBits, Partials, REST } from "discord.js";
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -55,6 +56,24 @@ export function leoAssetDir(): string {
   if (process.env.JARVIS_LEO_ASSET_DIR !== undefined) return process.env.JARVIS_LEO_ASSET_DIR;
   const external = join(personalitiesDir(), "assets", "leo");
   return existsSync(external) ? external : join(configDir(), "leo");
+}
+
+export function personalityVersion(name: Personality, repoDir: string = personalitiesDir()): string | null {
+  const res = spawnSync(
+    "git",
+    ["-C", repoDir, "rev-list", "--count", "HEAD", "--", `personas/${name}.md`],
+    { encoding: "utf8" },
+  );
+  if (res.status !== 0) return null;
+  const count = Number.parseInt((res.stdout ?? "").trim(), 10);
+  if (!Number.isFinite(count) || count < 1) return null;
+  return `v${count}.0.0`;
+}
+
+export function personalityVersions(repoDir: string = personalitiesDir()): Record<Personality, string | null> {
+  const out = {} as Record<Personality, string | null>;
+  for (const name of PERSONALITIES) out[name] = personalityVersion(name, repoDir);
+  return out;
 }
 
 export function stateDir(): string {
@@ -476,6 +495,8 @@ export interface CommandOpts {
   aliases?: Record<string, string>;
   opencodeModels?: string[];
   personaAvailable?: Partial<Record<Personality, boolean>>;
+  personalityVersions?: Partial<Record<Personality, string | null>>;
+  personalitiesDir?: string;
 }
 
 function argsToStrings(args: unknown): string[] {
@@ -590,6 +611,18 @@ export function applyCommand(
       }
       next.workdir = dir;
       return { state: next, reply: `workdir set to ${dir}` };
+    }
+    case "version": {
+      const requested = first.trim().toLowerCase();
+      if (requested && !isPersonality(requested)) {
+        return errorReply(state, `unknown personality "${first}". Available: ${PERSONALITIES.join(", ")}`);
+      }
+      const versions = opts.personalityVersions ?? personalityVersions(opts.personalitiesDir);
+      const names = requested ? [requested as Personality] : [...PERSONALITIES];
+      return {
+        state,
+        reply: names.map((name) => `${name}: ${versions[name] ?? "unavailable"}`).join("\n"),
+      };
     }
     case "status": {
       const lines = [
@@ -1699,7 +1732,11 @@ export async function startBridge(opts: { client?: any } = {}) {
           namedOptions,
         );
         await sendOutbound(interaction, res.reply, {
-          ephemeral: canonical === "status" || canonical === "approve" || canonical === "deny",
+          ephemeral:
+            canonical === "status" ||
+            canonical === "version" ||
+            canonical === "approve" ||
+            canonical === "deny",
           interaction: true,
         });
         return;

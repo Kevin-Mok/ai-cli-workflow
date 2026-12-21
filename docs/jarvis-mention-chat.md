@@ -106,7 +106,11 @@ persona. All three personalities live in the private personalities checkout at
 overrides. None are committed to the public repository.
 `/personality <jarvis|me|leo>` (alias `/p`) switches chat state. If a file is
 missing or empty, `/personality me|leo` returns an unavailable error and leaves
-state unchanged. The selected personality is
+state unchanged. `/version` (`/v`) returns ephemeral personality versions
+derived from commits touching `personas/<name>.md` in the private checkout
+(`v<count>.0.0`; current `jarvis` is `v2.0.0`, `me` and `leo` are `v1.0.0`),
+listing all three when no name is given or one with
+`/version <jarvis|me|leo>`. The selected personality is
 persisted in `sessions.json` and `channels.json` via `/bind`, shown by
 `/status`, and reset to `jarvis` by
 `/default`. Changing personality starts a fresh reply session and uses

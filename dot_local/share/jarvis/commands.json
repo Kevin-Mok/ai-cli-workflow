@@ -13,6 +13,8 @@
     { "name": "cd", "aliases": ["c"], "description": "Set working directory", "options": [
       { "name": "dir", "type": "string", "required": true, "description": "Directory", "autocomplete": true } ] },
     { "name": "status", "aliases": ["s"], "description": "Show chat state (only you see it)", "options": [] },
+    { "name": "version", "aliases": ["v"], "description": "Show personality versions (all, or one personality)", "options": [
+      { "name": "name", "type": "string", "required": false, "description": "Personality", "choices": ["jarvis", "me", "leo"] } ] },
     { "name": "bind", "aliases": ["b"], "description": "Save current state as this channel's default", "options": [] },
     { "name": "approve", "aliases": ["a"], "description": "Approve a pending action", "options": [
       { "name": "id", "type": "string", "required": true, "description": "Approval id" } ] },
