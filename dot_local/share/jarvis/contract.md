@@ -290,7 +290,7 @@ tool-less OpenCode JSONL call, picks a random built-in 2010-2026 popular Gen Z m
 when no topic is supplied (0600
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` tracks the last pick
 and remaining pool so runs differ and the list cycles only after exhaustion),
-opens the first message with a bold topic header (`**Topic: ...**`), prefixes
+opens the first message with the largest topic heading (`# Topic: ...`), prefixes
 alternating Discord markdown heading speaker names (`## Jarvis`, `## Kevin`,
 `## Leo`; numeric suffixes when both speakers share one persona) above a blank
 line and plain message text (no `> text` quote block), defaults to 10 messages (1-100), filters all

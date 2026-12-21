@@ -5,7 +5,7 @@ Usage: kevin-dialogue [--messages N] [--topic TOPIC ...] [TOPIC ...]
 
 Reads the selected private persona documents from the configured personalities
 directory (or `--persona`/`JARVIS_ME_PERSONA_FILE`), asks a tool-less one-shot
-OpenCode run for exactly N alternating lines, prefixes them with a topic header (`**Topic: ...**`) and Discord heading
+OpenCode run for exactly N alternating lines, prefixes them with the largest topic heading (`# Topic: ...`) and smaller Discord heading
 speaker names (`## Jarvis`, `## Kevin`, `## Leo`; numeric suffixes when
 both speakers share one personality) followed by a blank line and plain message text (no `>` quote block), passes every line through the Jarvis privacy
 filter, and posts them in order with Discord REST. When no topic is supplied,
@@ -1091,7 +1091,7 @@ def main(argv: list[str] | None = None) -> int:
             dialogue = format_dialogue(messages, speaker_1, speaker_2)
         except ValueError as exc:
             raise UserError(f"invalid dialogue from model: {exc}") from None
-        dialogue[0] = f"**Topic: {', '.join(topics)}**\n\n{dialogue[0]}"
+        dialogue[0] = f"# Topic: {', '.join(topics)}\n\n{dialogue[0]}"
         dialogue = [filter_outbound(line, index) for index, line in enumerate(dialogue, start=1)]
 
         if args.dry_run:

@@ -385,7 +385,7 @@ class CliTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("🎭", res.stdout)
-            self.assertIn("**Topic: pizza, sleep**\n\n## Kevin 1\n\nfirst bit", res.stdout)
+            self.assertIn("# Topic: pizza, sleep\n\n## Kevin 1\n\nfirst bit", res.stdout)
             self.assertIn("## Kevin 2\n\nsecond bit", res.stdout)
             self.assertIn("## Kevin 1\n\nthird bit", res.stdout)
             self.assertIn("Dry run", res.stdout)
@@ -409,7 +409,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             payload = json.loads(res.stdout)
             self.assertEqual(len(payload["messages"]), 10)
-            self.assertEqual(payload["messages"][0], "**Topic: x**\n\n## Kevin 1\n\nline 0")
+            self.assertEqual(payload["messages"][0], "# Topic: x\n\n## Kevin 1\n\nline 0")
             self.assertEqual(payload["messages"][-1], "## Kevin 2\n\nline 9")
         finally:
             fixture.cleanup()
@@ -454,7 +454,7 @@ class CliTests(unittest.TestCase):
             plain = fixture.run("--dry-run", "--messages", "2", "--topic", "x", "--plain", "--quiet")
             self.assertEqual(plain.returncode, 0, plain.stderr)
             self.assertTrue(plain.stdout.isascii(), plain.stdout)
-            self.assertIn("**Topic: x**\n\n## Kevin 1\n\nalpha", plain.stdout)
+            self.assertIn("# Topic: x\n\n## Kevin 1\n\nalpha", plain.stdout)
             self.assertIn("DRY RUN", plain.stdout)
 
             js = fixture.run("--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet")
@@ -462,7 +462,7 @@ class CliTests(unittest.TestCase):
             payload = json.loads(js.stdout)
             self.assertTrue(payload["dry_run"])
             self.assertEqual(payload["messages"], [
-                "**Topic: x**\n\n## Kevin 1\n\nalpha",
+                "# Topic: x\n\n## Kevin 1\n\nalpha",
                 "## Kevin 2\n\nbeta",
             ])
             self.assertEqual(payload["posted"], 0)
@@ -502,7 +502,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(payload["personality_2"], "leo")
             self.assertEqual(payload["version_2"], "v1.0.0")
             self.assertEqual(payload["messages"], [
-                "**Topic: x**\n\n## Jarvis\n\nalpha",
+                "# Topic: x\n\n## Jarvis\n\nalpha",
                 "## Leo\n\nbeta",
             ])
             prompt = " ".join(json.loads(capture.read_text(encoding="utf-8"))["argv"])
@@ -535,7 +535,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(payload["personality_2"], "jarvis")
             self.assertEqual(payload["version_2"], "v1.0.0")
             self.assertEqual(payload["messages"], [
-                "**Topic: x**\n\n## Kevin\n\nalpha",
+                "# Topic: x\n\n## Kevin\n\nalpha",
                 "## Jarvis\n\nbeta",
             ])
         finally:
@@ -630,7 +630,7 @@ class PostingTests(unittest.TestCase):
             self.assertEqual(payload["channel_id"], FAKE_CHANNEL)
             self.assertEqual(payload["message_ids"], ["msg-1", "msg-2", "msg-3"])
             self.assertEqual(payload["messages"], [
-                "**Topic: smoke**\n\n## Kevin 1\n\nalpha",
+                "# Topic: smoke\n\n## Kevin 1\n\nalpha",
                 "## Kevin 2\n\nbeta",
                 "## Kevin 1\n\ngamma",
             ])
@@ -640,8 +640,8 @@ class PostingTests(unittest.TestCase):
                 self.assertEqual(req["authorization"], f"Bot {FAKE_TOKEN}")
                 self.assertEqual(req["body"]["allowed_mentions"], {"parse": []})
             self.assertEqual([r["body"]["content"] for r in discord.requests], [
-                "**Topic: smoke**\n\n## Kevin 1\n\nalpha",
-                "**Topic: smoke**\n\n## Kevin 1\n\nalpha",
+                "# Topic: smoke\n\n## Kevin 1\n\nalpha",
+                "# Topic: smoke\n\n## Kevin 1\n\nalpha",
                 "## Kevin 2\n\nbeta",
                 "## Kevin 1\n\ngamma",
             ])
