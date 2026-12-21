@@ -291,9 +291,9 @@ when no topic is supplied (0600
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` tracks the last pick
 and remaining pool so runs differ and the list cycles only after exhaustion),
 opens the first message with a bold topic header (`**Topic: ...**`), prefixes
-alternating Discord markdown speaker labels (`**Jarvis:**`, `**Kevin:**`,
-`**Leo:**`; numeric suffixes when both speakers share one persona) on their own
-line above plain message text (no `> text` quote block), defaults to 10 messages (1-100), filters all
+alternating Discord markdown heading speaker names (`## Jarvis`, `## Kevin`,
+`## Leo`; numeric suffixes when both speakers share one persona) above a blank
+line and plain message text (no `> text` quote block), defaults to 10 messages (1-100), filters all
 lines before posting, and posts with
 `allowed_mentions: {"parse": []}` and HTTP 429 `retry_after` handling.
 

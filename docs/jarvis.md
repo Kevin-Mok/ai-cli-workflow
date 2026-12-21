@@ -479,9 +479,9 @@ well-known 2010-2026 popular Gen Z meme topic from a built-in list, tracking use
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` so consecutive runs
 differ and the list does not repeat until exhausted. The first Discord message
 opens with a bold topic header (`**Topic: ...**`), and each message formats the
-selected persona name as a bold label (`**Jarvis:**`, `**Kevin:**`, `**Leo:**`)
-on its own line above the plain message text (no quote block), adding numeric suffixes
-(`**Jarvis 1:**`, `**Kevin 2:**`, ...) when both speakers share one persona.
+selected persona name as a heading (`## Jarvis`, `## Kevin`, `## Leo`) above a
+blank line and the plain message text (no quote block), adding numeric suffixes
+(`## Jarvis 1`, `## Kevin 2`, ...) when both speakers share one persona.
 The generator is one
 tool-less `opencode run` call, and every line passes through
 `privacy-filter.py` before display or posting.
