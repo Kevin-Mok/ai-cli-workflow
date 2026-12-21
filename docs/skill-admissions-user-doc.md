@@ -3,8 +3,9 @@
 Explicit user request for a `user-doc` skill that writes a simple, specific
 testing doc for one feature, with usage close to the current workflow, a smoke
 test, expected output and instructions to open the doc in a Markdown viewer.
-Description 147B, body 1966B; value 4, uniqueness 2, cost 85.9, score 11.641.
-Closest: `existing:smoke-test-capture` (maintains the shared
+Description 147B, body 2275B; value 4, uniqueness 2, cost 93.6, score 10.681.
+Includes `agy` and `opendesign` workflow fast paths. Closest:
+`existing:smoke-test-capture` (maintains the shared
 `docs/smoke-tests.md` checklist), `existing:work-done` (writes a period commit
 summary document) and `existing:reusable-script` (script help/verification
 contracts); none writes a feature-specific usage/testing doc with viewer steps.

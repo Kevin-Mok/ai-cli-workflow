@@ -70,7 +70,7 @@ were not individually ranked and do not create extra rows here.
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
 | existing:handoff-sa | 4 | 1 | 145 | 2293 | 94 | 9.62 | Run plan cards through 1214 workers | 2026-12-20 plan-handoff request | none |
 | existing:work-done | 4 | 2 | 222 | 2660 | 122 | 8.20 | Unique GitHub commit-period summary | 2026-12-19 work-done skill request | none |
-| existing:user-doc | 4 | 2 | 147 | 1966 | 85.9 | 11.64 | Feature-specific testing doc with current-flow usage | 2026-12-20 user-doc skill request | none |
+| existing:user-doc | 4 | 2 | 147 | 2275 | 93.6 | 10.68 | Feature-specific testing doc with current-flow usage | 2026-12-20 user-doc skill request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |

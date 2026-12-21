@@ -27,6 +27,12 @@ Avoid setup or unrelated alternatives unless needed for the smoke test.
 For `agy`, start from `agy-runner` and `docs/agy-runner.md`; use its existing
 `agy-runner --smoke --plain` check instead of inventing a new flow.
 
+For `opendesign`, start from `scripts/setup-opendesign.sh` and
+`docs/opendesign-testing.md`; use the plain `opencode run -m
+opendesign/deepseek-v4.1-flash-eco ...` check after `opencode service restart`,
+keep `--standalone` as fallback, and use the existing `ai-pace --details` lane
+check as the smoke test.
+
 ## Write The Doc
 
 Use this structure and keep it short:
