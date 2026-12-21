@@ -1156,7 +1156,7 @@ this.
   When Antigravity CLI (`agy`) is installed and signed in, `ai-pace` also shows
   an `Antigravity` read-only lane from `quota-axi --provider agy`: grouped
   Gemini, Claude/GPT, and Argon 5h/weekly windows or `model:*` windows, with
-  `gemini-helium-low` as `Use now` and `Helium worker` as `Best for`. Early
+  `helium thinking low` (exact `gemini-helium-low`) as `Use now` and `Helium worker` as `Best for`. Early
   `projectionConfidence: "early"` quota pace uses an elapsed-time floor so
   short early usage still sets a sensible pace and throttle instead of blank
   pace. The lane stays hidden with no fake rows or alerts when `agy` is

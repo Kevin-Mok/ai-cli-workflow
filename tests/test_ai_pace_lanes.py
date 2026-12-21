@@ -139,7 +139,7 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         alt = state["recommendations"]["feature_slice"]["model"]
         self.assertIn("Save Opus for 20:30 Firstmate", output)
         self.assertIn("→ use %s (5h resets in 2h 24m)" % alt.replace(
-            "deepseek-v4.1-flash", "ds-1214"), output)
+            "deepseek-v4.1-flash-free", "1214-free"), output)
         self.assertNotIn("in in ", output)
         self.assertEqual(self.mod["dwidth"]("⚠️"), 2)
         self.assertEqual(self.mod["dwidth"]("🔥"), 2)
@@ -653,9 +653,9 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(adapter_flash.get("options", {}).get("reasoningEffort"), "low")
         ctx = mod["context_block"](state)
         self.assertIn("Interactive daily driver: %s" % mod["OPENDESIGN_ECO"].replace(
-            "deepseek-v4.1-flash-eco", "ds-1214-eco"), ctx)
+            "deepseek-v4.1-flash-eco", "1214-eco"), ctx)
         self.assertIn("explicit free ds-1214: %s" % mod["FREE_FLASH"].replace(
-            "deepseek-v4.1-flash", "ds-1214"), ctx)
+            "deepseek-v4.1-flash-free", "1214-free"), ctx)
         self.assertIn("paid Go fallback: %s" % mod["GO_FLASH"].replace(
             "deepseek-v4.1-flash", "ds-1214"), ctx)
         self.assertIn("use ocf (free ds-1214) -> ocd (paid ds-1214)", ctx)
@@ -669,8 +669,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         ctx = mod["context_block"](state)
         self.assertNotIn("deepseek", ctx.lower())
         self.assertIn("paid ds-1214", ctx)
-        self.assertIn("opencode/ds-1214-free", ctx)
-        self.assertIn("opendesign/ds-1214-eco", ctx)
+        self.assertIn("opencode/1214-free", ctx)
+        self.assertIn("opendesign/1214-eco", ctx)
         self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
 
     def test_free_flash_guard_disabled_keeps_opendesign_default(self):
@@ -1635,7 +1635,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         self.assertTrue(state["recommendations"]["primary_swarm"]["recommended"])
         self.assertTrue(state["recommendations"]["opendesign_go_plus"]["recommended"])
         ctx = mod["context_block"](state)
-        self.assertIn("recommend opendesign/ds-1214-eco", ctx)
+        self.assertIn("recommend opendesign/1214-eco", ctx)
 
     def test_routing_recommends_opendesign_when_go_throttled(self):
         def resets(seconds):
@@ -1657,7 +1657,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         self.assertEqual(state["recommendations"]["primary_swarm"]["model"],
                          mod["OPENDESIGN_ECO"])
         ctx = mod["context_block"](state)
-        self.assertIn("recommend opendesign/ds-1214-eco", ctx)
+        self.assertIn("recommend opendesign/1214-eco", ctx)
 
     def test_routing_keeps_go_recommendation_without_go_pressure(self):
         mod, state = self.build_with_rows(benchmark_quota(self.now, monthly=80))
@@ -1854,7 +1854,7 @@ class AiPaceRouteOpencodeTest(unittest.TestCase):
         self.assertEqual(run.call_count, 1)
         self.assertEqual(run.call_args[0][0][-3:], ["api", "POST", "/api/location/reload"])
         self.assertIn("OpenCode -> %s" % self.OD.replace(
-            "deepseek-v4.1-flash-eco", "ds-1214-eco"), err.getvalue())
+            "deepseek-v4.1-flash-eco", "1214-eco"), err.getvalue())
 
     def test_route_flag_exits_zero_even_on_error(self):
         def boom(*args, **kwargs):

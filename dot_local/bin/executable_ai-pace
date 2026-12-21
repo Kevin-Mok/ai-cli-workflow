@@ -1219,7 +1219,10 @@ def abbrev_ds(text):
     text = re.sub(r"deepseek[-\s]+flash(?:\s+1214)?",
                   "ds-1214", text, flags=re.IGNORECASE)
     text = re.sub(r"flash(?:[-\s]+1214)?", "ds-1214", text, flags=re.IGNORECASE)
-    return re.sub(r"deepseek", "ds", text, flags=re.IGNORECASE)
+    text = re.sub(r"deepseek", "ds", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bds-1214-(free|eco)\b", r"1214-\1", text)
+    return re.sub(r"\bgemini-helium-([a-z]+)\b",
+                  r"helium thinking \1", text)
 
 
 def context_block(state):

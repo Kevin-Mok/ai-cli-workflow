@@ -194,6 +194,7 @@ Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Ad
 
 - Batch independent tool calls in one message.
 - Call DeepSeek V4.1 Flash 1214 `ds-1214` in user-facing output, including `ai-pace` tables/context; keep exact real model IDs in machine/config/command values.
+- In `ai-pace` display-only output, render `ds-1214-free`/`ds-1214-eco` as `1214-free`/`1214-eco`, and `gemini-helium-low` as `helium thinking low`; keep exact real model IDs in machine/config/command values.
 - Offload file search and codebase discovery to the `explore` subagent; never grep broadly in the main context.
 - Read with `offset`/`limit` or `grep`; keep diffs and edits targeted.
 - Hard stop, no vision: tell the user to switch to `ocm` low, `glm-5.4`, or `gemini-3.8-flash`.
