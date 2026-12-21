@@ -98,14 +98,17 @@ with every OpenCode tool denied through `OPENCODE_CONFIG_CONTENT` and with
 global instructions do not load.
 
 The reply subprocess runs in `chat-home/`, whose `AGENTS.md` is the JARVIS
-persona from `prompts/jarvis-iron-man-persona.md` (installed beside the bridge
-by chezmoi). `/personality <jarvis|me|leo>` (alias `/p`) switches chat state; `me`
-loads the private style document from `~/.config/jarvis/personality-me.md` (or
-`JARVIS_ME_PERSONA_FILE`), and `leo` loads `~/.config/jarvis/personality-leo.md`
-(or `JARVIS_LEO_PERSONA_FILE`); neither is committed. If a file is missing or
-empty, `/personality me|leo` returns an unavailable error and leaves state
-unchanged. The selected personality is persisted in `sessions.json` and
-`channels.json` via `/bind`, shown by `/status`, and reset to `jarvis` by
+persona. All three personalities live in the private Gitea repository
+`Kevin-Mok/jarvis-personalities` at `~/coding/jarvis-personalities/personas/`.
+Live `~/.config/jarvis/personality-{jarvis,me,leo}.md` are symlinks into that
+checkout; `jarvis-bridge.service` sets `JARVIS_PERSONA_FILE` to the `jarvis`
+symlink, while `me` and `leo` use their default paths (or
+`JARVIS_ME_PERSONA_FILE` / `JARVIS_LEO_PERSONA_FILE`). None are committed to
+the public repository. `/personality <jarvis|me|leo>` (alias `/p`) switches
+chat state. If a file is missing or empty, `/personality me|leo` returns an
+unavailable error and leaves state unchanged. The selected personality is
+persisted in `sessions.json` and `channels.json` via `/bind`, shown by
+`/status`, and reset to `jarvis` by
 `/default`. Changing personality starts a fresh reply session and uses
 `chat-home-me/` / `chat-home-leo/` for `me` / `leo` replies so the persona
 `AGENTS.md` files never overwrite each other; group chat honors the same setting. The extraction
@@ -124,9 +127,10 @@ under `JARVIS_STATE_DIR` (default `~/.local/state/jarvis`) and
 | Path | Mode | Content |
 |---|---|---|
 | `~/.config/jarvis/users.json` | 0600 | `users.<id>.{name, notes}` and `reminder_ping_users`; managed by `jarvis users add/list` |
-| `~/.config/jarvis/personality-me.md` | 0600 | Private Kevin-voice style persona for `/personality me`; never committed |
-| `~/.config/jarvis/personality-leo.md` | 0600 | Private Leo persona for `/personality leo`; never committed |
-| `~/.config/jarvis/leo/{thinking,speaking}.gif` | 0600 | Optional Leo state GIFs: thinking placeholder (deleted after reply) and speaking GIF attached to the reply; `JARVIS_LEO_ASSET_DIR` overrides |
+| `~/.config/jarvis/personality-jarvis.md` | symlink 0600 | Default JARVIS persona symlinked to `~/coding/jarvis-personalities/personas/jarvis.md` |
+| `~/.config/jarvis/personality-me.md` | symlink 0600 | Private Kevin-voice style persona symlinked to `~/coding/jarvis-personalities/personas/me.md` |
+| `~/.config/jarvis/personality-leo.md` | symlink 0600 | Private Leo persona symlinked to `~/coding/jarvis-personalities/personas/leo.md` |
+| `~/.config/jarvis/leo/{thinking,speaking}.gif` | symlink, 0600 | Leo state GIFs symlinked to `~/coding/jarvis-personalities/assets/leo/`; thinking placeholder is deleted after reply and speaking GIF attaches to the reply; `JARVIS_LEO_ASSET_DIR` overrides |
 | `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | One conversation: `session_id`, `status`, `turns`, `last_active`, `personality`, and the last 6 `{role, text}` messages |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | User memory: `facts` (`{text}` objects), `preferences` (`{text}` objects), `summary`, and `open_loops`; capped at 50 facts, 20 preferences, 5 open loops, 200 characters per entry, and 400 characters for summary |
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | Isolated reply home with the JARVIS persona |

@@ -347,6 +347,14 @@ Filippe. Persona: `~/.config/jarvis/personality-leo.md` (or
 a `🐢 Leo is thinking…` message with the thinking GIF and deletes it after the
 reply, which carries the speaking GIF. Missing GIFs mean plain text replies.
 
+All three personalities and Leo's GIFs are versioned in the private Gitea
+repository `Kevin-Mok/jarvis-personalities`, checked out at
+`~/coding/jarvis-personalities`. Live
+`~/.config/jarvis/personality-{jarvis,me,leo}.md` and
+`~/.config/jarvis/leo` are symlinks into that checkout. The
+`jarvis-bridge.service` user unit sets `JARVIS_PERSONA_FILE` to
+`~/.config/jarvis/personality-jarvis.md`.
+
 User identity lives in private `~/.config/jarvis/users.json` (0600), managed
 with `jarvis users add <userId> <name> [--notes <text>] [--ping]` and listed
 with masked IDs by `jarvis users list`. Memory lives outside the repository
@@ -419,7 +427,10 @@ to temp directories.
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...`, copied once from `~/.claude/channels/discord/.env` |
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": [...]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir", "personality"}}` |
-| `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me` and `kevin-dialogue`; never committed (`JARVIS_ME_PERSONA_FILE` overrides) |
+| `~/.config/jarvis/personality-jarvis.md` | symlink 0600 | private repo | Default JARVIS persona; symlink to `~/coding/jarvis-personalities/personas/jarvis.md`, loaded via `JARVIS_PERSONA_FILE` |
+| `~/.config/jarvis/personality-me.md` | symlink 0600 | private repo | Kevin-voice persona for `/personality me` and `kevin-dialogue`; symlink to `~/coding/jarvis-personalities/personas/me.md` (`JARVIS_ME_PERSONA_FILE` overrides) |
+| `~/.config/jarvis/personality-leo.md` | symlink 0600 | private repo | Leo persona for `/personality leo`; symlink to `~/coding/jarvis-personalities/personas/leo.md` (`JARVIS_LEO_PERSONA_FILE` overrides) |
+| `~/.config/jarvis/leo/` | symlink, 0600 files | private repo | Leo GIFs; symlink to `~/coding/jarvis-personalities/assets/leo/` (`JARVIS_LEO_ASSET_DIR` overrides) |
 | `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity data, never committed |

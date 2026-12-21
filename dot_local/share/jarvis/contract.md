@@ -11,9 +11,10 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...` (copied once from `~/.claude/channels/discord/.env`) |
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": ["remind"]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir", "personality"}}` |
-| `~/.config/jarvis/personality-me.md` | 0600 | private | Kevin-voice persona for `/personality me` and `kevin-dialogue`; never committed with the repository |
-| `~/.config/jarvis/personality-leo.md` | 0600 | private | Leo persona for `/personality leo`; never committed |
-| `~/.config/jarvis/leo/{thinking,speaking}.gif` | 0600 | private | Optional Leo state GIFs (`JARVIS_LEO_ASSET_DIR`); thinking placeholder is deleted after the reply |
+| `~/.config/jarvis/personality-jarvis.md` | symlink 0600 | private repo | Default JARVIS persona symlinked to `~/coding/jarvis-personalities/personas/jarvis.md`; `jarvis-bridge.service` sets `JARVIS_PERSONA_FILE` here |
+| `~/.config/jarvis/personality-me.md` | symlink 0600 | private repo | Kevin-voice persona for `/personality me` and `kevin-dialogue`; symlink to `~/coding/jarvis-personalities/personas/me.md` (`JARVIS_ME_PERSONA_FILE` overrides) |
+| `~/.config/jarvis/personality-leo.md` | symlink 0600 | private repo | Leo persona for `/personality leo`; symlink to `~/coding/jarvis-personalities/personas/leo.md` (`JARVIS_LEO_PERSONA_FILE` overrides) |
+| `~/.config/jarvis/leo/` | symlink, 0600 files | private repo | Leo GIFs symlinked to `~/coding/jarvis-personalities/assets/leo/` (`JARVIS_LEO_ASSET_DIR` overrides); thinking placeholder is deleted after the reply |
 | `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
