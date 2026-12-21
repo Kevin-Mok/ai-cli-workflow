@@ -14,6 +14,13 @@ from media_screensaver import main
 
 
 class TimerTests(unittest.TestCase):
+    def test_ss_shortcut_expands_to_black_until_10_timer(self):
+        template = (ROOT / 'aliases/key_aliases.tmpl').read_text()
+        mappings = [line.strip() for line in template.splitlines()
+                    if line.strip().startswith('ss ')]
+        self.assertEqual(mappings, [
+            'ss "~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10"'])
+
     def test_ten_second_test_wakes_then_previews_without_changing_timer(self):
         import runpy
         module = runpy.run_path(str(INSTALLER))

@@ -1372,7 +1372,7 @@ this.
 - [`media-screensaver`](scripts/executable_media-screensaver) adds a separate
   X11 conveyor across all three live outputs. Install with
   `./scripts/executable_media-screensaver install`, then run `~/scripts/media-screensaver service` for a supervised idle monitor
-  or `preview` (fish abbreviation `ss`, i3 **Alt+Shift+S** or **Super+Shift+S**) for immediate playback. i3 starts the service at login, and systemd
+  or `preview` (i3 **Alt+Shift+S** or **Super+Shift+S**) for immediate playback. i3 starts the service at login, and systemd
   restarts it after an exit. `daemon` remains available in the foreground.
   Each launch fills the three outputs with one video and two photos when both
   types are available, then advances
@@ -1389,7 +1389,7 @@ this.
   and saves a private additional rotation without rewriting the original.
   [`setup-screensaver-timer`](scripts/executable_setup-screensaver-timer) installs a separate
   daily **10:00 AM local-time** user timer after updating the launcher; suspend can delay playback.
-  Fish abbreviation `sofs` (also `sofss`) pauses idle playback and turns displays off until that
+  Fish abbreviation `ss` (also `sofs` and `sofss`) pauses idle playback and turns displays off until that
   next launch. `ssd HOURS` instead schedules one launch after that many hours (for example,
   `ssd 2` or `ssd 0.5`), replacing the daily schedule; reboot cancels the delay.
   Input can wake displays early. Run `sofs` to restore daily 10 AM scheduling. At launch the timer powers displays on

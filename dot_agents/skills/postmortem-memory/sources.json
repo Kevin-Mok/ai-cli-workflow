@@ -17412,6 +17412,15 @@
    "findings": [
     "local-opendesign-transient-invalid-api-key"
    ]
+  },
+  {
+   "sha256": "893e7a1b154c5a7ed73d8d8b7696775cad04ebd4e45fa3753c005364f0f3a04f",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-ss-shortcut-blackout.md"
+   ],
+   "reviewed_on": "2026-12-21",
+   "findings": [],
+   "decision": "No new generalized learning. Live fish shortcut reconciliation for a migration-preserved catalog is already covered by local-chezmoi-preserved-target-activation. The preview ENODEV failure remains an unavailable media mount and was bypassed by remapping ss to the existing black-until-10 timer; focused timer, shortcut-fix, fish-alias and abbreviation checks passed."
   }
  ],
  "review": {

@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Reconcile the live fish ss shortcut with the black-until-10 screensaver timer.
+
+Usage:
+  fix-ss-screensaver-shortcut            # apply the live mapping, sync shortcuts, verify
+  fix-ss-screensaver-shortcut --dry-run  # preview the live catalog change
+  fix-ss-screensaver-shortcut --check    # verify without writing; exit 1 when out of sync
+  fix-ss-screensaver-shortcut --json     # machine-readable result
+
+The script edits only the active `ss` row in ~/aliases/key_aliases, then runs
+this checkout's executable_sync-shortcuts and verifies the generated fish
+abbreviation without executing the mapped command. HOME selects the live
+catalog.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+TARGET = '~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10'
+LINE = 'ss "' + TARGET + '"'
+
+
+def active_ss(lines):
+    return [index for index, line in enumerate(lines)
+            if line.strip().startswith('ss ')]
+
+
+def reconcile(text):
+    lines = text.splitlines(keepends=True)
+    matches = active_ss(lines)
+    if len(matches) == 1 and lines[matches[0]].strip() == LINE:
+        return text, False
+    ending = '\r\n' if lines and lines[0].endswith('\r\n') else '\n'
+    outdated = {index for index in matches if lines[index].strip() != LINE}
+    if not outdated:
+        raise ValueError('Live catalog has multiple active ss rows; inspect it before editing')
+    first = min(outdated)
+    updated = []
+    for index, line in enumerate(lines):
+        if index in outdated:
+            updated.append('# ' + line)
+            if index == first:
+                updated.append(LINE + ending)
+        else:
+            updated.append(line)
+    return ''.join(updated), True
+
+
+def write_atomic(path, text):
+    descriptor, temporary = tempfile.mkstemp(prefix='.' + path.name + '.', dir=path.parent)
+    try:
+        with os.fdopen(descriptor, 'w') as handle:
+            handle.write(text)
+        shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def sync_script():
+    sibling = Path(__file__).resolve().parent / 'executable_sync-shortcuts'
+    if sibling.is_file() and os.access(sibling, os.X_OK):
+        return sibling
+    found = shutil.which('sync-shortcuts')
+    if found:
+        return Path(found)
+    raise ValueError('sync-shortcuts is missing; use the linux-config checkout with scripts/executable_sync-shortcuts')
+
+
+def generated_matches():
+    generated = Path.home() / '.config/fish/key_abbr.fish'
+    if not generated.is_file():
+        return False, 'Generated fish abbreviation catalog is missing: ' + str(generated)
+    syntax = subprocess.run(['fish', '-n', str(generated)], capture_output=True, text=True)
+    if syntax.returncode:
+        return False, 'Generated fish abbreviation catalog has invalid syntax: ' + syntax.stderr.strip()
+    probe = subprocess.run(
+        ['fish', '--no-config', '-c',
+         'source $argv[1]; abbr --show | string match -r "^abbr -a -- ss .*"', str(generated)],
+        capture_output=True, text=True)
+    if probe.returncode or TARGET not in probe.stdout:
+        return False, 'Generated ss abbreviation does not expand to ' + TARGET
+    return True, 'ss expands to ' + TARGET + '; command not executed'
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true', help='verify only; exit 1 when out of sync')
+    mode.add_argument('--dry-run', action='store_true', help='show the live catalog change without writing')
+    parser.add_argument('--json', action='store_true', help='print JSON')
+    parser.add_argument('--plain', action='store_true', help='use ASCII text without emoji')
+    parser.add_argument('--quiet', action='store_true', help='print only errors')
+    args = parser.parse_args(argv)
+    if not shutil.which('fish'):
+        print('fix-ss-screensaver-shortcut: fish is required', file=sys.stderr)
+        return 1
+    catalog = Path.home() / 'aliases/key_aliases'
+    try:
+        if not catalog.is_file() or catalog.is_symlink():
+            raise ValueError('Live shortcut catalog must be a regular file: ' + str(catalog))
+        original = catalog.read_text()
+        updated, changed = reconcile(original)
+        if args.check:
+            ok, message = generated_matches()
+            if changed:
+                ok, message = False, 'Live ss row does not expand to ' + TARGET
+            result = {'changed': False, 'applied': False, 'verified': ok, 'target': TARGET}
+            if args.json:
+                print(json.dumps(result, indent=2))
+            elif not args.quiet:
+                prefix = '' if args.plain else ('✅ ' if ok else '❌ ')
+                print(prefix + message, file=sys.stdout if ok else sys.stderr)
+            return 0 if ok else 1
+        if args.dry_run:
+            if changed:
+                prefix = '' if args.plain else '🔧 '
+                print(prefix + 'Would update ' + str(catalog) + ':')
+                for line in updated.splitlines():
+                    if line in (LINE, '#' + original.splitlines()[active_ss(original.splitlines(keepends=True))[0]]):
+                        print('  ' + line)
+            else:
+                print('Live ss row already expands to ' + TARGET)
+            result = {'changed': changed, 'applied': False, 'verified': False, 'target': TARGET}
+            if args.json:
+                print(json.dumps(result, indent=2))
+            return 0
+        if changed:
+            write_atomic(catalog, updated)
+        synced = subprocess.run([str(sync_script())], capture_output=True, text=True)
+        if synced.returncode:
+            raise ValueError('Shortcut sync failed: ' + (synced.stderr.strip() or synced.stdout.strip()))
+        ok, message = generated_matches()
+        if not ok:
+            raise ValueError(message)
+        result = {'changed': changed, 'applied': True, 'verified': True, 'target': TARGET}
+        if args.json:
+            print(json.dumps(result, indent=2))
+        elif not args.quiet:
+            prefix = '' if args.plain else '✅ '
+            print(prefix + ('Updated live ss shortcut; ' if changed else 'Live ss shortcut already current; ') + message)
+        return 0
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print('fix-ss-screensaver-shortcut: ' + str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
