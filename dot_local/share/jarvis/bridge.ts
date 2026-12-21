@@ -197,6 +197,35 @@ export function writeJson0600(path: string, data: unknown): void {
   renameSync(tmp, path);
 }
 
+// Watchdog contract: the bridge refreshing this file proves the event loop is
+// alive. `jarvis watchdog` restarts the unit when the file goes stale.
+export const HEARTBEAT_INTERVAL_MS = 30_000;
+export const HEARTBEAT_STALE_MS = 150_000;
+
+export type HeartbeatClient = { ws?: { status?: unknown; ping?: unknown } | null } | null | undefined;
+
+export function heartbeatPath(): string {
+  return join(stateDir(), "bridge-heartbeat.json");
+}
+
+export function writeBridgeHeartbeat(
+  path: string,
+  client: HeartbeatClient,
+  opts: { now?: Date; pid?: number } = {},
+): void {
+  const now = opts.now ?? new Date();
+  const pid = opts.pid ?? process.pid;
+  const ws = client?.ws;
+  const status = typeof ws?.status === "number" && Number.isFinite(ws.status) ? ws.status : null;
+  const ping = typeof ws?.ping === "number" && Number.isFinite(ws.ping) ? ws.ping : null;
+  writeJson0600(path, {
+    pid,
+    updated_at: now.toISOString(),
+    gateway_status: status,
+    ping_ms: ping,
+  });
+}
+
 let cachedHarnesses: any | null = null;
 export function loadHarnesses(): any {
   if (!cachedHarnesses) cachedHarnesses = loadJson(join(SCRIPT_DIR, "harnesses.json"), {});
@@ -1987,6 +2016,20 @@ export async function startBridge(opts: { client?: any } = {}) {
   }
 
   await client.login(token);
+
+  // Watchdog liveness: refresh ~/.local/state/jarvis/bridge-heartbeat.json.
+  // A stale file means the event loop wedged; `jarvis watchdog` restarts us.
+  const hbPath = join(stDir, "bridge-heartbeat.json");
+  const writeHeartbeat = () => {
+    try {
+      writeBridgeHeartbeat(hbPath, client);
+    } catch (err) {
+      console.error("heartbeat write failed:", err);
+    }
+  };
+  writeHeartbeat();
+  const heartbeatTimer = setInterval(writeHeartbeat, HEARTBEAT_INTERVAL_MS);
+  heartbeatTimer.unref?.();
 
   // twitter-cap: load only guilds that opted into the capability.
   try {

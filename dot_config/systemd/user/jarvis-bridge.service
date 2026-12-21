@@ -1,11 +1,13 @@
 [Unit]
 Description=Jarvis Discord bridge
 After=network-online.target
+# Never give up restarting: a clean exit or a crash must both come back.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 ExecStart=%h/.local/bin/jarvis bridge
-Restart=on-failure
+Restart=always
 RestartSec=10
 Environment=PATH=%h/.local/bin:%h/.bun/bin:%h/.opencode/bin:/usr/local/bin:/usr/bin:/bin
 

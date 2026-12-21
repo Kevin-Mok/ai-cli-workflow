@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the Jarvis bridge heartbeat every 2 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+AccuracySec=30s
+Unit=jarvis-watchdog.service
+
+[Install]
+WantedBy=timers.target

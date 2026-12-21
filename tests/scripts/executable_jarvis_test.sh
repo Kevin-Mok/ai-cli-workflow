@@ -99,6 +99,8 @@ printf '{"owner":"42","channels":["99"]}\n' > "${config_dir}/access.json"
 printf 'DISCORD_BOT_TOKEN=fake-token-for-tests\n' > "${config_dir}/.env"
 chmod 600 "${config_dir}/.env"
 printf '999\n' > "${state_dir}/guild-id"
+printf '{"pid":1,"updated_at":"%s","gateway_status":0,"ping_ms":10}\n' \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${state_dir}/bridge-heartbeat.json"
 
 run_jarvis() {
   HOME="$home_dir" \
@@ -787,6 +789,22 @@ if [[ $rc -eq 0 ]] && grep -Eq 'WARN +users +missing' "${fixture}/out"; then
   pass "doctor warns on missing users file"
 else
   fail "doctor warns on missing users file (rc=$rc)"
+fi
+
+# 19. watchdog skips transient unit states without touching systemd or health webhook
+reset_logs
+if FAKE_SYSTEMCTL_STATE=deactivating run_jarvis watchdog --plain > "${fixture}/out" 2> "${fixture}/err"; then
+  rc=0
+else
+  rc=$?
+fi
+if [[ $rc -eq 0 ]] &&
+  grep -Eq '^transient +unit is deactivating; skipping' "${fixture}/out" &&
+  ! grep -Eq -- ' (start|restart)( |$)' "${fixture}/systemctl.log" &&
+  [[ ! -s "${fixture}/curl.stdin" ]]; then
+  pass "watchdog skips transient unit state"
+else
+  fail "watchdog skips transient unit state (rc=$rc)"
 fi
 
 if [[ $failures -gt 0 ]]; then

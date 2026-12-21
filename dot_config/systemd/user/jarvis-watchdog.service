@@ -1,0 +1,10 @@
+[Unit]
+Description=Jarvis Discord bridge watchdog
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/jarvis watchdog
+Environment=PATH=%h/.local/bin:%h/.bun/bin:%h/.opencode/bin:/usr/local/bin:/usr/bin:/bin
+UMask=0077
+SyslogIdentifier=jarvis-watchdog

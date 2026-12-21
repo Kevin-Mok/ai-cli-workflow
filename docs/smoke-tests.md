@@ -2399,6 +2399,10 @@ Do not use real credentials for this check.
 
 - Action: Follow [Jarvis operator CLI smoke tests](jarvis-operator-cli-smoke-tests.md): run the terminal checks in order.
   Expected: Help, doctor, sessions, approvals, logs, reminders, ping, and adapter probe checks match their documented behavior; `jarvis test` passes for both OpenCode and Claude.
+- Action: Run `jarvis watchdog --dry-run --plain`, then `systemctl --user list-timers jarvis-watchdog.timer --no-pager`.
+  Expected: The dry run prints `healthy` with a heartbeat age under 150s and mentions no restart; the timer shows a next run within 2 minutes and `jarvis-bridge.service` stays active.
+- Action: Run `jarvis stop`, wait for the next watchdog run (`journalctl --user -u jarvis-watchdog.service --since -5min --no-pager`), then run `jarvis start`.
+  Expected: The stopped bridge stays stopped, the watchdog logs `skipped` with the hold marker present, `~/.local/state/jarvis/watchdog-hold` exists, and `jarvis start` removes it and brings the bridge back.
 
 ## OpenCode session tab terminal cleanup
 

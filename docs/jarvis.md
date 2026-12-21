@@ -38,8 +38,10 @@ a CLI adapter rather than hard-coded logic.
    (`dot_local/share/jarvis` -> `~/.local/share/jarvis`,
    `dot_local/bin/executable_jarvis`, systemd unit).
 2. Run `./scripts/executable_setup-jarvis-systemd` to install the repo-managed
-   `jarvis-bridge.service` user unit, reload systemd, enable it on login, and
-   start or restart it. No `sudo` needed. `--check` validates without changes.
+   units (`jarvis-bridge.service`, `jarvis-watchdog.service`,
+   `jarvis-watchdog.timer`), reload systemd, enable the bridge and watchdog
+   timer on login, enable linger, and start or restart the bridge. No `sudo`
+   needed. `--check` validates without changes.
 3. Run `jarvis setup`.
 4. Add the owner and ping identities to the private users file, for example
    `jarvis users add <userId> "<name>" --notes "<short note>" --ping`. It
@@ -530,9 +532,10 @@ goes to stderr with periodic elapsed lines for slow runs. Exit codes: 0 ok,
 
 | Subcommand | What it does |
 |---|---|
-| `jarvis start` | Starts the bridge service; installs `node_modules` if missing; refuses if `fm-firstmate-channels` is running |
-| `jarvis stop` | Stops the bridge service |
-| `jarvis restart` | Restarts the bridge service |
+| `jarvis start` | Starts the bridge service and clears the watchdog hold marker; refuses if `fm-firstmate-channels` is running. The unit's `jarvis bridge` command also installs `node_modules` when missing |
+| `jarvis stop` | Stops the bridge service and writes `watchdog-hold` so the watchdog does not restart it |
+| `jarvis restart` | Restarts the bridge service and clears the watchdog hold marker |
+| `jarvis watchdog [--dry-run] [--plain]` | Liveness check for `jarvis-watchdog.timer`: starts the bridge when inactive, restarts it when the heartbeat is missing, stale (> 150s), from a different PID, or the gateway stays non-READY for two consecutive runs; posts a line to `#health` when it acts; skips while `watchdog-hold` exists |
 | `jarvis status` | Shows bridge and old-plugin service status |
 | `jarvis setup [--guild <id>] [--dry-run]` | Idempotent Discord server and config setup |
 | `jarvis post <key> [--ping]` | Posts stdin to a webhook channel by channel key (e.g. `quota`), after the privacy filter |
@@ -552,6 +555,34 @@ output uses an emoji-headed view with aligned columns; ANSI color appears only
 on a TTY and is disabled by `NO_COLOR`. `jarvis test` invokes
 `dot_local/share/jarvis/probe.ts`, which reuses `buildArgv`, `buildEnv`, and
 `parseOutput` from `bridge.ts` in an isolated temp workdir.
+
+## Bridge liveness
+
+The bridge survives both reboots and crashes:
+
+- `jarvis-bridge.service` is enabled into `default.target` and `loginctl
+  enable-linger` keeps the user manager (and therefore the bridge) running
+  without an interactive login.
+- `Restart=always` with `RestartSec=10` and `StartLimitIntervalSec=0` means a
+  crash, a `SIGKILL`, and a clean exit all come back, and systemd never gives up.
+- `jarvis-watchdog.timer` (every 2 minutes, repo-managed via
+  `scripts/executable_setup-jarvis-systemd`) runs `jarvis watchdog`. The bridge
+  refreshes `bridge-heartbeat.json` every 30 seconds; if the file is missing,
+  stale for more than 150 seconds, carries a different PID, or the gateway stays
+  non-READY across two checks, the watchdog restarts the unit and posts a line
+  to `#health`. Missing/stale beats catch a wedged event loop, which is the
+  case `Restart=` alone cannot see.
+- `jarvis stop` is intentional and respected: it writes
+  `~/.local/state/jarvis/watchdog-hold`, and `jarvis watchdog` exits without
+  acting while that file exists. `jarvis start` and `jarvis restart` clear it.
+- Transient systemd states (`activating`, `deactivating`, `reloading`,
+  `refreshing`) are skipped, so an in-flight restart never causes a spurious
+  start, restart, or `#health` post.
+- Overrides for debugging: `JARVIS_WATCHDOG_STALE_SECONDS` (default 150) and
+  `JARVIS_WATCHDOG_GRACE_SECONDS` (default 180); `jarvis watchdog --dry-run`
+  reports the decision without changing the unit.
+- The daily 16:00 `jarvis healthcheck` stays report-only (posts `FAIL` lines plus
+  an owner ping); recovery is the watchdog's job.
 
 ## Files
 
@@ -579,6 +610,9 @@ to temp directories.
 | `~/.local/state/jarvis/twitter-cap/guilds/<guildId>/config.json` | 0600 | bridge twitter-cap | Monitored channel, default cap, timezone, reader/source ids, dashboard state; no token |
 | `~/.local/state/jarvis/twitter-cap/guilds/<guildId>/data.sqlite3` | 0600 | bridge twitter-cap | Counting events, caps, exemptions, resets, pairs, and reader state |
 | `~/.local/state/jarvis/pending.json` | 0600 | bridge | Queued and in-flight prompts waiting for a turn; replayed on restart |
+| `~/.local/state/jarvis/bridge-heartbeat.json` | 0600 | bridge | `{"pid", "updated_at", "gateway_status", "ping_ms"}` refreshed every 30s; `jarvis watchdog` treats a missing, stale (>150s), or foreign-PID file as a dead bridge |
+| `~/.local/state/jarvis/jarvis-watchdog.json` | 0600 | `jarvis watchdog` | `{"nonready": <n>}` consecutive non-READY gateway runs, used to restart a bridge whose gateway died without wedging the event loop |
+| `~/.local/state/jarvis/watchdog-hold` | 0600 | `jarvis stop` | Intentional-stop marker; watchdog skips while it exists, `jarvis start`/`restart` remove it |
 | `~/.local/state/jarvis/home/` | dir | launcher | Neutral default workdir with tiny `AGENTS.md` + `CLAUDE.md` seeding the `caveman` and `discord-output` skills |
 | `~/.local/state/jarvis/guild-id` | 0600 | setup | Configured guild snowflake |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | bridge chat | Private per-user facts, preferences, summary, and open threads; never committed |
@@ -689,6 +723,13 @@ After `rf` and setup, confirm:
       token mode or stopped service makes it exit 1.
 - [ ] `systemctl --user list-timers jarvis-healthcheck.timer` shows the next
       16:00 run; `jarvis healthcheck` is silent when healthy.
+- [ ] `systemctl --user list-timers jarvis-watchdog.timer` shows a run within
+      2 minutes; `jarvis watchdog --dry-run --plain` prints `healthy` with a
+      recent heartbeat and does not restart the unit.
+- [ ] `jarvis stop` prints nothing extra, writes `watchdog-hold`, and the next
+      watchdog run prints `skipped`; `jarvis start` clears the marker.
+- [ ] `kill -TERM <bridge pid>` makes systemd restart the bridge within 10s:
+      `systemctl --user show -p NRestarts jarvis-bridge.service` increments.
 - [ ] `jarvis logs --plain` shows bridge lines; `jarvis logs -f` follows them;
       `jarvis sessions --plain` and `jarvis approvals --plain` match state JSON.
 - [ ] `jarvis ping quota --plain` posts a test line and `jarvis test opencode`

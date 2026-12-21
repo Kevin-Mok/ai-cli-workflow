@@ -2,10 +2,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UNIT="jarvis-bridge.service"
-SOURCE="$ROOT/dot_config/systemd/user/$UNIT"
+UNITS=("jarvis-bridge.service" "jarvis-watchdog.service" "jarvis-watchdog.timer")
+ENABLE_UNITS=("jarvis-bridge.service" "jarvis-watchdog.timer")
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-DEST="$CONFIG_HOME/systemd/user/$UNIT"
+SYSTEMD_DIR="$CONFIG_HOME/systemd/user"
 CHECK=false
 PLAIN=false
 
@@ -13,11 +13,12 @@ usage() {
   cat <<'EOF'
 Usage: scripts/executable_setup-jarvis-systemd [--check] [--plain]
 
-Install the repo-managed jarvis-bridge.service user unit, reload systemd,
-enable it on login, enable linger when needed, and start or restart it.
+Install the repo-managed Jarvis user units (bridge, watchdog, watchdog timer),
+reload systemd, enable the bridge and watchdog timer on login, enable linger
+when needed, and start the bridge.
 Run refresh-config first so ~/.local/bin/jarvis and ~/.local/share/jarvis exist.
 
-  --check   validate the source unit and report whether install is needed
+  --check   validate the source units and report whether install is needed
   --plain   ASCII output without emoji
 EOF
 }
@@ -44,29 +45,48 @@ fail() {
   exit 1
 }
 
-[[ -f "$SOURCE" ]] || fail "missing unit source: $SOURCE"
+for unit in "${UNITS[@]}"; do
+  [[ -f "$ROOT/dot_config/systemd/user/$unit" ]] || fail "missing unit source: dot_config/systemd/user/$unit"
+done
 command -v systemctl >/dev/null 2>&1 || fail "systemctl not found"
 command -v systemd-analyze >/dev/null 2>&1 || fail "systemd-analyze not found"
-systemd-analyze --user verify "$SOURCE" >/dev/null || fail "invalid unit: $SOURCE"
+for unit in "${UNITS[@]}"; do
+  systemd-analyze --user verify "$ROOT/dot_config/systemd/user/$unit" >/dev/null ||
+    fail "invalid unit: dot_config/systemd/user/$unit"
+done
 
 if [[ "$CHECK" == true ]]; then
-  if [[ -f "$DEST" ]] && cmp -s "$SOURCE" "$DEST"; then
-    say "unit source valid; installed unit matches"
+  pending=()
+  for unit in "${UNITS[@]}"; do
+    if [[ ! -f "$SYSTEMD_DIR/$unit" ]] || ! cmp -s "$ROOT/dot_config/systemd/user/$unit" "$SYSTEMD_DIR/$unit"; then
+      pending+=("$unit")
+    fi
+  done
+  if [[ ${#pending[@]} -eq 0 ]]; then
+    say "unit sources valid; installed units match"
   else
-    say "unit source valid; install needed: $DEST"
+    say "unit sources valid; install needed: ${pending[*]}"
   fi
   exit 0
 fi
 
 [[ -x "$HOME/.local/bin/jarvis" ]] || fail "missing ~/.local/bin/jarvis; run refresh-config first"
 
-mkdir -p "$(dirname "$DEST")"
-if [[ ! -f "$DEST" ]] || ! cmp -s "$SOURCE" "$DEST"; then
-  install -m 0644 "$SOURCE" "$DEST"
-  say "installed $DEST"
-fi
+mkdir -p "$SYSTEMD_DIR"
+changed=false
+for unit in "${UNITS[@]}"; do
+  if [[ ! -f "$SYSTEMD_DIR/$unit" ]] || ! cmp -s "$ROOT/dot_config/systemd/user/$unit" "$SYSTEMD_DIR/$unit"; then
+    install -m 0644 "$ROOT/dot_config/systemd/user/$unit" "$SYSTEMD_DIR/$unit"
+    say "installed $SYSTEMD_DIR/$unit"
+    changed=true
+  fi
+done
 
-systemctl --user daemon-reload
+if [[ "$changed" == true ]]; then
+  systemctl --user daemon-reload
+else
+  say "units already current"
+fi
 
 if command -v loginctl >/dev/null 2>&1; then
   linger="$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)"
@@ -79,11 +99,14 @@ if command -v loginctl >/dev/null 2>&1; then
   fi
 fi
 
-systemctl --user enable "$UNIT" >/dev/null
-if systemctl --user is-active --quiet "$UNIT"; then
-  systemctl --user restart "$UNIT"
+for unit in "${ENABLE_UNITS[@]}"; do
+  systemctl --user enable "$unit" >/dev/null
+done
+systemctl --user start jarvis-watchdog.timer
+if systemctl --user is-active --quiet jarvis-bridge.service; then
+  systemctl --user restart jarvis-bridge.service
 else
-  systemctl --user start "$UNIT"
+  systemctl --user start jarvis-bridge.service
 fi
-systemctl --user is-active --quiet "$UNIT" || fail "service did not become active"
-say "enabled and active: $UNIT"
+systemctl --user is-active --quiet jarvis-bridge.service || fail "service did not become active"
+say "enabled and active: jarvis-bridge.service; timer active: jarvis-watchdog.timer"

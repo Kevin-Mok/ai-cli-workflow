@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -52,6 +52,9 @@ import {
   mePersonaPath,
   leoPersonaPath,
   leoAssetDir,
+  writeBridgeHeartbeat,
+  HEARTBEAT_INTERVAL_MS,
+  HEARTBEAT_STALE_MS,
   parsePersonalityVersion,
   personalityContentAtVersion,
   personalityVersion,
@@ -1290,4 +1293,43 @@ test("private personas resolve from the personalities checkout before config fal
     }
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+describe("bridge heartbeat", () => {
+  test("writes pid, timestamp, gateway status, and ping", () => {
+    const root = mkdtempSync(join(tmpdir(), "jarvis-heartbeat-"));
+    try {
+      const path = join(root, "nested", "bridge-heartbeat.json");
+      writeBridgeHeartbeat(path, { ws: { status: 0, ping: 42 } }, { now: new Date("2026-12-21T17:00:00.000Z"), pid: 1234 });
+      const raw = readFileSync(path, "utf8");
+      expect(JSON.parse(raw)).toEqual({
+        pid: 1234,
+        updated_at: "2026-12-21T17:00:00.000Z",
+        gateway_status: 0,
+        ping_ms: 42,
+      });
+      expect(raw.endsWith("\n")).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("reports unknown gateway state as null", () => {
+    const root = mkdtempSync(join(tmpdir(), "jarvis-heartbeat-"));
+    try {
+      const path = join(root, "bridge-heartbeat.json");
+      writeBridgeHeartbeat(path, {});
+      const data = JSON.parse(readFileSync(path, "utf8"));
+      expect(data.pid).toBe(process.pid);
+      expect(data.gateway_status).toBeNull();
+      expect(data.ping_ms).toBeNull();
+      expect(typeof data.updated_at).toBe("string");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("stale window tolerates several missed beats", () => {
+    expect(HEARTBEAT_STALE_MS).toBeGreaterThanOrEqual(HEARTBEAT_INTERVAL_MS * 3);
+  });
 });
