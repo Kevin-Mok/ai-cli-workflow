@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Push new OpenCode sessions from this phone to the PC, then import them there.
+# Usage: sync-opencode-sessions [--dry-run] [--limit N] [--remote user@host]
+#                               [--port N] [--inbox PATH] [--quiet] [--help]
+set -euo pipefail
+
+DRY_RUN=0
+LIMIT=200
+# Default to the SSH alias created by scripts/executable_setup-termux-mosh.sh.
+REMOTE="${OPENCODE_SYNC_REMOTE:-pc-remote}"
+PORT="${OPENCODE_SYNC_PORT:-}"
+# Inbox path on the PC (tilde is expanded by the remote shell).
+INBOX="${OPENCODE_SYNC_INBOX:-.local/share/opencode/phone-inbox}"
+QUIET=0
+HELP=0
+
+DB="${OPENCODE_DB:-${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/opencode/lc-synced-ids"
+IMPORTER="${OPENCODE_SYNC_IMPORTER:-import-phone-sessions}"
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  sync-opencode-sessions [options]
+
+Export every top-level session in this machine's OpenCode database that has not
+been pushed yet, copy the JSON to the PC inbox, and run the PC importer.
+
+Options:
+  --dry-run        Print the plan without exporting, copying, or importing
+  --limit N        Consider at most N newest sessions (default 200)
+  --remote HOST    SSH target for the PC (default $OPENCODE_SYNC_REMOTE, pc-remote)
+  --port N         SSH port; omit it to use the remote SSH config
+  --inbox PATH     Inbox directory on the PC, relative to $HOME by default
+  --quiet          Only print errors
+  -h, --help       Show this help
+
+Environment:
+  OPENCODE_DB               OpenCode database (default XDG data dir)
+  OPENCODE_SYNC_REMOTE      SSH target or alias (default pc-remote)
+  OPENCODE_SYNC_PORT        SSH port (default: from the SSH config)
+  OPENCODE_SYNC_INBOX       PC inbox path
+  OPENCODE_SYNC_IMPORTER    Command name or path of the PC importer
+
+Ledger: $XDG_STATE_HOME/opencode/lc-synced-ids holds session IDs already pushed.
+USAGE
+}
+
+say() { if [ "$QUIET" = 0 ]; then printf '%s\n' "$*"; fi; }
+warn() { printf 'sync-opencode-sessions: %s\n' "$*" >&2; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1 ;;
+    --limit) LIMIT="${2:?--limit needs a value}"; shift ;;
+    --remote) REMOTE="${2:?--remote needs a value}"; shift ;;
+    --port) PORT="${2:?--port needs a value}"; shift ;;
+    --inbox) INBOX="${2:?--inbox needs a value}"; shift ;;
+    --quiet) QUIET=1 ;;
+    -h|--help) HELP=1 ;;
+    *) warn "unknown option: $1"; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if [ "$HELP" = 1 ]; then usage; exit 0; fi
+
+case "$LIMIT" in ''|*[!0-9]*) warn "--limit must be a number"; exit 2 ;; esac
+
+command -v sqlite3 >/dev/null 2>&1 || { warn "sqlite3 is required"; exit 1; }
+command -v opencode >/dev/null 2>&1 || { warn "opencode is required"; exit 1; }
+command -v ssh >/dev/null 2>&1 || { warn "ssh is required"; exit 1; }
+command -v scp >/dev/null 2>&1 || { warn "scp is required"; exit 1; }
+
+if [ ! -f "$DB" ]; then
+  say "No OpenCode database at $DB; nothing to sync."
+  exit 0
+fi
+
+mkdir -p "$(dirname "$STATE")"
+touch "$STATE"
+
+pending_file=$(mktemp)
+trap 'rm -f "$pending_file"' EXIT
+sqlite3 "$DB" "SELECT id FROM session_v2 WHERE parent_id IS NULL ORDER BY time_updated DESC LIMIT $LIMIT;" > "$pending_file"
+
+mapfile -t pending < <(grep -v -F -x -f "$STATE" "$pending_file" 2>/dev/null || true)
+if [ "${#pending[@]}" -eq 0 ]; then
+  say "Nothing new to sync."
+  exit 0
+fi
+
+say "Syncing ${#pending[@]} session(s) to $REMOTE:$INBOX"
+if [ "$DRY_RUN" = 1 ]; then
+  printf '  export %s\n' "${pending[@]}"
+  printf '  scp -> %s:%s\n' "$REMOTE" "$INBOX"
+  printf '  ssh %s %s --quiet\n' "$REMOTE" "$IMPORTER"
+  exit 0
+fi
+
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"; rm -f "$pending_file"' EXIT
+pushed_file="$stage/pushed"
+: > "$pushed_file"
+
+for id in "${pending[@]}"; do
+  out="$stage/$id.json"
+  if ! opencode session export "$id" > "$out" 2>"$stage/$id.err"; then
+    warn "export failed for $id: $(head -1 "$stage/$id.err")"
+    rm -f "$out"
+    continue
+  fi
+  if [ ! -s "$out" ] || ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$out" 2>/dev/null; then
+    warn "export produced no valid JSON for $id"
+    rm -f "$out"
+    continue
+  fi
+  printf '%s\n' "$id" >> "$pushed_file"
+done
+
+if [ ! -s "$pushed_file" ]; then
+  warn "no session exported; nothing pushed"
+  exit 1
+fi
+
+ssh_args=()
+scp_args=()
+if [ -n "$PORT" ]; then
+  ssh_args=(-p "$PORT")
+  scp_args=(-P "$PORT")
+fi
+
+if ! ssh "${ssh_args[@]}" "$REMOTE" "mkdir -p '$INBOX'"; then
+  warn "cannot create inbox on $REMOTE:$INBOX"
+  exit 1
+fi
+
+shopt -s nullglob
+payload=("$stage"/*.json)
+if ! scp -q "${scp_args[@]}" "${payload[@]}" "$REMOTE:$INBOX/"; then
+  warn "copy to $REMOTE:$INBOX failed"
+  exit 1
+fi
+
+if ! ssh "${ssh_args[@]}" "$REMOTE" "PATH=\$HOME/.local/bin:\$PATH $IMPORTER --quiet"; then
+  warn "PC import failed; sessions stay queued in $INBOX"
+  exit 1
+fi
+
+cat "$pushed_file" >> "$STATE"
+sort -u "$STATE" -o "$STATE"
+say "Synced $(wc -l < "$pushed_file" | tr -d ' ') session(s)."

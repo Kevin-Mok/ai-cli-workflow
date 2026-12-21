@@ -177,6 +177,44 @@ available in the current shell:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
+## OpenCode Sessions From The Phone
+
+OpenCode keeps one SQLite database per machine, so a session started in Termux
+does not appear on the PC by itself. The phone pushes it instead:
+
+```bash
+sync-opencode-sessions            # export new sessions, copy them, import on the PC
+sync-opencode-sessions --dry-run  # show the plan only
+```
+
+The fish `opencode` wrapper runs this automatically after every interactive
+Termux session (30-second timeout, failures silent) and preserves OpenCode's
+exit code, so sessions appear on the PC right after you quit. Set
+`OPENCODE_SYNC_DISABLE=1` to skip it.
+
+- Phone side: `scripts/executable_sync-opencode-sessions` exports each
+  top-level session with `opencode session export`, `scp`s the JSON to
+  `~/.local/share/opencode/phone-inbox/` on the PC, then runs the importer
+  there. `~/.local/state/opencode/lc-synced-ids` is the ledger; it only records
+  IDs after a successful copy and import, so a dropped connection just retries.
+- PC side: `import-phone-sessions` imports each file with
+  `opencode session import --directory`, remapping
+  `/data/data/com.termux/files/home` to `$HOME` (missing directories fall back
+  to `$HOME`), then files it in `imported/` or `failed/`. `opencode session
+  import` exits 0 when it declines the work (`Session already exists`, and it
+  also reports a missing `--directory` rather than a usable session), so the
+  importer re-reads `opencode session list` in the target directory and only
+  records success when the session is really there.
+- Defaults: the `pc-remote` SSH alias that
+  `scripts/executable_setup-termux-mosh.sh` writes, with no forced port, so the
+  alias's host, user, and port apply. Override with `OPENCODE_SYNC_REMOTE`,
+  `OPENCODE_SYNC_PORT`, `OPENCODE_SYNC_INBOX`, or the matching flags. Without
+  the alias, set `OPENCODE_SYNC_REMOTE` and `OPENCODE_SYNC_PORT` to your real
+  endpoint (for example in the phone's own fish config).
+
+This needs the PC reachable from the phone, so it works on cellular too. It does
+not touch the phone's database contents and never merges SQLite files.
+
 ## Extra Hardening Against SSH Spam
 
 After the basic remote-access setup is working, apply the stricter SSH

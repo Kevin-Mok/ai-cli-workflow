@@ -1000,6 +1000,15 @@ checks use invented temporary data; real notes are never repository fixtures.
   progress, ETA, the current path, and rsync `xfr#/to-chk` counters;
   otherwise the helper exits early with an install hint instead of
   failing mid-transfer.
+- Action: In Termux, start and quit one `opencode` session, then run
+  `sync-opencode-sessions` (the fish wrapper already does this) and check
+  `opencode session list -n 5` on the PC.
+  Expected: The phone session appears in the PC list under the matching
+  project directory, the JSON lands in `~/.local/share/opencode/phone-inbox/imported/`,
+  `~/.local/state/opencode/lc-synced-ids` records its ID, and a second
+  `sync-opencode-sessions` prints `Nothing new to sync.` Termux paths are
+  remapped from `/data/data/com.termux/files/home` to the PC `$HOME`; an
+  unreachable PC leaves the ledger untouched and the session queued.
 - Action: Mount an iPad at `/mnt/ipad`, then run
   `rsync-media-date 2026-07-28 /mnt/ipad /mnt/linux-files-3/concerts/jcole`.
   Expected: The July 28 Toronto-time `.MOV`, `.MP4`, and `.M4V` originals beneath

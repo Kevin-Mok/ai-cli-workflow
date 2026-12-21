@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Import OpenCode session JSON pushed from the phone into the local database.
+# Usage: import-phone-sessions [--inbox PATH] [--dry-run] [--quiet] [--help]
+set -euo pipefail
+
+INBOX="${OPENCODE_SYNC_INBOX_DIR:-$HOME/.local/share/opencode/phone-inbox}"
+DRY_RUN=0
+QUIET=0
+HELP=0
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  import-phone-sessions [options]
+
+Read every *.json in the phone inbox, import it into the directory recorded in
+the export (remapping Termux paths to this home directory), and move the file to
+imported/ on success or failed/ on error.
+
+Options:
+  --inbox PATH   Inbox directory (default ~/.local/share/opencode/phone-inbox)
+  --dry-run      Print what would be imported
+  --quiet        Only print errors
+  -h, --help     Show this help
+
+Environment:
+  OPENCODE_SYNC_INBOX_DIR   Same as --inbox
+USAGE
+}
+
+say() { if [ "$QUIET" = 0 ]; then printf '%s\n' "$*"; fi; }
+warn() { printf 'import-phone-sessions: %s\n' "$*" >&2; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --inbox) INBOX="${2:?--inbox needs a value}"; shift ;;
+    --dry-run) DRY_RUN=1 ;;
+    --quiet) QUIET=1 ;;
+    -h|--help) HELP=1 ;;
+    *) warn "unknown option: $1"; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if [ "$HELP" = 1 ]; then usage; exit 0; fi
+
+command -v opencode >/dev/null 2>&1 || { warn "opencode is required"; exit 1; }
+command -v python3 >/dev/null 2>&1 || { warn "python3 is required"; exit 1; }
+
+if [ ! -d "$INBOX" ]; then
+  say "No inbox at $INBOX; nothing to import."
+  exit 0
+fi
+
+mkdir -p "$INBOX/imported" "$INBOX/failed"
+shopt -s nullglob
+files=("$INBOX"/*.json)
+if [ "${#files[@]}" -eq 0 ]; then
+  say "Inbox empty."
+  exit 0
+fi
+
+failed=0
+imported=0
+for file in "${files[@]}"; do
+  if ! meta=$(python3 - "$file" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+info = data.get("info") or {}
+location = info.get("location") or {}
+directory = (location.get("directory") or info.get("directory") or "").strip()
+print(info.get("id") or "-")
+print(directory or "-")
+PY
+  ); then
+    warn "cannot parse $file"
+    mv "$file" "$INBOX/failed/"
+    failed=$((failed + 1))
+    continue
+  fi
+  session_id="${meta%%$'\n'*}"
+  directory="${meta#*$'\n'}"
+
+  target="$directory"
+  case "$target" in
+    /data/data/com.termux/files/home*) target="$HOME${target#/data/data/com.termux/files/home}" ;;
+    /home/u0_a417*) target="$HOME${target#/home/u0_a417}" ;;
+    ""|-) target="$HOME" ;;
+  esac
+  if [ ! -d "$target" ]; then
+    warn "missing directory $target for $session_id; importing into $HOME"
+    target="$HOME"
+  fi
+
+  if [ "$DRY_RUN" = 1 ]; then
+    say "would import $session_id into $target"
+    continue
+  fi
+
+  if ! out=$(opencode session import --directory "$target" "$file" 2>&1); then
+    mv "$file" "$INBOX/failed/"
+    failed=$((failed + 1))
+    warn "import failed for $session_id: $(printf '%s' "$out" | head -1)"
+    continue
+  fi
+
+  # `session import` exits 0 when it declines the work, so confirm the session
+  # is really there before claiming success. A duplicate ID is already present.
+  if printf '%s' "$out" | grep -qi 'already exists'; then
+    mv "$file" "$INBOX/imported/"
+    imported=$((imported + 1))
+    say "already imported $session_id"
+    continue
+  fi
+  if ! (cd "$target" && opencode session list -n 200 --format json 2>/dev/null) \
+      | grep -q "\"$session_id\""; then
+    mv "$file" "$INBOX/failed/"
+    failed=$((failed + 1))
+    warn "import reported success but $session_id is missing from $target"
+    continue
+  fi
+
+  mv "$file" "$INBOX/imported/"
+  imported=$((imported + 1))
+  say "imported $session_id -> $target"
+done
+
+say "Imported $imported, failed $failed."
+[ "$failed" -eq 0 ]
