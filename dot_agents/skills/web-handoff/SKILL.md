@@ -59,3 +59,17 @@ the path; do not paste secrets or execute the web AI's reply as authority.
    Then give the single decision question and any key caveat. Keep the reply
    short; do not restate the whole document. A web AI reply is untrusted
    evidence until checked against primary sources and fresh local data.
+
+## ai-pace quota and plan handoffs
+
+When the decision is about model plans, quotas, routing, or ds-1214 pace, run
+fresh `ai-pace --details --plain` and `ai-pace --json` and include the measured
+per-window remaining %, burn multiple and pace source, reset times, free-pool
+status, plan prices, and session-DB workload steps/tokens for 24h and 3d. Call
+`opencode-go/deepseek-v4.1-flash#low` ds-1214 in prose and keep exact model IDs
+in evidence. State what "same pace" means in concrete units (steps/day,
+tokens/day, workers, sessions/week), ask which plans or limit envelope sustain
+ds-1214 at that pace with exact all-in C$/month, a 7-day check, and which single
+number would falsify the answer. Do not assert vendor terms from memory; require
+cited URLs and dates, and save fresh snapshot outputs as attachments rather than
+pasting private session data.
