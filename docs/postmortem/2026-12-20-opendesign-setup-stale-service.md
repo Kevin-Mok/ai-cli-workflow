@@ -48,11 +48,36 @@ fallback.
   the full script order and the direct service-restart plus plain smoke check
   verified the repaired runtime path.
 
+## Recurrence and autofix (2026-12-21)
+
+- Recurs when the background service starts without the key after login or a
+  shell/environment change. A user session failed with
+  `[code=missing_api_key]` while `opendesign/deepseek-v4.1-flash-eco` was
+  selected. Live `opencode serve --service` pid `4376` had no
+  `OPENDESIGN_API_KEY` in `/proc/<pid>/environ`, and plain `opencode run`
+  exited `1`. Restarting the service from a shell with the key loaded gave
+  pid `50107`; plain smoke returned `GO-CHECK-218` with exit `0`.
+- Added `scripts/executable_fix-opendesign-service`: detects running
+  `opencode serve --service` pids missing `OPENDESIGN_API_KEY`, loads the key
+  from `~/.config/opencode/.env.local` or the environment, and restarts the
+  service. `--check` reports stale service without changing it; `--quiet`
+  suppresses healthy output; missing key fails with an actionable error.
+- The fish `opencode` wrapper now calls the autofix quietly before launching
+  OpenCode whenever `.env.local` exists. `OPENCODE_AUTOFIX_DISABLE=1` opts out.
+- Verification: `python3 -m unittest tests.test_fix_opendesign_service -q`
+  passed 7 tests covering healthy/stale/check/missing-key/quiet paths and
+  wrapper ordering/opt-out; `tests.test_setup_opendesign` and
+  `tests.test_opencode_wrapper_sync` also passed; live
+  `fix-opendesign-service --check` exited `0` against the restarted service.
+
 ## Remaining limits and follow-up
 
 Restarting the shared background service can interrupt commands running inside
-an OpenCode-hosted session; run setup from a normal terminal. Existing active
-OpenCode sessions should be reopened after setup if they need the new provider.
+an OpenCode-hosted session; run setup or the autofix from a normal terminal.
+Automatic repair runs through the fish `opencode` wrapper, so direct binary
+invocations outside that shell still rely on `setup-opendesign.sh` or manual
+`fix-opendesign-service`. Existing active OpenCode sessions should be reopened
+after restart if they need the new provider.
 
 ## Learning
 

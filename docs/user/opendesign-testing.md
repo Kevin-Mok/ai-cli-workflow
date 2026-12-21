@@ -14,7 +14,14 @@ The script backs up the config, merges the `opendesign` provider without changin
 opencode run -m opendesign/deepseek-v4.1-flash-eco "Reply with only GO-CHECK-218. Do not use tools."
 ```
 
-If a background OpenCode service was started before the key was exported, `opencode run` returns `missing_api_key`. The setup script restarts the service automatically; to repair an existing session manually, run `opencode service restart` from a shell with the key exported. As a fallback, a private server can be used:
+If a background OpenCode service was started before the key was exported, `opencode run` returns `missing_api_key`. The fish `opencode` wrapper auto-runs `fix-opendesign-service` when `~/.config/opencode/.env.local` exists. To check or repair manually:
+
+```bash
+~/scripts/fix-opendesign-service --check
+~/scripts/fix-opendesign-service
+```
+
+Set `OPENCODE_AUTOFIX_DISABLE=1` to skip the wrapper hook. The setup script still restarts the service directly. As a fallback, a private server can be used:
 
 ```bash
 opencode --standalone run -m opendesign/deepseek-v4.1-flash-eco "Reply with only GO-CHECK-218. Do not use tools."

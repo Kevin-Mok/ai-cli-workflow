@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Detect and repair an OpenCode background service that lacks OPENDESIGN_API_KEY.
+set -euo pipefail
+
+ENV_FILE="${HOME:-}/.config/opencode/.env.local"
+CHECK_ONLY=0
+QUIET=0
+
+usage() {
+  cat <<'EOF'
+Usage: fix-opendesign-service [--check] [--quiet] [--help]
+
+Check whether a running OpenCode background service (`opencode serve --service`)
+has OPENDESIGN_API_KEY. If it is stale, load the key from
+~/.config/opencode/.env.local (or the current environment) and restart the
+service so the normal `opencode run` path works.
+
+Options:
+  --check   report stale service without restarting (exit 1 when stale)
+  --quiet   print only warnings and errors
+  --help    show this help
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --check) CHECK_ONLY=1 ;;
+    --quiet) QUIET=1 ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "ERROR: unknown argument: $1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+service_pids() {
+  local proc pid a0 a1 a2 a3
+  local -a args
+  for proc in /proc/[0-9]*; do
+    pid="${proc#/proc/}"
+    [ -r "$proc/cmdline" ] || continue
+    args=()
+    mapfile -d '' -t args < "$proc/cmdline" 2>/dev/null || true
+    a0="${args[0]:-}" a1="${args[1]:-}" a2="${args[2]:-}" a3="${args[3]:-}"
+    if [[ "${a0##*/}" == "opencode" && "$a1" == "serve" && "$a2" == "--service" ]] \
+      || [[ "${a1##*/}" == "opencode" && "$a2" == "serve" && "$a3" == "--service" ]]; then
+      printf '%s\n' "$pid"
+    fi
+  done
+}
+
+pid_has_key() {
+  local pid="$1"
+  tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null \
+    | grep -q '^OPENDESIGN_API_KEY=.'
+}
+
+stale_pids=()
+while IFS= read -r pid; do
+  [ -n "$pid" ] || continue
+  if ! pid_has_key "$pid"; then
+    stale_pids+=("$pid")
+  fi
+done < <(service_pids)
+
+if [ "${#stale_pids[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+if [ "$CHECK_ONLY" -eq 1 ]; then
+  echo "ERROR: OpenCode service pid ${stale_pids[*]} missing OPENDESIGN_API_KEY." >&2
+  exit 1
+fi
+
+if [ -z "${OPENDESIGN_API_KEY:-}" ] && [ -f "$ENV_FILE" ]; then
+  # shellcheck source=/dev/null
+  . "$ENV_FILE"
+fi
+
+if [ -z "${OPENDESIGN_API_KEY:-}" ]; then
+  echo "ERROR: OpenCode service pid ${stale_pids[*]} missing OPENDESIGN_API_KEY and no key is available in $ENV_FILE or the environment." >&2
+  echo "Run scripts/setup-opendesign.sh or export OPENDESIGN_API_KEY, then retry." >&2
+  exit 1
+fi
+
+if ! command -v opencode >/dev/null 2>&1; then
+  echo "ERROR: opencode was not found in PATH." >&2
+  exit 1
+fi
+
+if ! opencode service restart >/dev/null 2>&1; then
+  echo "ERROR: failed to restart the OpenCode background service." >&2
+  exit 1
+fi
+
+if [ "$QUIET" -eq 0 ]; then
+  echo "Restarted OpenCode background service to load OPENDESIGN_API_KEY (stale pid ${stale_pids[*]})."
+fi

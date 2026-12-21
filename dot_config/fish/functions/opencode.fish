@@ -3,6 +3,17 @@ function opencode --description 'Route OpenCode to OpenDesign 1214 eco with ai-p
     if command -q ai-pace
         ai-pace --route-opencode
     end
+    # Heal a background service left without the OpenDesign key after login/env changes.
+    if not set -q OPENCODE_AUTOFIX_DISABLE; and test -f "$HOME/.config/opencode/.env.local"
+        set -l fix_cmd (command -s fix-opendesign-service 2>/dev/null)
+        set -l fix_fallback $HOME/linux-config/scripts/executable_fix-opendesign-service
+        if test -z "$fix_cmd"; and test -x "$fix_fallback"
+            set fix_cmd $fix_fallback
+        end
+        if test -n "$fix_cmd"
+            $fix_cmd --quiet >/dev/null 2>&1
+        end
+    end
     command opencode $argv
     set -l opencode_status $status
 
