@@ -8063,11 +8063,34 @@
   ],
   "remedy": "Subscribe the failover plugin to session.execution.failed and session.idle, log setup/lookup/API failures and stderr, release dedupe on failed model switch; route from cached free_flash during fresh-state sync while still skipping refresh; show used/limit pacing tokens in the free table row.",
   "verification": "The node plugin harness with fake HOME binaries covered setup, session.execution.failed handling, switch/prompt/route calls and lookup-failure logging; fresh-state sync and table pacing regressions passed; 61 focused tests passed; deployed plugin loaded active and live table showed 26.8M/26.8M within 120 columns.",
-  "limitations": "Post-deployment failover event delivery was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; --standalone sessions are uncovered. Targeted postmortem-memory check remained blocked by the pre-existing unrelated PipeWire reciprocal-link ledger error.",
+  "limitations": "Post-deployment failover event delivery was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; --standalone sessions are uncovered. OpenCode default routing later moved to pin OpenDesign 1214 eco, so free/Go switching applies only to explicit ocf sessions. Targeted postmortem-memory check remained blocked by the pre-existing unrelated PipeWire reciprocal-link ledger error.",
   "sources": [
    "92eb687bbee8f249719871fbf6e1529801fd01a00e2643bcea1b7187742dfd30"
   ]
  },
+  {
+   "id": "local-opencode-opendesign-routing-overwrite",
+   "reference": "references/operational-drift.md#local-opencode-opendesign-routing-overwrite",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "oc launches opencode-go/deepseek-v4.1-flash after the OpenCode config and handoff default were changed to opendesign/deepseek-v4.1-flash-eco.",
+    "The live ~/.config/opencode/opencode.json reverts default, small, general, and explore models to OpenCode Go after ai-pace routing or ai-pace-sync.timer runs."
+   ],
+   "applicability": "linux-config ai-pace OpenCode routing through the fish opencode wrapper and ai-pace-sync.timer after changing the default away from free/Go Flash.",
+   "diagnostics": [
+    "Compare live ~/.config/opencode/opencode.json against dot_config/opencode/opencode.json.",
+    "Inspect the fish opencode function and ai-pace-sync.timer path for ai-pace --route-opencode and sync_if_due calls.",
+    "Inspect route_knobs and desired_opencode_knobs for FREE_FLASH/GO_FLASH selection."
+   ],
+   "remedy": "Pin OpenCode default, small, general, and explore route knobs to opendesign/deepseek-v4.1-flash-eco regardless of the advisory free Flash pool; align editor/overflow roles, the OpenCode adapter, and routing context; keep free and Go Flash as explicit ocf/ocd overrides; apply the live ai-pace script and config.",
+   "verification": "A route_opencode regression seeded with OpenCode Go failed RED on the old code and passed after the fix; test_ai_pace_lanes passed 104 tests, test_ai_pace_agy plus test_ai_pace_mobile passed 19, and test_handoff_sa.sh passed 5/5; live --route-opencode and --sync-if-due left all four live config knobs on opendesign/deepseek-v4.1-flash-eco; plain fish opencode run returned OPENCODE_OK and session export showed providerID opendesign with model id deepseek-v4.1-flash-eco.",
+   "limitations": "Free/Go failover and lane tracking remain for explicit ocf/ocd launches; the default no longer switches automatically away from OpenDesign.",
+   "sources": [
+    "9a75562f23b858c0d1525c95782956de7a79a9cd533bcbbceec9ea095cfcd075"
+   ]
+  },
   {
    "id": "local-ai-pace-free-table-token-regression",
    "reference": "references/operational-drift.md#local-ai-pace-free-table-token-regression",
@@ -17273,6 +17296,16 @@
    "reviewed_on": "2026-12-20",
    "findings": [
     "local-jarvis-tweet-unfurl-quote-video-translation"
+   ]
+  },
+  {
+   "sha256": "9a75562f23b858c0d1525c95782956de7a79a9cd533bcbbceec9ea095cfcd075",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-opencode-ai-pace-routed-to-go.md"
+   ],
+   "reviewed_on": "2026-12-21",
+   "findings": [
+    "local-opencode-opendesign-routing-overwrite"
    ]
   }
  ],

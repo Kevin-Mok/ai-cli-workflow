@@ -625,27 +625,30 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
             next(w for w in go["windows"] if w["id"] == "rolling")[
                 "burn_multiple"], 1.25)
 
-    def test_free_flash_is_default_with_paid_fallback(self):
+    def test_opendesign_is_default_while_free_pool_tracks(self):
         mod = runpy.run_path(str(SCRIPT))
         state = mod["build"](self.now, self.local, quota_with_cursor())
-        self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(state["roles"]["overflow"]["model"], mod["OPENDESIGN_ECO"])
         self.assertTrue(state["free_flash"]["enabled"])
         knobs = mod["desired_opencode_knobs"](state)
-        self.assertEqual(knobs["model"], mod["FREE_FLASH"])
-        self.assertEqual(knobs["small_model"], mod["FREE_FLASH"])
-        self.assertEqual(knobs["general_model"], mod["FREE_FLASH"])
-        self.assertEqual(knobs["explore_model"], mod["FREE_FLASH"])
+        self.assertEqual(knobs["model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(knobs["small_model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(knobs["general_model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(knobs["explore_model"], mod["OPENDESIGN_ECO"])
         self.assertEqual(knobs["flashReasoningEffort"], "low")
         adapter = json.loads(mod["for_harness"](state, "opencode"))
-        self.assertEqual(adapter["model"], mod["FREE_FLASH"])
-        self.assertEqual(adapter["small_model"], mod["FREE_FLASH"])
+        self.assertEqual(adapter["model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(adapter["small_model"], mod["OPENDESIGN_ECO"])
         adapter_flash = adapter.get("provider", {}).get("opencode-go", {}).get(
             "models", {}).get("deepseek-v4.1-flash", {})
         self.assertEqual(adapter_flash.get("options", {}).get("reasoningEffort"), "low")
         ctx = mod["context_block"](state)
-        self.assertIn("Interactive daily driver: %s" % mod["FREE_FLASH"].replace(
+        self.assertIn("Interactive daily driver: %s" % mod["OPENDESIGN_ECO"].replace(
+            "deepseek-v4.1-flash-eco", "ds-1214-eco"), ctx)
+        self.assertIn("explicit free ds-1214: %s" % mod["FREE_FLASH"].replace(
             "deepseek-v4.1-flash", "ds-1214"), ctx)
-        self.assertIn("paid fallback: %s" % mod["GO_FLASH"].replace(
+        self.assertIn("paid Go fallback: %s" % mod["GO_FLASH"].replace(
             "deepseek-v4.1-flash", "ds-1214"), ctx)
         self.assertIn("use ocf (free ds-1214) -> ocd (paid ds-1214)", ctx)
 
@@ -659,24 +662,25 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertNotIn("deepseek", ctx.lower())
         self.assertIn("paid ds-1214", ctx)
         self.assertIn("opencode/ds-1214-free", ctx)
-        self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
+        self.assertIn("opendesign/ds-1214-eco", ctx)
+        self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
 
-    def test_free_flash_guard_disabled_reverts_everything_to_paid(self):
+    def test_free_flash_guard_disabled_keeps_opendesign_default(self):
         mod = runpy.run_path(str(SCRIPT))
         state = mod["build"](
             self.now, self.local, quota_with_cursor(),
             free_flash={"enabled": False, "reason": "model missing from OpenCode catalog"})
         self.assertFalse(state["free_flash"]["enabled"])
-        self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
-        self.assertEqual(state["roles"]["overflow"]["model"], mod["GO_FLASH"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(state["roles"]["overflow"]["model"], mod["OPENDESIGN_ECO"])
         self.assertEqual(state["recommendations"]["firstmate"]["text_model"], mod["GO_FLASH"])
         knobs = mod["desired_opencode_knobs"](state)
-        self.assertEqual(knobs["model"], mod["GO_FLASH"])
-        self.assertEqual(knobs["small_model"], mod["GO_FLASH"])
-        self.assertEqual(knobs["general_model"], mod["GO_FLASH"])
-        self.assertEqual(knobs["explore_model"], mod["GO_FLASH"])
+        self.assertEqual(knobs["model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(knobs["small_model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(knobs["general_model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(knobs["explore_model"], mod["OPENDESIGN_ECO"])
         adapter = json.loads(mod["for_harness"](state, "opencode"))
-        self.assertEqual(adapter["model"], mod["GO_FLASH"])
+        self.assertEqual(adapter["model"], mod["OPENDESIGN_ECO"])
         ctx = mod["context_block"](state)
         self.assertIn("Free ds-1214 guard disabled", ctx)
         self.assertIn(mod["GO_FLASH"].replace("deepseek-v4.1-flash", "ds-1214"), ctx)
@@ -967,8 +971,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(status["source"], "buffer")
         self.assertIn("buffer", status["reason"])
         state = mod["build"](self.now, self.local, quota_with_cursor(), free_flash=status)
-        self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
-        self.assertEqual(mod["desired_opencode_knobs"](state)["model"], mod["GO_FLASH"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(mod["desired_opencode_knobs"](state)["model"], mod["OPENDESIGN_ECO"])
         self.assertEqual(state["free_pool"]["status"], "BUFFER")
         self.assertEqual(state["free_pool"]["track"], "BUFFER")
         rendered = mod["render"](state, plain=True)
@@ -990,7 +994,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("Free ds-1214 guard disabled", ctx)
         self.assertIn("buffer", ctx)
         route = mod["route_knobs"](status)
-        self.assertEqual(set(route.values()), {mod["GO_FLASH"]})
+        self.assertEqual(set(route.values()), {mod["OPENDESIGN_ECO"]})
 
     def test_free_24h_buffer_shows_reset_time_in_pool_row(self):
         mod = runpy.run_path(str(SCRIPT))
@@ -1092,9 +1096,10 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
             state = mod["build"](self.now, self.local, quota_with_cursor(),
                                  free_flash=status)
             self.assertFalse(state["free_flash"]["enabled"])
-            self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
-            self.assertEqual(state["roles"]["overflow"]["model"], mod["GO_FLASH"])
-            self.assertEqual(mod["desired_opencode_knobs"](state)["model"], mod["GO_FLASH"])
+            self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
+            self.assertEqual(state["roles"]["overflow"]["model"], mod["OPENDESIGN_ECO"])
+            self.assertEqual(mod["desired_opencode_knobs"](state)["model"],
+                             mod["OPENDESIGN_ECO"])
             ctx = mod["context_block"](state)
             self.assertIn("quota exhausted", ctx)
             after = mod["free_flash_guard"](
@@ -1237,7 +1242,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         quota["providers"][1]["windows"][0]["percentRemaining"] = 0
         state = mod["build"](self.now, self.local, quota)
         self.assertTrue(state["free_flash"]["enabled"])
-        self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
 
     def test_free_flash_recommended_even_when_zai_is_off_peak(self):
         mod = runpy.run_path(str(SCRIPT))
@@ -1253,7 +1258,7 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(state["recommendations"]["feature_slice"]["model"], mod["FREE_FLASH"])
         self.assertEqual(state["recommendations"]["firstmate"]["text_model"], mod["FREE_FLASH"])
         self.assertEqual(state["recommendations"]["firstmate"]["text_command"], mod["FREE_FLASH"])
-        self.assertEqual(state["roles"]["editor"]["model"], mod["FREE_FLASH"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
 
     def test_free_flash_guard_probe_reverts_when_price_changes(self):
         mod = runpy.run_path(str(SCRIPT))
@@ -1284,16 +1289,18 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         state = json.loads(out.getvalue())
         self.assertFalse(state["free_flash"]["enabled"])
-        self.assertEqual(state["roles"]["editor"]["model"], mod["GO_FLASH"])
+        self.assertEqual(state["roles"]["editor"]["model"], mod["OPENDESIGN_ECO"])
         self.assertFalse((Path(tmp) / "free-flash.json").exists())
 
-    def test_opencode_config_defaults_to_go_flash(self):
+    def test_opencode_config_defaults_to_opendesign_eco(self):
         cfg_path = Path(__file__).resolve().parents[1] / "dot_config/opencode/opencode.json"
         cfg = json.loads(cfg_path.read_text())
-        self.assertEqual(cfg["model"], "opencode-go/deepseek-v4.1-flash")
-        self.assertEqual(cfg["small_model"], "opencode-go/deepseek-v4.1-flash")
-        self.assertEqual(cfg["agents"]["general"]["model"], "opencode-go/deepseek-v4.1-flash")
-        self.assertEqual(cfg["agents"]["explore"]["model"], "opencode-go/deepseek-v4.1-flash")
+        self.assertEqual(cfg["model"], "opendesign/deepseek-v4.1-flash-eco")
+        self.assertEqual(cfg["small_model"], "opendesign/deepseek-v4.1-flash-eco")
+        self.assertEqual(cfg["agents"]["general"]["model"],
+                         "opendesign/deepseek-v4.1-flash-eco")
+        self.assertEqual(cfg["agents"]["explore"]["model"],
+                         "opendesign/deepseek-v4.1-flash-eco")
         self.assertNotIn("deepseek-v4-pro",
                          cfg["provider"]["opencode-go"]["models"])
 
@@ -1755,6 +1762,7 @@ class FirstmateDaytimePoolTest(unittest.TestCase):
 class AiPaceRouteOpencodeTest(unittest.TestCase):
     FREE = "opencode/deepseek-v4.1-flash-free"
     GO = "opencode-go/deepseek-v4.1-flash"
+    OD = "opendesign/deepseek-v4.1-flash-eco"
 
     def setUp(self):
         self.now = datetime(2026, 12, 14, 17, 0, tzinfo=timezone.utc).timestamp()
@@ -1779,23 +1787,27 @@ class AiPaceRouteOpencodeTest(unittest.TestCase):
         return [cfg["model"], cfg["small_model"], cfg["agents"]["general"]["model"],
                 cfg["agents"]["explore"]["model"]]
 
-    def test_route_writes_live_only_and_reloads_on_change(self):
+    def test_route_overwrites_go_with_opendesign_and_reloads_once(self):
+        self.live.write_text(json.dumps({
+            "model": self.GO, "small_model": self.GO,
+            "agents": {"general": {"model": self.GO}, "explore": {"model": self.GO}},
+        }))
         proc = unittest.mock.Mock(returncode=0, stdout="", stderr="")
         exhausted = {"enabled": False, "reason": "free Flash quota exhausted until X"}
         with unittest.mock.patch.object(self.mod["subprocess"], "run", return_value=proc) as run, \
                 contextlib.redirect_stderr(io.StringIO()) as err:
             first = self.mod["route_opencode"](self.now, free_flash=exhausted)
             again = self.mod["route_opencode"](self.now, free_flash=exhausted)
-            self.assertEqual(self.models(), [self.GO] * 4)
             back = self.mod["route_opencode"](self.now, free_flash={"enabled": True, "reason": "ok"})
-        self.assertEqual(self.models(), [self.FREE] * 4)
+            self.assertEqual(self.models(), [self.OD] * 4)
+        self.assertEqual(self.models(), [self.OD] * 4)
         self.assertEqual((first["changed"], first["reloaded"]), (True, True))
         self.assertEqual((again["changed"], again["reloaded"]), (False, False))
-        self.assertEqual((back["changed"], back["model"]), (True, self.FREE))
-        self.assertEqual(run.call_count, 2)
+        self.assertEqual((back["changed"], back["model"]), (False, self.OD))
+        self.assertEqual(run.call_count, 1)
         self.assertEqual(run.call_args[0][0][-3:], ["api", "POST", "/api/location/reload"])
-        self.assertIn("OpenCode -> %s" % self.GO.replace("deepseek-v4.1-flash", "ds-1214"),
-                      err.getvalue())
+        self.assertIn("OpenCode -> %s" % self.OD.replace(
+            "deepseek-v4.1-flash-eco", "ds-1214-eco"), err.getvalue())
 
     def test_route_flag_exits_zero_even_on_error(self):
         def boom(*args, **kwargs):
@@ -1822,7 +1834,7 @@ class AiPaceRouteOpencodeTest(unittest.TestCase):
                 unittest.mock.patch.dict(globals_, {"refresh_quota": refresh}), \
                 contextlib.redirect_stderr(io.StringIO()):
             self.mod["sync_if_due"](self.now)
-        self.assertEqual(self.models(), [self.GO] * 4)
+        self.assertEqual(self.models(), [self.OD] * 4)
         refresh.assert_not_called()
 
     def test_auto_sync_leaves_route_knobs_to_router(self):

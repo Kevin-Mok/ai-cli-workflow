@@ -1061,10 +1061,10 @@ def build(now, local, quota, free_flash=None):
         text_model = ZAI if zai_ok else GO_FLASH
     vision_model = ZAI if zai_ok else FREE_VISION
     fm_text = text_model
-    # Free Flash is the interactive daily driver while the temporary guard
-    # confirms it stays available at $0; paid Go Flash is the fallback and
-    # long-context route. MiniMax M4 and Kimi remain manual escalations only.
-    editor = (FREE_FLASH if free_enabled else GO_FLASH, "oc")
+    # OpenCode's default daily driver and subagents run OpenDesign 1214 eco.
+    # Free Flash remains an explicit ocf choice; Go Flash is an explicit ocd
+    # fallback. MiniMax M4 and Kimi remain manual escalations only.
+    editor = (OPENDESIGN_ECO, "oc")
 
     claude_wk = rem("claude", "seven_day")
     if claude_wk is not None and claude_wk < 15:
@@ -1073,7 +1073,7 @@ def build(now, local, quota, free_flash=None):
         planning_cmd = "claude --model opus --effort high -p"
     else:
         planning_cmd = "claude --model sonnet --effort low -p (or glm-5.4 high single-shot)"
-    overflow_model = FREE_FLASH if free_enabled else GO_FLASH
+    overflow_model = OPENDESIGN_ECO
 
     roles = {
         "primary_swarm": {
@@ -1209,11 +1209,9 @@ def context_block(state):
         "- Overflow / subagents / overnight: %s" % r["overflow"]["model"],
         "",
         "Rules:",
-        ("- Interactive daily driver: %s (oc, free); paid fallback: %s (ocd) on errors, rate limits, long context, or promo end." % (
-            FREE_FLASH, GO_FLASH) if state.get("free_flash", {}).get("enabled", True) else
-         "- Interactive daily driver: %s (oc); Free Flash guard disabled: %s." % (
-             GO_FLASH, state.get("free_flash", {}).get("reason", "unavailable"))),
-        "- Free quota first, then OpenCode Go quota: free Flash uses its own daily quota; paid Go Flash uses its independent 5h/weekly/monthly quota only after free is exhausted or unavailable.",
+        "- Interactive daily driver: %s (oc); explicit free Flash: %s (ocf); paid Go fallback: %s (ocd)." % (
+            OPENDESIGN_ECO, FREE_FLASH, GO_FLASH),
+        "- Free Flash uses its own daily quota for explicit ocf launches; paid Go Flash uses its independent 5h/weekly/monthly quota for ocd.",
         "- Free pool: %s; paid Go Flash is fallback only." % free_pool_line(
             state.get("free_pool") or free_pool_summary(state.get("free_flash", {}), state["generated_ts"])),
         "- Z.ai glm-5.4 low only when Toronto off-peak AND Z.ai 5h>30% AND weekly>15%.",
@@ -1226,6 +1224,9 @@ def context_block(state):
         "- Claude Opus -p only before 15:00 Toronto; skip Opus 14:30-20:00 and save it for the 20:30 Firstmate kickoff.",
     ]
     ff = state.get("free_flash", {})
+    if ff and not ff.get("enabled", True):
+        lines.insert(-3, "- Free ds-1214 guard disabled: %s." % (
+            ff.get("reason", "unavailable")))
     ff_limits = ff.get("limits")
     if ff_limits:
         summary = free_flash_limits_summary(ff_limits)
@@ -1258,8 +1259,7 @@ def for_harness(state, harness):
         for lane in state["lanes"]:
             if lane["provider"] == "zai" and lane["status"] == "SURPLUS":
                 effort = "high"
-        free_enabled = state.get("free_flash", {}).get("enabled", True)
-        active_model = FREE_FLASH if free_enabled else GO_FLASH
+        active_model = OPENDESIGN_ECO
         return json.dumps({
             "model": active_model,
             "small_model": active_model,
@@ -2072,13 +2072,15 @@ def log_change(knob, path, detail):
 
 
 def route_knobs(free_flash):
-    model = FREE_FLASH if (free_flash or {}).get("enabled", True) else GO_FLASH
+    # OpenCode's default, small, and subagent knobs stay on OpenDesign 1214
+    # eco regardless of the advisory free Flash pool; free/Go are explicit
+    # ocf/ocd overrides.
+    model = OPENDESIGN_ECO
     return {knob: model for knob in ROUTE_KNOBS}
 
 
 def desired_opencode_knobs(state):
-    # Free Flash while its pool is open; paid Go Flash is the automatic
-    # fallback. MiniMax/Kimi stay manual.
+    # OpenDesign 1214 eco is the daily driver. MiniMax/Kimi stay manual.
     knobs = route_knobs(state.get("free_flash", {}))
     effort = "low"
     for lane in state["lanes"]:
@@ -2208,10 +2210,10 @@ def reload_opencode_service():
 
 
 def route_opencode(now, free_flash=None, reload=True):
-    """Point live OpenCode default + subagents at free Flash, or paid Go when free is out.
+    """Point live OpenCode default + subagents at OpenDesign 1214 eco.
 
-    Writes only the live config (the repo source keeps the free default) and
-    reloads the service only when a value changed.
+    Writes only the live config when knobs drift and reloads the service only
+    when a value changed.
     """
     if free_flash is None:
         free_flash = free_flash_guard(now)

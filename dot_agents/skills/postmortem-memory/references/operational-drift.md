@@ -501,7 +501,7 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Diagnostics: Inspect emitted OpenCode events around quota failure (`session.execution.failed`/`session.step.failed`, usually no `session.idle`); check plugin subscription/log lines and API calls; inspect `sync_if_due` fresh-state early return before routing.
 - Remedy: Subscribe failover plugin to both `session.execution.failed` and `session.idle`, log API/setup/lookup failures and stderr, release dedupe on failed model switch; route from cached `free_flash` during fresh-state sync while still skipping refresh; show used/limit pacing tokens in the free row.
 - Verification evidence: The node plugin harness with fake `HOME` binaries covered setup, `session.execution.failed` handling, switch/prompt/route calls, and lookup-failure logging; fresh-state sync and table pacing regressions passed; 61 focused tests passed; deployed plugin loaded active and live table showed `26.8M/26.8M` without exceeding 120 columns.
-- Limitations: The post-deployment failover event path was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; `--standalone` sessions are uncovered.
+- Limitations: The post-deployment failover event path was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; `--standalone` sessions are uncovered; OpenCode default routing later moved to pin OpenDesign 1214 eco, so free/Go switching applies only to explicit `ocf` sessions.
 - Source: [Free Flash failover and routing lag](../../../../docs/postmortem/2026-12-15-free-flash-failover-and-routing-lag.md).
 
 ## local-ai-pace-free-table-token-regression
@@ -694,3 +694,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: `python3 -m unittest tests.test_setup_opendesign tests.test_ai_pace_lanes -q` passed 108 tests; after service restart with the key sourced, plain `opencode run -m opendesign/deepseek-v4.1-flash-eco` printed `GO-CHECK-218` and exited 0.
 - Limitations: Restarting the shared service can interrupt commands hosted inside an OpenCode session; run setup from a terminal and reopen sessions that need the provider.
 - Source: [OpenDesign stale service](../../../../docs/postmortem/2026-12-20-opendesign-setup-stale-service.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-opencode-opendesign-routing-overwrite
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: `oc` launches `opencode-go/deepseek-v4.1-flash` after the OpenCode config and handoff default were changed to `opendesign/deepseek-v4.1-flash-eco`; live `~/.config/opencode/opencode.json` reverts default, small, general, and explore models to OpenCode Go after `ai-pace` routing or `ai-pace-sync.timer` runs.
+- Applicability: `linux-config` `ai-pace` OpenCode routing through the fish `opencode` wrapper and `ai-pace-sync.timer` after changing the default away from free/Go Flash.
+- Diagnostic checks: Compare live `~/.config/opencode/opencode.json` against `dot_config/opencode/opencode.json`; inspect the fish `opencode` function and timer path for `ai-pace --route-opencode` and `sync_if_due`; inspect `route_knobs`/`desired_opencode_knobs` for `FREE_FLASH`/`GO_FLASH` selection.
+- Remedy: Pin OpenCode default, small, general, and explore route knobs to `opendesign/deepseek-v4.1-flash-eco` regardless of the advisory free Flash pool; align editor/overflow roles, the OpenCode adapter, and routing context; keep free and Go Flash as explicit `ocf`/`ocd` overrides; apply the live `ai-pace` script and config.
+- Verification evidence: A `route_opencode` regression seeded with OpenCode Go failed RED on the old code and passed after the fix; `test_ai_pace_lanes` passed 104 tests, `test_ai_pace_agy` plus `test_ai_pace_mobile` passed 19, and `test_handoff_sa.sh` passed 5/5; live `--route-opencode` and `--sync-if-due` left all four live config knobs on `opendesign/deepseek-v4.1-flash-eco`; plain fish `opencode run` returned `OPENCODE_OK` and session export showed `providerID: opendesign` with model id `deepseek-v4.1-flash-eco`.
+- Limitations: Free/Go failover and lane tracking remain for explicit `ocf`/`ocd` launches; the default no longer switches automatically away from OpenDesign.
+- Source: [ai-pace routed OpenCode to Go](../../../../docs/postmortem/2026-12-21-opencode-ai-pace-routed-to-go.md); reviewed hash and aliases in [sources.json](../sources.json).

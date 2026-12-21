@@ -1,5 +1,5 @@
-function opencode --description 'Route free/paid DeepSeek Flash with ai-pace, then run OpenCode'
-    # Free Flash while its pool is open; paid OpenCode Go Flash once it is exhausted.
+function opencode --description 'Route OpenCode to OpenDesign 1214 eco with ai-pace, then run OpenCode'
+    # Keep the default, small, and subagent models on OpenDesign 1214 eco.
     if command -q ai-pace
         ai-pace --route-opencode
     end
