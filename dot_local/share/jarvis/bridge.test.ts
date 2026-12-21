@@ -559,6 +559,12 @@ describe("4b. usage command formatting", () => {
     expect(canRunCommand(new Set(["commands"]), "u")).toBe(true);
     expect(canRunCommand(new Set(["remind"]), "usage")).toBe(false);
   });
+
+  test("registers /weather and /w with the commands capability", () => {
+    expect(canRunCommand(new Set(["commands"]), "weather")).toBe(true);
+    expect(canRunCommand(new Set(["commands"]), "w")).toBe(true);
+    expect(canRunCommand(new Set(["remind"]), "weather")).toBe(false);
+  });
 });
 
 describe("5. ChatQueue", () => {

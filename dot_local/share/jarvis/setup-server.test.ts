@@ -208,7 +208,7 @@ describe("applyLayout", () => {
     const names = mock.commands.map((c: any) => c.name);
     expect(names).toContain("harness");
     expect(names).toContain("h");
-    expect(names.length).toBe(37);
+    expect(names.length).toBe(39);
     expect(names).toContain("tweet_status");
     expect(names).toContain("tweet_help");
     expect(names).toContain("usage");

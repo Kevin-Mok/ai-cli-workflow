@@ -22,6 +22,8 @@
     { "name": "deny", "aliases": ["x"], "description": "Deny a pending action", "options": [
       { "name": "id", "type": "string", "required": true, "description": "Approval id" } ] },
     { "name": "usage", "aliases": ["u"], "description": "Show one quota line per lane with pace and Use now advice", "options": [] },
+    { "name": "weather", "aliases": ["w"], "description": "Hourly forecast with current conditions for Scarborough", "options": [
+      { "name": "hours", "type": "integer", "required": false, "min_value": 1, "description": "Hours to show (1-12, default 6)" } ] },
     { "name": "remind", "aliases": ["r"], "description": "Set a reminder in this chat", "options": [
       { "name": "description", "type": "string", "required": true, "description": "What to remind you about" },
       { "name": "when", "type": "string", "required": true, "description": "12h, 15m, 2d, or military time like 17:30 / 17.30" },

@@ -128,6 +128,7 @@ server/channel permissions instead (see [Twitter message caps](#twitter-message-
 | `/approve` | `/a` | approval id | Approve/Deny buttons also work |
 | `/deny` | `/x` | approval id | |
 | `/usage` | `/u` | none | Deferred read-only reply with one horizontal quota line per lane from `ai-pace --once --json` (window percentages, pace/push rate, model) plus an `OpenCode Free` line and one `Use now` line |
+| `/weather` | `/w` | optional `hours` | Deferred reply from `https://weather-kevinm.vercel.app/api/weather`: title, `Now` line, and one line per hour; `hours` is clamped to 1-12 (default 6), `JARVIS_WEATHER_API_URL`/`JARVIS_WEATHER_POSTAL` override the endpoint and postal code |
 | `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
 | `/tweet_channel` | none | channel | Set the server's monitored tweet channel (Manage Server) |
 | `/tweet_reader` | none | optional user | Moderator (Manage Messages) choice for the direct jump button |

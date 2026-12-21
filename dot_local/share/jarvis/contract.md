@@ -324,7 +324,13 @@ an optional `user` option; omitted, it targets the invoking owner. `!remind`/
 as one horizontal line per lane (window percentages, pace/push rate, model),
 an `OpenDesign` spend line, an `OpenCode Free` line with its reset time, and one
 `Use now` line; a failed lookup returns an unavailable notice and logs a
-warning. `/version` (`/v`) returns ephemeral personality versions for all
+warning. `/weather` (`/w`) defers its reply, fetches the public
+`weather-kevinm.vercel.app/api/weather` JSON (`postal`, `hours`) for the
+Scarborough default, and formats a title line, one `Now` line, and one line per
+hour (clock emoji, icon, temperature, feels-like, condition, rain chance) with
+optional `hours` clamped to 1-12 (default 6); `JARVIS_WEATHER_API_URL` and
+`JARVIS_WEATHER_POSTAL` override the endpoint and postal code, and a failed
+lookup returns an unavailable notice and logs a warning. `/version` (`/v`) returns ephemeral personality versions for all
 three personas or an optional `jarvis|me|leo` name; each version is the highest
 manual tag `personas/<name>/v<major>.<minor>.<patch>` in the private checkout, or
 `unavailable` when no tag exists. Commits touching persona files never bump

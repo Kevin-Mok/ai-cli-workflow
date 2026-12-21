@@ -21,6 +21,7 @@ import {
 import { PERSONALITIES, createChat, isPersonality, type LeoAssets, type Personality } from "./chat";
 import { loadUsers } from "./users";
 import { CapService } from "./cap";
+import { fetchWeather, formatWeatherReport } from "./weather";
 
 // ---------- paths / config ----------
 
@@ -1676,6 +1677,12 @@ export async function startBridge(opts: { client?: any } = {}) {
       const pace = await runUsageJson("ai-pace", "AI_PACE_BIN", ["--once", "--json"]);
       return { state, reply: formatUsageReport(pace) };
     }
+    if (canonical === "weather") {
+      const state = stateFor(chatId, parentId);
+      const hours = options.hours ?? args[0];
+      const report = await fetchWeather({ hours });
+      return { state, reply: formatWeatherReport(report, hours) };
+    }
     if (canonical === "approve" || canonical === "deny") {
       const id = args[0] ?? "";
       if (!id) return { state: stateFor(chatId, parentId), reply: `usage: ${canonical} <id>` };
@@ -1893,13 +1900,16 @@ export async function startBridge(opts: { client?: any } = {}) {
           const v =
             opt.type === "user"
               ? interaction.options.getUser?.(opt.name)?.id ?? null
-              : interaction.options.getString(opt.name);
+              : opt.type === "integer"
+                ? interaction.options.getInteger?.(opt.name) ?? null
+                : interaction.options.getString(opt.name);
           if (v != null) {
-            args.push(v);
-            namedOptions[opt.name] = v;
+            const str = String(v);
+            args.push(str);
+            namedOptions[opt.name] = str;
           }
         }
-        if (canonical === "usage") {
+        if (canonical === "usage" || canonical === "weather") {
           await interaction.deferReply();
         }
         const res = await runCommand(
