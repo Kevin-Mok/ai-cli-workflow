@@ -480,7 +480,7 @@ well-known 2010-2026 popular Gen Z meme topic from a built-in list, tracking use
 differ and the list does not repeat until exhausted. The first Discord message
 opens with a bold topic header (`**Topic: ...**`), and each message formats the
 selected persona name as a bold label (`**Jarvis:**`, `**Kevin:**`, `**Leo:**`)
-on its own line above a quoted message line (`> text`), adding numeric suffixes
+on its own line above the plain message text (no quote block), adding numeric suffixes
 (`**Jarvis 1:**`, `**Kevin 2:**`, ...) when both speakers share one persona.
 The generator is one
 tool-less `opencode run` call, and every line passes through

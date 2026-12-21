@@ -7,7 +7,7 @@ Reads the selected private persona documents from the configured personalities
 directory (or `--persona`/`JARVIS_ME_PERSONA_FILE`), asks a tool-less one-shot
 OpenCode run for exactly N alternating lines, prefixes them with a topic header (`**Topic: ...**`) and Discord markdown
 speaker labels (`**Jarvis:**`, `**Kevin:**`, `**Leo:**`; numeric suffixes when
-both speakers share one personality) followed by quoted message text, passes every line through the Jarvis privacy
+both speakers share one personality) followed by plain message text on the next line (no `>` quote block), passes every line through the Jarvis privacy
 filter, and posts them in order with Discord REST. When no topic is supplied,
 a random well-known 2010-2026 popular Gen Z meme topic is chosen, avoiding
 repeats until the built-in
@@ -353,7 +353,7 @@ def format_dialogue(
         if not cleaned:
             raise ValueError(f"message {index + 1} is empty after removing speaker prefix")
         speaker = speaker_1 if index % 2 == 0 else speaker_2
-        formatted.append(f"**{speaker}:**\n> {cleaned}")
+        formatted.append(f"**{speaker}:**\n{cleaned}")
     return formatted
 
 def personalities_dir() -> Path:
