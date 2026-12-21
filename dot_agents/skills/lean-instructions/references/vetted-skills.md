@@ -67,7 +67,7 @@ were not individually ranked and do not create extra rows here.
 | existing:reusable-script | 4 | 2 | 206 | 3246 | 133 | 7.54 | Unique script engineering contract | 2026-12-19 user requested any-script skill | none |
 | existing:plan | 4 | 1 | 147 | 2925 | 110 | 8.19 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-19 git-tracked rule edit | none |
 | existing:plan-metaprompt | 3 | 1 | 142 | 1769 | 80 | 8.78 | One pass from idea or pasted plan to plan plus worker prompt | 2026-12-21 combine plan and metaprompt request | none |
-| existing:img-gen | 3 | 1 | 108 | 1640 | 68 | 10.29 | Image job handoff to Gemini with pics, plans, prompts | 2026-12-21 img-gen skill request | none |
+| existing:img-gen | 3 | 1 | 108 | 1645 | 68 | 10.28 | Image job handoff to Gemini with pics, plans, prompts | 2026-12-21 img-gen skill request | none |
 | existing:gh-prior-repos | 4 | 2 | 187 | 1324 | 80 | 12.52 | Unique GitHub prior-art search and reuse | 2026-12-19 prior-art repo lookup request | none |
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |
 | existing:handoff-sa | 4 | 1 | 145 | 2293 | 94 | 9.62 | Run plan cards through 1214 workers | 2026-12-20 plan-handoff request | none |
