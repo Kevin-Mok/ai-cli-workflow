@@ -65,8 +65,10 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def quota_table(self, mod, state):
-        text = mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
-        lines = [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
+        text = mod["render"](state, plain=True)
+        lines = [line for line in text.split("\n\n")
+                 if any(item.startswith("  Lane") for item in line.splitlines())][0]
+        lines = [line for line in lines.splitlines() if line.strip()]
         sep = next(i for i, line in enumerate(lines) if line.strip().startswith("-----"))
         return lines[sep + 1:]
 
@@ -100,8 +102,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         self.assertNotIn("ai-pace  \u00b7", output)
         self.assertNotIn("Context", output)
         self.assertNotIn("Item", output)
-        self.assertIn("# Quota & routing", output)
-        self.assertIn(state["toronto"], output)
+        self.assertNotIn("# Quota & routing", output)
+        self.assertNotIn(state["toronto"], output)
         self.assertIn("off-peak 0.5x", output)
         for column in ("Lane", "Best for", "Use now", "Left", "Resets",
                        "Pace", "tok/24h", "Status"):
@@ -154,7 +156,8 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
         state = self.mod["build"](self.now, self.local, benchmark_quota(self.now, five_hour=0, monthly=59))
         for debug in (False, True):
             output = self.mod["render"](state, plain=True, debug=debug)
-            table = output.split("# Quota & routing", 1)[1].split("\n\n", 1)[0]
+            table = next(block for block in output.split("\n\n")
+                         if any(line.startswith("  OpenCode Go") for line in block.splitlines()))
             lines = table.splitlines()
             idx = next(i for i, line in enumerate(lines)
                        if line.startswith("  OpenCode Go"))
@@ -189,8 +192,10 @@ class AiPaceResetClockTest(unittest.TestCase):
         return datetime.fromisoformat(iso).timestamp()
 
     def quota_table(self, mod, state):
-        text = mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
-        lines = [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
+        text = mod["render"](state, plain=True)
+        lines = [line for line in text.split("\n\n")
+                 if any(item.startswith("  Lane") for item in line.splitlines())][0]
+        lines = [line for line in lines.splitlines() if line.strip()]
         sep = next(i for i, line in enumerate(lines) if line.strip().startswith("-----"))
         return lines[sep + 1:]
 
@@ -276,7 +281,8 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         ]}
         state = self.mod["build"](now, self.local, quota)
         output = self.mod["render"](state, plain=True)
-        table = output.split("# Quota & routing", 1)[1].split("\n\n", 1)[0]
+        table = next(block for block in output.split("\n\n")
+                     if any(line.startswith("  Claude Pro") for line in block.splitlines()))
         lines = table.splitlines()
         claude_idx = next(i for i, line in enumerate(lines)
                           if line.startswith("  Claude Pro"))
@@ -299,7 +305,8 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
 
     def test_use_now_column_shows_bare_models_without_flags(self):
         state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
-        table = self.mod["render"](state, plain=True).split("# Quota & routing", 1)[1].split("\n\n", 1)[0]
+        table = next(block for block in self.mod["render"](state, plain=True).split("\n\n")
+                     if any(line.startswith("  Claude Pro") for line in block.splitlines()))
         self.assertIn("opus", table)
         self.assertNotIn("claude/", table)
         self.assertIn(self.mod["ZAI"].split("/", 1)[1], table)
@@ -782,8 +789,10 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("no published rate cap", ctx)
 
     def quota_table(self, mod, state):
-        text = mod["render"](state, plain=True).split("# Quota & routing", 1)[1]
-        lines = [line for line in text.split("\n\n", 1)[0].splitlines() if line.strip()]
+        text = mod["render"](state, plain=True)
+        lines = [line for line in text.split("\n\n")
+                 if any(item.startswith("  Lane") for item in line.splitlines())][0]
+        lines = [line for line in lines.splitlines() if line.strip()]
         sep = next(i for i, line in enumerate(lines) if line.strip().startswith("-----"))
         return lines[sep + 1:]
 
@@ -1889,8 +1898,8 @@ class AiPaceWatchTest(unittest.TestCase):
         self.assertEqual(text.count("\x1b[?1049h"), 1)
         self.assertEqual(text.count("\x1b[H\x1b[2J"), 2)
         self.assertLess(text.index("first frame"), text.index("second frame"))
-        self.assertIn("refresh every 5s", text)
-        self.assertIn("Ctrl-C", text)
+        self.assertNotIn("refresh every", text)
+        self.assertNotIn("Ctrl-C", text)
         self.assertTrue(text.endswith("\x1b[?1049l"))
         self.assertGreater(out.flushed, 0)
 
@@ -1946,7 +1955,7 @@ class AiPaceWatchTest(unittest.TestCase):
         self.assertEqual(sleeps, [2.5, 2.5])
         self.assertIn("! Refresh failed: quota probe exploded", text)
         self.assertIn("recovered frame", text)
-        self.assertIn("refresh every 2.5s - Ctrl-C", text)
+        self.assertNotIn("refresh every", text)
         self.assertNotIn("\x1b[", text)
 
     def test_dashboard_auto_watches_on_tty_with_five_second_default(self):
@@ -2122,7 +2131,7 @@ class AiPaceWatchTest(unittest.TestCase):
             rc = self.mod["main"]()
         self.assertEqual(rc, 0)
         watched.assert_not_called()
-        self.assertIn("# Quota & routing", out.getvalue())
+        self.assertIn("Lane", out.getvalue())
 
     def test_once_and_invalid_watch_intervals_are_rejected(self):
         for argv in (["ai-pace", "--watch", "--once"],

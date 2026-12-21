@@ -1773,9 +1773,6 @@ def render_wide(state, plain=False, color=True, details=False, debug=False):
                 out.append("     " + paint("\u2192 " + sub, "dim"))
         out.append("")
 
-    stamp = (icon("\U0001f551", "") + " " + state["toronto"]).strip()
-    out.append(paint("%s Quota & routing  \u00b7  %s" % (
-        icon("\U0001f4ca", "#"), stamp), "bold"))
     heads = [["Lane"], ["Best for"], ["Use now"], ["Left"], ["Resets"],
              ["Pace", "tok/24h"], ["Status"]]
 
@@ -1938,8 +1935,6 @@ def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sle
             is_tty = False
     use_color = not plain and os.environ.get("NO_COLOR") is None
     glyph = "!" if plain else "\u26a0\ufe0f"
-    footer = ("[refresh every %gs - Ctrl-C to quit]" % interval if plain else
-              "\U0001f504 refresh every %gs \u00b7 Ctrl-C to quit" % interval)
     marker = os.environ.pop(WATCH_ALT_SCREEN_ENV, None)
     entered = bool(is_tty and marker == "1")
     try:
@@ -1968,7 +1963,7 @@ def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sle
             if is_tty:
                 out.write("\x1b[H\x1b[2J")
             body = error if error is not None else frame.rstrip("\n")
-            lines = body.split("\n") + [footer]
+            lines = body.split("\n")
             if warning is not None:
                 lines.append(warning)
             if is_tty and use_color:
