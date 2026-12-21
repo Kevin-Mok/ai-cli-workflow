@@ -17395,6 +17395,15 @@
    ]
   },
   {
+   "sha256": "df286b63c7b2cff281c11cb8103e020b66174f01333a66007767991d39841627",
+   "aliases": [
+    "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-21-christmas-card-setup.md"
+   ],
+   "reviewed_on": "2026-12-21",
+   "findings": [],
+   "decision": "No new generalized learning. A stale copied lockfile and a one-off scripted edit assertion, both resolved in that project."
+  },
+  {
    "sha256": "6524cd51450392611494ed30ce902efe034a3f3bf803fbf326eb598427156ca4",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-21-opendesign-transient-invalid-api-key.md"
