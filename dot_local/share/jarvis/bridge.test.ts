@@ -496,30 +496,37 @@ describe("4b. usage command formatting", () => {
     ],
   });
 
-  test("formats quota lanes as mobile-friendly cards with push rate plus Use now", () => {
+  test("formats quota lanes as one horizontal line with push rate plus Use now", () => {
     const report = formatUsageReport(pacePayload());
     expect(report).toBe(
       [
         "📊 **Quota**",
-        "",
-        "🟩 **Claude Pro** · push 10x",
-        "5h 100% left · 7d 98% left",
-        "",
-        "🟨 **Z.ai Lite** · push 1.4x",
-        "5h 56% left · 7d 38% left",
-        "",
-        "🟩 **OpenCode Go** · 2.5x fast · ease off",
-        "5h 78% left",
-        "",
-        "🆓 **OpenCode Free** · buffer",
-        "0 steps / 0 tok left",
-        "",
+        "🟩 **Claude Pro** · 5h 100% · 7d 98% · push 10x · → sonnet",
+        "🟨 **Z.ai Lite** · 5h 56% · 7d 38% · push 1.4x · → glm-5.4",
+        "🟩 **OpenCode Go** · 5h 78% · 2.5x fast · ease off · → ds-1214",
+        "🆓 **OpenCode Free** · buffer · 0 steps",
         "👉 **Use now:** sonnet · Claude Pro (7d 98% left · push 10x)",
       ].join("\n"),
     );
+    expect(report.split("\n").filter((line) => line.startsWith("🟩") && line.includes("Claude Pro"))).toHaveLength(1);
     expect(report).not.toContain("```");
     expect(report).not.toContain("AI usage");
     expect(report).not.toContain("sessions");
+  });
+
+  test("adds the clock, OpenDesign spend and the free-pool reset time", () => {
+    const pace = pacePayload();
+    pace.toronto = "Sun 2026-12-20 21:18 EST";
+    pace.free_pool = { status: "BUFFER", remaining_steps: 0, remaining_tokens: 0, resets_in: "17h 2m" };
+    pace.opendesign = { spend_7d_usd: 0.02, pool_7d_usd: 74 };
+    pace.lanes.push({
+      provider: "opendesign", name: "OpenDesign Go-Plus", available: true, status: "INFO",
+      windows: [{ id: "rolling_7d", label: "7d", remaining_pct: null, status: "INFO" }],
+    });
+    const lines = formatUsageReport(pace).split("\n");
+    expect(lines[0]).toBe("📊 **Quota** · Sun 21:18 EST");
+    expect(lines).toContain("💰 **OpenDesign Go-Plus** · $0.02/$74 7d · manual check");
+    expect(lines).toContain("🆓 **OpenCode Free** · buffer · 0 steps · reset 17h 2m");
   });
 
   test("pace use-now picks free pool first and honors expiring and throttle", () => {

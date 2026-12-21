@@ -789,35 +789,55 @@ export function modelChoices(h: any = loadHarnesses(), _opencodeModels?: string[
 
 export function formatUsageReport(pace: any | null): string {
   if (!pace || !Array.isArray(pace.lanes)) return "usage unavailable: ai-pace returned no data";
-  const blocks: string[][] = [];
+  const stamp = usageStamp(pace.toronto);
+  const lines = [stamp ? `📊 **Quota** · ${stamp}` : "📊 **Quota**"];
+  let shown = 0;
   for (const lane of pace.lanes) {
-    const windows = (lane.windows ?? []).filter((w: any) => w && w.status !== "INFO");
-    if (!windows.length) continue;
-    const lowest = Math.min(...windows.map((w: any) => Number(w.remaining_pct) || 0));
-    const icon = usageIconFromRemaining(lowest);
     const name = lane.name ?? lane.provider ?? "Unknown";
-    const suffix = lane.available === false ? " · unavailable" : "";
-    const paceText = lanePaceText(laneBurn(lane));
-    const header = `${icon} **${name}**${paceText ? ` · ${paceText}` : ""}${suffix}`;
-    const parts = windows.map((w: any) => `${w.label ?? w.id ?? "quota"} ${Math.round(Number(w.remaining_pct) || 0)}% left`);
-    blocks.push([header, parts.join(" · ")]);
+    const windows = (lane.windows ?? []).filter((w: any) => w && w.status !== "INFO");
+    if (windows.length) {
+      const lowest = Math.min(...windows.map((w: any) => Number(w.remaining_pct) || 0));
+      // One horizontal line per lane keeps phone notifications scannable.
+      const parts = windows.map(
+        (w: any) => `${w.label ?? w.id ?? "quota"} ${Math.round(Number(w.remaining_pct) || 0)}%`,
+      );
+      const paceText = lanePaceText(laneBurn(lane));
+      if (paceText) parts.push(paceText);
+      const model = laneUseModel(lane, pace);
+      if (model) parts.push(`→ ${model}`);
+      const suffix = lane.available === false ? " · unavailable" : "";
+      lines.push(`${usageIconFromRemaining(lowest)} **${name}**${suffix} · ${parts.join(" · ")}`);
+      shown++;
+      continue;
+    }
+    const pool = lane.provider === "opendesign" ? pace.opendesign : null;
+    if (pool && typeof pool === "object") {
+      const spend = Number(pool.spend_7d_usd ?? 0);
+      const cap = Number(pool.pool_7d_usd ?? 0);
+      lines.push(`💰 **${name}** · $${spend.toFixed(2)}/$${cap.toFixed(0)} 7d · manual check`);
+      shown++;
+    }
   }
   const free = pace.free_pool;
   if (free && typeof free === "object" && free.status) {
     const status = free.status === "FREE" ? "open" : String(free.status).toLowerCase();
-    const block = [`🆓 **OpenCode Free** · ${status}`];
-    if (free.status !== "FREE" && typeof free.remaining_steps === "number") {
-      block.push(`${free.remaining_steps} steps / ${free.remaining_tokens ?? 0} tok left`);
+    const parts = [status];
+    if (free.status !== "FREE") {
+      if (typeof free.remaining_steps === "number") parts.push(`${free.remaining_steps} steps`);
+      if (free.resets_in) parts.push(`reset ${free.resets_in}`);
     }
-    blocks.push(block);
+    lines.push(`🆓 **OpenCode Free** · ${parts.join(" · ")}`);
   }
-  if (!blocks.length) return "usage unavailable: ai-pace returned no quota lanes";
-  const lines = ["📊 **Quota**", ...blocks.flatMap((block) => ["", ...block])];
+  if (!shown) return "usage unavailable: ai-pace returned no quota lanes";
   const useNow = paceUseNow(pace);
-  if (useNow) {
-    lines.push("", useNow);
-  }
+  if (useNow) lines.push(useNow);
   return lines.join("\n");
+}
+
+function usageStamp(clock: unknown): string {
+  // ai-pace prints "Sun 2026-12-20 21:18 EST"; keep the day and time only.
+  const match = /\b(\w{3}) \d{4}-\d{2}-\d{2} (\d{2}:\d{2}) (\w+)\b/.exec(String(clock ?? ""));
+  return match ? `${match[1]} ${match[2]} ${match[3]}` : "";
 }
 
 function usageIconFromRemaining(remaining: number): string {
@@ -840,6 +860,8 @@ const DEFAULT_USE_MODEL: Record<string, string> = {
   zai: "glm-5.4",
   "opencode-go": "ds-1214",
   codex: "codex",
+  agy: "gemini-helium-low",
+  opendesign: "ds-1214-eco",
 };
 
 function abbreviateModels(text: string): string {
@@ -883,7 +905,7 @@ function laneBurn(lane: any): number | null {
 function lanePaceText(burn: number | null): string | null {
   if (burn == null) return null;
   if (burn < 0.85) {
-    if (burn <= 0) return "push";
+    if (burn <= 0) return "full headroom";
     const room = 1 / burn;
     return "push " + (room < 10 ? `${room.toFixed(1)}x` : `${room.toFixed(0)}x`);
   }

@@ -14,6 +14,9 @@ Human output (no flags) is a merged quota + routing table. Machine interfaces:
   ai-pace --watch [SECONDS]  live-refresh dashboard (default 5s; auto on TTY)
   ai-pace --once             print one dashboard snapshot without watching
   ai-pace --details          include all windows and absolute reset times
+  ai-pace --mobile           phone cards for narrow terminals (auto when the
+                             table does not fit the current width)
+  ai-pace --wide             always print the full table, even when narrow
   ai-pace --plain            ASCII output, no glyphs/color (also NO_COLOR)
   ai-pace --debug            add the paid-model debug block
   ai-pace --apply [--yes]    write allowlisted harness config blocks/knobs
@@ -32,6 +35,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import textwrap
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -1415,48 +1419,14 @@ def window_budget(lane):
     return wins
 
 
-def render(state, plain=False, color=True, details=False, debug=False):
-    def paint(text, style):
-        if plain or not color or not style:
-            return text
-        return "\x1b[%sm%s%s%s" % (ANSI[style], text, TERMINAL_RESET,
-                                   TERMINAL_BASE)
-
-    def icon(glyph, fallback):
-        return fallback if plain else glyph
-
-    box = "-" if plain else "\u2500"
-    out = []
-    zai = "peak 1.0x" if state["zai_window"].startswith("peak") else "off-peak 0.5x"
-
+def assemble_rows(state, plain=False, debug=False):
+    """Ordered dashboard rows shared by the wide table and mobile cards."""
+    zai = ("peak 1.0x" if state["zai_window"].startswith("peak")
+           else "off-peak 0.5x")
     go = state["opencode_go"]
-    alerts = []
-    ff = state.get("free_flash", {})
-    ff_limits = ff.get("limits")
-    for w in state["warnings"]:
-        if w["text"].startswith("THROTTLE "):
-            continue
-        alerts.append(("yellow", "\u26a0\ufe0f", w["text"].replace("THROTTLE ", "Throttle: "),
-                       w.get("sub")))
-    if alerts:
-        out.append(paint("%s Critical" % icon("\u26a0\ufe0f", "!"), "bold"))
-        for style, glyph, text, sub in alerts:
-            out.append("  " + paint(pad(icon(glyph, "!"), 2) + " " + text, style))
-            if sub:
-                out.append("     " + paint("\u2192 " + sub, "dim"))
-        out.append("")
-
-    stamp = (icon("\U0001f551", "") + " " + state["toronto"]).strip()
-    out.append(paint("%s Quota & routing  \u00b7  %s" % (
-        icon("\U0001f4ca", "#"), stamp), "bold"))
-    heads = [["Lane"], ["Best for"], ["Use now"], ["Left"], ["Resets"],
-             ["Pace", "tok/24h"], ["Status"]]
 
     def tagged(glyph, text):
         return text if plain else glyph + " " + text
-
-    def asc(val):
-        return val.replace("\u2014", "-") if plain else val
 
     rows = []
     for lane in state["lanes"]:
@@ -1563,6 +1533,260 @@ def render(state, plain=False, color=True, details=False, debug=False):
     if free_exhausted and free_row:
         all_rows.append(("divider", "exhausted"))
         all_rows.append(free_row)
+
+    return {"all_rows": all_rows, "pool": pool}
+
+
+def detail_lines(state, pool, ff_limits):
+    """`--details` lines, shared by the wide table and mobile cards."""
+    out = []
+    if pool:
+        out.append("  OpenCode Free pool: %s%s" % (
+            free_pool_line(pool),
+            ("; last hit " + pool["last_hit_iso"]) if pool.get("last_hit_iso") else ""))
+        out.append("  OpenCode Free 24h track: %s" % free_track_line(pool))
+    if ff_limits:
+        out.append("  Free Flash 1214: %s%s" % (
+            free_flash_limits_summary(ff_limits) or "limits unknown",
+            ("; " + ff_limits["promo"]) if ff_limits.get("promo") else ""))
+    for lane in state["lanes"]:
+        if not lane["available"]:
+            continue
+        out.append("  %s (%s)" % (lane["name"], lane["status"]))
+        if lane["provider"] == "opendesign":
+            disc = state.get("opendesign", {})
+            out.append("    role: Primary swarm / ds-1214 · model %s" % OPENDESIGN_ECO)
+            out.append("    plan: US$290/mo Coding Plan · US$74/7d Eco pool · no 5h rolling cap · 20 concurrent")
+            out.append("    top credits: US$20/mo window-free separate wallet")
+            out.append("    cost: US$16 mo1 (CA$23.99 billed) / US$20 reg (CA$29.99 billed)")
+            out.append("    local 7d opendesign/* spend: $%.2f/$%.0f (manual check; local estimate, not server %%)" % (
+                float(disc.get("spend_7d_usd") or 0.0),
+                float(disc.get("pool_7d_usd") or OPENDESIGN_POOL_7D_USD)))
+            continue
+        for m in lane["windows"]:
+            extra = " [%s]" % m["spent"] if m.get("spent") else ""
+            out.append("    %-7s %3.0f%%  %-9s %-28s %-22s %s%s" % (
+                m["label"], m["remaining_pct"], m["resets_in"],
+                fmt_sustain(m), pace_text(m["burn_multiple"]),
+                m["resets_at"] or "\u2014", extra))
+    return out
+
+
+def wrap_text(text, width, indent="  "):
+    """Word-wrap one line so indented text never exceeds `width` columns."""
+    avail = max(int(width) - dwidth(indent), 8)
+    out = []
+    for row in str(text).split("\n"):
+        for line in textwrap.wrap(row, width=avail, break_long_words=True,
+                                  break_on_hyphens=False) or [""]:
+            out.append(indent + line)
+    return out
+
+
+def wrap_tokens(tokens, width, indent="  ", cont_indent=None, sep=" \u00b7 "):
+    """Join short fields with separators, starting a new line before overflow."""
+    if cont_indent is None:
+        cont_indent = indent
+    lines, cur = [], ""
+    for token in tokens:
+        token = str(token)
+        if not token:
+            continue
+        if not cur:
+            cur = token
+            continue
+        lead = cont_indent if lines else indent
+        if dwidth(lead + cur + sep + token) <= width:
+            cur += sep + token
+        else:
+            lines.append(indent + cur)
+            cur = token
+    if cur:
+        lines.append((cont_indent if lines else indent) + cur)
+    out = []
+    for line in lines:
+        stripped = line.lstrip(" ")
+        pad_by = len(line) - len(stripped)
+        if dwidth(line) <= width:
+            out.append(line)
+            continue
+        # A single token longer than the screen still has to fit.
+        out.extend(wrap_text(stripped, width, indent=" " * pad_by))
+    return out
+
+
+def render_mobile(state, width=44, plain=False, color=True, details=False,
+                  debug=False):
+    """Phone-width cards: one compact block per lane instead of the wide table."""
+    def paint(text, style):
+        if plain or not color or not style:
+            return text
+        return "\x1b[%sm%s%s%s" % (ANSI[style], text, TERMINAL_RESET,
+                                   TERMINAL_BASE)
+
+    def icon(glyph, fallback):
+        return fallback if plain else glyph
+
+    def asc(val):
+        return val.replace("\u2014", "-") if plain else val
+
+    width = max(int(width or 44), 20)
+    asm = assemble_rows(state, plain=plain, debug=debug)
+    all_rows = asm["all_rows"]
+    pool = asm["pool"]
+    ff_limits = state.get("free_flash", {}).get("limits")
+    out = []
+
+    alerts = [w for w in state["warnings"]
+              if not w["text"].startswith("THROTTLE ")]
+    if alerts:
+        out.append(paint("%s Critical" % icon("\u26a0\ufe0f", "!"), "bold"))
+        for warning in alerts:
+            for line in wrap_text(warning["text"], width):
+                out.append(paint(line, "yellow"))
+            if warning.get("sub"):
+                for line in wrap_text("\u2192 " + warning["sub"], width):
+                    out.append(paint(line, "dim"))
+        out.append("")
+
+    clock = re.search(r"\b(\w{3} \d{2}:\d{2} \w+)\b", state["toronto"])
+    stamp = clock.group(1) if clock else state["toronto"]
+    head = "%s Quota \u00b7 %s" % (icon("\U0001f4ca", "#"), stamp)
+    if dwidth(head) > width:
+        head = "%s Quota" % icon("\U0001f4ca", "#")
+    out.append(paint(head, "bold"))
+
+    for r in all_rows:
+        if isinstance(r, tuple):
+            out.append(paint("%s back off \u00b7 %s" % (
+                icon("\U0001f525", "!"), r[1]), "red"))
+            continue
+        lane = r["lane"]
+        st = r["status"]
+        glyph = "" if plain else STATUS_GLYPH.get(st, "")
+        name = abbrev_ds(asc(lane["name"]))
+        burn = r["pace_burn"]
+        if burn is None:
+            label = STATUS_TEXT.get(st, st).lower()
+        elif burn < 0.85:
+            label = pace_advice(burn)
+        elif burn <= 1.25:
+            label = pace_text(burn)
+        else:
+            label = pace_text(burn) + " \u00b7 ease off"
+        head_tokens = [(glyph + " " if glyph else "") + name, label]
+        use = lane_use_now(lane, state)
+        if use and use not in ("\u2014", "-"):
+            head_tokens.append("\u2192 " + abbrev_ds(use))
+        for line in wrap_tokens(head_tokens, width, indent="", cont_indent="  "):
+            out.append(paint(line, STATUS_COLOR.get(st) or "bold"))
+
+        left_min = r["left_min"]
+        left_style = ("green" if left_min >= 50 else
+                      "yellow" if left_min >= 20 else "red")
+        if lane["provider"] == "opendesign":
+            disc = state.get("opendesign", {})
+            tokens = ["$%.2f/$%.0f 7d" % (
+                float(disc.get("spend_7d_usd") or 0.0),
+                float(disc.get("pool_7d_usd") or OPENDESIGN_POOL_7D_USD)),
+                "manual check"]
+        elif lane["provider"] == "opencode-free":
+            tokens = [asc(r["left"][0])]
+            if r["pace"]:
+                tokens.append(asc(r["pace"][0]))
+            resets = r["resets"][0] if r["resets"] else ""
+            if resets and resets not in ("\u2014", "-"):
+                tokens.append("reset " + asc(resets))
+        else:
+            tokens = ["%s %.0f%%" % (m["label"], m["remaining_pct"])
+                      for m in window_budget(lane)]
+            daily = lane_daily_allowance(lane)
+            if daily is not None:
+                tokens.append("%.1f%%/d" % daily)
+            resets = r["resets"][0] if r["resets"] else ""
+            if resets and resets not in ("\u2014", "-"):
+                tokens.append("reset " + asc(resets))
+        for line in wrap_tokens(tokens, width):
+            out.append(paint(line, left_style))
+
+    if details:
+        out.append("")
+        out.append(paint("Details", "bold"))
+        for line in detail_lines(state, pool, ff_limits):
+            out.extend(wrap_text(line.strip(), width) if line.strip() else [""])
+    kimi_lines = (render_kimi(state, detailed=False, plain=True, color=False)
+                  if debug else [])
+    if kimi_lines:
+        out.append("")
+        for line in kimi_lines:
+            out.extend(wrap_text(line.strip(), width) if line.strip() else [""])
+    text = abbrev_ds("\n".join(out))
+    if color and not plain:
+        text = "\n".join(TERMINAL_BASE + line + TERMINAL_RESET
+                         for line in text.split("\n"))
+    return text
+
+
+def render(state, plain=False, color=True, details=False, debug=False,
+           width=None, mobile=False):
+    """Wide table when it fits; phone cards on narrow terminals or `mobile`."""
+    if mobile:
+        return render_mobile(state, width=width or 44, plain=plain,
+                             color=color, details=details, debug=debug)
+    text = render_wide(state, plain=plain, color=color, details=details,
+                       debug=debug)
+    if width:
+        longest = max(dwidth(ANSI_RE.sub("", line))
+                      for line in text.split("\n"))
+        if longest > int(width):
+            return render_mobile(state, width=width, plain=plain, color=color,
+                                 details=details, debug=debug)
+    return text
+
+
+def render_wide(state, plain=False, color=True, details=False, debug=False):
+    def paint(text, style):
+        if plain or not color or not style:
+            return text
+        return "\x1b[%sm%s%s%s" % (ANSI[style], text, TERMINAL_RESET,
+                                   TERMINAL_BASE)
+
+    def icon(glyph, fallback):
+        return fallback if plain else glyph
+
+    box = "-" if plain else "\u2500"
+    out = []
+
+    alerts = []
+    ff = state.get("free_flash", {})
+    ff_limits = ff.get("limits")
+    for w in state["warnings"]:
+        if w["text"].startswith("THROTTLE "):
+            continue
+        alerts.append(("yellow", "\u26a0\ufe0f", w["text"].replace("THROTTLE ", "Throttle: "),
+                       w.get("sub")))
+    if alerts:
+        out.append(paint("%s Critical" % icon("\u26a0\ufe0f", "!"), "bold"))
+        for style, glyph, text, sub in alerts:
+            out.append("  " + paint(pad(icon(glyph, "!"), 2) + " " + text, style))
+            if sub:
+                out.append("     " + paint("\u2192 " + sub, "dim"))
+        out.append("")
+
+    stamp = (icon("\U0001f551", "") + " " + state["toronto"]).strip()
+    out.append(paint("%s Quota & routing  \u00b7  %s" % (
+        icon("\U0001f4ca", "#"), stamp), "bold"))
+    heads = [["Lane"], ["Best for"], ["Use now"], ["Left"], ["Resets"],
+             ["Pace", "tok/24h"], ["Status"]]
+
+
+    def asc(val):
+        return val.replace("\u2014", "-") if plain else val
+
+    asm = assemble_rows(state, plain=plain, debug=debug)
+    all_rows = asm["all_rows"]
+    pool = asm["pool"]
+
     cells = []
     for r in all_rows:
         if isinstance(r, tuple):
@@ -1635,35 +1859,8 @@ def render(state, plain=False, color=True, details=False, debug=False):
     if details:
         out.append("")
         out.append(paint("Details", "bold"))
-        if pool:
-            out.append("  OpenCode Free pool: %s%s" % (
-                free_pool_line(pool),
-                ("; last hit " + pool["last_hit_iso"]) if pool.get("last_hit_iso") else ""))
-            out.append("  OpenCode Free 24h track: %s" % free_track_line(pool))
-        if ff_limits:
-            out.append("  Free Flash 1214: %s%s" % (
-                free_flash_limits_summary(ff_limits) or "limits unknown",
-                ("; " + ff_limits["promo"]) if ff_limits.get("promo") else ""))
-        for lane in state["lanes"]:
-            if not lane["available"]:
-                continue
-            out.append("  %s (%s)" % (lane["name"], lane["status"]))
-            if lane["provider"] == "opendesign":
-                disc = state.get("opendesign", {})
-                out.append("    role: Primary swarm / ds-1214 · model %s" % OPENDESIGN_ECO)
-                out.append("    plan: US$290/mo Coding Plan · US$74/7d Eco pool · no 5h rolling cap · 20 concurrent")
-                out.append("    top credits: US$20/mo window-free separate wallet")
-                out.append("    cost: US$16 mo1 (CA$23.99 billed) / US$20 reg (CA$29.99 billed)")
-                out.append("    local 7d opendesign/* spend: $%.2f/$%.0f (manual check; local estimate, not server %%)" % (
-                    float(disc.get("spend_7d_usd") or 0.0),
-                    float(disc.get("pool_7d_usd") or OPENDESIGN_POOL_7D_USD)))
-                continue
-            for m in lane["windows"]:
-                extra = " [%s]" % m["spent"] if m.get("spent") else ""
-                out.append("    %-7s %3.0f%%  %-9s %-28s %-22s %s%s" % (
-                    m["label"], m["remaining_pct"], m["resets_in"],
-                    fmt_sustain(m), pace_text(m["burn_multiple"]),
-                    m["resets_at"] or "\u2014", extra))
+        out.extend(detail_lines(state, pool, ff_limits))
+
     kimi_lines = (render_kimi(state, detailed=False, plain=plain, color=color, paint=paint)
                   if debug else [])
     if kimi_lines:
@@ -2163,6 +2360,11 @@ def main():
     ap.add_argument("--details", action="store_true")
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--plain", action="store_true")
+    ap.add_argument("--mobile", action="store_true",
+                    help="phone-width lane cards (default when the table does "
+                         "not fit the terminal)")
+    ap.add_argument("--wide", action="store_true",
+                    help="force the full table even on a narrow terminal")
     ap.add_argument("--at")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--yes", action="store_true")
@@ -2174,6 +2376,8 @@ def main():
 
     if args.watch is not None and args.once:
         ap.error("--watch and --once cannot be combined")
+    if args.mobile and args.wide:
+        ap.error("--mobile and --wide cannot be combined")
     action_flags = (args.json, args.quiet, args.model_bench, args.sync_if_due,
                     args.route_opencode, args.context, args.harness,
                     args.model_role, args.command_role, args.apply, args.history,
@@ -2233,8 +2437,10 @@ def main():
                 apply_context_file(state)
             color = (not args.plain and os.environ.get("NO_COLOR") is None
                      and sys.stdout.isatty())
+            columns = None if args.wide else terminal_size()[0]
             return render(state, plain=args.plain, color=color,
-                          details=args.details, debug=args.debug)
+                          details=args.details, debug=args.debug,
+                          width=columns, mobile=args.mobile and not args.wide)
         try:
             script_mtime = os.path.getmtime(SCRIPT_FILE)
         except OSError:
@@ -2309,7 +2515,9 @@ def main():
 
     color = not args.plain and os.environ.get("NO_COLOR") is None and sys.stdout.isatty()
     print(render(state, plain=args.plain, color=color, details=args.details,
-                 debug=args.debug))
+                 debug=args.debug,
+                 width=None if args.wide else terminal_size()[0],
+                 mobile=args.mobile and not args.wide))
     return 0
 
 

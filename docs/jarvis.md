@@ -125,7 +125,7 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/bind` | `/b` | none | Save current state as this channel's default |
 | `/approve` | `/a` | approval id | Approve/Deny buttons also work |
 | `/deny` | `/x` | approval id | |
-| `/usage` | `/u` | none | Deferred read-only reply with mobile-friendly quota cards from `ai-pace --once --json` (lane, windows left, push rate) plus one `Use now` line |
+| `/usage` | `/u` | none | Deferred read-only reply with one horizontal quota line per lane from `ai-pace --once --json` (window percentages, pace/push rate, model) plus an `OpenCode Free` line and one `Use now` line |
 | `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
 
 **Plain messages:** no read-back echo is posted. Every harness turn is prompted
