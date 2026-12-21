@@ -21,12 +21,12 @@ import {
   type TweetUnfurlerDeps,
 } from "./tweet-unfurl";
 
-function fixture(name: "ankan" | "dilo" | "lau"): any {
+function fixture(name: "ankan" | "dilo" | "lau" | "aryawastakenn"): any {
   const path = join(import.meta.dir, "tweet-unfurl.fixtures", `${name}.json`);
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-function tweetOf(name: "ankan" | "dilo" | "lau"): any {
+function tweetOf(name: "ankan" | "dilo" | "lau" | "aryawastakenn"): any {
   return fixture(name).tweet;
 }
 
@@ -566,6 +566,79 @@ describe("handler: reference tweets", () => {
     expect(Buffer.isBuffer(payload.files[0].attachment)).toBe(true);
     expect(payload.reply.messageReference).toBe("msg-1");
     expect(sentEvents(logs, "translation_failed")).toBe(0);
+  });
+
+  test("non-English quote-video translates main and quote and attaches the video", async () => {
+    const { channel, sent } = fakeChannel();
+    const prompts: string[] = [];
+    const translations: Record<string, string> = {
+      "2134594173655511103":
+        "No joke, if they’d woken Wanda up and told her Doom kidnapped her kids, the movie would’ve been over in 3 minutes.",
+      "2134076278349443132": "oh I forgot about that HAHAHAHAHAHAHA",
+    };
+    const unfurler = unfurlerFor(tweetOf("aryawastakenn"), {
+      translate: async (id: string, text: string, lang: string) => {
+        prompts.push(`${id}:${lang}:${text}`);
+        return translations[id] ?? "unexpected";
+      },
+      headContentLength: async () => 1_000_000,
+      maxUploadBytes: () => 10_485_760,
+      downloadVideo: async () => new Uint8Array([1, 2, 3]),
+    });
+    await unfurler.handle(
+      fakeMessage("https://x.com/aryawastakenn/status/2134594173655511103"),
+      channel,
+    );
+    expect(prompts).toEqual([
+      "2134594173655511103:tr:şaka maka wandayı uyandırıp doom senin çocukları kaçırdı deseydiler film 3 dakikada bitmiş olurdu",
+      "2134076278349443132:pt:@filhodaWanda ai eu esqueci isso KKKKKKKKKKKK \n\n",
+    ]);
+    expect(sent).toHaveLength(1);
+    const payload = sent[0];
+    expect(payload.content).toBeUndefined();
+    expect(payload.embeds).toHaveLength(1);
+    const description = payload.embeds[0].description;
+    expect(description).toContain(
+      "*Translated from Turkish*\nNo joke, if they’d woken Wanda up and told her Doom kidnapped her kids, the movie would’ve been over in 3 minutes.",
+    );
+    expect(description).toContain("> **Quoting the amazing carlos (@tuitacarlos)**");
+    expect(description).toContain(
+      "> *Translated from Portuguese*\n> oh I forgot about that HAHAHAHAHAHAHA",
+    );
+    expect(description).not.toContain("şaka maka");
+    expect(description).not.toContain("ai eu esqueci");
+    expect(payload.files).toHaveLength(1);
+    expect(payload.files[0].name).toBe("tweet.mp4");
+  });
+
+  test("English main video with a non-English quote translates the quote", async () => {
+    const tweet = tweetOf("aryawastakenn");
+    tweet.lang = "en";
+    tweet.text = "They should have woken Wanda up";
+    const { channel, sent } = fakeChannel();
+    const translatedIds: string[] = [];
+    const unfurler = unfurlerFor(tweet, {
+      translate: async (id: string) => {
+        translatedIds.push(id);
+        return "oh I forgot about that HAHAHAHAHAHAHA";
+      },
+      headContentLength: async () => 1_000_000,
+      maxUploadBytes: () => 10_485_760,
+      downloadVideo: async () => new Uint8Array([1, 2, 3]),
+    });
+    await unfurler.handle(
+      fakeMessage("https://x.com/aryawastakenn/status/2134594173655511103"),
+      channel,
+    );
+    expect(translatedIds).toEqual(["2134076278349443132"]);
+    expect(sent).toHaveLength(1);
+    const description = sent[0].embeds[0].description;
+    expect(description).toContain("They should have woken Wanda up");
+    expect(description).not.toContain("*Translated from Turkish*");
+    expect(description).toContain(
+      "> *Translated from Portuguese*\n> oh I forgot about that HAHAHAHAHAHAHA",
+    );
+    expect(sent[0].files[0].name).toBe("tweet.mp4");
   });
 
   test("translated video falls back to /en link when no variant fits", async () => {

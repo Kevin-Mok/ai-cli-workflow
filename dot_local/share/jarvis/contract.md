@@ -108,6 +108,8 @@ Constraints:
   cookies.
 - Non-English tweets are translated on the 1214 low path with a one-shot,
   tool-less `opencode run`; translation failures fail open to the original text.
+  Non-English video and quoted-video tweets use a translated embed with the
+  attached MP4 instead of the link reply; an English quote-video still links.
 
 ## Mention chat
 

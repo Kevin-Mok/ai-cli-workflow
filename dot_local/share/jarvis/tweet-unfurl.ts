@@ -779,7 +779,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
 
   async function pickVideoVariant(tweet: any, guildId: string | null): Promise<string | null> {
     const media = classifyResponse(tweet);
-    const video = media.mainVideos[0];
+    const video = media.mainVideos[0] ?? media.quoteVideos[0];
     if (!video) return null;
     const variants = mp4Variants(video);
     if (variants.length === 0) return null;
@@ -816,9 +816,11 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
 
     const media = classifyResponse(tweet);
     const mainNeedsTranslation = needsTranslation(tweet?.lang);
+    const quoteNeedsTranslation =
+      !!tweet?.quote && needsTranslation(tweet.quote.lang);
 
     if (media.kind === "video" || media.kind === "quote-video") {
-      if (media.kind === "quote-video" || !mainNeedsTranslation) {
+      if (!mainNeedsTranslation && !quoteNeedsTranslation) {
         return await sendLink(
           message,
           channel,
@@ -829,8 +831,8 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
         );
       }
 
-      // Non-English video: embed the translation and attach the largest MP4
-      // variant that fits the guild upload limit.
+      // Non-English video (main or quoted): embed the translation and attach
+      // the largest MP4 variant that fits the guild upload limit.
       const translated = await translateTweet(tweet);
       const quoteTranslated =
         tweet?.quote && needsTranslation(tweet.quote.lang)

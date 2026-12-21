@@ -208,9 +208,9 @@ tweet in a message is answered once, in message order.
 
 | Tweet content | Reply |
 |---|---|
-| Video or gif | One text message, `https://fxtwitter.com/<user>/status/<id>`; Discord renders the playable video, text, and stats |
+| English video or gif | One text message, `https://fxtwitter.com/<user>/status/<id>`; Discord renders the playable video, text, and stats |
 | Photos only | One embed per photo, at most 4 embeds per message, so 8 photos become 2 replies |
-| No media, quoted tweet has a video or gif | The link reply above |
+| No media, quoted tweet has an English video or gif | The link reply above |
 | No media, quoted tweet has photos | Photo embeds built from the quoted tweet |
 | No media in either tweet | One embed of the same shape without an image |
 
@@ -257,9 +257,11 @@ and logs `translation_failed`. Translation output passes `safeOutbound` before
 it enters an embed, and translations are cached by tweet ID for the life of the
 process.
 
-A non-English video tweet cannot use the link reply, because Discord renders the
-unfurl text. Jarvis builds the translated embed instead and attaches the largest
-MP4 variant whose size fits the guild's boost tier:
+A non-English video tweet, or a tweet quoting a video where either text is
+non-English, cannot use the link reply because Discord renders the unfurl text
+without the translation. Jarvis builds the translated embed instead and
+attaches the largest MP4 variant of the main or quoted video whose size fits the
+guild's boost tier:
 
 | Boost tier | Upload limit |
 |---|---|

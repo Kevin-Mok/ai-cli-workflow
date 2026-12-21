@@ -8472,6 +8472,27 @@
    "sources": [
     "9255dbe8ab53db6b394aa7051ba48280f493a1cddfe5e12fa82efe4759567fb9"
    ]
+  },
+  {
+   "id": "local-jarvis-tweet-unfurl-quote-video-translation",
+   "reference": "references/operational-drift.md#local-jarvis-tweet-unfurl-quote-video-translation",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Jarvis tweet-unfurl reply for a non-English tweet quoting a video shows only original main and quoted text with no translation; the reply is the plain fxtwitter link."
+   ],
+   "applicability": "Jarvis Discord bridge tweet-unfurl handling where a tweet has no main video but quotes a video (quote-video), or an English main video quotes non-English text.",
+   "diagnostics": [
+    "Inspect the FxEmbed payload language and media fields: main lang non-en, no main media, quoted tweet lang non-en with media.videos.",
+    "Classify with classifyResponse and inspect the unfurlOne video/quote-video branch: quote-video previously returned a link reply before any translateTweet call."
+   ],
+   "remedy": "Route video and quote-video through the translated embed plus attached MP4 whenever the main or quoted tweet needs translation, prefer the main video then fall back to the quoted video for MP4 variants, add real-payload regression tests, deploy the runtime files, and restart the bridge.",
+   "verification": "RED regression tests failed with zero translation calls; focused tweet-unfurl tests passed 72 tests with 201 expectations; full bun test passed 254 tests with 1 skip and 1274 expectations across 12 files; deployed files matched repo via cmp and SHA-256, bridge restarted active, live runtime probe with real FxEmbed, translator, and MP4 returned both translated texts and 1735503-byte tweet.mp4 with no failure logs; jarvis test claude and jarvis test opencode passed.",
+   "limitations": "Pre-fix Discord replies are not edited retroactively; live probe called the deployed handler and real external services without sending a new Discord message; FxEmbed and translation availability remain external dependencies and translation still fails open to original text.",
+   "sources": [
+    "4658cd5f46ce1af9df9f89338572413dd6d09b3a09037b817f88f92e934f55ee"
+   ]
   }
  ],
  "reports": [
@@ -17242,6 +17263,16 @@
    "reviewed_on": "2026-12-20",
    "findings": [
     "local-opencode-service-stale-env"
+   ]
+  },
+  {
+   "sha256": "4658cd5f46ce1af9df9f89338572413dd6d09b3a09037b817f88f92e934f55ee",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-20-jarvis-quote-video-translation-missing.md"
+   ],
+   "reviewed_on": "2026-12-20",
+   "findings": [
+    "local-jarvis-tweet-unfurl-quote-video-translation"
    ]
   }
  ],

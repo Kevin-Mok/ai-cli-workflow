@@ -662,6 +662,17 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: Live verification suppressed the reported pre-fix message through REST rather than posting a fresh trigger message as a separate user; the `messageCreate` hook is covered by the bridge e2e test. Existing pre-fix messages other than the reported example were not backfilled; suppression depends on the bot retaining `Manage Messages`.
 - Source: [Jarvis tweet unfurl leaves native embed on original user message](../../../../docs/postmortem/2026-12-18-jarvis-tweet-unfurl-original-embed.md); reviewed hash and aliases in [sources.json](../sources.json).
 
+## local-jarvis-tweet-unfurl-quote-video-translation
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: Jarvis tweet-unfurl reply for a non-English tweet quoting a video shows only original main and quoted text with no translation; the reply is the plain fxtwitter link.
+- Applicability: Jarvis Discord bridge tweet-unfurl handling where a tweet has no main video but quotes a video (quote-video), or an English main video quotes non-English text.
+- Diagnostic checks: Inspect the FxEmbed payload language and media fields: main lang non-en, no main media, quoted tweet lang non-en with media.videos.; Classify with classifyResponse and inspect the unfurlOne video/quote-video branch: quote-video previously returned a link reply before any translateTweet call.
+- Remedy: Route video and quote-video through the translated embed plus attached MP4 whenever the main or quoted tweet needs translation, prefer the main video then fall back to the quoted video for MP4 variants, add real-payload regression tests, deploy the runtime files, and restart the bridge.
+- Verification evidence: RED regression tests failed with zero translation calls; focused tweet-unfurl tests passed 72 tests with 201 expectations; full bun test passed 254 tests with 1 skip and 1274 expectations across 12 files; deployed files matched repo via cmp and SHA-256, bridge restarted active, live runtime probe with real FxEmbed, translator, and MP4 returned both translated texts and 1735503-byte tweet.mp4 with no failure logs; jarvis test claude and jarvis test opencode passed.
+- Limitations: Pre-fix Discord replies are not edited retroactively; live probe called the deployed handler and real external services without sending a new Discord message; FxEmbed and translation availability remain external dependencies and translation still fails open to original text.
+- Source: [Jarvis drops translations for a non-English tweet quoting a video](../../../../docs/postmortem/2026-12-20-jarvis-quote-video-translation-missing.md); reviewed hash and aliases in [sources.json](../sources.json).
+
 ## local-jarvis-chat-image-attachments
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
