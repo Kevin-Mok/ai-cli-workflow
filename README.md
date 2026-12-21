@@ -1186,7 +1186,10 @@ this.
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The
   `free-flash-failover.js` plugin switches a running session to paid Go
-  and continues it when the free limit hits mid-task. Paid Go exhaustion
+  and continues it when the free limit hits mid-task. The
+  `opendesign-failover.js` plugin vetoes OpenDesign HTTP 502 retries and
+  continues a running top-level session on OpenCode Go DeepSeek Flash 1214
+  low (`opencode-go/deepseek-v4.1-flash`, variant `low`). Paid Go exhaustion
   never disables free; set `AI_PACE_FREE_FLASH=off` to force the paid route.
   Run `opencode service restart` after changing it.
   OpenDesign Go-Plus is optional: run `./scripts/setup-opendesign.sh` from the
