@@ -37,6 +37,8 @@ Default workspace: `.harness/<slug>/`, unless the task names another path.
    authorization. Return deliverables, verdict counts, unmet criteria and a
    resume prompt: `Use context-handoff: read .harness/<slug>/progress.md, inspect
    its artifacts and checks.md, continue the next action, and update progress.md.`
+   Name the agent/harness and add the literal command that reopens this session
+   (see Handoff artifact).
 6. When accepted, record available usage (including reviewers/retries), user
    review time and corrections in `progress.md`; label unknown measurements.
    Evaluate harness changes with the same task and criteria, one component at a time.
@@ -44,6 +46,13 @@ Default workspace: `.harness/<slug>/`, unless the task names another path.
 ## Handoff artifact
 
 Before creating or returning a handoff artifact, MUST read [the handoff format](references/handoff-format.md). Long-task setup and resume do not load the template.
+
+Every handoff artifact and resume prompt MUST open with the agent/harness,
+session id, working directory, and the literal command that reopens the same
+session (for example OpenCode `opencode -s <sessionID>`; read the id from the
+harness environment such as `$OPENCODE_SESSION_ID` or the session list, never
+guess). Put it in the Launch block above the eight headings so the resuming
+agent knows where to look; that block stays outside the 600-word body.
 
 Assign `DC#` IDs to every known done criterion and write exactly one evidence
 record for every listed DC. Status meanings are strict: `met = verified pass`;
