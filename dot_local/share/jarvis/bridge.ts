@@ -312,7 +312,7 @@ export function canRunCommand(capabilities: Set<Capability>, commandName: string
   const canonical = commandAliases()[commandName] ?? commandName;
   if (canonical === "remind") return capabilities.has("remind");
   if (canonical === "approve" || canonical === "deny") return capabilities.has("approvals");
-  if (canonical.startsWith("tweet_")) return capabilities.has("twitter-cap");
+  if (canonical.startsWith("cap_")) return capabilities.has("twitter-cap");
   return capabilities.has("commands");
 }
 
