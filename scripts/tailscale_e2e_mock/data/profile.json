@@ -1,0 +1,15 @@
+{
+  "id": "mock-user-001",
+  "displayName": "Mock Mobile Tester",
+  "role": "e2e",
+  "device": {
+    "name": "pixel-9",
+    "platform": "android",
+    "network": "mobile-data"
+  },
+  "preferences": {
+    "theme": "dark",
+    "notifications": true,
+    "locale": "en-CA"
+  }
+}

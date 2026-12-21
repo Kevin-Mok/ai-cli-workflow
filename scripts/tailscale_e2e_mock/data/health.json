@@ -1,0 +1,11 @@
+{
+  "status": "ok",
+  "service": "tailscale-mobile-e2e",
+  "version": "1.0.0",
+  "timestamp": "2026-12-20T12:00:00Z",
+  "checks": {
+    "database": "mock-ok",
+    "cache": "mock-ok",
+    "disk": "mock-ok"
+  }
+}

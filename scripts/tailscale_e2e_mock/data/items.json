@@ -1,0 +1,9 @@
+{
+  "count": 4,
+  "items": [
+    { "id": 1, "name": "alpha", "status": "active", "owner": "mobile" },
+    { "id": 2, "name": "bravo", "status": "active", "owner": "laptop" },
+    { "id": 3, "name": "charlie", "status": "paused", "owner": "mobile" },
+    { "id": 4, "name": "delta", "status": "active", "owner": "server" }
+  ]
+}
