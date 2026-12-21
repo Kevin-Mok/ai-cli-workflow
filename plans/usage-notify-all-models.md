@@ -145,3 +145,11 @@ routing logic.
 - Status: implementation and verification complete (`bun test`: 225 pass, 1
   skip; live `ai-pace --once --json` sample renders narrow cards; `refresh-config`
   complete; bridge restarted and active). Commit/push next.
+
+## Follow-up 2026-12-21 (free-pool use-now push hint)
+
+- Usage notifier's `👉 **Use now:**` line now names a push hint when the usable
+  free pool wins: `ds-1214-free · OpenCode Free (24h open · push)`.
+- Notifier only; `/usage` slash command keeps its existing free-pool line.
+- Updated `docs/jarvis.md`; regression coverage in
+  `tests/test_claude_usage_notify.py` (17 pass).

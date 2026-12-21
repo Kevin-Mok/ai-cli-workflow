@@ -408,7 +408,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         state["free_pool"]["status"] = "FREE"
         self.assertEqual(
             self.mod.render_use_now(state),
-            "👉 **Use now:** ds-1214-free · OpenCode Free (24h open)",
+            "👉 **Use now:** ds-1214-free · OpenCode Free (24h open · push)",
         )
 
     def test_agy_uses_antigravity_label_and_helium_model(self):
