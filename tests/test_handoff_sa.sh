@@ -15,7 +15,7 @@ chk() { if [ "$2" = ok ]; then pass=$((pass+1)); echo "ok   $1"; else echo "FAIL
 run "$tmp/repo/plans/untracked.md" X >/dev/null; [ $? -eq 2 ] && chk 'untracked plan exits 2' ok || chk 'untracked plan exits 2' no
 out=$(run "$tmp/repo/plans/tracked.md" X); rc=$?
 [ $rc -eq 3 ] && chk 'worker exit code propagates' ok || chk 'worker exit code propagates' no
-{ grep -qx 'opencode-go/deepseek-v4.1-flash#low' <<<"$out" && grep -q 'Do card X only' <<<"$out"; } && chk 'argv has model and card' ok || chk 'argv has model and card' no
+{ grep -qx 'opendesign/deepseek-v4.1-flash-eco' <<<"$out" && grep -q 'Do card X only' <<<"$out"; } && chk 'argv has model and card' ok || chk 'argv has model and card' no
 ls "$tmp"/state/handoff-sa/tracked-X-*.log >/dev/null 2>&1 && chk 'log file written' ok || chk 'log file written' no
 out=$(run "$tmp/repo/plans/tracked.md" X --review)
 { grep -q 'Review card X' <<<"$out" && grep -q 'Read-only' <<<"$out"; } && chk 'review prompt is read-only' ok || chk 'review prompt is read-only' no

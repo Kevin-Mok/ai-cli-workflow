@@ -6,7 +6,7 @@ description: Use for handoff-sa, "1214 sa", or after plan approval: hand plan ca
 # handoff-sa
 
 The current session orchestrates, in Claude Code or OpenCode alike. 1214
-(`opencode-go/deepseek-v4.1-flash#low`, always `low`) is the subagent: one card
+(`opendesign/deepseek-v4.1-flash-eco`) is the subagent: one card
 per fresh `opencode run` process. The orchestrator never implements a card unless
 the user says so.
 

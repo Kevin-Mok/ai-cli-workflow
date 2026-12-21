@@ -2,13 +2,13 @@
 # handoff-sa: run one card of a git-tracked plan through a 1214 opencode worker.
 set -euo pipefail
 
-MODEL='opencode-go/deepseek-v4.1-flash#low'
+MODEL='opendesign/deepseek-v4.1-flash-eco'
 
 usage() {
   cat <<'USAGE'
 usage: handoff-sa <plan-path> <card-id> [--dir DIR] [--retry-note TEXT] [--review]
 
-Runs one fresh 1214 (opencode-go/deepseek-v4.1-flash#low) worker on one plan card.
+Runs one fresh 1214 (opendesign/deepseek-v4.1-flash-eco) worker on one plan card.
   --dir DIR          working dir (repo root or worktree); default: plan's repo root
   --retry-note TEXT  failure text appended to the prompt on a retry
   --review           read-only review of the card's HEAD commit; edits nothing

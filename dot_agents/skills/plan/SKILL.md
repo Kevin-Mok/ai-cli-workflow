@@ -7,7 +7,7 @@ description: Use in plan mode or when writing any implementation plan that cheap
 
 The planner thinks hard once so workers think little. Spend planner effort on
 decisions, exact interfaces and checks; a 1214 worker
-(`opencode-go/deepseek-v4.1-flash#low`) should finish any card without asking.
+(`opendesign/deepseek-v4.1-flash-eco`) should finish any card without asking.
 
 ## Where
 
@@ -52,7 +52,7 @@ errors". Write the exact behavior instead.
 - The planner or orchestrator commits contract files (types, fixtures, config)
   first, so shards build against stable interfaces.
 - Launch each card as a fresh process inside its worktree:
-  `opencode run -m 'opencode-go/deepseek-v4.1-flash#low' "Read plans/<slug>.md. Do card <ID> only. Report status, files, commands with exit codes, risks."`
+  `opencode run -m 'opendesign/deepseek-v4.1-flash-eco' "Read plans/<slug>.md. Do card <ID> only. Report status, files, commands with exit codes, risks."`
   One card per process, under 50k tokens.
 - The orchestrator reruns each done-check, reads each diff and merges (see
   `xqc-swarm`).
