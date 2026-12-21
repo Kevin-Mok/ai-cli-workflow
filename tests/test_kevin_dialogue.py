@@ -56,6 +56,26 @@ def write_fake_opencode(directory: Path) -> Path:
     return path
 
 
+def init_personality_repo(root: Path, commits: list[tuple[str, str]]) -> Path:
+    repo = root / "personalities"
+    (repo / "personas").mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env.update({
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.com",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+    })
+    subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
+    for name, content in commits:
+        (repo / "personas" / f"{name}.md").write_text(content, encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "."], env=env, check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-q", "-m", f"update {name}"],
+            env=env, check=True,
+        )
+    return repo
+
 class CliFixture:
     def __init__(self, *, messages: list[str] | None = None, persona: str | None = PERSONA_TEXT,
                  include_token: bool = True, config_channel: str | None = FAKE_CHANNEL):
@@ -166,8 +186,13 @@ class ParsingAndFormattingTests(unittest.TestCase):
         cls.mod = load_module()
 
     def test_build_prompt_includes_persona_topics_and_count(self):
-        prompt = self.mod.build_prompt(PERSONA_TEXT, ["pizza", "sleep"], 5)
+        prompt = self.mod.build_prompt(
+            PERSONA_TEXT, "SECOND-PERSONA-MARKER", ["pizza", "sleep"], 5
+        )
         self.assertIn("PERSONA-MARKER", prompt)
+        self.assertIn("SECOND-PERSONA-MARKER", prompt)
+        self.assertIn("Kevin 1 voice/style notes", prompt)
+        self.assertIn("Kevin 2 voice/style notes", prompt)
         self.assertIn("pizza", prompt)
         self.assertIn("sleep", prompt)
         self.assertIn("5", prompt)
@@ -326,6 +351,89 @@ class CliTests(unittest.TestCase):
             self.assertEqual(payload["posted"], 0)
             self.assertEqual(payload["message_ids"], [])
             self.assertIsNone(payload["channel_id"])
+        finally:
+            fixture.cleanup()
+
+    def test_selects_two_personalities_and_historical_versions(self):
+        fixture = CliFixture(messages=["alpha", "beta"])
+        try:
+            init_personality_repo(fixture.root, [
+                ("jarvis", "JARVIS-V1-MARKER"),
+                ("me", "ME-V1-MARKER"),
+                ("leo", "LEO-V1-MARKER"),
+            ])
+            update_env = {
+                **fixture.env,
+                "GIT_AUTHOR_NAME": "Test",
+                "GIT_AUTHOR_EMAIL": "test@example.com",
+                "GIT_COMMITTER_NAME": "Test",
+                "GIT_COMMITTER_EMAIL": "test@example.com",
+            }
+            repo = fixture.root / "personalities"
+            (repo / "personas" / "jarvis.md").write_text("JARVIS-V2-MARKER", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], env=update_env, check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-q", "-m", "update jarvis"],
+                env=update_env, check=True,
+            )
+            capture = fixture.root / "capture.json"
+            res = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet",
+                "--p1", "jarvis", "--v1", "v1.0.0",
+                "--personality-2", "leo", "--version-2", "v1.0.0",
+                env={"FAKE_OPENCODE_CAPTURE": str(capture)},
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["personality_1"], "jarvis")
+            self.assertEqual(payload["version_1"], "v1.0.0")
+            self.assertEqual(payload["personality_2"], "leo")
+            self.assertEqual(payload["version_2"], "v1.0.0")
+            prompt = " ".join(json.loads(capture.read_text(encoding="utf-8"))["argv"])
+            self.assertIn("JARVIS-V1-MARKER", prompt)
+            self.assertIn("LEO-V1-MARKER", prompt)
+            self.assertNotIn("JARVIS-V2-MARKER", prompt)
+        finally:
+            fixture.cleanup()
+
+    def test_defaults_me_latest_but_personality_flag_uses_checkout_latest(self):
+        fixture = CliFixture(messages=["alpha", "beta"])
+        try:
+            init_personality_repo(fixture.root, [
+                ("jarvis", "JARVIS-V1-MARKER"),
+                ("me", "ME-V1-MARKER"),
+            ])
+            res = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet",
+                "--p2", "jarvis",
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["personality_1"], "me")
+            self.assertEqual(payload["version_1"], "v1.0.0")
+            self.assertEqual(payload["personality_2"], "jarvis")
+            self.assertEqual(payload["version_2"], "v1.0.0")
+        finally:
+            fixture.cleanup()
+
+    def test_version_errors_are_actionable(self):
+        fixture = CliFixture(messages=["alpha", "beta"])
+        try:
+            init_personality_repo(fixture.root, [("me", "ME-V1-MARKER")])
+            bad = fixture.run("--dry-run", "--messages", "2", "--topic", "x", "--v1", "latest")
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("version", bad.stderr.lower())
+            missing = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x", "--p1", "me", "--v1", "v9.0.0"
+            )
+            self.assertEqual(missing.returncode, 1)
+            self.assertIn("not found", missing.stderr.lower())
+
+            missing_persona = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x", "--p2", "leo"
+            )
+            self.assertEqual(missing_persona.returncode, 1)
+            self.assertIn("persona", missing_persona.stderr.lower())
         finally:
             fixture.cleanup()
 

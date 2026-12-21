@@ -397,6 +397,56 @@ describe("chat storage and handle", () => {
     expect(loadConversation(dir, "owner-1", "chan-1").personality).toBe("me");
   });
 
+  test("selects a historical persona version, isolates its home, and resets its session on version change", async () => {
+    const dir = tempDir();
+    const requests: any[] = [];
+    let version: string | null = "v1.0.0";
+    const queue = { enqueue: (_k: string, job: () => any) => Promise.resolve().then(job) };
+    const chat = createChat({
+      botId: "12345",
+      owner: "owner-1",
+      users: { users: {}, reminder_ping_users: [] },
+      stateDir: dir,
+      persona: "JARVIS PERSONA",
+      mePersona: "ME PERSONA",
+      personalityFor: () => "jarvis",
+      personalityVersionFor: () => version,
+      personaForVersion: (_personality, v) => `JARVIS ${v}`,
+      queue: queue as any,
+      run: async (req) => {
+        requests.push({ ...req, prompt: req.argv[3] ?? "" });
+        const isExtract = req.cwd.endsWith("chat-extract-home");
+        const text = isExtract
+          ? JSON.stringify({ facts_add: [], summary: "", open_loops: [] })
+          : "reply";
+        return {
+          code: 0,
+          timedOut: false,
+          stderr: "",
+          stdout: JSON.stringify({ type: "text", sessionID: "ses_version", part: { type: "text", text } }),
+        };
+      },
+      send: async () => {},
+    });
+    const channel = { id: "chan-1", name: "general", sendTyping: () => {} };
+    const base = {
+      guildId: "guild-1",
+      channelId: "chan-1",
+      author: { id: "owner-1", username: "kevin", bot: false },
+    };
+    await chat.handle({ ...base, id: "m1", content: "<@12345> hi" }, channel);
+    expect(readFileSync(join(dir, "chat-home-jarvis-v1_0_0", "AGENTS.md"), "utf8")).toBe("JARVIS v1.0.0");
+    expect(requests[0].cwd).toBe(join(dir, "chat-home-jarvis-v1_0_0"));
+    expect(loadConversation(dir, "owner-1", "chan-1").personality_version).toBe("v1.0.0");
+
+    version = "v2.0.0";
+    await chat.handle({ ...base, id: "m2", content: "<@12345> again" }, channel);
+    expect(readFileSync(join(dir, "chat-home-jarvis-v2_0_0", "AGENTS.md"), "utf8")).toBe("JARVIS v2.0.0");
+    expect(requests[2].cwd).toBe(join(dir, "chat-home-jarvis-v2_0_0"));
+    expect(requests[2].argv).not.toContain("-s");
+    expect(loadConversation(dir, "owner-1", "chan-1").personality_version).toBe("v2.0.0");
+  });
+
   test("group chat honors me persona and resets its session on switch", async () => {
     const dir = tempDir();
     const requests: any[] = [];
@@ -444,6 +494,56 @@ describe("chat storage and handle", () => {
     expect(requests[2].argv).not.toContain("-s");
     expect(requests[2].prompt).not.toContain("addressed as sir");
     expect(loadGroupConversation(dir, "chan-g").personality).toBe("me");
+  });
+
+  test("group chat honors a historical persona version and resets on version change", async () => {
+    const dir = tempDir();
+    const requests: any[] = [];
+    let version: string | null = "v1.0.0";
+    const queue = { enqueue: (_k: string, job: () => any) => Promise.resolve().then(job) };
+    const chat = createChat({
+      botId: "12345",
+      owner: "owner-1",
+      users: { users: {}, reminder_ping_users: [] },
+      stateDir: dir,
+      persona: "JARVIS PERSONA",
+      mePersona: "ME PERSONA",
+      personalityFor: () => "jarvis",
+      personalityVersionFor: () => version,
+      personaForVersion: (_personality, v) => `JARVIS ${v}`,
+      queue: queue as any,
+      run: async (req) => {
+        requests.push({ ...req, prompt: req.argv[3] ?? "" });
+        const isExtract = req.cwd.endsWith("chat-extract-home");
+        const text = isExtract
+          ? JSON.stringify({ facts_add: [], summary: "", open_loops: [] })
+          : "group reply";
+        return {
+          code: 0,
+          timedOut: false,
+          stderr: "",
+          stdout: JSON.stringify({ type: "text", sessionID: "ses_group_version", part: { type: "text", text } }),
+        };
+      },
+      send: async () => {},
+    });
+    const channel = { id: "chan-g", name: "group", sendTyping: () => {} };
+    const msg = {
+      id: "g1",
+      guildId: "guild-1",
+      channelId: "chan-g",
+      content: "<@12345> hello",
+      author: { id: "owner-1", username: "kevin", bot: false },
+    };
+    await chat.handleGroup(msg, channel);
+    expect(requests[0].cwd).toBe(join(dir, "chat-home-jarvis-v1_0_0"));
+    expect(loadGroupConversation(dir, "chan-g").personality_version).toBe("v1.0.0");
+
+    version = "v2.0.0";
+    await chat.handleGroup({ ...msg, id: "g2" }, channel);
+    expect(requests[2].cwd).toBe(join(dir, "chat-home-jarvis-v2_0_0"));
+    expect(requests[2].argv).not.toContain("-s");
+    expect(loadGroupConversation(dir, "chan-g").personality_version).toBe("v2.0.0");
   });
 
   function leoChat(dir: string, opts: { leoAssets?: { thinking?: string; speaking?: string }; leoPersona?: string } = {}) {

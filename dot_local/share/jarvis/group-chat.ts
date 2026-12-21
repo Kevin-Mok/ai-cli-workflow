@@ -10,6 +10,12 @@ export function isPersonality(value: unknown): value is Personality {
   return PERSONALITIES.includes(value as Personality);
 }
 
+const PERSONALITY_VERSION_RE = /^v[1-9]\d*\.0\.0$/;
+
+export function isPersonalityVersion(value: unknown): value is string {
+  return typeof value === "string" && PERSONALITY_VERSION_RE.test(value);
+}
+
 export const GROUP_IDLE_MS = 5 * 60 * 1000;
 export const MAX_GROUP_TURNS = 40;
 export const MAX_GROUP_PARTICIPANTS = 25;
@@ -33,6 +39,7 @@ export type GroupConversation = {
   participants: GroupParticipant[];
   recent: GroupRecentMessage[];
   personality?: Personality;
+  personality_version?: string;
 };
 
 export function freshGroupConversation(): GroupConversation {
@@ -104,6 +111,11 @@ export function parseGroupConversation(raw: unknown): GroupConversation {
     if (!isPersonality(obj.personality)) throw new Error("invalid personality");
     personality = obj.personality;
   }
+  let personalityVersion: string | undefined;
+  if (obj.personality_version !== undefined && obj.personality_version !== null) {
+    if (!isPersonalityVersion(obj.personality_version)) throw new Error("invalid personality version");
+    personalityVersion = obj.personality_version;
+  }
   return {
     session_id: sessionId,
     status: obj.status,
@@ -112,6 +124,7 @@ export function parseGroupConversation(raw: unknown): GroupConversation {
     participants: obj.participants.map(parseParticipant).slice(-MAX_GROUP_PARTICIPANTS),
     recent: obj.recent.map(parseRecent).slice(-MAX_GROUP_RECENT),
     ...(personality ? { personality } : {}),
+    ...(personalityVersion ? { personality_version: personalityVersion } : {}),
   };
 }
 
@@ -142,6 +155,7 @@ export function saveGroupConversation(
     participants: clean.participants,
     recent: clean.recent,
     ...(clean.personality ? { personality: clean.personality } : {}),
+    ...(clean.personality_version ? { personality_version: clean.personality_version } : {}),
   });
 }
 

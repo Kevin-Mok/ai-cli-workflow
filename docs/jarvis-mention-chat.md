@@ -104,19 +104,24 @@ persona. All three personalities live in the private personalities checkout at
 `~/.config/jarvis/personality-<name>.md` if absent, with individual
 `JARVIS_PERSONA_FILE` / `JARVIS_ME_PERSONA_FILE` / `JARVIS_LEO_PERSONA_FILE`
 overrides. None are committed to the public repository.
-`/personality <jarvis|me|leo>` (alias `/p`) switches chat state. If a file is
-missing or empty, `/personality me|leo` returns an unavailable error and leaves
-state unchanged. `/version` (`/v`) returns ephemeral personality versions
-derived from commits touching `personas/<name>.md` in the private checkout
-(`v<count>.0.0`; current `jarvis` is `v2.0.0`, `me` and `leo` are `v1.0.0`),
-listing all three when no name is given or one with
-`/version <jarvis|me|leo>`. The selected personality is
-persisted in `sessions.json` and `channels.json` via `/bind`, shown by
-`/status`, and reset to `jarvis` by
-`/default`. Changing personality starts a fresh reply session and uses
-`chat-home-me/` / `chat-home-leo/` for `me` / `leo` replies so the persona
-`AGENTS.md` files never overwrite each other; group chat honors the same setting. The extraction
-subprocess runs in the empty `chat-extract-home/`.
+`/personality <jarvis|me|leo> [version]` (alias `/p`) switches chat state; the
+optional `version` option autocompletes committed persona versions and omitting
+it selects the current latest file. If a file is missing or empty,
+`/personality me|leo` returns an unavailable error and leaves state unchanged;
+an invalid or unavailable version also leaves state unchanged. Historical
+content is read with `git show <commit>:personas/<name>.md` from the private
+checkout without touching its working tree. `/version` (`/v`) returns
+ephemeral personality versions derived from commits touching
+`personas/<name>.md` in the private checkout (`v<count>.0.0`; current `jarvis`
+is `v2.0.0`, `me` and `leo` are `v1.0.0`), listing all three when no name is
+given or one with `/version <jarvis|me|leo>`. The selected personality and
+optional version are persisted in `sessions.json`, chat/group conversations,
+and `channels.json` via `/bind`, shown by `/status`, and reset to `jarvis`
+latest by `/default`. Changing personality or version starts a fresh reply
+session and uses `chat-home-me/`, `chat-home-leo/`, or
+`chat-home-<personality>-<version>/` (dots sanitized to `_`) so persona
+`AGENTS.md` files never overwrite each other; group chat honors the same
+setting. The extraction subprocess runs in the empty `chat-extract-home/`.
 The caveman skill is not loaded for chat; task channels keep their existing
 persona and their `chat` capability is never granted.
 
@@ -132,10 +137,11 @@ under `JARVIS_STATE_DIR` (default `~/.local/state/jarvis`) and
 | `~/coding/jarvis-personalities/personas/` | 0600 files | Default private source for `jarvis`, `me`, and `leo` personas (`JARVIS_PERSONALITIES_DIR` overrides) |
 | `~/.config/jarvis/personality-{jarvis,me,leo}.md` | symlink 0600 | Fallback persona files when the private checkout is unavailable |
 | `~/coding/jarvis-personalities/assets/leo/{thinking,speaking}.gif` | 0600 files | Optional `leo` state GIFs; thinking placeholder is deleted after reply and speaking GIF attaches to the reply (`JARVIS_LEO_ASSET_DIR` overrides) |
-| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | One conversation: `session_id`, `status`, `turns`, `last_active`, `personality`, and the last 6 `{role, text}` messages |
+| `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | One conversation: `session_id`, `status`, `turns`, `last_active`, `personality`, optional `personality_version`, and the last 6 `{role, text}` messages |
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | User memory: `facts` (`{text}` objects), `preferences` (`{text}` objects), `summary`, and `open_loops`; capped at 50 facts, 20 preferences, 5 open loops, 200 characters per entry, and 400 characters for summary |
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | Isolated reply home with the JARVIS persona |
 | `~/.local/state/jarvis/chat-home-me/` | dir, `AGENTS.md` 0600 | Isolated reply home with the private `me` persona |
+| `~/.local/state/jarvis/chat-home-<personality>-<version>/` | dir, `AGENTS.md` 0600 | Isolated reply home materialized from a historical persona version |
 | `~/.local/state/jarvis/chat-extract-home/` | dir | Empty isolated extraction home |
 | `~/.local/state/jarvis/chat-config/` | dir | Empty `XDG_CONFIG_HOME` for chat subprocesses |
 | `~/.local/state/jarvis/chat-images-<random>/` | dir 0700, files 0600 | Transient downloaded chat images for one reply turn; removed after the reply call |

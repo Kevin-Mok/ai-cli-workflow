@@ -233,6 +233,18 @@ describe("applyLayout", () => {
     });
     const model = mock.commands.find((c: any) => c.name === "m");
     expect(model.options[0].autocomplete).toBe(true);
+    const personality = mock.commands.find((c: any) => c.name === "personality");
+    expect(personality.options.map((o: any) => o.name)).toEqual(["name", "version"]);
+    expect(personality.options[0]).toMatchObject({
+      type: 3,
+      required: true,
+      choices: [
+        { name: "jarvis", value: "jarvis" },
+        { name: "me", value: "me" },
+        { name: "leo", value: "leo" },
+      ],
+    });
+    expect(personality.options[1]).toMatchObject({ type: 3, required: false, autocomplete: true });
 
     // channels.json bindings
     const channelsJson = JSON.parse(

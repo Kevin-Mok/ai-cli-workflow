@@ -76,6 +76,89 @@ export function personalityVersions(repoDir: string = personalitiesDir()): Recor
   return out;
 }
 
+const PERSONALITY_VERSION_RE = /^v([1-9]\d*)\.0\.0$/;
+
+export function parsePersonalityVersion(version: string): number | null {
+  const match = PERSONALITY_VERSION_RE.exec(String(version ?? "").trim());
+  if (!match) return null;
+  const count = Number.parseInt(match[1], 10);
+  return Number.isFinite(count) && count >= 1 ? count : null;
+}
+
+function personalityVersionCommits(name: Personality, repoDir: string): string[] {
+  const res = spawnSync(
+    "git",
+    ["-C", repoDir, "rev-list", "--reverse", "HEAD", "--", `personas/${name}.md`],
+    { encoding: "utf8" },
+  );
+  if (res.status !== 0) return [];
+  return (res.stdout ?? "").split(/\s+/).map((s) => s.trim()).filter(Boolean);
+}
+
+export function personalityVersionHistory(
+  name: Personality,
+  repoDir: string = personalitiesDir(),
+): string[] {
+  return personalityVersionCommits(name, repoDir)
+    .map((_, index) => `v${index + 1}.0.0`)
+    .reverse();
+}
+
+export function personalityVersionAvailable(
+  name: Personality,
+  version: string,
+  repoDir: string = personalitiesDir(),
+): boolean {
+  const count = parsePersonalityVersion(version);
+  if (count === null) return false;
+  return personalityVersionCommits(name, repoDir).length >= count && personalityContentAtVersion(name, version, repoDir) !== null;
+}
+
+export function personalityContentAtVersion(
+  name: Personality,
+  version: string,
+  repoDir: string = personalitiesDir(),
+): string | null {
+  const count = parsePersonalityVersion(version);
+  if (count === null) return null;
+  const commit = personalityVersionCommits(name, repoDir)[count - 1];
+  if (!commit) return null;
+  const res = spawnSync(
+    "git",
+    ["-C", repoDir, "show", `${commit}:personas/${name}.md`],
+    { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 },
+  );
+  if (res.status !== 0) return null;
+  const content = (res.stdout ?? "").trim();
+  return content ? content : null;
+}
+
+export function personalityVersionChoices(
+  name: string,
+  focused: string,
+  repoDir: string = personalitiesDir(),
+): Array<{ name: string; value: string }> {
+  const selected = isPersonality(name) ? name : "";
+  const names = selected ? [selected] : [...PERSONALITIES];
+  const needle = focused.trim().toLowerCase();
+  const choices: Array<{ name: string; value: string }> = [];
+  for (const persona of names) {
+    const versions = personalityVersionHistory(persona, repoDir);
+    for (const [index, version] of versions.entries()) {
+      const label = selected
+        ? index === 0 ? `${version} (current)` : version
+        : `${persona} ${version}`;
+      if (
+        needle &&
+        !label.toLowerCase().includes(needle) &&
+        !version.toLowerCase().includes(needle)
+      ) continue;
+      choices.push({ name: label, value: version });
+    }
+  }
+  return choices;
+}
+
 export function stateDir(): string {
   return process.env.JARVIS_STATE_DIR ?? join(homedir(), ".local", "state", "jarvis");
 }
@@ -444,6 +527,7 @@ export interface ChatState {
   workdir: string;
   session_id: string | null;
   personality: Personality;
+  personality_version?: string | null;
 }
 
 export interface PendingJob {
@@ -469,6 +553,11 @@ export function resolveChat(
   const sess = sessions?.[chatId] ?? {};
   const merged = { ...def, ...binding, ...sess };
   const harnessDefaults = h.harnesses?.[merged.harness]?.defaults ?? {};
+  const personalityVersion =
+    typeof merged.personality_version === "string" &&
+    parsePersonalityVersion(merged.personality_version) !== null
+      ? merged.personality_version
+      : null;
   return {
     harness: merged.harness ?? def.harness,
     model: merged.model ?? harnessDefaults.model ?? def.model,
@@ -476,6 +565,7 @@ export function resolveChat(
     workdir: expandHome(merged.workdir ?? defaultWorkdir()),
     session_id: sess.session_id ?? null,
     personality: isPersonality(merged.personality) ? merged.personality : "jarvis",
+    ...(personalityVersion ? { personality_version: personalityVersion } : {}),
   };
 }
 
@@ -496,6 +586,7 @@ export interface CommandOpts {
   opencodeModels?: string[];
   personaAvailable?: Partial<Record<Personality, boolean>>;
   personalityVersions?: Partial<Record<Personality, string | null>>;
+  personalityVersionCheck?: (name: Personality, version: string) => boolean;
   personalitiesDir?: string;
 }
 
@@ -574,23 +665,40 @@ export function applyCommand(
       next.model = def.model;
       next.effort = def.effort;
       next.personality = "jarvis";
+      next.personality_version = null;
       return { state: next, reply: `reset to default: ${def.harness} ${def.model} ${def.effort}, personality jarvis` };
     }
     case "personality": {
       const requested = first.trim().toLowerCase();
+      const version = a[1]?.trim() ?? "";
       if (!requested) {
         return {
           state,
-          reply: `personality: ${state.personality ?? "jarvis"}\nusage: personality <${PERSONALITIES.join("|")}>`,
+          reply: `personality: ${state.personality ?? "jarvis"}\nusage: personality <${PERSONALITIES.join("|")}> [v<count>.0.0]`,
         };
       }
       if (!isPersonality(requested)) {
         return errorReply(state, `unknown personality "${first}". Available: ${PERSONALITIES.join(", ")}`);
       }
+      if (version) {
+        if (parsePersonalityVersion(version) === null) {
+          return errorReply(state, `invalid personality version "${version}"; expected v<count>.0.0`);
+        }
+        const available = opts.personalityVersionCheck
+          ? opts.personalityVersionCheck(requested, version)
+          : personalityVersionAvailable(requested, version, opts.personalitiesDir);
+        if (!available) {
+          return errorReply(state, `personality "${requested}" version ${version} unavailable`);
+        }
+        next.personality = requested;
+        next.personality_version = version;
+        return { state: next, reply: `personality set to ${requested} (${version})` };
+      }
       if (opts.personaAvailable?.[requested] === false) {
         return errorReply(state, `personality "${requested}" unavailable: private persona file missing or empty`);
       }
       next.personality = requested;
+      next.personality_version = null;
       return { state: next, reply: `personality set to ${requested}` };
     }
     case "new": {
@@ -630,7 +738,7 @@ export function applyCommand(
         `model: ${state.model}`,
         `effort: ${state.effort}`,
         `workdir: ${state.workdir}`,
-        `personality: ${state.personality ?? "jarvis"}`,
+        `personality: ${state.personality ?? "jarvis"}${state.personality_version ? ` (${state.personality_version})` : ""}`,
         `session: ${state.session_id ?? "(none)"}`,
       ];
       return { state, reply: lines.join("\n") };
@@ -638,7 +746,7 @@ export function applyCommand(
     case "bind": {
       return {
         state,
-        reply: `bound channel to ${state.harness} ${state.model} ${state.effort} in ${state.workdir}, personality ${state.personality ?? "jarvis"}`,
+        reply: `bound channel to ${state.harness} ${state.model} ${state.effort} in ${state.workdir}, personality ${state.personality ?? "jarvis"}${state.personality_version ? ` (${state.personality_version})` : ""}`,
       };
     }
     case "approve": {
@@ -1322,6 +1430,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       workdir: state.workdir,
       session_id: state.session_id,
       personality: state.personality ?? "jarvis",
+      personality_version: state.personality_version ?? null,
     };
     persistSessions();
   }
@@ -1527,6 +1636,7 @@ export async function startBridge(opts: { client?: any } = {}) {
       harnesses: h,
       opencodeModels,
       personaAvailable: { me: Boolean(mePersona.trim()), leo: Boolean(leoPersona.trim()) },
+      personalitiesDir: personalitiesDir(),
     });
     if (canonical === "bind") {
       channels[chatId] = {
@@ -1535,6 +1645,7 @@ export async function startBridge(opts: { client?: any } = {}) {
         effort: res.state.effort,
         workdir: res.state.workdir,
         personality: res.state.personality ?? "jarvis",
+        personality_version: res.state.personality_version ?? null,
         ...(channels[chatId]?.key ? { key: channels[chatId].key } : {}),
       };
       persistChannels();
@@ -1655,6 +1766,12 @@ export async function startBridge(opts: { client?: any } = {}) {
           const models = modelChoices(h, opencodeModels)
             .filter((m) => m.toLowerCase().includes(String(focused).toLowerCase()));
           await interaction.respond(models.slice(0, 25).map((m) => ({ name: m, value: m })));
+          return;
+        }
+        if (name === "personality") {
+          const selected = String(interaction.options.getString?.("name") ?? "");
+          const choices = personalityVersionChoices(selected, String(focused));
+          await interaction.respond(choices.slice(0, 25));
           return;
         }
         await interaction.respond([]);
@@ -1804,6 +1921,8 @@ export async function startBridge(opts: { client?: any } = {}) {
       leoPersona,
       leoAssets,
       personalityFor: (channelId, parentId) => stateFor(channelId, parentId).personality,
+      personalityVersionFor: (channelId, parentId) => stateFor(channelId, parentId).personality_version ?? null,
+      personaForVersion: (personality, version) => personalityContentAtVersion(personality, version),
       queue,
       run: async ({ argv, cwd, env, timeoutMs }) => {
         const proc = Bun.spawn(argv, {

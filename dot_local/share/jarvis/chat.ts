@@ -18,6 +18,7 @@ import {
   type ParticipantMemory,
   PERSONALITIES,
   isPersonality,
+  isPersonalityVersion,
   type Personality,
 } from "./group-chat";
 
@@ -56,6 +57,7 @@ export type Conversation = {
   last_active: number;
   recent: RecentMessage[];
   personality?: Personality;
+  personality_version?: string;
 };
 
 export type ChatRunRequest = {
@@ -84,6 +86,8 @@ export type ChatOptions = {
   leoPersona?: string;
   leoAssets?: LeoAssets;
   personalityFor?: (channelId: string, parentId?: string | null) => Personality;
+  personalityVersionFor?: (channelId: string, parentId?: string | null) => string | null;
+  personaForVersion?: (personality: Personality, version: string) => string | null;
   queue: ChatQueue;
   run: (req: ChatRunRequest) => Promise<ChatRunResult>;
   send: (
@@ -276,6 +280,11 @@ export function parseConversation(raw: unknown): Conversation {
     if (!isPersonality(obj.personality)) throw new Error("invalid personality");
     personality = obj.personality;
   }
+  let personalityVersion: string | undefined;
+  if (obj.personality_version !== undefined && obj.personality_version !== null) {
+    if (!isPersonalityVersion(obj.personality_version)) throw new Error("invalid personality version");
+    personalityVersion = obj.personality_version;
+  }
   return {
     session_id: sessionId,
     status: obj.status,
@@ -283,6 +292,7 @@ export function parseConversation(raw: unknown): Conversation {
     last_active: obj.last_active,
     recent: recent.slice(-MAX_RECENT),
     ...(personality ? { personality } : {}),
+    ...(personalityVersion ? { personality_version: personalityVersion } : {}),
   };
 }
 
@@ -309,6 +319,7 @@ export function saveConversation(stateDir: string, userId: string, channelId: st
     last_active: clean.last_active,
     recent: clean.recent,
     ...(clean.personality ? { personality: clean.personality } : {}),
+    ...(clean.personality_version ? { personality_version: clean.personality_version } : {}),
   });
 }
 
@@ -594,8 +605,11 @@ export function ensureChatHome(
   stateDir: string,
   persona: string,
   personality: Personality = "jarvis",
+  version: string | null = null,
 ): { home: string; extractHome: string; configHome: string } {
-  const home = join(stateDir, personality === "jarvis" ? "chat-home" : `chat-home-${personality}`);
+  const home = version
+    ? join(stateDir, `chat-home-${personality}-${safeSegment(version)}`)
+    : join(stateDir, personality === "jarvis" ? "chat-home" : `chat-home-${personality}`);
   const extractHome = join(stateDir, "chat-extract-home");
   const configHome = join(stateDir, "chat-config");
   for (const dir of [home, extractHome, configHome]) {
@@ -637,15 +651,28 @@ export function parseChatOutput(stdout: string): { text: string; session_id: str
 }
 
 export function createChat(opts: ChatOptions) {
-  const { botId, owner, users, stateDir, persona, mePersona, leoPersona, leoAssets, personalityFor, queue, run, send } = opts;
+  const { botId, owner, users, stateDir, persona, mePersona, leoPersona, leoAssets, personalityFor, personalityVersionFor, personaForVersion, queue, run, send } = opts;
   const fetchImpl = opts.fetch ?? fetch;
   const pending = new Map<string, number>();
 
-  function resolvePersonality(channelId: string, parentId: string | null): { personality: Personality; persona: string } {
+  function resolvePersonality(
+    channelId: string,
+    parentId: string | null,
+  ): { personality: Personality; persona: string; personality_version: string | null } {
     const requested = personalityFor?.(channelId, parentId) ?? "jarvis";
+    const requestedVersion = personalityVersionFor?.(channelId, parentId) ?? null;
+    if (requestedVersion) {
+      const historical = personaForVersion?.(requested, requestedVersion);
+      if (String(historical ?? "").trim()) {
+        return { personality: requested, persona: historical!, personality_version: requestedVersion };
+      }
+      return { personality: "jarvis", persona, personality_version: null };
+    }
     const private_ = requested === "me" ? mePersona : requested === "leo" ? leoPersona : undefined;
-    if (requested !== "jarvis" && String(private_ ?? "").trim()) return { personality: requested, persona: private_! };
-    return { personality: "jarvis", persona };
+    if (requested !== "jarvis" && String(private_ ?? "").trim()) {
+      return { personality: requested, persona: private_!, personality_version: null };
+    }
+    return { personality: "jarvis", persona, personality_version: null };
   }
 
   // Leo shows a thinking gif while the model runs; best-effort, never blocks the reply.
@@ -738,9 +765,13 @@ export function createChat(opts: ChatOptions) {
       const activePending = (pending.get(key) ?? 0) > 0;
       if (!pinged && !activePending) {
         const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
-        const personality = resolvePersonality(channelId, parentId).personality;
+        const selected = resolvePersonality(channelId, parentId);
         const previous = loadConversation(stateDir, userId, channelId);
-        if ((previous.personality ?? "jarvis") !== personality || !conversationActive(previous, Date.now())) {
+        if (
+          (previous.personality ?? "jarvis") !== selected.personality ||
+          (previous.personality_version ?? null) !== selected.personality_version ||
+          !conversationActive(previous, Date.now())
+        ) {
           return false;
         }
       }
@@ -775,12 +806,15 @@ export function createChat(opts: ChatOptions) {
         const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
         const selected = resolvePersonality(channelId, parentId);
         const personality = selected.personality;
-        const home = ensureChatHome(stateDir, selected.persona, personality);
+        const personalityVersion = selected.personality_version;
+        const home = ensureChatHome(stateDir, selected.persona, personality, personalityVersion);
         const env: Record<string, string> = { ...(process.env as Record<string, string>), ...chatEnv(stateDir) };
         const speaker = identify(userId, msg.author?.username ?? "", users, owner);
         const memory = loadMemory(stateDir, userId);
         const previous = loadConversation(stateDir, userId, channelId);
-        const samePersonality = (previous.personality ?? "jarvis") === personality;
+        const samePersonality =
+          (previous.personality ?? "jarvis") === personality &&
+          (previous.personality_version ?? null) === personalityVersion;
         const active = conversationActive(previous, now) && samePersonality;
         const conversation: Conversation = active
           ? { ...previous, recent: [...previous.recent] }
@@ -841,6 +875,7 @@ export function createChat(opts: ChatOptions) {
               { role: "assistant", text: reply },
             ),
             personality,
+            ...(personalityVersion ? { personality_version: personalityVersion } : {}),
           };
           saveConversation(stateDir, userId, channelId, nextConversation);
         } finally {
@@ -896,9 +931,13 @@ export function createChat(opts: ChatOptions) {
       const activePending = (pending.get(key) ?? 0) > 0;
       if (!pinged && !activePending) {
         const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
-        const personality = resolvePersonality(channelId, parentId).personality;
+        const selected = resolvePersonality(channelId, parentId);
         const previous = loadGroupConversation(stateDir, channelId);
-        if ((previous.personality ?? "jarvis") !== personality || !groupConversationActive(previous, Date.now())) {
+        if (
+          (previous.personality ?? "jarvis") !== selected.personality ||
+          (previous.personality_version ?? null) !== selected.personality_version ||
+          !groupConversationActive(previous, Date.now())
+        ) {
           return false;
         }
       }
@@ -933,12 +972,15 @@ export function createChat(opts: ChatOptions) {
         const parentId = channel?.isThread?.() ? channel.parentId ?? null : null;
         const selected = resolvePersonality(channelId, parentId);
         const personality = selected.personality;
-        const home = ensureChatHome(stateDir, selected.persona, personality);
+        const personalityVersion = selected.personality_version;
+        const home = ensureChatHome(stateDir, selected.persona, personality, personalityVersion);
         const env: Record<string, string> = { ...(process.env as Record<string, string>), ...chatEnv(stateDir) };
         const speaker = identify(userId, msg.author?.username ?? "", users, owner);
         const speakerMemory = loadMemory(stateDir, userId);
         const previous = loadGroupConversation(stateDir, channelId);
-        const samePersonality = (previous.personality ?? "jarvis") === personality;
+        const samePersonality =
+          (previous.personality ?? "jarvis") === personality &&
+          (previous.personality_version ?? null) === personalityVersion;
         const active = groupConversationActive(previous, now) && samePersonality;
         const conversation: GroupConversation = active
           ? { ...previous, participants: [...previous.participants], recent: [...previous.recent], personality }
@@ -1025,6 +1067,7 @@ export function createChat(opts: ChatOptions) {
               { role: "assistant", text: cleanReply },
             ),
             personality,
+            ...(personalityVersion ? { personality_version: personalityVersion } : {}),
           };
           saveGroupConversation(stateDir, channelId, nextConversation);
         } finally {

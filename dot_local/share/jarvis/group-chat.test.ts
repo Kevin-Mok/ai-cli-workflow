@@ -97,6 +97,12 @@ describe("group chat pure helpers", () => {
     expect(() =>
       parseGroupConversation({ schema: 1, status: "active", turns: 0, last_active: 0, participants: [], recent: [], personality: "bad" }),
     ).toThrow();
+    conversation.personality_version = "v1.0.0";
+    saveGroupConversation(dir, "chan-1", conversation);
+    expect(loadGroupConversation(dir, "chan-1").personality_version).toBe("v1.0.0");
+    expect(() =>
+      parseGroupConversation({ schema: 1, status: "active", turns: 0, last_active: 0, participants: [], recent: [], personality_version: "v1.1.0" }),
+    ).toThrow();
 
     writeFileSync(path, "{not json", { mode: 0o600 });
     expect(loadGroupConversation(dir, "chan-1")).toEqual(freshGroupConversation());

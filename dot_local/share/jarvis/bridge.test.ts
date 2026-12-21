@@ -52,7 +52,12 @@ import {
   mePersonaPath,
   leoPersonaPath,
   leoAssetDir,
+  parsePersonalityVersion,
+  personalityContentAtVersion,
   personalityVersion,
+  personalityVersionAvailable,
+  personalityVersionChoices,
+  personalityVersionHistory,
   personalityVersions,
 } from "./bridge";
 
@@ -345,6 +350,7 @@ describe("4. applyCommand", () => {
       effort: "high",
       workdir: "/keep",
       personality: "me" as const,
+      personality_version: "v1.0.0",
     };
     const r = applyCommand(cur, "d", []);
     expect(r.state.harness).toBe("opencode");
@@ -352,6 +358,7 @@ describe("4. applyCommand", () => {
     expect(r.state.effort).toBe("low");
     expect(r.state.workdir).toBe("/keep");
     expect(r.state.personality).toBe("jarvis");
+    expect(r.state.personality_version).toBeNull();
   });
 
   test("personality switches between jarvis and me and validates", () => {
@@ -367,6 +374,50 @@ describe("4. applyCommand", () => {
     const unavailable = applyCommand(cur, "personality", ["me"], { personaAvailable: { me: false } });
     expect(unavailable.state).toEqual(cur);
     expect(unavailable.reply).toContain("unavailable");
+  });
+
+  test("personality swaps to an available historical version and reverts", () => {
+    const cur = { ...defaultState(), personality_version: "v2.0.0" };
+    const checked: Array<[string, string]> = [];
+    const old = applyCommand(cur, "p", ["jarvis", "v1.0.0"], {
+      personalityVersionCheck: (name, version) => {
+        checked.push([name, version]);
+        return true;
+      },
+    });
+    expect(checked).toEqual([["jarvis", "v1.0.0"]]);
+    expect(old.state.personality).toBe("jarvis");
+    expect(old.state.personality_version).toBe("v1.0.0");
+    expect(old.reply).toBe("personality set to jarvis (v1.0.0)");
+    expect(applyCommand(old.state, "s", []).reply).toContain("personality: jarvis (v1.0.0)");
+    expect(applyCommand(old.state, "b", []).reply).toContain("jarvis (v1.0.0)");
+
+    const latest = applyCommand(old.state, "personality", ["jarvis"]);
+    expect(latest.state.personality_version).toBeNull();
+    expect(latest.reply).toBe("personality set to jarvis");
+
+    const invalid = applyCommand(cur, "p", ["jarvis", "v1.1.0"], {
+      personalityVersionCheck: () => true,
+    });
+    expect(invalid.state).toEqual(cur);
+    expect(invalid.reply).toContain("invalid personality version");
+    const unavailable = applyCommand(cur, "p", ["me", "v9.0.0"], {
+      personalityVersionCheck: () => false,
+    });
+    expect(unavailable.state).toEqual(cur);
+    expect(unavailable.reply).toContain('version v9.0.0 unavailable');
+  });
+
+  test("resolveChat keeps valid personality versions and omits invalid ones", () => {
+    expect(
+      resolveChat({ c1: { personality: "me", personality_version: "v1.0.0" } }, {}, "c1"),
+    ).toMatchObject({ personality: "me", personality_version: "v1.0.0" });
+    expect(
+      resolveChat({ c1: { personality: "me", personality_version: "latest" } }, {}, "c1"),
+    ).not.toHaveProperty("personality_version");
+    expect(
+      resolveChat({ c1: { personality_version: null } }, { c1: { personality_version: "v2.0.0" } }, "c1"),
+    ).not.toHaveProperty("personality_version");
   });
 
   test("new clears session_id", () => {
@@ -1111,6 +1162,36 @@ test("personality versions count commits touching each persona file", () => {
     git(["add", "personas/leo.md"]);
     git(["commit", "-q", "-m", "add leo"]);
     expect(personalityVersion("leo", repo)).toBe("v1.0.0");
+
+    expect(parsePersonalityVersion("v1.0.0")).toBe(1);
+    expect(parsePersonalityVersion("v12.0.0")).toBe(12);
+    expect(parsePersonalityVersion("v0.0.0")).toBeNull();
+    expect(parsePersonalityVersion("v1.1.0")).toBeNull();
+    expect(parsePersonalityVersion("latest")).toBeNull();
+
+    expect(personalityVersionHistory("jarvis", repo)).toEqual(["v2.0.0", "v1.0.0"]);
+    expect(personalityVersionHistory("me", repo)).toEqual(["v1.0.0"]);
+    expect(personalityVersionAvailable("jarvis", "v1.0.0", repo)).toBe(true);
+    expect(personalityVersionAvailable("jarvis", "v2.0.0", repo)).toBe(true);
+    expect(personalityVersionAvailable("jarvis", "v3.0.0", repo)).toBe(false);
+    expect(personalityVersionAvailable("jarvis", "bad", repo)).toBe(false);
+    expect(personalityContentAtVersion("jarvis", "v1.0.0", repo)).toBe("jarvis one");
+    expect(personalityContentAtVersion("jarvis", "v2.0.0", repo)).toBe("jarvis two");
+    expect(personalityContentAtVersion("jarvis", "v3.0.0", repo)).toBeNull();
+    expect(personalityVersionChoices("jarvis", "", repo)).toEqual([
+      { name: "v2.0.0 (current)", value: "v2.0.0" },
+      { name: "v1.0.0", value: "v1.0.0" },
+    ]);
+    expect(personalityVersionChoices("jarvis", "v1", repo)).toEqual([
+      { name: "v1.0.0", value: "v1.0.0" },
+    ]);
+    expect(personalityVersionChoices("", "me", repo)).toEqual([
+      { name: "me v1.0.0", value: "v1.0.0" },
+    ]);
+    expect(personalityVersionChoices("", "leo", repo)).toEqual([
+      { name: "leo v1.0.0", value: "v1.0.0" },
+    ]);
+    expect(personalityVersionChoices("", "other", repo)).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
