@@ -2425,7 +2425,7 @@ Do not use real credentials for this check.
 ## Antigravity quota lane in ai-pace
 
 - Action: With `agy login --status` signed in, run `quota-axi --provider agy --full --json`, `ai-pace --once --plain --details`, and `python3 -B -m unittest tests.test_ai_pace_agy -v`.
-  Expected: The JSON includes an `agy` lane with the provider's normalized windows (`gemini_*`, `claude_gpt_*`, or `model:*`) and `helium thinking low` (exact `gemini-helium-low`) as `Use now`; editor/planning/vision/overflow roles stay unchanged. Early `projectionConfidence: "early"` windows still get a numeric pace damped by an elapsed-time floor (one day for multi-day windows), so 30% used in the first hour shows about `2.1x fast` and `Throttle` while a nearly unused weekly window shows no throttle or `ease off` warning. When `agy` is unavailable, the lane is hidden with no fake rows or `THROTTLE agy` warning.
+  Expected: The JSON includes an `agy` lane with the provider's normalized windows (`gemini_*`, `claude_gpt_*`, or `model:*`) and `low` (exact `gemini-helium-low`) as `Use now`; editor/planning/vision/overflow roles stay unchanged. Early `projectionConfidence: "early"` windows still get a numeric pace damped by an elapsed-time floor (one day for multi-day windows), so 30% used in the first hour shows about `2.1x fast` and `Throttle` while a nearly unused weekly window shows no throttle or `ease off` warning. When `agy` is unavailable, the lane is hidden with no fake rows or `THROTTLE agy` warning.
 
 ## Fish startup guard and terminal watchdog
 

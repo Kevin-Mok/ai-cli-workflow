@@ -112,7 +112,7 @@ When `agy` is installed and signed in, `quota-axi --json` includes a provider
 `agy` entry with normalized windows such as `gemini_5h`, `gemini_weekly`,
 `claude_gpt_5h`, `claude_gpt_weekly`, `gemini_argon_5h`,
 `gemini_argon_weekly`, or `model:*`. `ai-pace` renders these as a read-only
-`agy` lane (best for `Helium worker`, use now `helium thinking low`, exact model `gemini-helium-low`).
+`agy` lane (best for `Helium`, use now `low`, exact model `gemini-helium-low`).
 It does not auto-switch routing roles. Early-cycle `projectionConfidence:
 "early"` pace projections use an elapsed-time floor (one day for multi-day
 windows) instead of extrapolating a few minutes: a nearly unused weekly window

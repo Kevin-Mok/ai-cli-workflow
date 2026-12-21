@@ -152,7 +152,7 @@ BEST_FOR = {
     "claude": "Planning", "zai": "Vision",
     "opencode-go": "Editor / overflow",
     "opendesign": "swarm",
-    "codex": "Backup", "agy": "Helium worker",
+    "codex": "Backup", "agy": "Helium",
 }
 THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2,
                   "opendesign": 3}
@@ -1221,8 +1221,7 @@ def abbrev_ds(text):
     text = re.sub(r"flash(?:[-\s]+1214)?", "ds-1214", text, flags=re.IGNORECASE)
     text = re.sub(r"deepseek", "ds", text, flags=re.IGNORECASE)
     text = re.sub(r"\bds-1214-(free|eco)\b", r"1214-\1", text)
-    return re.sub(r"\bgemini-helium-([a-z]+)\b",
-                  r"helium thinking \1", text)
+    return re.sub(r"\bgemini-helium-([a-z]+)\b", r"\1", text)
 
 
 def context_block(state):
