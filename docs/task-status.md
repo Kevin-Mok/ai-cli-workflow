@@ -526,3 +526,11 @@ This document records delivery milestones and verification for completed reposit
 - Verified: 33 focused pywal tests pass; installed adapter matches source; live `c4d-red-black.jpeg` palette has hues 344.8°–75.5° with no green and all seven running Kitty sockets received it.
 - Rollback: restore prior `comfortable_colors()` and tests/docs, reinstall adapter, and rerun `apply-pywal-theme`.
 - Delivery: focused commit on `main`, then push to `origin/main`; resulting hash and actual push status reported in chat.
+
+## 8TB USB path remap — chore(config): remap lf2 paths to usb-8tb
+
+- Scope: `aliases/key_dirs.tmpl`, `aliases/key_aliases.tmpl`, `dot_config/fish/config.fish.tmpl`, `dot_config/fish/functions/ipad/rsync-ipad-vid.fish`, `dot_config/neofetch/config.conf`, and `scripts/executable_dual-monitor-slideshow` now point old `/mnt/linux-files-2` references at `/mnt/usb-8tb`; relocated `hv`/`snpv` point to `/mnt/usb-8tb/hevin` and `/mnt/usb-8tb/Pictures/ipad/marvel-snap`. Existing fstab and udev automount config unchanged.
+- Reconciled live aliases and fish config, ran scoped `chezmoi apply` for neofetch and slideshow, and regenerated shortcuts with `sync-shortcuts`; generated `lf2`, `hv`, and `snpv` resolve to the new paths.
+- Verified: `tests/test_fish_alias.py` and `tests/test_usb_8tb_automount.py` passed (29 tests, 19 subtests); no `/mnt/linux-files-2` refs remain in `aliases`, `dot_config`, or `scripts`; mount active as `/dev/sdc1` on `/mnt/usb-8tb`.
+- Rollback: restore the six source files, re-apply managed targets, and regenerate shortcuts.
+- Delivery: focused commit on `main`, then push to `origin/main`; unrelated dirty and untracked work excluded. Pre-existing unpushed `46db647` is also included by the branch push.

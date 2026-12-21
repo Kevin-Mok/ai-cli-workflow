@@ -368,8 +368,8 @@ id "identify"
 mst "sudo rm ~/st/config.h && sudo bear make -C ~/st install"
 # mst "sudo ~/st/make-st.sh"
 
-mlf2 "sudo mount /dev/sdc1 /mnt/linux-files-2"
-bkuh "sudo rsync -PraAX --exclude-from='/home/example/txt/exclude-dirs-backup-full.txt' /home '/mnt/linux-files-2/arch-2/full'"
+mlf2 "sudo mount /dev/sdc1 /mnt/usb-8tb"
+bkuh "sudo rsync -PraAX --exclude-from='/home/example/txt/exclude-dirs-backup-full.txt' /home '/mnt/usb-8tb/arch-2/full'"
 
 kgpg "kill -9 gpg-agent && gpg-agent"
 

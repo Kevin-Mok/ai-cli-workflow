@@ -1,7 +1,7 @@
 #!/usr/bin/env fish
 
 # Configuration
-set WALLPAPER_DIR "/mnt/linux-files-2/Pictures/hevin"
+set WALLPAPER_DIR "/mnt/usb-8tb/hevin"
 set CYCLE_TIME 5          # Seconds between image changes
 #set BLUR_AMOUNT "0x5"     # Set to "0x0" for no blur
 set BLUR_AMOUNT "0x0"     # Set to "0x0" for no blur
