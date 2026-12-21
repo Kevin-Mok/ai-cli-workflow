@@ -1,12 +1,21 @@
 // Event-driven, persistent reader state with bounded Discord reconciliation.
 import type { Database } from "bun:sqlite";
-import { CapStore, compareIds, discordSnowflake, parseJsonExact, startOfLocalDay } from "./cap-store";
+import {
+  CapStore,
+  compareIds,
+  discordSnowflake,
+  iterateHistoryBackwards,
+  parseJsonExact,
+  startOfLocalDay,
+} from "./cap-store";
 import { validSavedId, isNetworkish } from "./cap-reader-helpers";
-import { Mutex } from "./cap-tracker";
+import { Mutex, TWEET_URL } from "./cap-tracker";
 
 export const SCAN_TIMEOUT_SECONDS = 120;
 export const RECONCILE_SECONDS = 60;
 export const RETRY_SECONDS = 5;
+/** Newest messages rescanned for the cross-day unreacted backlog. */
+export const HISTORY_WINDOW_MESSAGES = 500;
 
 export { validSavedId as savedSelection };
 
@@ -106,6 +115,7 @@ export class ReaderJump {
   public sourceId: string | null;
   private saved: SavedCache | null;
   public url: string | null = null;
+  public todayUrl: string | null = null;
   public available = false;
   public dirty = true;
   public lastAttempt = Number.NEGATIVE_INFINITY;
@@ -117,6 +127,11 @@ export class ReaderJump {
   public versions = new Map<string, number>();
   public events = new Map<string, boolean | null>();
   public deleted = new Set<string>();
+  /**
+   * Source link post id -> preview reply ids in id order. A post can collect an
+   * old bot preview and a Jarvis preview, and the reader may react on either.
+   */
+  public previews = new Map<string, string[]>();
   public complete = false;
   public historyPending = true;
   public reconciling = false;
@@ -138,7 +153,7 @@ export class ReaderJump {
   }
 
   signature(): unknown[] {
-    return [this.readerId, this.sourceId, this.available, this.url];
+    return [this.readerId, this.sourceId, this.available, this.url, this.todayUrl];
   }
 
   setReader(userId: string | null): void {
@@ -175,10 +190,12 @@ export class ReaderJump {
     this.events.clear();
     this.versions.clear();
     this.deleted.clear();
+    this.previews.clear();
     this.complete = false;
     this.historyPending = true;
     this.reconciling = false;
     this.url = null;
+    this.todayUrl = null;
     this.available = false;
     this.dirty = true;
     this.lastAttempt = Number.NEGATIVE_INFINITY;
@@ -199,11 +216,24 @@ export class ReaderJump {
       String(this.sourceId),
     ];
     this.channel = channel;
-    if (this.key && this.key.every((value, i) => value === scope[i])) return;
+    if (
+      this.key &&
+      this.key[0] === scope[0] &&
+      this.key[2] === scope[2] &&
+      this.key[3] === scope[3]
+    ) {
+      return;
+    }
     this._reset();
     this.key = scope;
-    if (this.saved && this.saved.scope.every((value, i) => value === scope[i])) {
-      this.posts = new Map([...this.saved.posts.keys()].map((mid) => [mid, null]));
+    if (
+      this.saved &&
+      this.saved.scope[0] === scope[0] &&
+      this.saved.scope[2] === scope[2] &&
+      this.saved.scope[3] === scope[3]
+    ) {
+      // Trust persisted resolves; only unresolved states are re-audited by the scan.
+      this.posts = new Map(this.saved.posts);
     }
     this.saved = null;
   }
@@ -213,9 +243,8 @@ export class ReaderJump {
     this.historyPending = true;
     this.reconciling = true;
     this.complete = false;
-    this.posts = new Map([...this.posts.keys()].map((mid) => [mid, null]));
-    this.checked.clear();
     this.url = null;
+    this.todayUrl = null;
     this.available = false;
     this.dirty = true;
     this.lastAttempt = Number.NEGATIVE_INFINITY;
@@ -234,21 +263,41 @@ export class ReaderJump {
     });
   }
 
+  /** First snowflake id that belongs to the current local day. */
+  todayStartId(): string {
+    return discordSnowflake(startOfLocalDay(this.now(), this.timezone), false);
+  }
+
+  channelUrl(messageId: string): string {
+    return `https://discord.com/channels/${this.channel.guild.id}/${this.channel.id}/${messageId}`;
+  }
+
   _publish(): void {
     this.url = null;
+    this.todayUrl = null;
     this.available = this.complete;
     if (this.channel === null) {
       this.available = false;
       return;
     }
-    for (const [mid, state] of [...this.posts.entries()].sort(([a], [b]) => compareIds(a, b))) {
-      if (state === null) {
-        this.available = false;
-        return;
-      }
-      if (!state) {
-        this.url = `https://discord.com/channels/${this.channel.guild.id}/${this.channel.id}/${mid}`;
-        return;
+    if (this.available) {
+      const todayStart = this.todayStartId();
+      for (const [mid, state] of [...this.posts.entries()].sort(([a], [b]) => compareIds(a, b))) {
+        if (state === null) {
+          // An unresolved post older than the publish target could still be
+          // unreacted, so the cross-day queue is not trustworthy yet.
+          if (this.url === null) {
+            this.available = false;
+            return;
+          }
+          continue;
+        }
+        if (state) continue;
+        if (this.url === null) this.url = this.channelUrl(this.previewFor(mid) ?? mid);
+        if (this.todayUrl === null && compareIds(mid, todayStart) >= 0) {
+          this.todayUrl = this.channelUrl(this.previewFor(mid) ?? mid);
+        }
+        if (this.url !== null && this.todayUrl !== null) return;
       }
     }
   }
@@ -261,9 +310,14 @@ export class ReaderJump {
       authorId === this.readerId ||
       message.webhookId != null ||
       message.webhook_id != null ||
-      ![0, 19].includes(Number(message.type ?? 0)) ||
-      this.localDay(message.createdAt ?? message.created_at) !== this.localDay(this.now())
+      ![0, 19].includes(Number(message.type ?? 0))
     ) {
+      return false;
+    }
+    // The backlog is cross-day; only fresh midnight resets are irrelevant here.
+    // A post is a tweet link or something that already got a preview reply.
+    const mid = String(message?.id ?? "");
+    if (!TWEET_URL.test(String(message.content ?? "")) && !this.previews.has(mid)) {
       return false;
     }
     const words = message.author?.bot ? [] : String(message.content ?? "").toLowerCase().split(/\s+/);
@@ -276,20 +330,37 @@ export class ReaderJump {
     );
   }
 
-  localDay(date: Date): string {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: this.timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date);
-  }
-
   observe(message: any, ownId: string): void {
     if (this.channel === null || this.readerId === null || this.sourceId === null) return;
     this.ensureScope(this.channel);
     const mid = String(message.id);
-    if (!this.eligible(message, ownId) || this.deleted.has(mid)) return;
+    if (this.deleted.has(mid)) return;
+    const replyTo = String(
+      message?.reference?.messageId ?? message?.reference?.message_id ?? "",
+    );
+    if (!this.eligible(message, ownId)) {
+      // The reader reacts on the preview reply, so remember it for the source post.
+      if (
+        replyTo &&
+        replyTo !== mid &&
+        String(message?.author?.id ?? "") !== this.sourceId &&
+        this.posts.has(replyTo)
+      ) {
+        this.rememberPreview(replyTo, mid);
+        if (this.events.has(mid)) {
+          const observed = this.events.get(mid)!;
+          this.posts.set(replyTo, observed);
+          this.versions.set(replyTo, (this.versions.get(replyTo) ?? 0) + 1);
+          if (observed === true) this.checked.add(replyTo);
+          else this.checked.delete(replyTo);
+          this.lastAttempt = Number.NEGATIVE_INFINITY;
+        }
+        this.dirty = true;
+        this._publish();
+        this._save();
+      }
+      return;
+    }
     if (!this.posts.has(mid)) {
       const hasReactions = Array.isArray(message.reactions)
         ? message.reactions.length > 0
@@ -302,6 +373,34 @@ export class ReaderJump {
     }
   }
 
+  /** Remember a preview reply for a source post, keeping ids in ascending order. */
+  rememberPreview(source: string, replyId: string): void {
+    if (replyId === source) return;
+    const existing = this.previews.get(source);
+    if (!existing) {
+      this.previews.set(source, [replyId]);
+      return;
+    }
+    if (existing.includes(replyId)) return;
+    existing.push(replyId);
+    existing.sort(compareIds);
+  }
+
+  /** Newest preview reply, which is the one a fresh jump should open. */
+  previewFor(source: string): string | null {
+    const replies = this.previews.get(source);
+    return replies && replies.length > 0 ? replies[replies.length - 1]! : null;
+  }
+
+  /** Resolve a message id to its source post id, including preview replies. */
+  postFor(mid: string): string | null {
+    if (this.posts.has(mid)) return mid;
+    for (const [source, replies] of this.previews) {
+      if (replies.includes(mid)) return source;
+    }
+    return null;
+  }
+
   reaction(messageId: string | null | undefined, state: boolean | null): void {
     if (messageId == null) {
       this.requestReconcile();
@@ -311,10 +410,13 @@ export class ReaderJump {
     if (this.channel !== null) this.ensureScope(this.channel);
     this.events.set(mid, state);
     this.versions.set(mid, (this.versions.get(mid) ?? 0) + 1);
-    if (this.posts.has(mid)) {
-      this.posts.set(mid, state);
-      if (state) this.checked.add(mid);
-      else this.checked.delete(mid);
+    const target = this.postFor(mid);
+    if (target !== null) {
+      this.versions.set(target, (this.versions.get(target) ?? 0) + 1);
+      this.events.set(target, state);
+      this.posts.set(target, state);
+      if (state === true) this.checked.add(target);
+      else this.checked.delete(target);
       this.dirty = true;
       this.lastAttempt = Number.NEGATIVE_INFINITY;
       this._publish();
@@ -325,11 +427,18 @@ export class ReaderJump {
   removed(ids: Array<string | number | bigint>): void {
     for (const raw of ids) {
       const mid = String(raw);
+      const target = this.postFor(mid);
       this.deleted.add(mid);
       this.versions.set(mid, (this.versions.get(mid) ?? 0) + 1);
       this.posts.delete(mid);
       this.events.delete(mid);
       this.checked.delete(mid);
+      for (const [source, replies] of this.previews) {
+        const remaining = replies.filter((reply) => reply !== mid);
+        if (remaining.length === 0) this.previews.delete(source);
+        else this.previews.set(source, remaining);
+      }
+      if (target !== null && target !== mid) this.previews.delete(target);
     }
     this.dirty = true;
     this._publish();
@@ -345,17 +454,28 @@ export class ReaderJump {
     } else reactions = [];
     for (const reaction of reactions) {
       const kinds: Array<[number, number]> = [
-        [0, Number(reaction.normal_count ?? reaction.count ?? 0)],
-        [1, Number(reaction.burst_count ?? 0)],
+        [
+          0,
+          Number(
+            reaction?.countDetails?.normal ?? reaction?.normal_count ?? reaction?.count ?? 0,
+          ),
+        ],
+        [1, Number(reaction?.countDetails?.burst ?? reaction?.burst_count ?? 0)],
       ];
+      // discord.js exposes a manager under `users`; plain fakes expose a function.
+      let fetchUsers: ((options: any) => Promise<any>) | null = null;
+      if (typeof reaction?.users === "function") fetchUsers = (options) => reaction.users(options);
+      else if (typeof reaction?.users?.fetch === "function") {
+        fetchUsers = (options) => reaction.users.fetch(options);
+      }
+      if (!fetchUsers) continue;
       for (const [kind, count] of kinds) {
         if (!count) continue;
-        if (typeof reaction.users !== "function") continue;
         const options: any = { limit: 1, after: (BigInt(readerId) - 1n).toString() };
         if (kind === 1) options.type = 1;
         let users: any = [];
         try {
-          const result = await reaction.users(options);
+          const result = await fetchUsers(options);
           if (Array.isArray(result)) users = result;
           else if (result && typeof result[Symbol.asyncIterator] === "function") {
             for await (const u of result) { users.push(u); break; }
@@ -376,39 +496,64 @@ export class ReaderJump {
     const snapshotVersions = new Map<string, number>();
     let validateTarget = false;
     if (this.historyPending) {
-      const now = this.now();
-      const start = startOfLocalDay(now, this.timezone);
-      const after = (BigInt(discordSnowflake(start)) - 1n).toString();
-      const before = discordSnowflake(now, true);
+      const before = discordSnowflake(this.now(), true);
       const versions = new Map(this.versions);
       const surviving = new Set<string>();
-      for await (const message of channel.history({
-        after,
+      const scanned: any[] = [];
+      for await (const message of iterateHistoryBackwards(channel, {
         before,
-        oldestFirst: true,
-        limit: undefined,
+        limit: HISTORY_WINDOW_MESSAGES,
       })) {
         if (generation !== this.generation || this.retired) return;
-        if (!this.eligible(message, ownId) || this.deleted.has(String(message.id))) continue;
-        const mid = String(message.id);
-        surviving.add(mid);
-        snapshots.set(mid, message);
-        if (!this.posts.has(mid)) {
-          const hasReactions = Array.isArray(message.reactions)
-            ? message.reactions.length > 0
-            : (message.reactions?.cache?.size ?? 0) > 0;
-          this.posts.set(mid, this.events.has(mid) ? this.events.get(mid)! : hasReactions ? null : false);
-        }
+        scanned.push(message);
       }
       if (generation !== this.generation || this.retired) return;
+      // Preview replies point at the source link post; map them before eligibility.
+      for (const message of scanned) {
+        const mid = String(message.id);
+        const replyTo = String(
+          message?.reference?.messageId ?? message?.reference?.message_id ?? "",
+        );
+        if (!replyTo || replyTo === mid || String(message?.author?.id ?? "") === this.sourceId) {
+          continue;
+        }
+        this.rememberPreview(replyTo, mid);
+      }
+      for (const message of scanned) {
+        if (this.deleted.has(String(message.id))) continue;
+        const mid = String(message.id);
+        if (this.eligible(message, ownId)) surviving.add(mid);
+        snapshots.set(mid, message);
+        snapshotVersions.set(mid, this.versions.get(mid) ?? 0);
+      }
+      const oldestScanned = String(scanned[scanned.length - 1]?.id ?? before);
       for (const mid of [...this.posts.keys()]) {
+        if (surviving.has(mid) || this.deleted.has(mid)) continue;
         if (
           compareIds(mid, before) < 0 &&
-          !surviving.has(mid) &&
+          compareIds(mid, oldestScanned) >= 0 &&
           (this.versions.get(mid) ?? 0) === (versions.get(mid) ?? 0)
         ) {
           this.posts.delete(mid);
           this.checked.delete(mid);
+          this.previews.delete(mid);
+        }
+      }
+      // Link posts already tracked but newly visible in the window keep their state.
+      for (const mid of surviving) {
+        if (!this.posts.has(mid)) {
+          const message = snapshots.get(mid);
+          const readReactions = (m: any): boolean =>
+            Array.isArray(m?.reactions)
+              ? m.reactions.length > 0
+              : (m?.reactions?.cache?.size ?? 0) > 0;
+          const hasReactions =
+            readReactions(message) ||
+            (this.previews.get(mid) ?? []).some((reply) => readReactions(snapshots.get(reply)));
+          this.posts.set(
+            mid,
+            this.events.has(mid) ? this.events.get(mid)! : hasReactions ? null : false,
+          );
         }
       }
       this.complete = true;
@@ -417,30 +562,49 @@ export class ReaderJump {
       this._save();
     }
     const sorted = [...this.posts.keys()].sort(compareIds);
+    const todayStart = this.todayStartId();
+    let overallDone = false;
+    let todayDone = false;
     for (const mid of sorted) {
       if (generation !== this.generation || this.retired) return;
+      if (overallDone && todayDone) break;
       if (!this.posts.has(mid)) continue;
+      const isToday = compareIds(mid, todayStart) >= 0;
+      if (overallDone && !isToday) continue;
       const state = this.posts.get(mid);
       if (state === true) continue;
-      if (state === false && !validateTarget) break;
+      if (state === false && !validateTarget) {
+        // Persisted states are trusted; they already settle their segment.
+        if (!overallDone) overallDone = true;
+        if (isToday) todayDone = true;
+        continue;
+      }
       const version = this.versions.get(mid) ?? 0;
+      const snapshotFor = async (id: string): Promise<any> => {
+        const snapshot = snapshots.get(id);
+        if (snapshot && (snapshotVersions.get(id) ?? 0) === (this.versions.get(id) ?? 0)) {
+          return snapshot;
+        }
+        return channel.messages.fetch(id);
+      };
       let result: boolean;
       try {
-        let snapshot = snapshots.get(mid);
-        if ((snapshotVersions.get(mid) ?? version) !== version) snapshot = undefined;
-        const snapshotVersion = snapshot ? version : 0;
-        if (snapshot && (this.versions.get(mid) ?? 0) !== snapshotVersion) snapshot = undefined;
-        if (state === null && snapshot && (await this.reacted(snapshot, readerId))) {
+        result = false;
+        for (const preview of this.previews.get(mid) ?? []) {
+          if (await this.reacted(await snapshotFor(preview), readerId)) {
+            result = true;
+            break;
+          }
+        }
+        if (!result && (await this.reacted(await snapshotFor(mid), readerId))) {
           result = true;
-        } else {
-          const current = await channel.fetchMessage(mid);
-          result = await this.reacted(current, readerId);
         }
       } catch (error) {
         if (error instanceof Error && (error as any).code === 10008) {
           if (generation === this.generation && (this.versions.get(mid) ?? 0) === version) {
             this.posts.delete(mid);
             this.checked.delete(mid);
+            this.previews.delete(mid);
           }
           continue;
         }
@@ -452,7 +616,10 @@ export class ReaderJump {
       if (result) this.checked.add(mid);
       else this.checked.delete(mid);
       this._save();
-      if (!result) break;
+      if (!result) {
+        if (!overallDone) overallDone = true;
+        if (isToday) todayDone = true;
+      }
     }
     if (generation === this.generation && !this.retired) this._publish();
   }
@@ -488,18 +655,13 @@ export class ReaderJump {
         const timeout = this.optionsTimeout();
         await withTimeout(this._scan(channel, ownId, generation), timeout);
         if (generation === this.generation && !this.retired) {
-          const day = this.localDay(this.now());
-          if (this.key === null || day !== this.key[1]) {
-            this.ensureScope(channel);
-          } else {
-            this._publish();
-            this.dirty = !this.available;
-            if (this.available && this.reconciling) {
-              this.lastReconcile = clock + Math.max(0, this.monotonic() - started);
-              this.reconciling = false;
-            }
-            this._save();
+          this._publish();
+          this.dirty = !this.available;
+          if (this.available && this.reconciling) {
+            this.lastReconcile = clock + Math.max(0, this.monotonic() - started);
+            this.reconciling = false;
           }
+          this._save();
         }
       } catch (error) {
         this.log(
@@ -508,6 +670,7 @@ export class ReaderJump {
         );
         if (generation === this.generation) {
           this.url = null;
+          this.todayUrl = null;
           this.available = false;
           this.dirty = true;
           this._save();
@@ -532,10 +695,29 @@ export class ReaderJump {
       };
     }
     return {
-      label: this.available ? "All caught up today" : "Jump temporarily unavailable",
+      label: this.available ? "All caught up" : "Jump temporarily unavailable",
       url: null,
       disabled: true,
       customId: "reader-jump-unavailable",
+    };
+  }
+
+  /** Second button: the oldest unreacted tweet posted during the current local day. */
+  todayView(): any {
+    if (this.readerId === null || this.sourceId === null) return null;
+    if (this.available && this.todayUrl !== null) {
+      return {
+        label: "Jump to today's last unreacted",
+        url: this.todayUrl,
+        disabled: false,
+        customId: null,
+      };
+    }
+    return {
+      label: this.available ? "Nothing unreacted today" : "Jump temporarily unavailable",
+      url: null,
+      disabled: true,
+      customId: "reader-jump-today-unavailable",
     };
   }
 }

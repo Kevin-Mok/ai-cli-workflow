@@ -98,37 +98,30 @@ function mapDiscordError(error: unknown): never {
   );
 }
 
-/** discord.js component carrying the reader jump button. */
-export function readerComponents(view: any): any[] {
-  if (!view) return [];
-  if (view.url) {
-    return [
-      {
-        type: 1,
-        components: [
-          {
-            type: 2,
-            style: 5,
-            label: view.label,
-            url: view.url,
-            disabled: false,
-          },
-        ],
-      },
-    ];
-  }
+/** discord.js components carrying the reader jump buttons. */
+export function readerComponents(view: any | any[]): any[] {
+  const views = (Array.isArray(view) ? view : [view]).filter((entry) => entry != null);
+  if (views.length === 0) return [];
   return [
     {
       type: 1,
-      components: [
-        {
-          type: 2,
-          style: 2,
-          label: view.label,
-          custom_id: view.customId ?? "reader-jump-unavailable",
-          disabled: true,
-        },
-      ],
+      components: views.map((entry) =>
+        entry.url
+          ? {
+              type: 2,
+              style: 5,
+              label: entry.label,
+              url: entry.url,
+              disabled: false,
+            }
+          : {
+              type: 2,
+              style: 2,
+              label: entry.label,
+              custom_id: entry.customId ?? "reader-jump-unavailable",
+              disabled: true,
+            },
+      ),
     },
   ];
 }
@@ -258,7 +251,9 @@ export class CapService {
           if (!message) throw new MissingMessage();
           statusObjects.set(id, message);
         }
-        const controllerView = controller?.reader.view() ?? null;
+        const controllerView = controller
+          ? [controller.reader.view(), controller.reader.todayView()]
+          : null;
         await message.edit({
           content: text,
           allowedMentions: ALLOWED_MENTIONS,
@@ -272,7 +267,7 @@ export class CapService {
     };
     const sendStatus = async (text: string) => {
       try {
-        const view = controller?.reader.view() ?? null;
+        const view = controller ? [controller.reader.view(), controller.reader.todayView()] : null;
         const sent = await channel.send({
           content: text,
           allowedMentions: ALLOWED_MENTIONS,
@@ -295,7 +290,7 @@ export class CapService {
       timezone: config.timezone,
       now: this.now,
       monotonic: this.monotonic,
-      log: (message) => this.log(message),
+      log: (message, error) => this.log(message, error),
     });
     const dashboard = new Dashboard(store, tracker, sendStatus, deleteMessage, {
       monotonic: this.monotonic,

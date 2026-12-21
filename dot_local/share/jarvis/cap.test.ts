@@ -9,6 +9,7 @@ import {
   migrateLegacyDir,
   nextLocalMidnight,
   startOfLocalDay,
+  iterateHistoryBackwards,
   parseCapConfigText,
   parseJsonExact,
   readCapConfig,
@@ -24,7 +25,7 @@ import {
 import { Dashboard } from "./cap-dashboard";
 import { ReaderJump, savedCache } from "./cap-reader";
 import { RestartRecovery } from "./cap-recovery";
-import { CapService } from "./cap";
+import { CapService, readerComponents } from "./cap";
 import { ALL_CAPABILITIES, canRunCommand, capabilitiesFor } from "./bridge";
 import { buildCommands } from "./setup-server";
 
@@ -626,6 +627,413 @@ function setupService(dir: string, channel: any) {
   });
   return { cap, client };
 }
+
+const READER_ID = "800000000000000020";
+const OWN_ID = "800000000000000099";
+
+function readerChannel(messages: any[]) {
+  const byId = new Map(messages.map((m) => [String(m.id), m]));
+  const calls: Array<Record<string, any>> = [];
+  return {
+    id: CHANNEL,
+    guild: { id: GUILD },
+    messages: {
+      fetch: async (target: any) => {
+        if (typeof target === "string") {
+          const message = byId.get(target);
+          if (!message) throw Object.assign(new Error("Unknown Message"), { code: 10008 });
+          return message;
+        }
+        calls.push(target);
+        const limit = Number(target?.limit ?? 100);
+        const before = target?.before ? BigInt(target.before) : null;
+        const list = messages
+          .filter((m) => before === null || BigInt(m.id) < before)
+          .sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1))
+          .slice(0, limit);
+        return new Map(list.map((m) => [String(m.id), m]));
+      },
+    },
+    calls,
+  } as any;
+}
+
+function seenBy(userId: string) {
+  return { count: 1, normal_count: 1, users: async () => [{ id: userId }] };
+}
+
+function tweetPost(id: string, createdAt: Date) {
+  return fakeMessage(id, PISTOL_ID, "Pistol", "https://x.com/someone/status/1", createdAt);
+}
+
+function previewReply(id: string, source: string, createdAt: Date, extra: Record<string, any> = {}) {
+  return fakeMessage(id, SAUCY_ID, "Saucy", "", createdAt, {
+    type: 19,
+    reference: { messageId: source, channel_id: CHANNEL },
+    ...extra,
+  });
+}
+
+describe("tweet reader jump", () => {
+  test("pages backwards through a messages-only channel and jumps to the oldest unreacted preview", async () => {
+    const dir = tmpDir("cap-reader-crossday-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-21T16:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+
+      const post1 = tweetPost("1584300000000000001", new Date("2026-12-20T18:00:00Z"));
+      const post2 = tweetPost("1584300000000000002", new Date("2026-12-20T19:00:00Z"));
+      const post3 = tweetPost("1584300000000000003", new Date("2026-12-21T15:00:00Z"));
+      const reply1 = previewReply("1584300000000001011", post1.id, new Date("2026-12-20T18:00:05Z"));
+      const reply2 = previewReply("1584300000000002011", post2.id, new Date("2026-12-20T19:00:05Z"));
+      const reply3 = previewReply("1584300000000003011", post3.id, new Date("2026-12-21T15:00:05Z"));
+      const channel = readerChannel([post1, post2, post3, reply1, reply2, reply3]);
+
+      expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
+      expect(reader.available).toBe(true);
+      expect(reader.url).toBe(
+        `https://discord.com/channels/${GUILD}/${CHANNEL}/${reply1.id}`,
+      );
+      expect(reader.view()).toMatchObject({
+        label: "Jump to unreacted",
+        url: reader.url,
+        disabled: false,
+      });
+      // Tomorrow's posts are part of the backlog, so yesterday is still reachable.
+      expect(reader.posts.get(post1.id)).toBe(false);
+      // Older tweets are not treated as today-only.
+      expect(reader.posts.size).toBe(3);
+
+      // Reaction events on preview replies advance the jump across days.
+      reader.reaction(reply1.id, true);
+      expect(reader.url).toBe(`https://discord.com/channels/${GUILD}/${CHANNEL}/${reply2.id}`);
+      reader.reaction(reply2.id, true);
+      expect(reader.url).toBe(`https://discord.com/channels/${GUILD}/${CHANNEL}/${reply3.id}`);
+      reader.reaction(reply3.id, true);
+      expect(reader.url).toBeNull();
+      expect(reader.view()).toMatchObject({ label: "All caught up", disabled: true });
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("reports all caught up across days when every source post has a reader reaction", async () => {
+    const dir = tmpDir("cap-reader-caught-up-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-21T16:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+      const old = tweetPost("1584310000000000001", new Date("2026-12-19T18:00:00Z"));
+      const today = tweetPost("1584310000000000002", new Date("2026-12-21T15:00:00Z"));
+      const channel = readerChannel([
+        old,
+        today,
+        previewReply("1584310000000001011", old.id, new Date("2026-12-19T18:00:05Z"), {
+          reactions: [seenBy(READER_ID)],
+        }),
+        previewReply("1584310000000002011", today.id, new Date("2026-12-21T15:00:05Z"), {
+          reactions: [seenBy(READER_ID)],
+        }),
+      ]);
+      expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
+      expect(reader.available).toBe(true);
+      expect(reader.url).toBeNull();
+      expect(reader.view()).toMatchObject({ label: "All caught up", disabled: true });
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("keeps its cache across midnight instead of resetting the backlog", () => {
+    const dir = tmpDir("cap-reader-midnight-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const channel = "1555630054057451653";
+      store.db
+        .query("INSERT OR REPLACE INTO meta (key, value) VALUES ('reader_id', ?)")
+        .run(READER_ID);
+      store.db
+        .query("INSERT OR REPLACE INTO meta (key, value) VALUES ('source_id', ?)")
+        .run(PISTOL_ID);
+      store.db
+        .query("INSERT OR REPLACE INTO meta (key, value) VALUES ('reader_cache', ?)")
+        .run(
+          JSON.stringify({
+            version: 1,
+            scope: [channel, "2026-12-20", READER_ID, PISTOL_ID],
+            complete: true,
+            posts: [["1584320000000000001", true]],
+          }),
+        );
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-21T16:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.ensureScope({ id: channel, guild: { id: GUILD } });
+      expect([...reader.posts.keys()]).toEqual(["1584320000000000001"]);
+      expect(reader.posts.get("1584320000000000001")).toBe(true);
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("maps a live preview reply reaction onto its source post", () => {
+    const dir = tmpDir("cap-reader-events-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-21T16:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+      const channel = { id: CHANNEL, guild: { id: GUILD } };
+      const post = tweetPost("1584330000000000001", new Date("2026-12-21T15:00:00Z"));
+      const reply = previewReply("1584330000000001011", post.id, new Date("2026-12-21T15:00:05Z"));
+      reader.ensureScope(channel);
+      reader.observe(post, OWN_ID);
+      reader.observe(reply, OWN_ID);
+      expect(reader.posts.get(post.id)).toBe(false);
+      expect(reader.previews.get(post.id)).toEqual([reply.id]);
+      reader.reaction(reply.id, true);
+      expect(reader.posts.get(post.id)).toBe(true);
+      reader.reaction(reply.id, true);
+      expect(reader.posts.get(post.id)).toBe(true);
+      reader.reaction(reply.id, null);
+      expect(reader.posts.get(post.id)).toBeNull();
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("counts a reaction on an older preview and jumps to the newest preview", async () => {
+    const dir = tmpDir("cap-reader-multi-preview-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-21T16:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+      const post = tweetPost("1584340000000000001", new Date("2026-12-19T18:00:00Z"));
+      // Old preview bot reply with the reader reaction, then a newer Jarvis preview.
+      const oldPreview = previewReply(
+        "1584340000000001011",
+        post.id,
+        new Date("2026-12-19T18:00:05Z"),
+        { reactions: [seenBy(READER_ID)] },
+      );
+      const newPreview = previewReply("1584340000000002011", post.id, new Date("2026-12-19T18:00:06Z"));
+      const channel = readerChannel([post, oldPreview, newPreview]);
+      expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
+      expect(reader.posts.get(post.id)).toBe(true);
+      expect(reader.previews.get(post.id)).toEqual([oldPreview.id, newPreview.id]);
+      expect(reader.view()).toMatchObject({ label: "All caught up", disabled: true });
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("resolves a discord.js reaction manager, not a plain users function", async () => {
+    const dir = tmpDir("cap-reader-manager-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-21T16:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+      const post = tweetPost("1584350000000000001", new Date("2026-12-20T18:00:00Z"));
+      const fetched: Array<Record<string, any>> = [];
+      const reply = previewReply("1584350000000001011", post.id, new Date("2026-12-20T18:00:05Z"), {
+        reactions: [
+          {
+            emoji: { name: "KEKW" },
+            count: 1,
+            countDetails: { normal: 1, burst: 0 },
+            users: {
+              fetch: async (options: Record<string, any>) => {
+                fetched.push(options);
+                return new Map([[READER_ID, { id: READER_ID }]]);
+              },
+            },
+          },
+        ],
+      });
+      const channel = readerChannel([post, reply]);
+      expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
+      expect(reader.posts.get(post.id)).toBe(true);
+      expect(fetched[0]).toMatchObject({ limit: 1, after: (BigInt(READER_ID) - 1n).toString() });
+      expect(fetched[0]!.type).toBeUndefined();
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("today button jumps to the oldest unreacted tweet posted today", async () => {
+    const dir = tmpDir("cap-reader-today-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-21T16:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+      // 2026-12-21T16:00Z is noon in Toronto, so the local day starts at 05:00Z.
+      const yesterday = tweetPost("1584269151436800000", new Date("2026-12-20T18:00:00Z"));
+      const today = tweetPost("1584571141324800000", new Date("2026-12-21T14:00:00Z"));
+      const todayLater = tweetPost("1584586240819200000", new Date("2026-12-21T15:00:00Z"));
+      const todayReply = previewReply(
+        "1584571141324800011",
+        today.id,
+        new Date("2026-12-21T14:00:05Z"),
+      );
+      const todayLaterReply = previewReply(
+        "1584586240819200011",
+        todayLater.id,
+        new Date("2026-12-21T15:00:05Z"),
+        { reactions: [seenBy(OWN_ID)] },
+      );
+      const yesterdayReply = previewReply(
+        "1584269151436800011",
+        yesterday.id,
+        new Date("2026-12-20T18:00:05Z"),
+      );
+      const channel = readerChannel([
+        yesterday,
+        today,
+        todayLater,
+        yesterdayReply,
+        todayReply,
+        todayLaterReply,
+      ]);
+      expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
+      expect(reader.view()).toMatchObject({
+        label: "Jump to unreacted",
+        url: `https://discord.com/channels/${GUILD}/${CHANNEL}/${yesterdayReply.id}`,
+        disabled: false,
+      });
+      expect(reader.todayView()).toMatchObject({
+        label: "Jump to today's last unreacted",
+        url: `https://discord.com/channels/${GUILD}/${CHANNEL}/${todayReply.id}`,
+        disabled: false,
+      });
+      expect(reader.posts.get(yesterday.id)).toBe(false);
+      expect(reader.posts.get(today.id)).toBe(false);
+      // Everything after today's first unreacted tweet stays untouched.
+      expect(reader.posts.get(todayLater.id)).toBeNull();
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("today button stays disabled when only the older backlog is unreacted", async () => {
+    const dir = tmpDir("cap-reader-today-empty-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-21T16:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+      const yesterday = tweetPost("1584269151436800000", new Date("2026-12-20T18:00:00Z"));
+      const today = tweetPost("1584571141324800000", new Date("2026-12-21T14:00:00Z"));
+      const channel = readerChannel([
+        yesterday,
+        today,
+        previewReply("1584269151436800011", yesterday.id, new Date("2026-12-20T18:00:05Z")),
+        previewReply("1584571141324800011", today.id, new Date("2026-12-21T14:00:05Z"), {
+          reactions: [seenBy(READER_ID)],
+        }),
+      ]);
+      expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
+      expect(reader.view()).toMatchObject({ label: "Jump to unreacted", disabled: false });
+      expect(reader.todayView()).toMatchObject({
+        label: "Nothing unreacted today",
+        disabled: true,
+      });
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("renders both reader buttons in one action row", () => {
+    const row = readerComponents([
+      { label: "Jump to unreacted", url: "https://discord.com/channels/1/2/3", disabled: false },
+      { label: "Jump to today's last unreacted", url: null, disabled: true, customId: "reader-jump-today-unavailable" },
+    ]);
+    expect(row).toHaveLength(1);
+    expect(row[0].components).toHaveLength(2);
+    expect(row[0].components[0]).toMatchObject({ style: 5, label: "Jump to unreacted", url: "https://discord.com/channels/1/2/3" });
+    expect(row[0].components[1]).toMatchObject({
+      style: 2,
+      label: "Jump to today's last unreacted",
+      custom_id: "reader-jump-today-unavailable",
+      disabled: true,
+    });
+    expect(readerComponents([null, { label: "x", url: null }])[0].components).toHaveLength(1);
+    expect(readerComponents(null)).toEqual([]);
+  });
+
+  test("walks history backwards past the newest page", async () => {
+    const messages = Array.from({ length: 250 }, (_, i) => ({
+      id: String(1584400000000000000n + BigInt(i + 1)),
+    }));
+    const calls: Array<Record<string, any>> = [];
+    const channel = {
+      messages: {
+        fetch: async (options: Record<string, any>) => {
+          calls.push(options);
+          const before = options.before ? BigInt(options.before) : null;
+          const list = messages
+            .filter((m) => before === null || BigInt(m.id) < before)
+            .sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1))
+            .slice(0, options.limit ?? 100);
+          return new Map(list.map((m) => [m.id, m]));
+        },
+      },
+    };
+    const seen: string[] = [];
+    for await (const message of iterateHistoryBackwards(channel, { limit: 250 })) {
+      seen.push(message.id);
+    }
+    expect(seen).toHaveLength(250);
+    expect(seen[0]).toBe(String(1584400000000000250n));
+    expect(seen.at(-1)).toBe(String(1584400000000000001n));
+    expect(calls).toHaveLength(3);
+    expect(calls[0]!.before).toBeUndefined();
+    expect(calls[1]!.before).toBe(String(1584400000000000151n));
+  });
+});
 
 describe("twitter-cap service", () => {
   test("configures a guild, tracks messages, and handles raw deletes", async () => {

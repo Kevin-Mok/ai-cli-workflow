@@ -371,6 +371,19 @@ never committed: `JARVIS_CAP_PISTOL_ID` is the source poster and
 either side of a recorded reply pair removes both; when unset, pairing is
 disabled and ordinary per-user cleanup still applies.
 
+**Unreacted jump.** `/tweet_source` must name the member or bot that posts the
+tweet links (Pistol); the preview replier (SaucyBot/Jarvis) is detected from
+replies. The jump button scans the newest 500 channel messages across days,
+tracks link posts by that source, and treats a `/tweet_reader` reaction on the
+preview reply as a reaction on the link. It targets the oldest unreacted post —
+even from a previous day — and jumps to that post's preview reply when one
+exists. A second button, `Jump to today's last unreacted`, targets the oldest
+unreacted post from the current local day and reads `Nothing unreacted today`
+when only the older backlog is left. Resolved reaction states persist across
+midnight and restarts; both targets are revalidated every minute, and each
+button reads `Jump temporarily unavailable` only while a scan is incomplete or
+failing.
+
 **Files.** State lives under
 `~/.local/state/jarvis/twitter-cap/guilds/<guildId>/config.json` and
 `data.sqlite3` (0600; `JARVIS_STATE_DIR` overrides the root). Configs store

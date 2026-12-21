@@ -409,6 +409,47 @@ export async function* iterateHistory(
   }
 }
 
+/**
+ * Yield channel history newest-first, paging backwards with `messages.fetch`.
+ *
+ * discord.js `channel.history()` does not exist on v14 channels, and passing only
+ * `before` to a single fetch returns just the newest page. This walks older pages
+ * until the limit is reached, the channel is exhausted, or the cursor stops moving.
+ */
+export async function* iterateHistoryBackwards(
+  channel: any,
+  options: { before?: string; limit?: number } = {},
+): AsyncGenerator<any> {
+  const limit = options.limit ?? Number.POSITIVE_INFINITY;
+  const messages = channel?.messages;
+  if (!messages || typeof messages.fetch !== "function") return;
+  let before = options.before;
+  let yielded = 0;
+  while (yielded < limit) {
+    const batchLimit = Math.min(100, limit - yielded);
+    const fetchOptions: Record<string, any> = { limit: batchLimit };
+    if (before) fetchOptions.before = before;
+    const rawBatch = await messages.fetch(fetchOptions);
+    let list: any[];
+    if (Array.isArray(rawBatch)) list = rawBatch;
+    else if (rawBatch && typeof rawBatch.values === "function") list = Array.from(rawBatch.values());
+    else list = [];
+    list = list
+      .filter((m) => m && m.id)
+      .sort((a, b) => compareIds(String(b.id), String(a.id)));
+    if (!list.length) break;
+    for (const message of list) {
+      if (yielded >= limit) break;
+      yield message;
+      yielded++;
+    }
+    if (list.length < batchLimit) break;
+    const oldestId = String(list[list.length - 1].id);
+    if (before && compareIds(oldestId, before) >= 0) break;
+    before = oldestId;
+  }
+}
+
 export type MigrationEntry = {
   guildId: string;
   status: "migrated" | "skipped" | "invalid";
