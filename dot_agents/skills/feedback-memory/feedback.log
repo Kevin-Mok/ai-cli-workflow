@@ -92,3 +92,5 @@
 2026-12-20 - For "thoughts?", feedback, or review of a web AI reply/proposal, write the full paste-back response as a tracked Markdown doc under docs/ and name the path in chat; keep chat to a short summary, never answer only in chat.
 
 2026-12-20 - When using the web-handoff skill, always label and give `- Prompt: <doc path>` and `- Attach dir: <temp attach dir>` in chat.
+
+2026-12-20 - When correcting an agent (any model/harness, including subagents), tell it to "shift left" by default: catch and prevent the class of error earlier rather than only patching the single instance.
