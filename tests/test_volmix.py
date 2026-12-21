@@ -43,17 +43,21 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(volmix.update(history, apps, now=30), [])
         self.assertEqual(volmix.app_rows(history, apps)[0]['name'], 'beta')
 
-    def test_pinned_apps_order_before_playing_and_recency(self):
+    def test_playing_then_most_recent_apps_ignore_pinned_order(self):
         history = {
             'zeta': {'last': 50, 'volume': 100, 'mute': False},
             'mpv': {'last': 1, 'volume': 100, 'mute': False},
-            'Spotify': {'last': 2, 'volume': 100, 'mute': False},
-            'Google Chrome': {'last': 3, 'volume': 100, 'mute': False},
+            'Spotify': {'last': 20, 'volume': 100, 'mute': False},
+            'Google Chrome': {'last': 10, 'volume': 100, 'mute': False},
             'alpha': {'last': 5, 'volume': 100, 'mute': False},
         }
         rows = volmix.app_rows(history, {})
         self.assertEqual([row['name'] for row in rows],
-                         ['Google Chrome', 'Spotify', 'mpv', 'zeta', 'alpha'])
+                         ['zeta', 'Spotify', 'Google Chrome', 'alpha', 'mpv'])
+        playing = volmix.group([stream(1, 'mpv')])
+        volmix.update(history, playing, now=40)
+        rows = volmix.app_rows(history, playing)
+        self.assertEqual([row['name'] for row in rows][:2], ['mpv', 'zeta'])
 
     def test_refresh_places_master_first_before_playing_apps(self):
         sinks = [{'name': volmix.HARDWARE_SINK, 'mute': False,

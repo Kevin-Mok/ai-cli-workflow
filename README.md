@@ -1487,7 +1487,8 @@ this.
   software gain). **Super+V** opens
   [`volmix`](scripts/executable_volmix), a terminal mixer with master
   (hardware sink; 50% is unity and 100% is 2x software gain) and
-  per-application sliders ordered Master, Chrome, Spotify, mpv, then recent apps.
+  per-application sliders ordered Master, playing apps newest-first, then
+  inactive apps by recency.
   Number keys jump to 10× the
   digit, Up/Down or the mouse wheel step volume by 5%, and hovering the mouse
   over a column selects it without changing volume.

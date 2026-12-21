@@ -1217,7 +1217,7 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 - Action: Note the volume block percentage, scroll the wheel up once on it, then open Super+V and compare Master.
   Expected: Block and volmix Master both rise by 5%; 50% is unity and 100% is 2x software gain, and both stay in sync.
 - Action: Open `volmix` while two apps are playing, then start playback in a third app.
-  Expected: Master is the leftmost column, followed by Chrome, Spotify, and mpv in that order when present. Remaining columns put the recently started app first, other playing apps newest-first, and inactive apps after by recency without rows jumping while playback continues.
+  Expected: Master is the leftmost column, followed by playing apps newest-playback-first, then inactive apps by recency without fixed app pins or rows jumping while playback continues.
 - Action: Open `volmix` with one playing app and one inactive app, then pause and resume playback.
   Expected: The playing app's middle row shows an animated cava-style spectrum that changes several times per second; the inactive app keeps its normal icon. Pausing restores the icon, and the dot-matrix bar and percentage still show each app's set volume.
 - Action: Start audio playback, then run `cava` (alias `cv`) in a terminal.
