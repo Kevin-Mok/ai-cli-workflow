@@ -688,7 +688,7 @@ export class ReaderJump {
     if (this.readerId === null || this.sourceId === null) return null;
     if (this.available && this.url !== null) {
       return {
-        label: "Unreacted",
+        label: "Last overall",
         url: this.url,
         disabled: false,
         customId: null,
@@ -707,7 +707,7 @@ export class ReaderJump {
     if (this.readerId === null || this.sourceId === null) return null;
     if (this.available && this.todayUrl !== null) {
       return {
-        label: "Today",
+        label: "Last today",
         url: this.todayUrl,
         disabled: false,
         customId: null,

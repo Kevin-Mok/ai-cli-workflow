@@ -58,7 +58,7 @@ Toronto), sitting right after the last tweet she reacted to.
   switched to the link poster so the button works (one-off state update, not a
   committed default).
 - The dashboard label loses `today` because the queue is cross-day.
-- A `Today` button to its left targets the oldest
+- A `Last today` button to its left targets the oldest
   unreacted post from the current local day (`startOfLocalDay` snowflake bound).
   It reads `Nothing today` when only older backlog remains and
   `Jump temporarily unavailable` while a scan is incomplete or failing. The
@@ -76,7 +76,7 @@ Toronto), sitting right after the last tweet she reacted to.
 - [x] `bun test` in `dot_local/share/jarvis`; delete `reader-diag.local.ts`.
 - [x] Add the `todayView()` second button and render both in one action row.
 - [x] Write tests: today target prefers today's oldest unreacted, disabled label when only the older backlog is unreacted, two-component row.
-- [x] Apply live: `refresh-config`, restart `jarvis-bridge`, set the guild's source to the link poster, confirm the button publishes `Unreacted` with the oldest unreacted target.
+- [x] Apply live: `refresh-config`, restart `jarvis-bridge`, set the guild's source to the link poster, confirm the button publishes `Last overall` with the oldest unreacted target.
 
 ## Verification evidence
 
@@ -94,14 +94,14 @@ Toronto), sitting right after the last tweet she reacted to.
   p.m. Toronto).
 - Live after restart: no `Could not refresh unreacted tweet jump` lines in
   `journalctl --user -u jarvis-bridge`; the sticky dashboard message
-  `1584617042055667722` carries an `Unreacted` button pointing at that
+  `1584617042055667722` carries a `Last overall` button pointing at that
   same preview, enabled.
 - `refresh-config` could not finish because an unrelated `.config/opencode` local
   change prompted for overwrite; the scoped `chezmoi apply ~/.local/share/jarvis`
   applied the jarvis files (diffs verified identical to repo sources).
 - `bun test` after the second button: 283 pass, 1 skip, 0 fail (284 tests).
 - Live dashboard message `1584617042055667722` rendered the enabled
-  `Unreacted` button pointing at
+  `Last overall` button pointing at
   `https://discord.com/channels/430798446723727367/443954787038265344/1581866766815199383`.
 
 ## Risks

@@ -701,7 +701,7 @@ describe("tweet reader jump", () => {
         `https://discord.com/channels/${GUILD}/${CHANNEL}/${reply1.id}`,
       );
       expect(reader.view()).toMatchObject({
-        label: "Unreacted",
+        label: "Last overall",
         url: reader.url,
         disabled: false,
       });
@@ -934,12 +934,12 @@ describe("tweet reader jump", () => {
       ]);
       expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
       expect(reader.view()).toMatchObject({
-        label: "Unreacted",
+        label: "Last overall",
         url: `https://discord.com/channels/${GUILD}/${CHANNEL}/${yesterdayReply.id}`,
         disabled: false,
       });
       expect(reader.todayView()).toMatchObject({
-        label: "Today",
+        label: "Last today",
         url: `https://discord.com/channels/${GUILD}/${CHANNEL}/${todayReply.id}`,
         disabled: false,
       });
@@ -975,7 +975,7 @@ describe("tweet reader jump", () => {
         }),
       ]);
       expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
-      expect(reader.view()).toMatchObject({ label: "Unreacted", disabled: false });
+      expect(reader.view()).toMatchObject({ label: "Last overall", disabled: false });
       expect(reader.todayView()).toMatchObject({
         label: "Nothing today",
         disabled: true,
@@ -989,14 +989,14 @@ describe("tweet reader jump", () => {
   test("renders both reader buttons in one action row, today on the left", () => {
     // Send/edit order matches cap.ts: today first, cross-day backlog second.
     const row = readerComponents([
-      { label: "Today", url: "https://discord.com/channels/1/2/4", disabled: false },
-      { label: "Unreacted", url: "https://discord.com/channels/1/2/3", disabled: false },
+      { label: "Last today", url: "https://discord.com/channels/1/2/4", disabled: false },
+      { label: "Last overall", url: "https://discord.com/channels/1/2/3", disabled: false },
     ]);
     expect(row).toHaveLength(1);
     expect(row[0].components).toHaveLength(2);
-    expect(row[0].components[0]).toMatchObject({ style: 5, label: "Today", url: "https://discord.com/channels/1/2/4" });
-    expect(row[0].components[1]).toMatchObject({ style: 5, label: "Unreacted", url: "https://discord.com/channels/1/2/3" });
-    expect(row[0].components.map((component: any) => component.label)).toEqual(["Today", "Unreacted"]);
+    expect(row[0].components[0]).toMatchObject({ style: 5, label: "Last today", url: "https://discord.com/channels/1/2/4" });
+    expect(row[0].components[1]).toMatchObject({ style: 5, label: "Last overall", url: "https://discord.com/channels/1/2/3" });
+    expect(row[0].components.map((component: any) => component.label)).toEqual(["Last today", "Last overall"]);
     expect(readerComponents([null, { label: "x", url: null }])[0].components).toHaveLength(1);
     expect(readerComponents(null)).toEqual([]);
   });

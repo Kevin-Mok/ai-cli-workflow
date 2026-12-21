@@ -377,12 +377,12 @@ replies. The jump button scans the newest 500 channel messages across days,
 tracks link posts by that source, and treats a `/tweet_reader` reaction on the
 preview reply as a reaction on the link. It targets the oldest unreacted post —
 even from a previous day — and jumps to that post's preview reply when one
-exists. A `Today` button to its left targets the oldest unreacted post from the
-current local day and reads `Nothing today` when only the older backlog is left;
-the backlog button reads `Unreacted`. Resolved reaction states persist across
-midnight and restarts; both targets are revalidated every minute, and each
-button reads `Jump temporarily unavailable` only while a scan is incomplete or
-failing.
+exists. A `Last today` button to its left targets the oldest unreacted post
+from the current local day and reads `Nothing today` when only the older backlog
+is left; the backlog button reads `Last overall`. Resolved reaction states
+persist across midnight and restarts; both targets are revalidated every minute,
+and each button reads `Jump temporarily unavailable` only while a scan is
+incomplete or failing.
 
 **Files.** State lives under
 `~/.local/state/jarvis/twitter-cap/guilds/<guildId>/config.json` and
