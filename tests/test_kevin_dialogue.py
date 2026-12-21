@@ -224,6 +224,17 @@ class ParsingAndFormattingTests(unittest.TestCase):
             self.assertNotIn(first, saved["remaining"])
             self.assertNotIn(second, saved["remaining"])
 
+    def test_default_topics_span_2010_to_2026_gen_z_memes(self):
+        topics = set(self.mod.DEFAULT_TOPICS)
+        self.assertGreaterEqual(len(self.mod.DEFAULT_TOPICS), 40)
+        self.assertEqual(len(topics), len(self.mod.DEFAULT_TOPICS))
+        for expected in (
+            "Doge", "Grumpy Cat", "Harambe", "The Dress", "Tide Pods",
+            "Ok boomer", "Among Us", "Bernie mittens", "Skibidi Toilet",
+            "brat summer", "aura points", "6-7",
+        ):
+            self.assertIn(expected, topics)
+
     def test_build_prompt_includes_persona_topics_and_count(self):
         prompt = self.mod.build_prompt(
             PERSONA_TEXT, "SECOND-PERSONA-MARKER", ["pizza", "sleep"], 5

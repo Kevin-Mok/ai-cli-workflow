@@ -48,6 +48,9 @@
   personas with no tags still fall back to the checkout/config file, and the
   legacy explicit persona file override stays file-based. Covered by
   `test_default_uses_latest_tagged_version_not_untagged_edits`.
+- [x] Expand the default random topic pool to well-known 2010-2026 popular Gen Z
+  memes, spanning early-2010s classics through 2026-era slang, while keeping
+  the no-repeat 0600 topic state behavior.
 
 ## Verification
 

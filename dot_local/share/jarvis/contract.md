@@ -16,7 +16,7 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/personality-{jarvis,me,leo}.md` | symlink 0600 | private repo | Fallback persona files when the private checkout is unavailable |
 | `~/.config/jarvis/leo/` | symlink, 0600 files | private repo | Fallback `leo` GIF directory |
 | `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>", "servers": {"jarvis": "<id-or-name>", "hevin": "<id-or-name>"}}` default destination and named server channels for `kevin-dialogue`; never committed (`--channel`/`--server`/`JARVIS_KEVIN_CHANNEL` override) |
-| `~/.local/state/jarvis/kevin-dialogue-default-topic.json` | 0600 | private | `{"last": "...", "remaining": [...]}` default-topic history for repeat-free random Gen Z meme selection |
+| `~/.local/state/jarvis/kevin-dialogue-default-topic.json` | 0600 | private | `{"last": "...", "remaining": [...]}` default-topic history for repeat-free random 2010-2026 Gen Z meme topic selection |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id","personality","personality_version"?}}`; keys are channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
@@ -278,8 +278,8 @@ probe profile never grants full-PC bypass: claude uses `--restricted` with
 any non-zero exit or timeout = do not post. Every outbound Discord text
 (bridge replies, `jarvis post`, `kevin-dialogue`) passes through it. Fail closed.
 `kevin-dialogue` (`dot_local/bin/executable_kevin-dialogue`) generates one
-tool-less OpenCode JSONL call, picks a random built-in Gen Z meme topic when
-no topic is supplied (0600
+tool-less OpenCode JSONL call, picks a random built-in 2010-2026 popular Gen Z meme topic
+when no topic is supplied (0600
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` tracks the last pick
 and remaining pool so runs differ and the list cycles only after exhaustion),
 opens the first message with a bold topic header (`**Topic: ...**`), prefixes
@@ -326,7 +326,8 @@ the latest `jarvis`. `kevin-dialogue` accepts `--personality-1`/`--p1`,
 when no tag exists; legacy `--persona` / `JARVIS_ME_PERSONA_FILE` override
 applies to both speakers) and includes the chosen personalities and
 versions in `--json` output; omitted topics default to a random built-in
-well-known Gen Z meme, avoiding repeats until the list is exhausted.
+well-known 2010-2026 popular Gen Z meme topic, avoiding repeats until the
+list is exhausted.
 `--server <name>` selects the destination channel from the private
 `kevin-dialogue.json` `servers` map (for example `jarvis` or `hevin`), ahead of
 `JARVIS_KEVIN_CHANNEL`/`channel` and behind an explicit `--channel`; `--json`

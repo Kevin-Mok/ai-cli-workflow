@@ -9,7 +9,8 @@ OpenCode run for exactly N alternating lines, prefixes them with a topic header 
 speaker labels (`**Jarvis:**`, `**Kevin:**`, `**Leo:**`; numeric suffixes when
 both speakers share one personality) followed by quoted message text, passes every line through the Jarvis privacy
 filter, and posts them in order with Discord REST. When no topic is supplied,
-a random well-known Gen Z meme is chosen, avoiding repeats until the built-in
+a random well-known 2010-2026 popular Gen Z meme topic is chosen, avoiding
+repeats until the built-in
 list is exhausted and never repeating the previous pick.
 
 Channel precedence: `--channel` > `--server` > `JARVIS_KEVIN_CHANNEL` >
@@ -43,6 +44,53 @@ import urllib.request
 DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash#low"
 DEFAULT_PERSONALITY = "me"
 DEFAULT_TOPICS = (
+    # 2010-2013
+    "Doge",
+    "Grumpy Cat",
+    "Nyan Cat",
+    "Trollface",
+    "Rickrolling",
+    "Gangnam Style",
+    "Harlem Shake",
+    "Y U NO",
+    "Success Kid",
+    "Bad Luck Brian",
+    "Overly Attached Girlfriend",
+    "Forever Alone",
+    "Planking",
+    # 2014-2017
+    "Ice Bucket Challenge",
+    "The Dress",
+    "Damn Daniel",
+    "Harambe",
+    "Salt Bae",
+    "Distracted Boyfriend",
+    "Mocking SpongeBob",
+    "Cash Me Outside",
+    "Savage",
+    "lit",
+    "FOMO",
+    # 2018-2019
+    "Tide Pods",
+    "Fortnite dances",
+    "Area 51 raid",
+    "Baby Shark",
+    "VSCO girl",
+    "e-girl",
+    "Ok boomer",
+    "Old Town Road",
+    "spilling tea",
+    "periodt",
+    "flex",
+    # 2020-2022
+    "Among Us",
+    "Cottagecore",
+    "Bernie mittens",
+    "Sea shanty",
+    "Dream SMP",
+    "Bussin",
+    "cheugy",
+    # 2023-2026
     "Skibidi Toilet",
     "rizz",
     "Fanum tax",
@@ -71,6 +119,13 @@ DEFAULT_TOPICS = (
     "locked in",
     "let him cook",
     "canon event",
+    "aura farming",
+    "gyatt",
+    "looksmaxxing",
+    "glazing",
+    "6-7",
+    "crashout",
+    "rawdogging",
 )
 PERSONALITIES = ("jarvis", "me", "leo")
 PERSONALITY_LABELS = {"jarvis": "Jarvis", "me": "Kevin", "leo": "Leo"}
@@ -814,7 +869,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=(
             "Examples:\n"
             "  kevin-dialogue --messages 10 --topic zoo --topic coffee\n"
-            "  kevin-dialogue --dry-run --messages 6  # random Gen Z meme topic\n"
+            "  kevin-dialogue --dry-run --messages 6  # random 2010-2026 Gen Z meme topic\n"
             "  kevin-dialogue -n 6 --dry-run \"late night snacks\"\n"
             "  kevin-dialogue --p1 jarvis --v1 v1.0.0 --p2 leo --v2 v1.0.0 --topic zoo\n"
             "  kevin-dialogue --server jarvis --messages 6 --topic zoo\n\n"
@@ -829,7 +884,7 @@ def build_parser() -> argparse.ArgumentParser:
         "topics",
         nargs="*",
         metavar="TOPIC",
-        help="one or more topics; may also be repeated with --topic (default: random well-known Gen Z meme)",
+        help="one or more topics; may also be repeated with --topic (default: random well-known 2010-2026 Gen Z meme)",
     )
     parser.add_argument(
         "-t", "--topic",
@@ -837,7 +892,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="TOPIC",
-        help="topic to include (repeatable; default: random well-known Gen Z meme when none supplied)",
+        help="topic to include (repeatable; default: random well-known 2010-2026 Gen Z meme when none supplied)",
     )
     parser.add_argument(
         "-n", "--messages",
