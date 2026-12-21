@@ -43,6 +43,6 @@ Two matching lines and exit status `0` (the local amount varies with logged spen
 
 ## Open In Viewer
 
-In Neovim: `nvim docs/opendesign-testing.md`, then press `<F8>` to toggle the
+In Neovim: `nvim docs/user/opendesign-testing.md`, then press `<F8>` to toggle the
 `github-preview.nvim` Chrome preview window. Press `<F9>` to stop and restart
 the preview if needed.

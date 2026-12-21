@@ -14,7 +14,7 @@ Use for a user-requested feature testing or usage doc that should be opened in
 a Markdown viewer. Do not replace the shared checklist in
 `docs/smoke-tests.md`; use `smoke-test-capture` for shared manual checks.
 
-Default path: `docs/<feature>-testing.md`, or the user's path.
+Default path: `docs/user/<feature>-testing.md`, or the user's path.
 
 ## Find The Current Workflow
 
@@ -26,12 +26,6 @@ Avoid setup or unrelated alternatives unless needed for the smoke test.
 
 For `agy`, start from `agy-runner` and `docs/agy-runner.md`; use its existing
 `agy-runner --smoke --plain` check instead of inventing a new flow.
-
-For `opendesign`, start from `scripts/setup-opendesign.sh` and
-`docs/opendesign-testing.md`; use the plain `opencode run -m
-opendesign/deepseek-v4.1-flash-eco ...` check after `opencode service restart`,
-keep `--standalone` as fallback, and use the existing `ai-pace --details` lane
-check as the smoke test.
 
 ## Write The Doc
 
