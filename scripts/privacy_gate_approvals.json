@@ -692,6 +692,14 @@
         "credential"
       ],
       "reason": "Reviewed OpenDesign config: credential match is the env reference {env:OPENDESIGN_API_KEY}, not a stored credential. Exact bytes only; any edit requires fresh review."
+    },
+    {
+      "path_ref": "6346efa416b2",
+      "content_sha256": "9cc566792cf7423f471f00380dd054070dad0645fc09045fa1d4f3c5fe3a18f0",
+      "categories": [
+        "credential"
+      ],
+      "reason": "Reviewed OpenDesign config: credential match is the env reference {env:OPENDESIGN_API_KEY}, not a stored credential. Exact bytes only; any edit requires fresh review."
     }
   ]
 }

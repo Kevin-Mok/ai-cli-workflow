@@ -94,3 +94,5 @@
 2026-12-20 - When using the web-handoff skill, always label and give `- Prompt: <doc path>` and `- Attach dir: <temp attach dir>` in chat.
 
 2026-12-20 - When correcting an agent (any model/harness, including subagents), tell it to "shift left" by default: catch and prevent the class of error earlier rather than only patching the single instance.
+
+2026-12-21 - OpenDesign provider `opendesign` is abbreviated as `od` in user-facing output. Default daily driver OpenCode model is `opendesign/deepseek-v4.1-flash-eco` (1214 eco).

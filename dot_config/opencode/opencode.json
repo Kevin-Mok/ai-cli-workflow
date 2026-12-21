@@ -1,16 +1,16 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "opencode-go/deepseek-v4.1-flash",
+  "model": "opendesign/deepseek-v4.1-flash-eco",
   "instructions": [
     "~/.config/opencode/worker-rules.md"
   ],
-  "small_model": "opencode-go/deepseek-v4.1-flash",
+  "small_model": "opendesign/deepseek-v4.1-flash-eco",
   "agents": {
     "general": {
-      "model": "opencode-go/deepseek-v4.1-flash"
+      "model": "opendesign/deepseek-v4.1-flash-eco"
     },
     "explore": {
-      "model": "opencode-go/deepseek-v4.1-flash"
+      "model": "opendesign/deepseek-v4.1-flash-eco"
     }
   },
   "variant": "low",
