@@ -485,17 +485,21 @@ The generator is one
 tool-less `opencode run` call, and every line passes through
 `privacy-filter.py` before display or posting.
 
-The destination comes from `--channel`, `JARVIS_KEVIN_CHANNEL`, or private
-`~/.config/jarvis/kevin-dialogue.json` (`{"channel": "<id-or-name>"}`, 0600);
-a numeric value is a channel id and a name must match one channel across the
-bot's guilds. Posting uses the bot token from `DISCORD_BOT_TOKEN` or
-`~/.config/jarvis/.env`, disables mention parsing, waits 1.5 s between
-messages by default (`--delay`), and retries HTTP 429 using `retry_after`.
-`--dry-run` prints without needing a token or channel, `--json` emits
-machine-readable stdout including `personality_1`, `version_1`,
-`personality_2`, and `version_2`, `--plain` uses ASCII output, and `--quiet` suppresses
-stderr progress. Progress goes to stderr with periodic elapsed lines for slow
-runs. Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 privacy-filter block.
+The destination comes from `--channel`, `--server`, `JARVIS_KEVIN_CHANNEL`, or
+private `~/.config/jarvis/kevin-dialogue.json`
+(`{"channel": "<id-or-name>", "servers": {"jarvis": "<id-or-name>", "hevin": "<id-or-name>"}}`,
+0600); a numeric value is a channel id and a name must match one channel across
+the bot's guilds. `--server` selects an entry from the private `servers` map
+(case-insensitive name match; an unknown or unconfigured name fails with the
+configured server list), while `--channel` overrides it. Posting uses the bot
+token from `DISCORD_BOT_TOKEN` or `~/.config/jarvis/.env`, disables mention
+parsing, waits 1.5 s between messages by default (`--delay`), and retries HTTP
+429 using `retry_after`. `--dry-run` prints without needing a token or channel,
+`--json` emits machine-readable stdout including `personality_1`, `version_1`,
+`personality_2`, `version_2`, and the selected `server` name (or `null`),
+`--plain` uses ASCII output, and `--quiet` suppresses stderr progress. Progress
+goes to stderr with periodic elapsed lines for slow runs. Exit codes: 0 ok,
+1 runtime error, 2 usage error, 4 privacy-filter block.
 
 ## `jarvis` CLI
 
@@ -539,7 +543,7 @@ to temp directories.
 | `~/coding/jarvis-personalities/assets/leo/` | 0600 files | private repo | Optional `leo` state GIFs (`JARVIS_LEO_ASSET_DIR` overrides) |
 | `~/.config/jarvis/personality-{jarvis,me,leo}.md` | symlink 0600 | private repo | Fallback persona paths when the private checkout is unavailable |
 | `~/.config/jarvis/leo/` | symlink, 0600 files | private repo | Fallback `leo` GIF directory |
-| `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
+| `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>", "servers": {"jarvis": "<id-or-name>", "hevin": "<id-or-name>"}}` default destination and named server channels for `kevin-dialogue`; never committed (`--channel`/`--server`/`JARVIS_KEVIN_CHANNEL` override) |
 | `~/.local/state/jarvis/kevin-dialogue-default-topic.json` | 0600 | private | `{"last": "...", "remaining": [...]}` default-topic history for repeat-free random Gen Z meme selection |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity data, never committed |

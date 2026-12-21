@@ -12,10 +12,12 @@ filter, and posts them in order with Discord REST. When no topic is supplied,
 a random well-known Gen Z meme is chosen, avoiding repeats until the built-in
 list is exhausted and never repeating the previous pick.
 
-Channel precedence: `--channel` > `JARVIS_KEVIN_CHANNEL` > private
-`~/.config/jarvis/kevin-dialogue.json` (`{"channel": "<id-or-name>"}`). A
-numeric value is a channel id; a name is resolved exactly across the bot's
-guilds. `--dry-run` prints without needing a channel or token.
+Channel precedence: `--channel` > `--server` > `JARVIS_KEVIN_CHANNEL` >
+private `~/.config/jarvis/kevin-dialogue.json`
+(`{"channel": "<id-or-name>", "servers": {"jarvis": "<id-or-name>",
+"hevin": "<id-or-name>"}}`). A numeric value is a channel id; a name is
+resolved exactly across the bot's guilds. `--server` selects one configured
+server entry by name. `--dry-run` prints without needing a channel or token.
 
 Token precedence: `DISCORD_BOT_TOKEN` > `$JARVIS_CONFIG_DIR/.env`. The bot
 token is never printed. Output is emoji-decorated unless `--plain`; `--json`
@@ -472,27 +474,69 @@ def load_token() -> str:
     )
 
 
-def load_private_channel() -> str | None:
+def load_private_dialogue_config() -> dict:
     path = config_dir() / "kevin-dialogue.json"
     if not path.exists():
-        return None
+        return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise UserError(f"cannot read private channel config {path}: {exc}") from None
     if not isinstance(data, dict):
         raise UserError(f"private channel config {path} must be a JSON object")
+    return data
+
+
+def load_private_channel() -> str | None:
+    data = load_private_dialogue_config()
     channel = data.get("channel")
     if channel is None:
         return None
     if not isinstance(channel, str) or not channel.strip():
+        path = config_dir() / "kevin-dialogue.json"
         raise UserError(f"private channel config {path} has an invalid 'channel' value")
     return channel.strip()
 
 
+def load_private_servers() -> dict[str, str]:
+    data = load_private_dialogue_config()
+    raw = data.get("servers")
+    if raw is None:
+        return {}
+    path = config_dir() / "kevin-dialogue.json"
+    if not isinstance(raw, dict):
+        raise UserError(f"private channel config {path} has an invalid 'servers' value")
+    servers: dict[str, str] = {}
+    for name, value in raw.items():
+        if not isinstance(name, str) or not name.strip():
+            raise UserError(f"private channel config {path} has an invalid server name")
+        if not isinstance(value, str) or not value.strip():
+            raise UserError(f"private channel config {path} has an invalid channel for server {name!r}")
+        servers[name.strip()] = value.strip()
+    return servers
+
+
+def resolve_server_channel(requested: str) -> str:
+    servers = load_private_servers()
+    if requested in servers:
+        return servers[requested]
+    folded = {name.casefold(): value for name, value in servers.items()}
+    if requested.casefold() in folded:
+        return folded[requested.casefold()]
+    available = ", ".join(sorted(servers)) or "(none)"
+    path = config_dir() / "kevin-dialogue.json"
+    raise UserError(
+        f"server {requested!r} is not configured; configured servers: {available}. "
+        f"Add it under 'servers' in {path} or pass --channel."
+    )
+
+
 def resolve_channel_spec(args: argparse.Namespace) -> str:
+    if args.channel and str(args.channel).strip():
+        return str(args.channel).strip()
+    if args.server:
+        return resolve_server_channel(str(args.server).strip())
     for candidate in (
-        args.channel,
         os.environ.get("JARVIS_KEVIN_CHANNEL"),
         load_private_channel(),
     ):
@@ -500,8 +544,8 @@ def resolve_channel_spec(args: argparse.Namespace) -> str:
             return str(candidate).strip()
     path = config_dir() / "kevin-dialogue.json"
     raise UserError(
-        "no Discord channel configured; pass --channel, set JARVIS_KEVIN_CHANNEL, "
-        f"or create {path} with {{\"channel\": \"<id-or-name>\"}}"
+        "no Discord channel configured; pass --channel or --server, set "
+        f"JARVIS_KEVIN_CHANNEL, or create {path} with {{\"channel\": \"<id-or-name>\"}}"
     )
 
 
@@ -768,7 +812,8 @@ def build_parser() -> argparse.ArgumentParser:
             "  kevin-dialogue --messages 10 --topic zoo --topic coffee\n"
             "  kevin-dialogue --dry-run --messages 6  # random Gen Z meme topic\n"
             "  kevin-dialogue -n 6 --dry-run \"late night snacks\"\n"
-            "  kevin-dialogue --p1 jarvis --v1 v1.0.0 --p2 leo --v2 v1.0.0 --topic zoo\n\n"
+            "  kevin-dialogue --p1 jarvis --v1 v1.0.0 --p2 leo --v2 v1.0.0 --topic zoo\n"
+            "  kevin-dialogue --server jarvis --messages 6 --topic zoo\n\n"
             "Environment: JARVIS_CONFIG_DIR, JARVIS_STATE_DIR, JARVIS_PERSONALITIES_DIR, "
             "JARVIS_ME_PERSONA_FILE, JARVIS_KEVIN_CHANNEL, DISCORD_BOT_TOKEN, "
             "KEVIN_DIALOGUE_MODEL,\n"
@@ -798,6 +843,11 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"total messages to generate and post (1-{MAX_MESSAGES}; default {DEFAULT_MESSAGES})",
     )
     parser.add_argument("--channel", help="Discord channel id or exact channel name")
+    parser.add_argument(
+        "--server",
+        metavar="NAME",
+        help="configured server name from kevin-dialogue.json 'servers' (e.g. jarvis or hevin)",
+    )
     parser.add_argument(
         "--personality-1", "--p1",
         dest="personality_1",
@@ -952,6 +1002,9 @@ def main(argv: list[str] | None = None) -> int:
             or DEFAULT_MODEL
         ).strip()
 
+        server_name = str(args.server).strip() if args.server else None
+        if server_name and not (args.channel and str(args.channel).strip()):
+            resolve_server_channel(server_name)
         channel_id: str | None = None
         token: str | None = None
         if not args.dry_run:
@@ -990,6 +1043,7 @@ def main(argv: list[str] | None = None) -> int:
                     "posted": 0,
                     "message_ids": [],
                     "channel_id": None,
+                    "server": server_name,
                     "topics": topics,
                     "model": model,
                     **selection,
@@ -1024,6 +1078,7 @@ def main(argv: list[str] | None = None) -> int:
                 "posted": len(message_ids),
                 "message_ids": message_ids,
                 "channel_id": channel_id,
+                "server": server_name,
                 "topics": topics,
                 "model": model,
                 **selection,

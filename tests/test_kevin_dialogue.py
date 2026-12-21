@@ -92,7 +92,8 @@ def init_personality_repo(root: Path, commits: list[tuple[str, str]]) -> Path:
 
 class CliFixture:
     def __init__(self, *, messages: list[str] | None = None, persona: str | None = PERSONA_TEXT,
-                 include_token: bool = True, config_channel: str | None = FAKE_CHANNEL):
+                 include_token: bool = True, config_channel: str | None = FAKE_CHANNEL,
+                 servers: dict[str, str] | None = None):
         self.tmp = tempfile.TemporaryDirectory(prefix="kevin-dialogue-test-")
         self.root = Path(self.tmp.name)
         self.bin_dir = self.root / "bin"
@@ -106,9 +107,14 @@ class CliFixture:
             (self.config_dir / "personality-me.md").write_text(persona, encoding="utf-8")
         if include_token:
             (self.config_dir / ".env").write_text(f"DISCORD_BOT_TOKEN={FAKE_TOKEN}\n", encoding="utf-8")
-        if config_channel is not None:
+        if config_channel is not None or servers is not None:
             cfg = self.config_dir / "kevin-dialogue.json"
-            cfg.write_text(json.dumps({"channel": config_channel}), encoding="utf-8")
+            contents: dict[str, object] = {}
+            if config_channel is not None:
+                contents["channel"] = config_channel
+            if servers is not None:
+                contents["servers"] = servers
+            cfg.write_text(json.dumps(contents), encoding="utf-8")
             cfg.chmod(0o600)
         self.env = os.environ.copy()
         self.env.update({
@@ -651,6 +657,77 @@ class PostingTests(unittest.TestCase):
             res = fixture.run("--messages", "2", "--topic", "x", "--delay", "0")
             self.assertEqual(res.returncode, 1)
             self.assertIn("channel", res.stderr.lower())
+        finally:
+            fixture.cleanup()
+
+    def test_server_selects_configured_channel_and_channel_overrides(self):
+        jarvis_channel = "999000111222333444"
+        fixture = CliFixture(
+            messages=["alpha", "beta"],
+            config_channel=FAKE_CHANNEL,
+            servers={"jarvis": jarvis_channel, "hevin": FAKE_CHANNEL},
+        )
+        discord = FakeDiscord()
+        try:
+            env = {"KEVIN_DIALOGUE_API_BASE": discord.base_url}
+            res = fixture.run(
+                "--server", "jarvis", "--messages", "2", "--topic", "smoke",
+                "--delay", "0", "--json", "--quiet", env=env,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["channel_id"], jarvis_channel)
+            self.assertEqual(payload["server"], "jarvis")
+            self.assertTrue(all(r["path"] == f"/channels/{jarvis_channel}/messages" for r in discord.requests))
+
+            discord.requests.clear()
+            res = fixture.run(
+                "--server", "hevin", "--channel", jarvis_channel,
+                "--messages", "2", "--topic", "smoke", "--delay", "0", "--json", "--quiet",
+                env=env,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["channel_id"], jarvis_channel)
+            self.assertEqual(payload["server"], "hevin")
+        finally:
+            discord.close()
+            fixture.cleanup()
+
+    def test_unknown_or_unconfigured_server_fails_actionably(self):
+        fixture = CliFixture(servers={"hevin": FAKE_CHANNEL})
+        try:
+            res = fixture.run(
+                "--server", "jarvis", "--messages", "2", "--topic", "x", "--delay", "0"
+            )
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("jarvis", res.stderr.lower())
+            self.assertIn("hevin", res.stderr.lower())
+
+            res = fixture.run(
+                "--server", "jarvis", "--dry-run", "--messages", "2", "--topic", "x", "--quiet"
+            )
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("jarvis", res.stderr.lower())
+        finally:
+            fixture.cleanup()
+
+    def test_dry_run_with_server_reports_selection_without_token_channel(self):
+        fixture = CliFixture(
+            messages=["one", "two"],
+            include_token=False,
+            config_channel=None,
+            servers={"jarvis": FAKE_CHANNEL},
+        )
+        try:
+            res = fixture.run(
+                "--server", "jarvis", "--dry-run", "--messages", "2", "--topic", "x", "--json"
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertTrue(payload["dry_run"])
+            self.assertEqual(payload["server"], "jarvis")
+            self.assertIsNone(payload["channel_id"])
         finally:
             fixture.cleanup()
 
