@@ -215,7 +215,7 @@ export class CapService {
         if (controller) loaded.push(String(guildId));
       } catch (error) {
         this.log(
-          `cap: could not load guild ${guildId}; use /cap_channel to repair`,
+          `cap: could not load guild ${guildId}; use /tweet_channel to repair`,
           error,
         );
       }
@@ -390,7 +390,7 @@ export class CapService {
 
     const existing = this.controllers.get(String(guildId));
     if (existing && String(existing.channel?.id) === String(channel.id)) {
-      return `Already tracking <#${channel.id}> in this server. Use /cap_help.`;
+      return `Already tracking <#${channel.id}> in this server. Use /tweet_help.`;
     }
     const previous = existsSync(this.configPath(String(guildId)))
       ? readCapConfig(this.configPath(String(guildId)))
@@ -406,7 +406,7 @@ export class CapService {
     if (!controller) throw new Error("Could not open the message-cap store.");
     controller.recovery.request();
     controller.reader.requestReconcile();
-    return `Now tracking <#${channel.id}> for this server. Saved for restarts. Slash commands ready: /cap_help.`;
+    return `Now tracking <#${channel.id}> for this server. Saved for restarts. Slash commands ready: /tweet_help.`;
   }
 
   missingBotPermissions(channel: any): string[] {
@@ -534,7 +534,7 @@ export class CapService {
     }
     if (!interaction.isChatInputCommand?.()) return false;
     const name = String(interaction.commandName ?? "");
-    if (!name.startsWith("cap_")) return false;
+    if (!name.startsWith("tweet_")) return false;
     if (!capabilities.has("twitter-cap")) return false;
     try {
       await this.runCapCommand(interaction, name);
@@ -542,7 +542,7 @@ export class CapService {
       const text =
         error instanceof Error && error.message
           ? error.message
-          : "Could not complete that command. Check bot logs/storage and try again; use /cap_status to verify the current state.";
+          : "Could not complete that command. Check bot logs/storage and try again; use /tweet_status to verify the current state.";
       this.log(`cap: ${name} failed`, error);
       await this.respond(interaction, text);
     }
@@ -578,7 +578,7 @@ export class CapService {
   async runCapCommand(interaction: any, name: string): Promise<void> {
     const guildId = String(interaction.guildId ?? "");
     const controller = this.controllers.get(guildId) ?? null;
-    if (name === "cap_channel") {
+    if (name === "tweet_channel") {
       const channel = interaction.options.getChannel?.("channel");
       if (!channel) {
         await this.respond(interaction, "Choose a text channel in the same server as this command.");
@@ -600,26 +600,26 @@ export class CapService {
 
     const permission = this.permissionError(interaction, controller, {
       moderator:
-        name === "cap_reader" ||
-        name === "cap_source" ||
-        name === "cap_user" ||
-        name === "cap_default" ||
-        name === "cap_clear" ||
-        name === "cap_reset",
-      target: name === "cap_status" ? null : interaction.options.getMember?.("user") ?? interaction.options.getUser?.("user") ?? null,
+        name === "tweet_reader" ||
+        name === "tweet_source" ||
+        name === "tweet_member_limit" ||
+        name === "tweet_default_limit" ||
+        name === "tweet_exempt" ||
+        name === "tweet_reset",
+      target: name === "tweet_status" ? null : interaction.options.getMember?.("user") ?? interaction.options.getUser?.("user") ?? null,
     });
     if (permission) {
       await this.respond(interaction, permission);
       return;
     }
     if (!controller) {
-      await this.respond(interaction, "Set this server’s channel with /cap_channel first.");
+      await this.respond(interaction, "Set this server’s channel with /tweet_channel first.");
       return;
     }
     const canonicalChannel = String(controller.channel.id);
 
     switch (name) {
-      case "cap_reader": {
+      case "tweet_reader": {
         const user = interaction.options.getMember?.("user") ?? interaction.options.getUser?.("user") ?? null;
         if (user?.bot) {
           await this.respond(interaction, "Choose a person whose reactions should mark tweets as seen.");
@@ -632,12 +632,12 @@ export class CapService {
           controller.tracker.revision++;
         });
         const text = user
-          ? `The summary jump button now follows **${escapeMarkdown(user.displayName ?? user.username)}**. With /cap_source set, it opens today’s oldest post from that source they haven’t reacted to. Updates on the next summary refresh; selection survives restarts.`
+          ? `The summary jump button now follows **${escapeMarkdown(user.displayName ?? user.username)}**. With /tweet_source set, it opens today’s oldest post from that source they haven’t reacted to. Updates on the next summary refresh; selection survives restarts.`
           : "Jump button removed.";
         await this.respond(interaction, text);
         return;
       }
-      case "cap_source": {
+      case "tweet_source": {
         const user = interaction.options.getMember?.("user") ?? interaction.options.getUser?.("user") ?? null;
         await this.defer(interaction);
         await controller.tracker.lock.run(() => {
@@ -646,12 +646,12 @@ export class CapService {
           controller.tracker.revision++;
         });
         const text = user
-          ? `Jump source set to **${escapeMarkdown(user.displayName ?? user.username)}**. Only their posts are jump targets. Set /cap_reader to choose whose reactions mark them seen. Updates on the next summary refresh; selection survives restarts.`
+          ? `Jump source set to **${escapeMarkdown(user.displayName ?? user.username)}**. Only their posts are jump targets. Set /tweet_reader to choose whose reactions mark them seen. Updates on the next summary refresh; selection survives restarts.`
           : "Jump source cleared; button removed.";
         await this.respond(interaction, text);
         return;
       }
-      case "cap_user": {
+      case "tweet_member_limit": {
         const user = interaction.options.getMember?.("user") ?? interaction.options.getUser?.("user");
         const limit = Number(interaction.options.getInteger?.("limit") ?? 0);
         await this.defer(interaction);
@@ -667,11 +667,11 @@ export class CapService {
         const previous = old !== null && old !== undefined ? `${old}/day` : "unlimited";
         await this.respond(
           interaction,
-          `Personal cap for ${escapeMarkdown(user.displayName ?? user.username)}: **${previous} → ${limit}/day** in <#${canonicalChannel}>. Counts kept; applies to future messages. Use /cap_clear to exempt them from caps.`,
+          `Personal cap for ${escapeMarkdown(user.displayName ?? user.username)}: **${previous} → ${limit}/day** in <#${canonicalChannel}>. Counts kept; applies to future messages. Use /tweet_exempt to exempt them from caps.`,
         );
         return;
       }
-      case "cap_default": {
+      case "tweet_default_limit": {
         const limit = Number(interaction.options.getInteger?.("limit") ?? 0);
         await this.defer(interaction);
         if (limit < 1) {
@@ -703,7 +703,7 @@ export class CapService {
         );
         return;
       }
-      case "cap_clear": {
+      case "tweet_exempt": {
         const user = interaction.options.getMember?.("user") ?? interaction.options.getUser?.("user");
         await this.defer(interaction);
         if (!user) {
@@ -720,7 +720,7 @@ export class CapService {
         );
         return;
       }
-      case "cap_status": {
+      case "tweet_status": {
         const target =
           interaction.options.getMember?.("user") ??
           interaction.options.getUser?.("user") ??
@@ -768,7 +768,7 @@ export class CapService {
         await this.respond(interaction, (interaction as any).__statusText);
         return;
       }
-      case "cap_reset": {
+      case "tweet_reset": {
         const user = interaction.options.getMember?.("user") ?? interaction.options.getUser?.("user") ?? null;
         await this.defer(interaction);
         const uid = user ? String(user.id) : null;
@@ -816,21 +816,21 @@ export class CapService {
         );
         return;
       }
-      case "cap_help": {
+      case "tweet_help": {
         await this.respond(
           interaction,
           "**Daily message cap · this server**\n" +
-            "`/cap_channel channel:#channel` — set this server’s channel (Manage Server).\n" +
-            "`/cap_status` — your allowance; choose a member to inspect theirs.\n" +
+            "`/tweet_channel channel:#channel` — set this server’s channel (Manage Server).\n" +
+            "`/tweet_status` — your allowance; choose a member to inspect theirs.\n" +
             "**Moderators · Manage Messages required**\n" +
-            "`/cap_source user:@SaucyBot` — jump only to their posts; omit user to disable.\n" +
-            "`/cap_reader user:@member` — direct jump in the summary using their reactions; omit user to disable.\n" +
-            "`/cap_user user:@member limit:25` — persistent personal cap.\n" +
-            "`/cap_default limit:50` — default for members without an override.\n" +
-            "`/cap_clear user:@member` — exempt them from all caps.\n" +
-            "`/cap_reset user:@member` — fresh counters for one member.\n" +
-            "`/cap_reset` — fresh counters for everyone; confirmation required.\n\n" +
-            `Use commands in <#${canonicalChannel}>. Each message after your allowance replaces one random eligible message of yours, possibly the new one. If it is your only tracked message, it stays. Counters reset at midnight in ${controller.tracker.timezone}. Manual resets keep existing messages but exclude them from the new window. Personal caps persist until changed or the member is exempted with /cap_clear.`,
+            "`/tweet_source user:@SaucyBot` — jump only to their posts; omit user to disable.\n" +
+            "`/tweet_reader user:@member` — direct jump in the summary using their reactions; omit user to disable.\n" +
+            "`/tweet_member_limit user:@member limit:25` — persistent personal cap.\n" +
+            "`/tweet_default_limit limit:50` — default for members without an override.\n" +
+            "`/tweet_exempt user:@member` — exempt them from all caps.\n" +
+            "`/tweet_reset user:@member` — fresh counters for one member.\n" +
+            "`/tweet_reset` — fresh counters for everyone; confirmation required.\n\n" +
+            `Use commands in <#${canonicalChannel}>. Each message after your allowance replaces one random eligible message of yours, possibly the new one. If it is your only tracked message, it stays. Counters reset at midnight in ${controller.tracker.timezone}. Manual resets keep existing messages but exclude them from the new window. Personal caps persist until changed or the member is exempted with /tweet_exempt.`,
         );
         return;
       }
@@ -845,7 +845,7 @@ export class CapService {
     options: { moderator?: boolean; target?: any } = {},
   ): string | null {
     if (!controller) {
-      return "Set this server’s channel with /cap_channel first.";
+      return "Set this server’s channel with /tweet_channel first.";
     }
     const channel = controller.channel;
     if (String(interaction.guildId ?? "") !== String(channel.guild?.id ?? controller.guildId)) {
@@ -877,7 +877,7 @@ export class CapService {
     const [, token, action] = match as unknown as [string, string, "confirm" | "cancel"];
     const state = this.resets.get(token);
     if (!state) {
-      await this.respond(interaction, "This reset confirmation has expired or already been used. Run /cap_reset again.");
+      await this.respond(interaction, "This reset confirmation has expired or already been used. Run /tweet_reset again.");
       return;
     }
     if (String(interaction.user?.id ?? "") !== state.ownerId) {
@@ -886,7 +886,7 @@ export class CapService {
     }
     const controller = this.controllers.get(state.guildId);
     if (!controller || controller.retired) {
-      await this.respond(interaction, "This reset confirmation has expired or already been used. Run /cap_reset again.");
+      await this.respond(interaction, "This reset confirmation has expired or already been used. Run /tweet_reset again.");
       return;
     }
     const permission = this.permissionError(interaction, controller, {
@@ -898,7 +898,7 @@ export class CapService {
     }
     await this.defer(interaction);
     if (state.used || this.monotonic() >= state.deadline) {
-      await this.respond(interaction, "This reset confirmation has expired or already been used. Run /cap_reset again.");
+      await this.respond(interaction, "This reset confirmation has expired or already been used. Run /tweet_reset again.");
       return;
     }
     state.used = true;
@@ -912,7 +912,7 @@ export class CapService {
         expectedWindow: state.window,
         validate: async () => {
           if (this.monotonic() >= state.deadline) {
-            throw new Error("Reset confirmation expired while waiting. Nothing changed; run /cap_reset again.");
+            throw new Error("Reset confirmation expired while waiting. Nothing changed; run /tweet_reset again.");
           }
           const guild = controller.channel?.guild;
           const member = await guild?.members?.fetch?.(interaction.user.id);
@@ -932,7 +932,7 @@ export class CapService {
       const text =
         error instanceof Error && error.message
           ? error.message
-          : "Reset failed. Check database access and use /cap_status before retrying.";
+          : "Reset failed. Check database access and use /tweet_status before retrying.";
       await this.respond(interaction, text);
     }
   }

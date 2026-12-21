@@ -435,7 +435,7 @@ export class Tracker {
         options.expectedWindow != null &&
         JSON.stringify(options.expectedWindow) !== JSON.stringify(this.windowToken(userId))
       ) {
-        throw new Error("The accounting window changed. Run /cap_reset again.");
+        throw new Error("The accounting window changed. Run /tweet_reset again.");
       }
       const at = this.now().toISOString();
       const uid = userId === null ? null : String(userId);

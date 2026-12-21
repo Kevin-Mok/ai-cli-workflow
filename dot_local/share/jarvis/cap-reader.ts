@@ -1,6 +1,6 @@
 // Event-driven, persistent reader state with bounded Discord reconciliation.
 import type { Database } from "bun:sqlite";
-import { CapStore, compareIds, discordSnowflake, startOfLocalDay } from "./cap-store";
+import { CapStore, compareIds, discordSnowflake, parseJsonExact, startOfLocalDay } from "./cap-store";
 import { validSavedId, isNetworkish } from "./cap-reader-helpers";
 import { Mutex } from "./cap-tracker";
 
@@ -29,7 +29,8 @@ export function savedCache(db: Database): SavedCache | null {
   const raw = readMeta(db, "reader_cache");
   if (raw === null) return null;
   try {
-    const value = JSON.parse(raw);
+    // Legacy twitter-cap-bot wrote snowflakes as JSON integers; parse them exactly.
+    const value = parseJsonExact(raw);
     if (!value || typeof value !== "object" || value.version !== 1) throw new Error("version");
     const scope = value.scope;
     if (
@@ -50,20 +51,26 @@ export function savedCache(db: Database): SavedCache | null {
     const seen = new Set<string>();
     const posts = new Map<string, boolean | null>();
     for (const post of value.posts) {
+      const postId = Array.isArray(post) ? validSavedId(post[0]) : null;
       if (
         !Array.isArray(post) ||
         post.length !== 2 ||
-        !validSavedId(post[0]) ||
-        seen.has(String(post[0])) ||
+        postId === null ||
+        seen.has(postId) ||
         (post[1] !== null && typeof post[1] !== "boolean")
       ) {
         throw new Error("post");
       }
-      seen.add(String(post[0]));
-      posts.set(String(post[0]), post[1]);
+      seen.add(postId);
+      posts.set(postId, post[1]);
     }
     return {
-      scope: [String(scope[0]), scope[1], String(scope[2]), String(scope[3])],
+      scope: [
+        validSavedId(scope[0])!,
+        scope[1],
+        validSavedId(scope[2])!,
+        validSavedId(scope[3])!,
+      ],
       complete: value.complete,
       posts,
     };

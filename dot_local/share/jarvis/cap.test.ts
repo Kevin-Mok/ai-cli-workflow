@@ -7,6 +7,8 @@ import {
   DEFAULT_CAP,
   localDateKey,
   migrateLegacyDir,
+  nextLocalMidnight,
+  startOfLocalDay,
   parseCapConfigText,
   parseJsonExact,
   readCapConfig,
@@ -20,7 +22,7 @@ import {
   MissingMessage,
 } from "./cap-tracker";
 import { Dashboard } from "./cap-dashboard";
-import { ReaderJump } from "./cap-reader";
+import { ReaderJump, savedCache } from "./cap-reader";
 import { RestartRecovery } from "./cap-recovery";
 import { CapService } from "./cap";
 import { ALL_CAPABILITIES, canRunCommand, capabilitiesFor } from "./bridge";
@@ -544,38 +546,38 @@ describe("twitter-cap service", () => {
       const target = { id: TARGET_ID, displayName: "Tester", bot: false, __perms: [] };
       const caps = new Set(["twitter-cap"]) as any;
 
-      const status = fakeInteraction("cap_status", { channel, member: actor });
-      await cap.runCapCommand(status.interaction, "cap_status");
+      const status = fakeInteraction("tweet_status", { channel, member: actor });
+      await cap.runCapCommand(status.interaction, "tweet_status");
       expect(status.payloads.at(-1)?.content).toContain("Cap:");
       expect(status.payloads.at(-1)?.ephemeral).toBe(true);
 
-      const user = fakeInteraction("cap_user", { channel, userOption: target, integer: 2 });
-      await cap.runCapCommand(user.interaction, "cap_user");
+      const user = fakeInteraction("tweet_member_limit", { channel, userOption: target, integer: 2 });
+      await cap.runCapCommand(user.interaction, "tweet_member_limit");
       expect(controller.tracker.capFor(TARGET_ID)).toBe(2);
       expect(user.payloads.at(-1)?.content).toContain("2/day");
 
-      const def = fakeInteraction("cap_default", { channel, integer: 3 });
-      await cap.runCapCommand(def.interaction, "cap_default");
+      const def = fakeInteraction("tweet_default_limit", { channel, integer: 3 });
+      await cap.runCapCommand(def.interaction, "tweet_default_limit");
       expect(controller.tracker.cap).toBe(3);
 
-      const clear = fakeInteraction("cap_clear", { channel, userOption: target });
-      await cap.runCapCommand(clear.interaction, "cap_clear");
+      const clear = fakeInteraction("tweet_exempt", { channel, userOption: target });
+      await cap.runCapCommand(clear.interaction, "tweet_exempt");
       expect(controller.tracker.capFor(TARGET_ID)).toBeNull();
 
-      const reader = fakeInteraction("cap_reader", { channel, userOption: target });
-      await cap.runCapCommand(reader.interaction, "cap_reader");
+      const reader = fakeInteraction("tweet_reader", { channel, userOption: target });
+      await cap.runCapCommand(reader.interaction, "tweet_reader");
       expect(controller.reader.readerId).toBe(TARGET_ID);
 
-      const source = fakeInteraction("cap_source", { channel, userOption: target });
-      await cap.runCapCommand(source.interaction, "cap_source");
+      const source = fakeInteraction("tweet_source", { channel, userOption: target });
+      await cap.runCapCommand(source.interaction, "tweet_source");
       expect(controller.reader.sourceId).toBe(TARGET_ID);
 
-      const help = fakeInteraction("cap_help", { channel });
-      await cap.runCapCommand(help.interaction, "cap_help");
-      expect(help.payloads.at(-1)?.content).toContain("/cap_user");
+      const help = fakeInteraction("tweet_help", { channel });
+      await cap.runCapCommand(help.interaction, "tweet_help");
+      expect(help.payloads.at(-1)?.content).toContain("/tweet_member_limit");
 
-      const reset = fakeInteraction("cap_reset", { channel, member: actor });
-      await cap.runCapCommand(reset.interaction, "cap_reset");
+      const reset = fakeInteraction("tweet_reset", { channel, member: actor });
+      await cap.runCapCommand(reset.interaction, "tweet_reset");
       const components = reset.payloads.at(-1)?.components?.[0]?.components ?? [];
       expect(components).toHaveLength(2);
       const confirmId = components[0].custom_id as string;
@@ -607,6 +609,89 @@ describe("twitter-cap service", () => {
     }
   });
 
+
+  test("loads legacy reader_cache written with JSON integers exactly", () => {
+    const dir = tmpDir("cap-reader-legacy-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const channel = "1555630054057451653";
+      const reader = PISTOL_ID;
+      const source = SAUCY_ID;
+      store.db
+        .query("INSERT OR REPLACE INTO meta (key, value) VALUES ('reader_cache', ?)")
+        .run(
+          '{"version":1,"scope":[' +
+            channel +
+            ',"2026-12-20",' +
+            reader +
+            "," +
+            source +
+            '],"complete":true,"posts":[[' +
+            source +
+            ",true]]}",
+        );
+      const cache = savedCache(store.db);
+      expect(cache).not.toBeNull();
+      expect(cache!.scope).toEqual([channel, "2026-12-20", reader, source]);
+      expect(cache!.complete).toBe(true);
+      expect(cache!.posts.get(source)).toBe(true);
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("resolves local day boundaries to the correct UTC instants", () => {
+    expect(startOfLocalDay(new Date("2026-12-20T16:00:00Z"), "America/Toronto").toISOString()).toBe(
+      "2026-12-20T05:00:00.000Z",
+    );
+    expect(nextLocalMidnight(new Date("2026-12-20T16:00:00Z"), "America/Toronto").toISOString()).toBe(
+      "2026-12-21T05:00:00.000Z",
+    );
+    // DST transition: 2026-03-08 in Toronto starts at 05:00Z and ends 04:00Z next day.
+    expect(startOfLocalDay(new Date("2026-03-08T16:00:00Z"), "America/Toronto").toISOString()).toBe(
+      "2026-03-08T05:00:00.000Z",
+    );
+    expect(nextLocalMidnight(new Date("2026-03-08T16:00:00Z"), "America/Toronto").toISOString()).toBe(
+      "2026-03-09T04:00:00.000Z",
+    );
+  });
+
+  test("recovers history through discord.js message pagination", async () => {
+    const dir = tmpDir("cap-recovery-");
+    try {
+      const { store, tracker } = newTracker(dir);
+      const all = [
+        fakeMessage("1584223852953600000", PISTOL_ID, "Big B", "first", new Date("2026-12-20T15:00:00Z")),
+        fakeMessage("1584224104611840000", PISTOL_ID, "Big B", "second", new Date("2026-12-20T15:01:00Z")),
+        fakeMessage("1584224356270080000", PISTOL_ID, "Big B", "third", new Date("2026-12-20T15:02:00Z")),
+      ];
+      const calls: Array<Record<string, any>> = [];
+      const channel = {
+        messages: {
+          fetch: async (options: Record<string, any>) => {
+            calls.push(options);
+            const after = options.after ? BigInt(options.after) : 0n;
+            return all.filter((m) => BigInt(m.id) > after).slice(0, options.limit ?? 100);
+          },
+        },
+      };
+      const logs: string[] = [];
+      const recovery = new RestartRecovery(tracker, { monotonic: () => 0, log: (m) => logs.push(m) });
+      const ok = await recovery.refresh(channel, "999");
+      expect(ok).toBe(true);
+      expect(calls.length).toBe(1);
+      expect(calls[0]!.limit).toBe(100);
+      expect(tracker.seen.has("1584223852953600000")).toBe(true);
+      expect(tracker.seen.has("1584224356270080000")).toBe(true);
+      expect(recovery.pending).toBe(false);
+      expect(logs.join(" ")).not.toContain("failed");
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("gates cap commands on the twitter-cap capability", async () => {
     const withoutCap = capabilitiesFor({ policies: {} }, GUILD, CHANNEL);
     expect(withoutCap.has("twitter-cap" as any)).toBe(false);
@@ -617,24 +702,24 @@ describe("twitter-cap service", () => {
     );
     expect(withCap.has("twitter-cap" as any)).toBe(true);
     expect(ALL_CAPABILITIES.includes("twitter-cap" as any)).toBe(true);
-    expect(canRunCommand(new Set(["twitter-cap"]) as any, "cap_status")).toBe(true);
-    expect(canRunCommand(new Set(["commands"]) as any, "cap_status")).toBe(false);
+    expect(canRunCommand(new Set(["twitter-cap"]) as any, "tweet_status")).toBe(true);
+    expect(canRunCommand(new Set(["commands"]) as any, "tweet_status")).toBe(false);
     expect(canRunCommand(new Set(["commands"]) as any, "status")).toBe(true);
   });
 
-  test("maps /cap_* slash commands, integers, channels, and permissions", () => {
+  test("maps /tweet_* slash commands, integers, channels, and permissions", () => {
     const doc = JSON.parse(readFileSync(join(import.meta.dir, "commands.json"), "utf8"));
-    const capCommands = doc.commands.filter((cmd: any) => String(cmd.name).startsWith("cap_"));
+    const capCommands = doc.commands.filter((cmd: any) => String(cmd.name).startsWith("tweet_"));
     expect(capCommands).toHaveLength(9);
     const body = buildCommands(capCommands, { adminOnly: true });
     const byName: Record<string, any> = Object.fromEntries(body.map((cmd) => [cmd.name, cmd]));
-    expect(byName.cap_channel.default_member_permissions).toBe("32");
-    expect(byName.cap_channel.options[0]).toMatchObject({ type: 7, channel_types: [0], required: true });
-    expect(byName.cap_user.options[1]).toMatchObject({ type: 4, min_value: 1, required: true });
-    expect(byName.cap_default.options[0]).toMatchObject({ type: 4, min_value: 1 });
-    expect(byName.cap_status.default_member_permissions).toBe("0");
-    expect(byName.cap_help.default_member_permissions).toBe("0");
-    expect(byName.cap_reset.default_member_permissions).toBe("8192");
+    expect(byName.tweet_channel.default_member_permissions).toBe("32");
+    expect(byName.tweet_channel.options[0]).toMatchObject({ type: 7, channel_types: [0], required: true });
+    expect(byName.tweet_member_limit.options[1]).toMatchObject({ type: 4, min_value: 1, required: true });
+    expect(byName.tweet_default_limit.options[0]).toMatchObject({ type: 4, min_value: 1 });
+    expect(byName.tweet_status.default_member_permissions).toBe("0");
+    expect(byName.tweet_help.default_member_permissions).toBe("0");
+    expect(byName.tweet_reset.default_member_permissions).toBe("8192");
     for (const name of Object.keys(byName)) {
       expect(canRunCommand(new Set(["twitter-cap"]) as any, name)).toBe(true);
       expect(canRunCommand(new Set(["commands"]) as any, name)).toBe(false);

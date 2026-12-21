@@ -305,7 +305,10 @@ function utcForLocal(
   minute: number,
   timezone: string,
 ): Date {
-  let guess = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  // Keep the requested wall-clock target fixed; comparing against the moving
+  // guess oscillates and lands a whole offset away from the intended instant.
+  const target = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  let guess = target;
   for (let i = 0; i < 4; i++) {
     const parts = zonedParts(new Date(guess), timezone);
     const asUtc = Date.UTC(
@@ -317,7 +320,7 @@ function utcForLocal(
       parts.second,
       0,
     );
-    const diff = asUtc - guess;
+    const diff = asUtc - target;
     if (Math.abs(diff) < 1000) break;
     guess -= diff;
   }

@@ -110,7 +110,7 @@ registered under its canonical name and each alias, because Discord has no
 native aliases; the bridge maps alias -> canonical. Interactions are
 acknowledged within 3 seconds and never spawn an agent inline. Every ordinary
 interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
-`/cap_*` commands are the exception: they use the `twitter-cap` capability's
+`/tweet_*` commands are the exception: they use the `twitter-cap` capability's
 server/channel permissions instead (see [Twitter message caps](#twitter-message-caps)).
 
 | Command | Alias | Argument | Notes |
@@ -129,15 +129,15 @@ server/channel permissions instead (see [Twitter message caps](#twitter-message-
 | `/deny` | `/x` | approval id | |
 | `/usage` | `/u` | none | Deferred read-only reply with one horizontal quota line per lane from `ai-pace --once --json` (window percentages, pace/push rate, model) plus an `OpenCode Free` line and one `Use now` line |
 | `/remind` | `/r` | description, when, optional user | `12h`, `15m`, `2d`, or military time `17:30`, `17.30`, `1730`; optional user target defaults to self; same chat, 0600 `reminders.json` |
-| `/cap_channel` | none | channel | Set the server's monitored message-cap channel (Manage Server) |
-| `/cap_reader` | none | optional user | Moderator (Manage Messages) choice for the direct jump button |
-| `/cap_source` | none | optional user | Moderator choice for the unreacted jump source |
-| `/cap_user` | none | user, limit | Moderator personal daily cap; positive integer |
-| `/cap_default` | none | limit | Moderator default daily cap for the channel |
-| `/cap_clear` | none | user | Moderator exemption from all message caps |
-| `/cap_status` | none | optional user | Members may check themselves; moderators may check others |
-| `/cap_reset` | none | optional user | Moderator reset with confirmation buttons; blank resets everyone |
-| `/cap_help` | none | none | Explain caps, commands, and random replacement |
+| `/tweet_channel` | none | channel | Set the server's monitored tweet channel (Manage Server) |
+| `/tweet_reader` | none | optional user | Moderator (Manage Messages) choice for the direct jump button |
+| `/tweet_source` | none | optional user | Moderator choice for the unreacted jump source |
+| `/tweet_member_limit` | none | user, limit | Moderator personal daily cap; positive integer |
+| `/tweet_default_limit` | none | limit | Moderator default daily cap for the channel |
+| `/tweet_exempt` | none | user | Moderator exemption from all tweet caps |
+| `/tweet_status` | none | optional user | Members may check themselves; moderators may check others |
+| `/tweet_reset` | none | optional user | Moderator reset with confirmation buttons; blank resets everyone |
+| `/tweet_help` | none | none | Explain caps, commands, and random replacement |
 
 **Plain messages:** no read-back echo is posted. Every harness turn is prompted
 to start its reply with a one-line `🪨 understood:` paraphrase. The bridge posts
@@ -350,17 +350,17 @@ Pistol/Saucy reply-pair cleanup behave like the Python bot.
 }
 ```
 
-Then configure the monitored channel once per server with `/cap_channel`
+Then configure the monitored channel once per server with `/tweet_channel`
 (channel option, Manage Server required) or by posting
 `@Jarvis channel here`, `@Jarvis channel #channel`, or
 `@Jarvis channel <id>` in the server. The monitored channel itself does not
 need to be in `access.json.channels`.
 
 **Permissions.** The bot needs View Channel, Send Messages, Read Message
-History, and Manage Messages in the monitored channel. `/cap_reader`,
-`/cap_source`, `/cap_user`, `/cap_default`, `/cap_clear`, and `/cap_reset`
-require Manage Messages or Administrator; `/cap_channel` requires Manage
-Server or Administrator; `/cap_status` and `/cap_help` are available to
+History, and Manage Messages in the monitored channel. `/tweet_reader`,
+`/tweet_source`, `/tweet_member_limit`, `/tweet_default_limit`, `/tweet_exempt`, and `/tweet_reset`
+require Manage Messages or Administrator; `/tweet_channel` requires Manage
+Server or Administrator; `/tweet_status` and `/tweet_help` are available to
 members. Discord's command visibility uses matching default permissions, but
 the runtime checks are authoritative.
 
@@ -377,8 +377,9 @@ the channel, default cap, timezone, reader/source ids, and dashboard state but
 never a Discord token. A failed database update retires that guild's tracking
 and logs a repair hint instead of retrying in a loop.
 
-**Cutover from the Python bot.** Keep `twitter-cap-bot.service` running while
-migrating. Import the existing guild data without modifying it:
+**Cutover from the Python bot.** Stop `twitter-cap-bot.service` before enabling
+Jarvis caps so only one bot enforces them, then import the existing guild data
+without modifying it:
 
 ```bash
 cd ~/linux-config/dot_local/share/jarvis
@@ -390,9 +391,10 @@ copies under `~/.local/state/jarvis/twitter-cap/guilds/`, strips legacy bot
 tokens, and skips destination guilds that already exist unless `--force` is
 passed. `--json` prints machine-readable results. Setting
 `JARVIS_CAP_LEGACY_DIR=~/coding/twitter-cap-bot` on the bridge opts into the
-same migration at startup. After verifying `/cap_status`, stop the Python
-service and start/enable `jarvis-bridge.service`; rollback is removing
-`twitter-cap` from the policy and restarting the bridge.
+same migration at startup. After enabling the policy, restart
+`jarvis-bridge.service` and verify `/tweet_status`; rollback is removing
+`twitter-cap` from the policy, restarting the bridge, and re-enabling the Python
+service.
 
 ## Mention chat
 

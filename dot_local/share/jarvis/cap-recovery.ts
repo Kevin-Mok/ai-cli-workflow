@@ -1,5 +1,5 @@
 // Recover surviving messages missed while offline without enforcing caps retroactively.
-import { discordSnowflake, startOfLocalDay } from "./cap-store";
+import { discordSnowflake, iterateHistory, startOfLocalDay } from "./cap-store";
 import { Mutex, Tracker, countsMessage, replySource } from "./cap-tracker";
 
 export class RestartRecovery {
@@ -60,8 +60,7 @@ export class RestartRecovery {
       const after = (BigInt(discordSnowflake(start)) - 1n).toString();
       await withTimeout(
         (async () => {
-          for await (const message of channel.history({
-            limit: undefined,
+          for await (const message of iterateHistory(channel, {
             after,
             before,
             oldestFirst: true,
@@ -107,7 +106,7 @@ export class RestartRecovery {
       );
     } catch (error) {
       (this.options.log ?? console.warn)(
-        `cap: today's history recovery failed in channel ${tracker.channelId}; saved counters kept; retrying in 30 seconds`,
+        `cap: today's history recovery failed in channel ${tracker.channelId} (${error instanceof Error ? error.message : String(error)}); saved counters kept; retrying in 30 seconds`,
       );
       return false;
     }

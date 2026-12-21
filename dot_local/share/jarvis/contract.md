@@ -135,11 +135,11 @@ from machine-local `JARVIS_CAP_PISTOL_ID` (source poster) and
 `JARVIS_CAP_SAUCY_ID` (replier); unset disables pairing. Deletions in
 a channel require Manage Messages and failures log without stopping the
 process. A failed database update retires that guild's controller and instructs
-`/cap_channel` repair rather than retrying forever.
+`/tweet_channel` repair rather than retrying forever.
 
 A sticky `📊 Daily tweet summary` dashboard is sent and edited in the monitored
 channel, with one row per personally capped user and a reader jump button when
-`/cap_reader` and `/cap_source` are configured. Fresh sends and edits carry
+`/tweet_reader` and `/tweet_source` are configured. Fresh sends and edits carry
 `allowedMentions: {parse: []}`. Reader state, reaction scope, history
 reconciliation, and restart recovery persist per guild in
 `stateDir/twitter-cap/guilds/<guildId>/data.sqlite3`; `config.json` beside it
@@ -149,10 +149,10 @@ are routed through the discord.js `raw` event; the client enables the
 `GuildMessageReactions` intent and Message/Reaction partials but not the
 privileged `GuildMembers` intent.
 
-`/cap_channel` (Manage Server), `@Jarvis channel here|#channel|id` (Manage
-Server), the moderator commands `/cap_reader`, `/cap_source`, `/cap_user`,
-`/cap_default`, `/cap_clear`, and `/cap_reset` (Manage Messages or
-Administrator), and member commands `/cap_status` and `/cap_help` all run
+`/tweet_channel` (Manage Server), `@Jarvis channel here|#channel|id` (Manage
+Server), the moderator commands `/tweet_reader`, `/tweet_source`, `/tweet_member_limit`,
+`/tweet_default_limit`, `/tweet_exempt`, and `/tweet_reset` (Manage Messages or
+Administrator), and member commands `/tweet_status` and `/tweet_help` all run
 without the owner-only gate; `canRunCommand` maps them to `twitter-cap` and
 `handleInteraction` enforces guild/channel and permission checks. A reset
 creates a 30-second, one-use confirmation button owned by the invoking

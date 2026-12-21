@@ -209,8 +209,8 @@ describe("applyLayout", () => {
     expect(names).toContain("harness");
     expect(names).toContain("h");
     expect(names.length).toBe(37);
-    expect(names).toContain("cap_status");
-    expect(names).toContain("cap_help");
+    expect(names).toContain("tweet_status");
+    expect(names).toContain("tweet_help");
     expect(names).toContain("usage");
     expect(names).toContain("u");
     expect(names).toContain("version");
@@ -220,14 +220,14 @@ describe("applyLayout", () => {
     expect(remind.options[2]).toMatchObject({ type: 6, required: false });
     expect(remind.options[3]).toMatchObject({ type: 5, required: false });
     expect(mock.commands.find((c: any) => c.name === "r")?.options.length).toBe(4);
-    const adminOnly = mock.commands.filter((c: any) => !String(c.name).startsWith("cap_"));
+    const adminOnly = mock.commands.filter((c: any) => !String(c.name).startsWith("tweet_"));
     expect(adminOnly.every((c: any) => c.type === 1 && c.default_member_permissions === "8")).toBe(
       true,
     );
-    expect(mock.commands.find((c: any) => c.name === "cap_channel").default_member_permissions).toBe(
+    expect(mock.commands.find((c: any) => c.name === "tweet_channel").default_member_permissions).toBe(
       "32",
     );
-    expect(mock.commands.find((c: any) => c.name === "cap_status").default_member_permissions).toBe(
+    expect(mock.commands.find((c: any) => c.name === "tweet_status").default_member_permissions).toBe(
       "0",
     );
     const harness = mock.commands.find((c: any) => c.name === "harness");

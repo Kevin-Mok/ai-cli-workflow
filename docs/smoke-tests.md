@@ -2420,7 +2420,7 @@ Do not use real credentials for this check.
 
 ## Jarvis Twitter message caps
 
-- Action: In a staging guild, add `twitter-cap` to a channel or guild policy in `~/.config/jarvis/access.json`, apply config, and restart `jarvis-bridge.service`. Run `/cap_channel channel:#staging-caps`, then post more than the default cap.
-  Expected: `/cap_channel` confirms tracking; `/cap_status` shows the current count and cap; the oldest tracked messages are deleted once the cap is exceeded, with Pistol/Saucy reply pairs removed together; a sticky `📊 Daily tweet summary` dashboard stays updated; `/cap_help` and `/cap_status` work for a non-owner member while moderator commands refuse without Manage Messages.
+- Action: In a staging guild, add `twitter-cap` to a channel or guild policy in `~/.config/jarvis/access.json`, apply config, and restart `jarvis-bridge.service`. Run `/tweet_channel channel:#staging-caps`, then post more than the default cap.
+  Expected: `/tweet_channel` confirms tracking; `/tweet_status` shows the current count and cap; the oldest tracked messages are deleted once the cap is exceeded, with Pistol/Saucy reply pairs removed together; a sticky `📊 Daily tweet summary` dashboard stays updated; `/tweet_help` and `/tweet_status` work for a non-owner member while moderator commands refuse without Manage Messages.
 - Action: Run `cd ~/linux-config/dot_local/share/jarvis && bun test cap.test.ts`; then run `bun cap-migrate.ts --from ~/coding/twitter-cap-bot --to /tmp/jarvis-cap-migrate-check --json` and inspect the destination.
   Expected: Tests pass; migration reports each legacy guild as migrated/skipped/invalid, writes `config.json` plus `data.sqlite3` under the destination, leaves the legacy `guild_data` unchanged, and neither config contains a bot token.
