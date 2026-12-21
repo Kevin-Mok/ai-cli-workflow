@@ -7,3 +7,4 @@ Upstream: wallpants/github-preview.nvim @ 785fb945981799ca090df25617c3be6f76df5d
 - `e59133c` live nvim-to-browser sync on `CursorMoved`, `CursorMovedI` and `WinScrolled`.
 - `07d0aad` browser-to-nvim scroll sync via `browser_scroll`, `lineAtScroll`, `applyBrowserScroll` and scroll-loop guards.
 - `a5cdfc6` open preview with configurable `browser_cmd`, defaulting to Chrome `--app`.
+- Left collapsible Markdown table-of-contents sidebar (`table-of-contents.tsx`, `toc.ts`); remove top-level Explorer sidebar from app layout.

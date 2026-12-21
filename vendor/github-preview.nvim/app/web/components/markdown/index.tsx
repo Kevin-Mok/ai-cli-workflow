@@ -10,6 +10,8 @@ import { LINE_NUMBERS_ELEMENT_ID, LineNumbers } from "./line-numbers.tsx";
 import { myMermaid } from "./mermaid.ts";
 import { postProcessHrefs, updateElementsStyles } from "./post-process.ts";
 import { getScrollOffsets, lineAtScroll, type Offsets } from "./scroll.ts";
+import { TableOfContents } from "./table-of-contents.tsx";
+import { extractTocHeadings, sameTocHeadings, type TocHeading } from "./toc.ts";
 
 const MARKDOWN_CONTAINER_ID = "markdown-container-id";
 const MARKDOWN_ELEMENT_ID = "markdown-element-id";
@@ -34,6 +36,8 @@ export const Markdown = ({ className }: { className: string }) => {
    const [lineNumbersElement, setLineNumbersElement] = useState<HTMLElement>();
    const [markdownContainerElement, setMarkdownContainerElement] = useState<HTMLElement>();
    const [offsets, setOffsets] = useState<Offsets>([]);
+   const [headings, setHeadings] = useState<TocHeading[]>([]);
+   const [tocCollapsed, setTocCollapsed] = useState(false);
 
    useEffect(() => {
       pantsdown.setConfig({ renderer: { detailsTagDefaultOpen: details_tags_open } });
@@ -100,6 +104,11 @@ export const Markdown = ({ className }: { className: string }) => {
                cursorLineElement,
                lineNumbersElement,
             });
+
+            const nextHeadings = extractTocHeadings(markdownElement);
+            setHeadings((previous) =>
+               sameTocHeadings(previous, nextHeadings) ? previous : nextHeadings,
+            );
 
             const newScript = document.createElement("script");
             newScript.text = javascript;
@@ -174,30 +183,44 @@ export const Markdown = ({ className }: { className: string }) => {
    const isDir = currentPath?.endsWith("/");
 
    return (
-      <div
-         className={cn(
-            "relative box-border rounded border",
-            "border-github-border-default bg-github-canvas-default",
-            className,
-         )}
-         id={MARKDOWN_CONTAINER_ID}
-      >
-         <BreadCrumbs />
-         <CursorLine
-            offsets={offsets}
-            cursorLineElement={cursorLineElement}
-            markdownContainerElement={markdownContainerElement}
-         />
-         <div
-            id={MARKDOWN_ELEMENT_ID}
-            className={cn("relative mx-auto mb-96", isDir ? "invisible" : "visible")}
-         />
-         {isDir ? (
-            <div className="absolute inset-x-0 top-0">
-               <Explorer />
-            </div>
+      <div className={cn("flex h-full min-h-0 min-w-0", className)}>
+         {headings.length > 0 && markdownElement && markdownContainerElement ? (
+            <TableOfContents
+               headings={headings}
+               markdownElement={markdownElement}
+               markdownContainerElement={markdownContainerElement}
+               isCollapsed={tocCollapsed}
+               setIsCollapsed={setTocCollapsed}
+            />
          ) : null}
-         <LineNumbers hash={refObject.current.hash} offsets={offsets} currentPath={currentPath} />
+         <div
+            className={cn(
+               "relative box-border min-w-0 flex-1 overflow-x-hidden overflow-y-auto rounded border",
+               "border-github-border-default bg-github-canvas-default",
+            )}
+            id={MARKDOWN_CONTAINER_ID}
+         >
+            <BreadCrumbs />
+            <CursorLine
+               offsets={offsets}
+               cursorLineElement={cursorLineElement}
+               markdownContainerElement={markdownContainerElement}
+            />
+            <div
+               id={MARKDOWN_ELEMENT_ID}
+               className={cn("relative mx-auto mb-96", isDir ? "invisible" : "visible")}
+            />
+            {isDir ? (
+               <div className="absolute inset-x-0 top-0">
+                  <Explorer />
+               </div>
+            ) : null}
+            <LineNumbers
+               hash={refObject.current.hash}
+               offsets={offsets}
+               currentPath={currentPath}
+            />
+         </div>
       </div>
    );
 };
