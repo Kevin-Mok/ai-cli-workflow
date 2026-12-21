@@ -8,3 +8,4 @@ Upstream: wallpants/github-preview.nvim @ 785fb945981799ca090df25617c3be6f76df5d
 - `07d0aad` browser-to-nvim scroll sync via `browser_scroll`, `lineAtScroll`, `applyBrowserScroll` and scroll-loop guards.
 - `a5cdfc6` open preview with configurable `browser_cmd`, defaulting to Chrome `--app`.
 - Left collapsible Markdown table-of-contents sidebar (`table-of-contents.tsx`, `toc.ts`); remove top-level Explorer sidebar from app layout.
+- Fixed 150% preview zoom in `app/web/static/km-github.css` and `app/web/index.tsx` (cancels per-origin Chrome zoom via `devicePixelRatio`).
