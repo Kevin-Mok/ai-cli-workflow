@@ -175,6 +175,30 @@
         "existing:reusable-script"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-20",
+      "name": "recap",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 1,
+      "description_bytes": 308,
+      "body_bytes": 2889,
+      "description_tokens": 77.0,
+      "body_tokens": 722.25,
+      "weighted_cost": 149.225,
+      "score": 6.031161,
+      "evidence": "2026-12-20 explicit request for a recap covering status, most recent work, overarching conversation work and open loops.",
+      "distinct": "Summarizes the running conversation itself read-only; work-done owns date-range commit summaries, context-handoff owns resume briefs and next-tasks owns choosing future work.",
+      "case_ids": [
+        "recap-session-status"
+      ],
+      "precedents": [
+        "existing:work-done",
+        "existing:context-handoff",
+        "existing:next-tasks"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [

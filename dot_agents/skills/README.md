@@ -61,6 +61,8 @@ tests and documentation accompany the change they describe.
   Action/Expected manual checks with the change that creates or alters them.
 - [`user-doc`](user-doc/SKILL.md): Write a short feature-specific testing doc
   with workflow-adjacent usage, smoke test, expected output and Markdown viewer steps.
+- [`recap`](recap/SKILL.md): Answer "where are we" with status, recent work,
+  overarching conversation work, open loops and verified proof commands.
 
 - [`grok-cli-handoff`](grok-cli-handoff/SKILL.md): Verify remote-assistant
   authorization, local checkout evidence and cooperative STOP handling.

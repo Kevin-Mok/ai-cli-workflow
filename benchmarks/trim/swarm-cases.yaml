@@ -466,6 +466,13 @@
       "expected": [
         "user-doc"
       ]
+    },
+    {
+      "id": "recap-session-status",
+      "prompt": "recap this whole conversation for me: where we are, what we just did and the biggest thing still in flight",
+      "expected": [
+        "recap"
+      ]
     }
   ]
 }

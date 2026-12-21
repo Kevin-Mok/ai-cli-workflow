@@ -71,6 +71,7 @@ were not individually ranked and do not create extra rows here.
 | existing:handoff-sa | 4 | 1 | 145 | 2293 | 94 | 9.62 | Run plan cards through 1214 workers | 2026-12-20 plan-handoff request | none |
 | existing:work-done | 4 | 2 | 222 | 2660 | 122 | 8.20 | Unique GitHub commit-period summary | 2026-12-19 work-done skill request | none |
 | existing:user-doc | 4 | 2 | 147 | 1971 | 86.0 | 11.62 | Feature-specific testing doc with current-flow usage | 2026-12-20 user-doc skill request | none |
+| existing:recap | 4 | 1 | 308 | 2889 | 149 | 6.03 | Read-only conversation recap distinct from commit summaries | 2026-12-20 recap request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
@@ -752,6 +753,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when asked to write a simple feature-specific testing doc: usage close to current flow, smoke check, expected output and Markdown viewer steps.",
       "description_sha256": "6739f519ba5dac17251e402efa8a5eaf6bee693de4f79de5c2dfc8d7f13063fa",
       "job": "Write a short feature-specific testing doc with workflow usage, smoke check, expected output and Markdown viewer steps.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:recap": {
+      "candidate": "existing:recap",
+      "description": "Use when asked for a `recap`, \"status\", \"where are we\", or \"summarize this conversation\": a read-only whole-conversation recap with status, recent work, overarching work, open loops and proof commands. Not GitHub commit summaries (`work-done`), resume briefs (`context-handoff`) or next tasks (`next-tasks`).",
+      "description_sha256": "dd73147c026a5efb56f82b52fbcfdab5c6ada3879274fd8c81de2a57406f193d",
+      "job": "Summarize the running conversation read-only: status now, most recent work, overarching work, open loops and verified proof commands.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

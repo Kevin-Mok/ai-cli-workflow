@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "e5732e3589350017f19c69a751e9a00ec3a58c320e91d576dd08a0b68eee8da8",
-  "catalog_sha256": "c76a8a9caaa721285b5a0d8a57ab17d9c25f1e088d6e52bd35c968f7bfdc32a8",
-  "case_count": 71,
-  "exact_matches": 65,
-  "exact_match_accuracy": 0.9154929577464789,
-  "micro_precision": 0.9482758620689655,
-  "micro_recall": 0.9482758620689655,
-  "micro_f1": 0.9482758620689655,
+  "cases_sha256": "f4ca912fba84a4be32a083f7f4dea00cc9d7e71aede9cfcd7914641449cb0b48",
+  "catalog_sha256": "714c0990121b1867e842d1828a5a04cfc3e0a42ae1e87eae1ecb4e823e3bbdb4",
+  "case_count": 72,
+  "exact_matches": 66,
+  "exact_match_accuracy": 0.9166666666666666,
+  "micro_precision": 0.9491525423728814,
+  "micro_recall": 0.9491525423728814,
+  "micro_f1": 0.9491525423728814,
   "per_case": [
     {
       "id": "brand-kit",
@@ -294,7 +294,15 @@
     {
       "id": "user-doc-feature",
       "exact_match": true
+    },
+    {
+      "id": "recap-session-status",
+      "exact_match": true
     }
   ],
-  "scope": "Explicit case set; compare only with a snapshot of the same corpus."
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa and user-doc cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
+  "gate_errors": [
+    "case set differs from frozen baseline"
+  ],
+  "baseline_accuracy": 0.9154929577464789
 }
