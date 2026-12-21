@@ -910,16 +910,26 @@ def build(now, local, quota, free_flash=None):
                 opendesign_usage = load_opendesign_spend(now)
             opendesign_spend = float(
                 opendesign_usage.get("spend_7d_usd") or 0.0)
+            eco_remaining = max(
+                100.0 * (OPENDESIGN_POOL_7D_USD - opendesign_spend)
+                / OPENDESIGN_POOL_7D_USD, 0.0)
+            eco_days_left = 7.0
+            eco_sustain = eco_remaining / eco_days_left
+            eco_rate = (100.0 - eco_remaining) / eco_days_left
+            eco_burn = (eco_rate / eco_sustain) if eco_sustain > 0 else None
             by_provider[pid] = None
             lane = {
                 "provider": pid, "name": name, "available": True,
                 "windows": [{
                     "id": "rolling_7d", "label": "7d",
-                    "remaining_pct": None,
+                    "remaining_pct": round(eco_remaining, 6),
                     "resets_in": "rolling 7d", "resets_in_seconds": None,
-                    "resets_at": None, "days_left": None,
-                    "sustain_pct_day": None, "sustain_abs_day": None,
-                    "unit": "$", "burn_multiple": None,
+                    "resets_at": None, "days_left": eco_days_left,
+                    "sustain_pct_day": round(eco_sustain, 6),
+                    "sustain_abs_day": round(
+                        (OPENDESIGN_POOL_7D_USD - opendesign_spend)
+                        / eco_days_left, 6),
+                    "unit": "$", "burn_multiple": eco_burn,
                     "pool": OPENDESIGN_POOL_7D_USD, "resets_ts": None,
                     "status": "INFO", "pace_source": "local-opendesign",
                     "local_spend_usd": round(opendesign_spend, 6),
@@ -1433,17 +1443,29 @@ def assemble_rows(state, plain=False, debug=False):
         if not lane["available"]:
             continue
         if lane["provider"] == "opendesign":
-            disc = state.get("opendesign", {})
-            spend = float(disc.get("spend_7d_usd") or 0.0)
+            window = lane["windows"][0]
+            burn = window["burn_multiple"]
+            advice = pace_advice(burn)
+            if burn is not None and burn < 0.85:
+                pace_line = advice
+            else:
+                pace_line = pace_text(burn)
+                if advice:
+                    pace_line += " \u00b7 " + advice
+            pace_lines = [pace_line]
+            if window["sustain_pct_day"] is not None:
+                pace_lines.append(tagged(
+                    "\U0001f525", "%.1f%%/d" % window["sustain_pct_day"]))
             rows.append({
                 "lane": lane,
                 "best": [BEST_FOR.get("opendesign", "Swarm / ds-1214")],
                 "use": [lane_use_now(lane, state)],
-                "left": ["manual check"],
+                "left": ["%s %.0f%%" % (window["label"],
+                                       window["remaining_pct"])],
                 "resets": ["rolling 7d"],
-                "pace": ["local $%.2f/$%.0f" % (
-                    spend, OPENDESIGN_POOL_7D_USD)],
-                "pace_burn": None, "left_min": 100,
+                "pace": pace_lines,
+                "pace_burn": burn,
+                "left_min": window["remaining_pct"],
                 "status": "INFO", "throttle": False,
             })
             continue
@@ -1685,11 +1707,12 @@ def render_mobile(state, width=44, plain=False, color=True, details=False,
         left_style = ("green" if left_min >= 50 else
                       "yellow" if left_min >= 20 else "red")
         if lane["provider"] == "opendesign":
-            disc = state.get("opendesign", {})
-            tokens = ["$%.2f/$%.0f 7d" % (
-                float(disc.get("spend_7d_usd") or 0.0),
-                float(disc.get("pool_7d_usd") or OPENDESIGN_POOL_7D_USD)),
-                "manual check"]
+            window = lane["windows"][0]
+            tokens = ["%s %.0f%%" % (window["label"],
+                                     window["remaining_pct"])]
+            if window["sustain_pct_day"] is not None:
+                tokens.append("%.1f%%/d" % window["sustain_pct_day"])
+            tokens.append("reset rolling 7d")
         elif lane["provider"] == "opencode-free":
             tokens = [asc(r["left"][0])]
             if r["pace"]:

@@ -89,6 +89,22 @@ class AiPaceMobileRenderTest(unittest.TestCase):
             self.assertIn(fragment, text)
         self.assertNotIn("Best for", text)
 
+    def test_opendesign_card_shows_pct_pace_without_dollars(self):
+        for width in (44, 32):
+            plain = self.lines(width=width, plain=True)
+            start = next(i for i, line in enumerate(plain)
+                         if "OpenDesign Go-Plus" in line)
+            block = []
+            for line in plain[start:start + 5]:
+                block.append(line)
+                if "rolling 7d" in line:
+                    break
+            text = "\n".join(block)
+            self.assertIn("%/d", text)
+            self.assertIn("rolling 7d", text)
+            self.assertNotIn("$", text)
+            self.assertNotIn("manual check", text)
+
     def test_alerts_are_wrapped_not_truncated(self):
         text = "\n".join(self.lines(width=32, plain=True))
         self.assertIn("Critical", text)

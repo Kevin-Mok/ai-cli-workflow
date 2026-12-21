@@ -1571,7 +1571,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         self.assertTrue(opendesign["local_spend"]["manual_check"])
         details = mod["render"](state, plain=True, details=True)
         self.assertIn("manual check", details)
-        self.assertIn("local $3.40/$74", details)
+        self.assertIn("local 7d opendesign/* spend: $3.40/$74", details)
         self.assertIn("rolling 7d", details)
         self.assertIn("US$290/mo Coding Plan", details)
         self.assertIn("US$74/7d Eco pool", details)
@@ -1583,6 +1583,43 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         self.assertIn("local estimate, not server %", details)
         self.assertEqual(
             [line for line in details.splitlines() if len(line) > 120], [])
+
+    def test_opendesign_row_uses_pct_pace_like_other_lanes(self):
+        cheap = message_row(
+            self.now, "opendesign/deepseek-v4.1-flash-eco",
+            input_tokens=1_000_000, age_hours=2)
+        explicit_ms, explicit_raw = message_row(
+            self.now, "opendesign/deepseek-v4.1-flash", age_hours=3)
+        explicit = json.loads(explicit_raw)
+        explicit["cost"] = 3.25
+        mod, state = self.build_with_rows(
+            benchmark_quota(self.now, monthly=80),
+            rows=[cheap, (explicit_ms, json.dumps(explicit))])
+        opendesign = next(lane for lane in state["lanes"]
+                          if lane["provider"] == "opendesign")
+        window = opendesign["windows"][0]
+        self.assertTrue(window["manual_check"])
+        self.assertAlmostEqual(window["remaining_pct"], 95.405405, places=4)
+        self.assertEqual(window["days_left"], 7.0)
+        self.assertAlmostEqual(window["sustain_pct_day"], 13.629343,
+                               places=4)
+        self.assertAlmostEqual(window["burn_multiple"], 0.048163, places=4)
+        row = next(r for r in mod["assemble_rows"](state)["all_rows"]
+                   if not isinstance(r, tuple)
+                   and r["lane"]["provider"] == "opendesign")
+        self.assertEqual(row["left"], ["7d 95%"])
+        self.assertEqual(row["resets"], ["rolling 7d"])
+        self.assertEqual(row["pace"], ["push 21x", "\U0001f525 13.6%/d"])
+        self.assertAlmostEqual(row["left_min"], 95.405405, places=4)
+        plain = mod["render"](state, plain=True).splitlines()
+        start = next(i for i, line in enumerate(plain)
+                     if "OpenDesign Go-Plus" in line)
+        block = "\n".join(plain[start:start + 2])
+        self.assertIn("7d 95%", block)
+        self.assertIn("13.6%/d", block)
+        self.assertIn("rolling 7d", block)
+        self.assertNotIn("$", block)
+        self.assertNotIn("manual check", block)
 
     def test_routing_recommends_opendesign_when_go_below_20pct_monthly(self):
         mod, state = self.build_with_rows(benchmark_quota(self.now, monthly=10))

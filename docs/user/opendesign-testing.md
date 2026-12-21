@@ -29,15 +29,16 @@ ai-pace --details
 ## Smoke Test
 
 ```bash
-python3 dot_local/bin/executable_ai-pace --at '2026-12-20T12:00:00' --details | grep -E 'OpenDesign Go-Plus.*manual check|US\$74/7d Eco pool'
+python3 dot_local/bin/executable_ai-pace --at '2026-12-20T12:00:00' --wide --details | grep -E -A1 'OpenDesign Go-Plus  Swarm|US\$74/7d Eco pool'
 ```
 
 ## Expected Output
 
-Two matching lines and exit status `0` (the local amount varies with logged spend):
+Matching lines and exit status `0` (percentages vary with logged spend):
 
 ```text
-  OpenDesign Go-Plus  Swarm / ds-1214    ds-1214-eco        manual check   rolling 7d  local $0.01/$74       ℹ️ Info
+  OpenDesign Go-Plus  Swarm / ds-1214    ds-1214-eco        7d 99%         rolling 7d  push 67x              ℹ️ Info
+                                                                                        🔥 14.1%/d
     plan: US$290/mo Coding Plan · US$74/7d Eco pool · no 5h rolling cap · 20 concurrent
 ```
 
