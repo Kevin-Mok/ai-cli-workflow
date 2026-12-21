@@ -688,7 +688,7 @@ export class ReaderJump {
     if (this.readerId === null || this.sourceId === null) return null;
     if (this.available && this.url !== null) {
       return {
-        label: "Jump to unreacted",
+        label: "Unreacted",
         url: this.url,
         disabled: false,
         customId: null,
@@ -707,14 +707,14 @@ export class ReaderJump {
     if (this.readerId === null || this.sourceId === null) return null;
     if (this.available && this.todayUrl !== null) {
       return {
-        label: "Jump to today's last unreacted",
+        label: "Today",
         url: this.todayUrl,
         disabled: false,
         customId: null,
       };
     }
     return {
-      label: this.available ? "Nothing unreacted today" : "Jump temporarily unavailable",
+      label: this.available ? "Nothing today" : "Jump temporarily unavailable",
       url: null,
       disabled: true,
       customId: "reader-jump-today-unavailable",

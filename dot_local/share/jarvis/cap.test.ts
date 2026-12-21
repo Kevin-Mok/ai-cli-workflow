@@ -701,7 +701,7 @@ describe("tweet reader jump", () => {
         `https://discord.com/channels/${GUILD}/${CHANNEL}/${reply1.id}`,
       );
       expect(reader.view()).toMatchObject({
-        label: "Jump to unreacted",
+        label: "Unreacted",
         url: reader.url,
         disabled: false,
       });
@@ -934,12 +934,12 @@ describe("tweet reader jump", () => {
       ]);
       expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
       expect(reader.view()).toMatchObject({
-        label: "Jump to unreacted",
+        label: "Unreacted",
         url: `https://discord.com/channels/${GUILD}/${CHANNEL}/${yesterdayReply.id}`,
         disabled: false,
       });
       expect(reader.todayView()).toMatchObject({
-        label: "Jump to today's last unreacted",
+        label: "Today",
         url: `https://discord.com/channels/${GUILD}/${CHANNEL}/${todayReply.id}`,
         disabled: false,
       });
@@ -975,9 +975,9 @@ describe("tweet reader jump", () => {
         }),
       ]);
       expect(await reader.refresh(channel, OWN_ID, 0)).toBe(true);
-      expect(reader.view()).toMatchObject({ label: "Jump to unreacted", disabled: false });
+      expect(reader.view()).toMatchObject({ label: "Unreacted", disabled: false });
       expect(reader.todayView()).toMatchObject({
-        label: "Nothing unreacted today",
+        label: "Nothing today",
         disabled: true,
       });
       store.close?.();
@@ -986,20 +986,17 @@ describe("tweet reader jump", () => {
     }
   });
 
-  test("renders both reader buttons in one action row", () => {
+  test("renders both reader buttons in one action row, today on the left", () => {
+    // Send/edit order matches cap.ts: today first, cross-day backlog second.
     const row = readerComponents([
-      { label: "Jump to unreacted", url: "https://discord.com/channels/1/2/3", disabled: false },
-      { label: "Jump to today's last unreacted", url: null, disabled: true, customId: "reader-jump-today-unavailable" },
+      { label: "Today", url: "https://discord.com/channels/1/2/4", disabled: false },
+      { label: "Unreacted", url: "https://discord.com/channels/1/2/3", disabled: false },
     ]);
     expect(row).toHaveLength(1);
     expect(row[0].components).toHaveLength(2);
-    expect(row[0].components[0]).toMatchObject({ style: 5, label: "Jump to unreacted", url: "https://discord.com/channels/1/2/3" });
-    expect(row[0].components[1]).toMatchObject({
-      style: 2,
-      label: "Jump to today's last unreacted",
-      custom_id: "reader-jump-today-unavailable",
-      disabled: true,
-    });
+    expect(row[0].components[0]).toMatchObject({ style: 5, label: "Today", url: "https://discord.com/channels/1/2/4" });
+    expect(row[0].components[1]).toMatchObject({ style: 5, label: "Unreacted", url: "https://discord.com/channels/1/2/3" });
+    expect(row[0].components.map((component: any) => component.label)).toEqual(["Today", "Unreacted"]);
     expect(readerComponents([null, { label: "x", url: null }])[0].components).toHaveLength(1);
     expect(readerComponents(null)).toEqual([]);
   });

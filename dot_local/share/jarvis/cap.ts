@@ -252,7 +252,7 @@ export class CapService {
           statusObjects.set(id, message);
         }
         const controllerView = controller
-          ? [controller.reader.view(), controller.reader.todayView()]
+          ? [controller.reader.todayView(), controller.reader.view()]
           : null;
         await message.edit({
           content: text,
@@ -267,7 +267,7 @@ export class CapService {
     };
     const sendStatus = async (text: string) => {
       try {
-        const view = controller ? [controller.reader.view(), controller.reader.todayView()] : null;
+        const view = controller ? [controller.reader.todayView(), controller.reader.view()] : null;
         const sent = await channel.send({
           content: text,
           allowedMentions: ALLOWED_MENTIONS,

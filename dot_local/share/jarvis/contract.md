@@ -158,9 +158,9 @@ privileged `GuildMembers` intent. The reader jump rescans the newest 500
 channel messages across days: it tracks tweet-link posts from the configured
 source, maps preview replies by `reference.messageId`, counts a reader reaction
 on the preview as a reaction on the link, and publishes the jump URL to the
-oldest unreacted post overall (preferring its preview reply) plus, in a second
-button beside it, the oldest unreacted post from the current local day. The day
-button reads `Nothing unreacted today` when the backlog is older than today.
+oldest unreacted post overall (preferring its preview reply) plus, in a `Today`
+button to its left, the oldest unreacted post from the current local day. The
+`Today` button reads `Nothing today` when the backlog is older than today.
 `/tweet_source` therefore belongs on the link poster, not the preview bot.
 Persisted resolved states are trusted across restarts; only unresolved ones are
 re-audited, and both jump targets are revalidated on each reconciliation.
