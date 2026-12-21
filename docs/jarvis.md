@@ -391,13 +391,16 @@ the lines in order. `--p1`/`--p2` accept `jarvis`, `me`, or `leo`
 legacy `--persona`/`JARVIS_ME_PERSONA_FILE` file override applies to both
 speakers. Odd messages use speaker 1's persona label and even messages speaker 2's, with
 numeric suffixes when both label names match;
-`--messages` defaults to 20 and accepts 1-100. Topics may be positional or
+`--messages` defaults to 10 and accepts 1-100. Topics may be positional or
 repeated with `--topic`/`-t`; when omitted, `kevin-dialogue` picks a random
 well-known Gen Z meme from a built-in list, tracking used topics in 0600
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` so consecutive runs
-differ and the list does not repeat until exhausted. Line labels use the selected persona names
-(`Jarvis: `, `Kevin: `, `Leo: `), adding numeric suffixes (`Jarvis 1`,
-`Kevin 2`, ...) when both speakers share one persona. The generator is one
+differ and the list does not repeat until exhausted. The first Discord message
+opens with a bold topic header (`**Topic: ...**`), and each message formats the
+selected persona name as a bold label (`**Jarvis:**`, `**Kevin:**`, `**Leo:**`)
+on its own line above a quoted message line (`> text`), adding numeric suffixes
+(`**Jarvis 1:**`, `**Kevin 2:**`, ...) when both speakers share one persona.
+The generator is one
 tool-less `opencode run` call, and every line passes through
 `privacy-filter.py` before display or posting.
 

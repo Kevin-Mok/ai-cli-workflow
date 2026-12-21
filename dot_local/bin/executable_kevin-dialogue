@@ -5,9 +5,9 @@ Usage: kevin-dialogue [--messages N] [--topic TOPIC ...] [TOPIC ...]
 
 Reads the selected private persona documents from the configured personalities
 directory (or `--persona`/`JARVIS_ME_PERSONA_FILE`), asks a tool-less one-shot
-OpenCode run for exactly N alternating lines, prefixes them with the selected
-speaker labels (`Jarvis: `, `Kevin: `, `Leo: `; numeric suffixes when both
-speakers share one personality), passes every line through the Jarvis privacy
+OpenCode run for exactly N alternating lines, prefixes them with a topic header (`**Topic: ...**`) and Discord markdown
+speaker labels (`**Jarvis:**`, `**Kevin:**`, `**Leo:**`; numeric suffixes when
+both speakers share one personality) followed by quoted message text, passes every line through the Jarvis privacy
 filter, and posts them in order with Discord REST. When no topic is supplied,
 a random well-known Gen Z meme is chosen, avoiding repeats until the built-in
 list is exhausted and never repeating the previous pick.
@@ -75,7 +75,7 @@ PERSONALITY_LABELS = {"jarvis": "Jarvis", "me": "Kevin", "leo": "Leo"}
 PERSONALITY_VERSION_RE = re.compile(r"^v([1-9]\d*)\.0\.0$")
 DEFAULT_DELAY = 1.5
 DEFAULT_TIMEOUT = 180.0
-DEFAULT_MESSAGES = 20
+DEFAULT_MESSAGES = 10
 MAX_MESSAGES = 100
 DEFAULT_TOPIC_STATE_FILE = "kevin-dialogue-default-topic.json"
 DEFAULT_API_BASE = "https://discord.com/api/v10"
@@ -296,7 +296,7 @@ def format_dialogue(
         if not cleaned:
             raise ValueError(f"message {index + 1} is empty after removing speaker prefix")
         speaker = speaker_1 if index % 2 == 0 else speaker_2
-        formatted.append(f"{speaker}: {cleaned}")
+        formatted.append(f"**{speaker}:**\n> {cleaned}")
     return formatted
 
 def personalities_dir() -> Path:
@@ -760,7 +760,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
-            "  kevin-dialogue --messages 20 --topic zoo --topic coffee\n"
+            "  kevin-dialogue --messages 10 --topic zoo --topic coffee\n"
             "  kevin-dialogue --dry-run --messages 6  # random Gen Z meme topic\n"
             "  kevin-dialogue -n 6 --dry-run \"late night snacks\"\n"
             "  kevin-dialogue --p1 jarvis --v1 v1.0.0 --p2 leo --v2 v1.0.0 --topic zoo\n\n"
@@ -974,6 +974,7 @@ def main(argv: list[str] | None = None) -> int:
             dialogue = format_dialogue(messages, speaker_1, speaker_2)
         except ValueError as exc:
             raise UserError(f"invalid dialogue from model: {exc}") from None
+        dialogue[0] = f"**Topic: {', '.join(topics)}**\n\n{dialogue[0]}"
         dialogue = [filter_outbound(line, index) for index, line in enumerate(dialogue, start=1)]
 
         if args.dry_run:

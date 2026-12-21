@@ -257,9 +257,9 @@ class ParsingAndFormattingTests(unittest.TestCase):
             "plain third",
         ])
         self.assertEqual(lines, [
-            "Kevin 1: wrong first",
-            "Kevin 2: still wrong",
-            "Kevin 1: plain third",
+            "**Kevin 1:**\n> wrong first",
+            "**Kevin 2:**\n> still wrong",
+            "**Kevin 1:**\n> plain third",
         ])
 
     def test_speaker_labels_use_persona_names_and_disambiguate_duplicates(self):
@@ -275,18 +275,18 @@ class ParsingAndFormattingTests(unittest.TestCase):
             "Leo",
         )
         self.assertEqual(lines, [
-            "Jarvis: wrong first",
-            "Leo: still wrong",
-            "Jarvis: plain third",
+            "**Jarvis:**\n> wrong first",
+            "**Leo:**\n> still wrong",
+            "**Jarvis:**\n> plain third",
         ])
 
     def test_format_dialogue_handles_long_dialogue_split(self):
         count = 20
         lines = self.mod.format_dialogue([f"line {i}" for i in range(count)])
-        self.assertEqual(lines[0], "Kevin 1: line 0")
-        self.assertEqual(lines[1], "Kevin 2: line 1")
-        self.assertEqual(lines[18], "Kevin 1: line 18")
-        self.assertEqual(lines[19], "Kevin 2: line 19")
+        self.assertEqual(lines[0], "**Kevin 1:**\n> line 0")
+        self.assertEqual(lines[1], "**Kevin 2:**\n> line 1")
+        self.assertEqual(lines[18], "**Kevin 1:**\n> line 18")
+        self.assertEqual(lines[19], "**Kevin 2:**\n> line 19")
 
 
 class CliTests(unittest.TestCase):
@@ -355,9 +355,9 @@ class CliTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("🎭", res.stdout)
-            self.assertIn("Kevin 1: first bit", res.stdout)
-            self.assertIn("Kevin 2: second bit", res.stdout)
-            self.assertIn("Kevin 1: third bit", res.stdout)
+            self.assertIn("**Topic: pizza, sleep**\n\n**Kevin 1:**\n> first bit", res.stdout)
+            self.assertIn("**Kevin 2:**\n> second bit", res.stdout)
+            self.assertIn("**Kevin 1:**\n> third bit", res.stdout)
             self.assertIn("Dry run", res.stdout)
             captured = json.loads(capture.read_text(encoding="utf-8"))
             self.assertIn("--standalone", captured["argv"])
@@ -369,6 +369,18 @@ class CliTests(unittest.TestCase):
             self.assertIn("deny", captured["deny"])
             self.assertNotEqual(captured["cwd"], str(ROOT))
             self.assertNotEqual(captured["xdg"], str(Path.home() / ".config"))
+        finally:
+            fixture.cleanup()
+
+    def test_default_message_count_is_ten(self):
+        fixture = CliFixture(messages=[f"line {i}" for i in range(10)])
+        try:
+            res = fixture.run("--dry-run", "--topic", "x", "--json", "--quiet")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(len(payload["messages"]), 10)
+            self.assertEqual(payload["messages"][0], "**Topic: x**\n\n**Kevin 1:**\n> line 0")
+            self.assertEqual(payload["messages"][-1], "**Kevin 2:**\n> line 9")
         finally:
             fixture.cleanup()
 
@@ -412,14 +424,17 @@ class CliTests(unittest.TestCase):
             plain = fixture.run("--dry-run", "--messages", "2", "--topic", "x", "--plain", "--quiet")
             self.assertEqual(plain.returncode, 0, plain.stderr)
             self.assertTrue(plain.stdout.isascii(), plain.stdout)
-            self.assertIn("Kevin 1: alpha", plain.stdout)
+            self.assertIn("**Topic: x**\n\n**Kevin 1:**\n> alpha", plain.stdout)
             self.assertIn("DRY RUN", plain.stdout)
 
             js = fixture.run("--dry-run", "--messages", "2", "--topic", "x", "--json", "--quiet")
             self.assertEqual(js.returncode, 0, js.stderr)
             payload = json.loads(js.stdout)
             self.assertTrue(payload["dry_run"])
-            self.assertEqual(payload["messages"], ["Kevin 1: alpha", "Kevin 2: beta"])
+            self.assertEqual(payload["messages"], [
+                "**Topic: x**\n\n**Kevin 1:**\n> alpha",
+                "**Kevin 2:**\n> beta",
+            ])
             self.assertEqual(payload["posted"], 0)
             self.assertEqual(payload["message_ids"], [])
             self.assertIsNone(payload["channel_id"])
@@ -461,7 +476,10 @@ class CliTests(unittest.TestCase):
             self.assertEqual(payload["version_1"], "v1.0.0")
             self.assertEqual(payload["personality_2"], "leo")
             self.assertEqual(payload["version_2"], "v1.0.0")
-            self.assertEqual(payload["messages"], ["Jarvis: alpha", "Leo: beta"])
+            self.assertEqual(payload["messages"], [
+                "**Topic: x**\n\n**Jarvis:**\n> alpha",
+                "**Leo:**\n> beta",
+            ])
             prompt = " ".join(json.loads(capture.read_text(encoding="utf-8"))["argv"])
             self.assertIn("Jarvis voice/style notes", prompt)
             self.assertIn("Leo voice/style notes", prompt)
@@ -489,7 +507,10 @@ class CliTests(unittest.TestCase):
             self.assertEqual(payload["version_1"], "v1.0.0")
             self.assertEqual(payload["personality_2"], "jarvis")
             self.assertEqual(payload["version_2"], "v1.0.0")
-            self.assertEqual(payload["messages"], ["Kevin: alpha", "Jarvis: beta"])
+            self.assertEqual(payload["messages"], [
+                "**Topic: x**\n\n**Kevin:**\n> alpha",
+                "**Jarvis:**\n> beta",
+            ])
         finally:
             fixture.cleanup()
 
@@ -530,9 +551,9 @@ class PostingTests(unittest.TestCase):
             self.assertEqual(payload["channel_id"], FAKE_CHANNEL)
             self.assertEqual(payload["message_ids"], ["msg-1", "msg-2", "msg-3"])
             self.assertEqual(payload["messages"], [
-                "Kevin 1: alpha",
-                "Kevin 2: beta",
-                "Kevin 1: gamma",
+                "**Topic: smoke**\n\n**Kevin 1:**\n> alpha",
+                "**Kevin 2:**\n> beta",
+                "**Kevin 1:**\n> gamma",
             ])
             self.assertEqual(len(discord.requests), 4)  # one 429 retry, then 3 successes
             for req in discord.requests:
@@ -540,10 +561,10 @@ class PostingTests(unittest.TestCase):
                 self.assertEqual(req["authorization"], f"Bot {FAKE_TOKEN}")
                 self.assertEqual(req["body"]["allowed_mentions"], {"parse": []})
             self.assertEqual([r["body"]["content"] for r in discord.requests], [
-                "Kevin 1: alpha",
-                "Kevin 1: alpha",
-                "Kevin 2: beta",
-                "Kevin 1: gamma",
+                "**Topic: smoke**\n\n**Kevin 1:**\n> alpha",
+                "**Topic: smoke**\n\n**Kevin 1:**\n> alpha",
+                "**Kevin 2:**\n> beta",
+                "**Kevin 1:**\n> gamma",
             ])
         finally:
             discord.close()

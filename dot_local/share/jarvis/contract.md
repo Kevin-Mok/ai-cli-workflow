@@ -230,9 +230,11 @@ tool-less OpenCode JSONL call, picks a random built-in Gen Z meme topic when
 no topic is supplied (0600
 `~/.local/state/jarvis/kevin-dialogue-default-topic.json` tracks the last pick
 and remaining pool so runs differ and the list cycles only after exhaustion),
-prefixes alternating selected persona labels
-(`Jarvis: `, `Kevin: `, `Leo: `; numeric suffixes when both speakers share one
-persona), filters all lines before posting, and posts with
+opens the first message with a bold topic header (`**Topic: ...**`), prefixes
+alternating Discord markdown speaker labels (`**Jarvis:**`, `**Kevin:**`,
+`**Leo:**`; numeric suffixes when both speakers share one persona) on their own
+line above quoted text (`> text`), defaults to 10 messages (1-100), filters all
+lines before posting, and posts with
 `allowed_mentions: {"parse": []}` and HTTP 429 `retry_after` handling.
 
 An optional leading `jarvis` address (for example `jarvis health`) is stripped
