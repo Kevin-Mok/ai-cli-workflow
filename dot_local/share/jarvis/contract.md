@@ -16,6 +16,7 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/personality-{jarvis,me,leo}.md` | symlink 0600 | private repo | Fallback persona files when the private checkout is unavailable |
 | `~/.config/jarvis/leo/` | symlink, 0600 files | private repo | Fallback `leo` GIF directory |
 | `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
+| `~/.local/state/jarvis/kevin-dialogue-default-topic.json` | 0600 | private | `{"last": "...", "remaining": [...]}` default-topic history for repeat-free random Gen Z meme selection |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id","personality","personality_version"?}}`; keys are channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
@@ -223,7 +224,11 @@ probe profile never grants full-PC bypass: claude uses `--restricted` with
 any non-zero exit or timeout = do not post. Every outbound Discord text
 (bridge replies, `jarvis post`, `kevin-dialogue`) passes through it. Fail closed.
 `kevin-dialogue` (`dot_local/bin/executable_kevin-dialogue`) generates one
-tool-less OpenCode JSONL call, prefixes alternating selected persona labels
+tool-less OpenCode JSONL call, picks a random built-in Gen Z meme topic when
+no topic is supplied (0600
+`~/.local/state/jarvis/kevin-dialogue-default-topic.json` tracks the last pick
+and remaining pool so runs differ and the list cycles only after exhaustion),
+prefixes alternating selected persona labels
 (`Jarvis: `, `Kevin: `, `Leo: `; numeric suffixes when both speakers share one
 persona), filters all lines before posting, and posts with
 `allowed_mentions: {"parse": []}` and HTTP 429 `retry_after` handling.
@@ -257,4 +262,5 @@ the latest `jarvis`. `kevin-dialogue` accepts `--personality-1`/`--p1`,
 `--personality-2`/`--p2`, `--version-1`/`--v1`, and `--version-2`/`--v2`
 (default both `me` latest; legacy `--persona` / `JARVIS_ME_PERSONA_FILE`
 override applies to both speakers) and includes the chosen personalities and
-versions in `--json` output.
+versions in `--json` output; omitted topics default to a random built-in
+well-known Gen Z meme, avoiding repeats until the list is exhausted.

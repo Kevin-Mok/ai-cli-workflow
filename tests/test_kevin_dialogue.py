@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "dot_local/bin/executable_kevin-dialogue"
@@ -185,6 +186,25 @@ class ParsingAndFormattingTests(unittest.TestCase):
     def setUpClass(cls):
         cls.mod = load_module()
 
+    def test_default_topic_is_random_gen_z_meme_without_immediate_repeats(self):
+        self.assertGreaterEqual(len(self.mod.DEFAULT_TOPICS), 10)
+        self.assertTrue(all(isinstance(topic, str) and topic.strip() for topic in self.mod.DEFAULT_TOPICS))
+        with tempfile.TemporaryDirectory(prefix="kevin-dialogue-topic-") as tmp:
+            state = Path(tmp) / "state" / "default-topic.json"
+            with mock.patch.object(
+                self.mod.random, "choice", side_effect=lambda options: options[0]
+            ) as choice:
+                first = self.mod.default_topic(state)
+                second = self.mod.default_topic(state)
+            self.assertEqual(first, self.mod.DEFAULT_TOPICS[0])
+            self.assertEqual(second, self.mod.DEFAULT_TOPICS[1])
+            self.assertEqual(choice.call_count, 2)
+            self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
+            saved = json.loads(state.read_text(encoding="utf-8"))
+            self.assertEqual(saved["last"], second)
+            self.assertNotIn(first, saved["remaining"])
+            self.assertNotIn(second, saved["remaining"])
+
     def test_build_prompt_includes_persona_topics_and_count(self):
         prompt = self.mod.build_prompt(
             PERSONA_TEXT, "SECOND-PERSONA-MARKER", ["pizza", "sleep"], 5
@@ -285,7 +305,7 @@ class CliTests(unittest.TestCase):
 
     def test_usage_validation_exits_two(self):
         cases = [
-            (("--dry-run",), "topic"),
+            (("--dry-run", "--topic", ""), "empty"),
             (("--dry-run", "--messages", "0", "--topic", "x"), "--messages"),
             (("--dry-run", "--messages", "101", "--topic", "x"), "--messages"),
             (("--dry-run", "--delay", "-1", "--topic", "x"), "--delay"),
@@ -349,6 +369,40 @@ class CliTests(unittest.TestCase):
             self.assertIn("deny", captured["deny"])
             self.assertNotEqual(captured["cwd"], str(ROOT))
             self.assertNotEqual(captured["xdg"], str(Path.home() / ".config"))
+        finally:
+            fixture.cleanup()
+
+    def test_no_topic_defaults_to_different_random_gen_z_memes(self):
+        fixture = CliFixture(messages=["alpha", "beta"])
+        try:
+            capture = fixture.root / "capture.json"
+            topics = []
+            for _ in range(2):
+                res = fixture.run(
+                    "--dry-run", "--messages", "2", "--json", "--quiet",
+                    env={"FAKE_OPENCODE_CAPTURE": str(capture)},
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                payload = json.loads(res.stdout)
+                self.assertEqual(len(payload["topics"]), 1)
+                self.assertIn(payload["topics"][0], load_module().DEFAULT_TOPICS)
+                prompt = " ".join(json.loads(capture.read_text(encoding="utf-8"))["argv"])
+                self.assertIn(payload["topics"][0], prompt)
+                topics.append(payload["topics"][0])
+            self.assertNotEqual(topics[0], topics[1])
+            state = fixture.state_dir / "kevin-dialogue-default-topic.json"
+            self.assertEqual(stat.S_IMODE(state.stat().st_mode), 0o600)
+        finally:
+            fixture.cleanup()
+
+    def test_explicit_topic_overrides_random_default(self):
+        fixture = CliFixture(messages=["alpha", "beta"])
+        try:
+            res = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "pizza", "--json", "--quiet",
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(json.loads(res.stdout)["topics"], ["pizza"])
         finally:
             fixture.cleanup()
 

@@ -8,7 +8,9 @@ directory (or `--persona`/`JARVIS_ME_PERSONA_FILE`), asks a tool-less one-shot
 OpenCode run for exactly N alternating lines, prefixes them with the selected
 speaker labels (`Jarvis: `, `Kevin: `, `Leo: `; numeric suffixes when both
 speakers share one personality), passes every line through the Jarvis privacy
-filter, and posts them in order with Discord REST.
+filter, and posts them in order with Discord REST. When no topic is supplied,
+a random well-known Gen Z meme is chosen, avoiding repeats until the built-in
+list is exhausted and never repeating the previous pick.
 
 Channel precedence: `--channel` > `JARVIS_KEVIN_CHANNEL` > private
 `~/.config/jarvis/kevin-dialogue.json` (`{"channel": "<id-or-name>"}`). A
@@ -26,6 +28,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import random
 import re
 import subprocess
 import sys
@@ -37,6 +40,36 @@ import urllib.request
 
 DEFAULT_MODEL = "opencode-go/deepseek-v4.1-flash#low"
 DEFAULT_PERSONALITY = "me"
+DEFAULT_TOPICS = (
+    "Skibidi Toilet",
+    "rizz",
+    "Fanum tax",
+    "sigma male",
+    "Ohio",
+    "delulu",
+    "sus",
+    "no cap",
+    "slay",
+    "girl dinner",
+    "brat summer",
+    "demure and mindful",
+    "mewing",
+    "brainrot",
+    "NPC behavior",
+    "touch grass",
+    "the ick",
+    "situationship",
+    "main character energy",
+    "understood the assignment",
+    "it's giving",
+    "rent free",
+    "stan culture",
+    "beige flag",
+    "aura points",
+    "locked in",
+    "let him cook",
+    "canon event",
+)
 PERSONALITIES = ("jarvis", "me", "leo")
 PERSONALITY_LABELS = {"jarvis": "Jarvis", "me": "Kevin", "leo": "Leo"}
 PERSONALITY_VERSION_RE = re.compile(r"^v([1-9]\d*)\.0\.0$")
@@ -44,6 +77,7 @@ DEFAULT_DELAY = 1.5
 DEFAULT_TIMEOUT = 180.0
 DEFAULT_MESSAGES = 20
 MAX_MESSAGES = 100
+DEFAULT_TOPIC_STATE_FILE = "kevin-dialogue-default-topic.json"
 DEFAULT_API_BASE = "https://discord.com/api/v10"
 USER_AGENT = "JarvisKevinDialogue/1.0 (+https://github.com/Kevin-Mok/linux-config)"
 DENY_ALL_PERMISSIONS = json.dumps(
@@ -727,6 +761,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=(
             "Examples:\n"
             "  kevin-dialogue --messages 20 --topic zoo --topic coffee\n"
+            "  kevin-dialogue --dry-run --messages 6  # random Gen Z meme topic\n"
             "  kevin-dialogue -n 6 --dry-run \"late night snacks\"\n"
             "  kevin-dialogue --p1 jarvis --v1 v1.0.0 --p2 leo --v2 v1.0.0 --topic zoo\n\n"
             "Environment: JARVIS_CONFIG_DIR, JARVIS_STATE_DIR, JARVIS_PERSONALITIES_DIR, "
@@ -740,7 +775,7 @@ def build_parser() -> argparse.ArgumentParser:
         "topics",
         nargs="*",
         metavar="TOPIC",
-        help="one or more topics; may also be repeated with --topic",
+        help="one or more topics; may also be repeated with --topic (default: random well-known Gen Z meme)",
     )
     parser.add_argument(
         "-t", "--topic",
@@ -748,7 +783,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="TOPIC",
-        help="topic to include (repeatable)",
+        help="topic to include (repeatable; default: random well-known Gen Z meme when none supplied)",
     )
     parser.add_argument(
         "-n", "--messages",
@@ -812,6 +847,64 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def default_topic_state_path() -> Path:
+    return state_dir() / DEFAULT_TOPIC_STATE_FILE
+
+
+def load_default_topic_state(path: Path) -> tuple[str | None, list[str]]:
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None, []
+    except OSError as exc:
+        raise UserError(f"cannot read default topic state {path}: {exc}") from None
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return None, []
+    if not isinstance(data, dict):
+        return None, []
+    last = data.get("last")
+    if not isinstance(last, str) or last not in DEFAULT_TOPICS:
+        last = None
+    raw_remaining = data.get("remaining")
+    remaining: list[str] = []
+    if isinstance(raw_remaining, list):
+        for item in raw_remaining:
+            if isinstance(item, str) and item in DEFAULT_TOPICS and item not in remaining:
+                remaining.append(item)
+    return last, remaining
+
+
+def save_default_topic_state(path: Path, last: str, remaining: list[str]) -> None:
+    temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"last": last, "remaining": remaining}, handle)
+            handle.write("\n")
+        os.chmod(temp, 0o600)
+        os.replace(temp, path)
+    except OSError as exc:
+        try:
+            temp.unlink()
+        except OSError:
+            pass
+        raise UserError(f"cannot save default topic state {path}: {exc}") from None
+
+
+def default_topic(state_path: Path | None = None) -> str:
+    path = state_path or default_topic_state_path()
+    last, remaining = load_default_topic_state(path)
+    candidates = [topic for topic in remaining if topic != last]
+    if not candidates:
+        candidates = [topic for topic in DEFAULT_TOPICS if topic != last]
+    chosen = random.choice(candidates)
+    save_default_topic_state(path, chosen, [topic for topic in candidates if topic != chosen])
+    return chosen
+
+
 def validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> list[str]:
     if not 1 <= args.messages <= MAX_MESSAGES:
         parser.error(f"--messages must be between 1 and {MAX_MESSAGES}")
@@ -823,7 +916,7 @@ def validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> 
     if any(not topic for topic in topics):
         parser.error("topic values must not be empty")
     if not topics:
-        parser.error("at least one topic is required (pass --topic or a positional topic)")
+        topics = [default_topic()]
     return topics
 
 

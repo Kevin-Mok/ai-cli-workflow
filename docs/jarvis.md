@@ -390,7 +390,10 @@ legacy `--persona`/`JARVIS_ME_PERSONA_FILE` file override applies to both
 speakers. Odd messages use speaker 1's persona label and even messages speaker 2's, with
 numeric suffixes when both label names match;
 `--messages` defaults to 20 and accepts 1-100. Topics may be positional or
-repeated with `--topic`/`-t`. Line labels use the selected persona names
+repeated with `--topic`/`-t`; when omitted, `kevin-dialogue` picks a random
+well-known Gen Z meme from a built-in list, tracking used topics in 0600
+`~/.local/state/jarvis/kevin-dialogue-default-topic.json` so consecutive runs
+differ and the list does not repeat until exhausted. Line labels use the selected persona names
 (`Jarvis: `, `Kevin: `, `Leo: `), adding numeric suffixes (`Jarvis 1`,
 `Kevin 2`, ...) when both speakers share one persona. The generator is one
 tool-less `opencode run` call, and every line passes through
@@ -451,6 +454,7 @@ to temp directories.
 | `~/.config/jarvis/personality-{jarvis,me,leo}.md` | symlink 0600 | private repo | Fallback persona paths when the private checkout is unavailable |
 | `~/.config/jarvis/leo/` | symlink, 0600 files | private repo | Fallback `leo` GIF directory |
 | `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
+| `~/.local/state/jarvis/kevin-dialogue-default-topic.json` | 0600 | private | `{"last": "...", "remaining": [...]}` default-topic history for repeat-free random Gen Z meme selection |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity data, never committed |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id","personality","personality_version"?}}`; channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
