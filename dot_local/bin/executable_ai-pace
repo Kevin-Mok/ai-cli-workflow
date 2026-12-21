@@ -61,6 +61,7 @@ BACKUP_DIR = os.path.join(STATE_DIR, "backups")
 LOCK_FILE = os.path.join(STATE_DIR, "sync.lock")
 CONTEXT_FILE = os.path.join(STATE_DIR, "context.md")
 WATCH_ALT_SCREEN_ENV = "AI_PACE_WATCH_ALT_SCREEN"
+WATCH_NO_ALT_SCREEN_ENV = "AI_PACE_NO_ALT_SCREEN"
 OPENCODE_LIVE = os.path.join(HOME, ".config", "opencode", "opencode.json")
 OPENCODE_SRC = os.path.join(LC, "dot_config", "opencode", "opencode.json")
 OPENCODE_BIN = shutil.which("opencode") or os.path.join(HOME, ".opencode", "bin", "opencode")
@@ -156,6 +157,7 @@ BEST_FOR = {
 THROTTLE_ORDER = {"opencode-go": 0, "codex": 1, "zai": 2,
                   "opendesign": 3}
 DEFAULT_WATCH_SECONDS = 5.0
+ALT_SCREEN_MIN_WIDTH = 100
 
 
 def codex_model():
@@ -1652,6 +1654,9 @@ def render_mobile(state, width=44, plain=False, color=True, details=False,
     def asc(val):
         return val.replace("\u2014", "-") if plain else val
 
+    def rule():
+        return paint(("-" if plain else "\u2500") * width, "dim")
+
     width = max(int(width or 44), 20)
     asm = assemble_rows(state, plain=plain, debug=debug)
     all_rows = asm["all_rows"]
@@ -1679,6 +1684,7 @@ def render_mobile(state, width=44, plain=False, color=True, details=False,
     out.append(paint(head, "bold"))
 
     for r in all_rows:
+        out.append(rule())
         if isinstance(r, tuple):
             out.append(paint("%s back off \u00b7 %s" % (
                 icon("\U0001f525", "!"), r[1]), "red"))
@@ -1949,19 +1955,22 @@ def paint_background_line(line, width):
 
 
 def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sleep,
-                    is_tty=None, check_reload=None, execv=os.execv):
+                    is_tty=None, check_reload=None, execv=os.execv,
+                    alt_screen=None):
     out = sys.stdout if out is None else out
     if is_tty is None:
         try:
             is_tty = out.isatty()
         except Exception:  # noqa: BLE001
             is_tty = False
+    if alt_screen is None:
+        alt_screen = os.environ.get(WATCH_NO_ALT_SCREEN_ENV) != "1"
     use_color = not plain and os.environ.get("NO_COLOR") is None
     glyph = "!" if plain else "\u26a0\ufe0f"
     marker = os.environ.pop(WATCH_ALT_SCREEN_ENV, None)
     entered = bool(is_tty and marker == "1")
     try:
-        if is_tty and not entered:
+        if is_tty and not entered and alt_screen:
             out.write("\x1b[?1049h")
             out.flush()
             entered = True
@@ -1989,12 +1998,16 @@ def watch_dashboard(render_once, interval, plain=False, out=None, sleep=time.sle
             lines = body.split("\n")
             if warning is not None:
                 lines.append(warning)
-            if is_tty and use_color:
+            if is_tty:
                 columns, rows = terminal_size()
-                lines = [paint_background_line(line, columns)
-                         for line in lines]
-                blank = TERMINAL_BASE + " " * columns + TERMINAL_RESET
-                while len(lines) < rows:
+                blank = ""
+                if use_color:
+                    lines = [paint_background_line(line, columns)
+                             for line in lines]
+                    blank = TERMINAL_BASE + " " * columns + TERMINAL_RESET
+                # Fill to one row short of the screen: the trailing newline
+                # lands on the last row, so the header never scrolls away.
+                while len(lines) < rows - 1:
                     lines.append(blank)
             out.write("\n".join(lines) + "\n")
             out.flush()
@@ -2467,9 +2480,12 @@ def main():
             script_mtime = None
         check_reload = (None if script_mtime is None else
                         lambda: reload_argv_if_newer(script_mtime))
+        narrow = args.mobile or (not args.wide and
+                                terminal_size()[0] < ALT_SCREEN_MIN_WIDTH)
         return watch_dashboard(watch_frame, watch_interval, plain=args.plain,
                                out=sys.stdout, is_tty=tty,
-                               check_reload=check_reload)
+                               check_reload=check_reload,
+                               alt_screen=not narrow)
 
     if args.at:
         try:

@@ -1968,6 +1968,66 @@ class AiPaceWatchTest(unittest.TestCase):
         self.assertLess(text.rindex("\x1b[H\x1b[2J"),
                         text.index("second frame"))
 
+    def test_watch_pads_one_row_short_so_the_header_never_scrolls(self):
+        out = self.FakeOut(tty=True)
+        sleeps = []
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise KeyboardInterrupt
+
+        with unittest.mock.patch.dict(
+                self.mod["watch_dashboard"].__globals__,
+                {"terminal_size": lambda: (44, 8)}):
+            rc = self.mod["watch_dashboard"](
+                lambda: "header\nlane one\nlane two", 5.0, out=out,
+                sleep=sleep, is_tty=True)
+        self.assertEqual(rc, 130)
+        first = out.getvalue().split("\x1b[H\x1b[2J")[1].split("\x1b[?1049l")[0]
+        self.assertEqual(first.count("\n"), 7)  # 8 rows, last one left empty
+        self.assertTrue(first.startswith("header"))
+
+    def test_watch_can_skip_the_alternate_screen_for_phone_scrollback(self):
+        out = self.FakeOut(tty=True)
+        sleeps = []
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise KeyboardInterrupt
+
+        with unittest.mock.patch.dict(
+                self.mod["watch_dashboard"].__globals__,
+                {"terminal_size": lambda: (44, 10)}):
+            rc = self.mod["watch_dashboard"](
+                lambda: "phone frame", 5.0, out=out, sleep=sleep, is_tty=True,
+                alt_screen=False)
+        text = out.getvalue()
+        self.assertEqual(rc, 130)
+        self.assertNotIn("\x1b[?1049h", text)
+        self.assertNotIn("\x1b[?1049l", text)
+        self.assertEqual(text.count("\x1b[H\x1b[2J"), 2)
+        self.assertEqual(text.count("phone frame"), 2)
+
+    def test_watch_alt_screen_env_switch_disables_the_alternate_buffer(self):
+        named = self.mod["WATCH_NO_ALT_SCREEN_ENV"]
+        out = self.FakeOut(tty=True)
+        sleeps = []
+
+        def sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 2:
+                raise KeyboardInterrupt
+
+        with unittest.mock.patch.dict(self.mod["watch_dashboard"].__globals__,
+                                      {"terminal_size": lambda: (120, 30)}), \
+                unittest.mock.patch.dict(os.environ, {named: "1"}):
+            rc = self.mod["watch_dashboard"](
+                lambda: "wide frame", 5.0, out=out, sleep=sleep, is_tty=True)
+        self.assertEqual(rc, 130)
+        self.assertNotIn("\x1b[?1049h", out.getvalue())
+
     def test_watch_retries_refresh_errors_until_next_frame(self):
         out = self.FakeOut(tty=False)
         calls = []

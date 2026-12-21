@@ -21,7 +21,8 @@ one compact horizontal line per lane.
 ## Assumptions
 
 - Termux portrait TTY is ~40-50 columns; the wide table is 118 columns.
-- Mobile layout is card-per-lane with wrapped token lines; nothing is dropped
+- Mobile layout is card-per-lane with wrapped token lines, separated by a
+  full-width rule under the header and between every lane; nothing is dropped
   except the wide-table column headers and the standalone best-for column (the
   model/use target moves into each lane's body line).
 - Discord is read on phones too: one wrapped line per lane beats a two-line

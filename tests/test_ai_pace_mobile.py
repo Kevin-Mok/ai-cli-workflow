@@ -50,7 +50,7 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         state["free_pool"] = {
             "status": "BUFFER", "track": "BUFFER", "remaining_steps": 0,
             "remaining_tokens": 0, "resets_in": "17h 2m", "steps_24h": 207,
-            "tokens_24h": 12578186,
+            "tokens_24h": 12578186, "hits_24h": 0,
         }
         state["warnings"] = [{
             "text": "Z.ai weekly pace is high and the reset is far away",
@@ -89,6 +89,16 @@ class AiPaceMobileRenderTest(unittest.TestCase):
             self.assertIn(fragment, text)
         self.assertNotIn("Best for", text)
 
+    def test_a_rule_separates_the_header_and_every_lane(self):
+        rows = self.mod["assemble_rows"](self.state)["all_rows"]
+        plain = self.lines(width=44, plain=True)
+        self.assertEqual(plain.count("-" * 44), len(rows))
+        for index, line in enumerate(plain):
+            if "OpenCode Go" in line or "Z.ai Lite" in line:
+                self.assertEqual(plain[index - 1], "-" * 44, plain[index - 1])
+        color = self.lines(width=44, color=True)
+        self.assertEqual(sum(line.count("\u2500" * 44) for line in color), len(rows))
+
     def test_opendesign_card_shows_pct_pace_without_dollars(self):
         for width in (44, 32):
             plain = self.lines(width=width, plain=True)
@@ -104,6 +114,11 @@ class AiPaceMobileRenderTest(unittest.TestCase):
             self.assertIn("rolling 7d", text)
             self.assertNotIn("$", text)
             self.assertNotIn("manual check", text)
+
+    def test_details_rules_stay_within_the_phone_width(self):
+        text = self.mod["render_mobile"](self.state, width=40, plain=True,
+                                         details=True)
+        self.assert_fits(text, 40)
 
     def test_alerts_are_wrapped_not_truncated(self):
         text = "\n".join(self.lines(width=32, plain=True))
