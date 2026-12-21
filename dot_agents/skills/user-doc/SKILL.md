@@ -44,8 +44,8 @@ Use this structure and keep it short:
 <Exact observable output and exit status.>
 
 ## Open In Viewer
-In Vim: `vim <path>`, then press `<F8>` to open `markdown-preview.nvim`.
-Press `<F9>` to restart the preview if needed.
+In Neovim: `nvim <path>`, then press `<F8>` to toggle the `github-preview.nvim`
+Chrome preview window. Press `<F9>` to stop and restart the preview if needed.
 ```
 
 Include prerequisites only when the smoke test fails without them. Prefer one
@@ -56,7 +56,7 @@ command and one expected result over a list of options.
 - Check every command, path, and expected result against the repo. Run the
   smoke test when it is safe and non-mutating; otherwise say what was verified
   and do not invent live output.
-- Open the finished doc in the Markdown viewer: `vim <path>`, then press `<F8>`
-  for `markdown-preview.nvim`. If Vim or the browser is unavailable, report the
-  exact failed step.
+- Open the finished doc in the Markdown viewer: `nvim <path>`, then press `<F8>`
+  to toggle `github-preview.nvim`. If Neovim or the browser is unavailable,
+  report the exact failed step.
 - Reply with the doc path, smoke command, expected result, and viewer step.
