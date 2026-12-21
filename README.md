@@ -1164,12 +1164,11 @@ this.
   Run `ai` (the Fish shortcut for `ai-pace`) in a terminal to open the live
   dashboard: it refreshes like `watch` every 5 seconds until Ctrl-C, while
   `ai-pace --once` prints one snapshot and piped/non-terminal output remains
-  one-shot. The colored dashboard uses a fixed truecolor palette and its own
-  dark background instead of theme-dependent ANSI colors: green means push,
-  surplus, or on pace; yellow means hold or low headroom; red means ease off,
-  throttle, or exhausted. In kitty it also makes the current OS window opaque
-  while watching and restores the prior opacity on exit (including script
-  reloads); set `AI_PACE_NO_KITTY_OPAQUE=1` to keep window transparency. In the `Resets` column, non-5h windows show local Toronto clock
+  one-shot. The colored dashboard uses a fixed truecolor palette instead of
+  theme-dependent ANSI colors: green means push, surplus, or on pace; yellow
+  means hold or low headroom; red means ease off, throttle, or exhausted. It
+  paints only foreground text and leaves the terminal background transparent,
+  so kitty's desktop wallpaper and opacity show through like the base shell. In the `Resets` column, non-5h windows show local Toronto clock
   labels (`6pm`, `6pm tmr`, `Thu 12pm`, `Dec 24 6pm`) while 5h windows stay
   relative (`in 18m`). `ai-pace --watch 30` selects a different refresh interval.
   Each watch refresh checks the running script, live `~/.local/bin/ai-pace`,
