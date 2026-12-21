@@ -1,19 +1,19 @@
-# Jarvis personality command and Kevin voice persona
+# Jarvis personality command and alternate personas
 
 ## Purpose and observable outcome
 
 Add a `/personality` slash command (and `!personality`/`/p`/`!p` fallback)
-that switches Jarvis mention chat between the default `jarvis` persona and a
-private `me` persona that talks like Kevin. The `me` style document lives
-outside this repository at `~/.config/jarvis/personality-me.md` and is never
-tracked. A personality switch starts a fresh mention-chat session so the new
+that switches Jarvis mention chat between the default `jarvis` persona and
+private alternate personas. Persona documents live outside this repository and
+are never tracked. A personality switch starts a fresh mention-chat session so the new
 persona takes effect immediately.
 
 ## Current context
 
-- Mention chat loads one persona file at bridge startup (`JARVIS_PERSONA_FILE`
-  or `dot_local/share/jarvis/jarvis-persona.md`) and writes it to a shared
-  `chat-home/AGENTS.md` through `ensureChatHome` in `chat.ts`.
+- Mention chat loads persona files from the private personalities checkout
+  (`JARVIS_PERSONALITIES_DIR`, with config-path fallback) and writes the
+  selected one to a shared `chat-home/AGENTS.md` through `ensureChatHome` in
+  `chat.ts`.
 - Slash command definitions live in `dot_local/share/jarvis/commands.json`;
   state is resolved by `resolveChat` and mutated by `applyCommand` in
   `bridge.ts`, persisted in `sessions.json` and `channels.json` via `/bind`.
@@ -29,8 +29,9 @@ persona takes effect immediately.
 - Personality is part of the existing chat state model (`ChatState`), defaulting
   to `jarvis`; `/default` resets it to `jarvis`; `/bind` saves it on channels;
   `/status` shows it.
-- `me` persona path is `JARVIS_ME_PERSONA_FILE` or
-  `~/.config/jarvis/personality-me.md`, keeping it private and outside repo.
+- Alternate persona paths resolve from the private personalities checkout,
+  with `JARVIS_ME_PERSONA_FILE`-style overrides and config fallback, keeping
+  them private and outside the repo.
 - If the `me` persona file is missing or empty, `/personality me` replies with
   an unavailable error and does not switch.
 - `me` mention-chat home is `chat-home-me/` to avoid concurrent `AGENTS.md`
@@ -39,7 +40,7 @@ persona takes effect immediately.
 - Existing `persona` option remains for compatibility/tests; new optional
   `mePersona` and `personalityFor` options drive selection.
 - `replyPrompt`/`groupReplyPrompt` omit the "addressed as sir" instruction in
-  `me` mode so the Kevin voice is not contradicted.
+  `me` mode so that persona is not contradicted.
 
 ## Implementation checklist
 
@@ -55,9 +56,8 @@ persona takes effect immediately.
 - [x] Update `group-chat.ts`: optional conversation personality schema and
   prompt personality handling.
 - [x] Add `/personality` (`p`) to `commands.json`.
-- [x] Generate private `~/.config/jarvis/personality-me.md` (0600) from archive
-  style statistics and hand-written behavioral/style guidance with no raw
-  private message dump.
+- [x] Store private `me` persona document (0600) with hand-written
+  behavioral/style guidance and no raw private message dump.
 - [x] Update `docs/jarvis.md`, `docs/jarvis-mention-chat.md`, and
   `dot_local/share/jarvis/contract.md`.
 - [ ] Apply live via `refresh-config`/`rf` (or scoped chezmoi apply), restart
@@ -89,9 +89,9 @@ persona takes effect immediately.
 - [x] Focused and full Jarvis tests passing (updated command-count fixture).
 - [x] Apply live via scoped chezmoi, restart bridge, verify command sync (`synced 26 commands to guild ...`, no missing `me` persona warning).
 - [x] Commit and push (milestone subject: `feat(jarvis): add personality command`).
-- [x] Follow-up live report: `/personality` missing in the hevin `#jarvis`
-  channel because its guild policy only synced `remind`/`r`; include
-  `policies.channels` overrides for channels in that guild during startup
-  command sync. Verified after apply/restart: hevin guild command list synced 22
-  commands including `personality` and `p`, full tests pass (229 pass, 1 skip,
-  0 fail), commit and push follow-up.
+- [x] Follow-up live report: `/personality` missing in a scope whose guild
+  policy only synced `remind`/`r`; include `policies.channels` overrides for
+  channels in that guild during startup command sync. Verified after
+  apply/restart: guild command list synced 22 commands including `personality`
+  and `p`, full tests pass (229 pass, 1 skip, 0 fail), commit and push
+  follow-up.

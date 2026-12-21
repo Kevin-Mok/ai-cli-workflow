@@ -47,6 +47,10 @@ import {
   hasGroupChatConflict,
   formatUsageReport,
   paceUseNow,
+  jarvisPersonaPath,
+  mePersonaPath,
+  leoPersonaPath,
+  leoAssetDir,
 } from "./bridge";
 
 const H = loadHarnesses();
@@ -1051,4 +1055,53 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
     const idle = checkinText({ ...state, session_id: null }, 0, 0);
     expect(idle).toContain("no session yet");
   });
+});
+
+test("private personas resolve from the personalities checkout before config fallback", () => {
+  const root = mkdtempSync(join(tmpdir(), "jarvis-personas-"));
+  const repo = join(root, "repo");
+  const config = join(root, "config");
+  mkdirSync(join(repo, "personas"), { recursive: true });
+  mkdirSync(config, { recursive: true });
+  const old = {
+    dir: process.env.JARVIS_PERSONALITIES_DIR,
+    config: process.env.JARVIS_CONFIG_DIR,
+    jarvis: process.env.JARVIS_PERSONA_FILE,
+    me: process.env.JARVIS_ME_PERSONA_FILE,
+    leo: process.env.JARVIS_LEO_PERSONA_FILE,
+    assets: process.env.JARVIS_LEO_ASSET_DIR,
+  };
+  try {
+    process.env.JARVIS_PERSONALITIES_DIR = repo;
+    process.env.JARVIS_CONFIG_DIR = config;
+    delete process.env.JARVIS_PERSONA_FILE;
+    delete process.env.JARVIS_ME_PERSONA_FILE;
+    delete process.env.JARVIS_LEO_PERSONA_FILE;
+    delete process.env.JARVIS_LEO_ASSET_DIR;
+    expect(jarvisPersonaPath()).toBe(join(config, "personality-jarvis.md"));
+    expect(mePersonaPath()).toBe(join(config, "personality-me.md"));
+    expect(leoPersonaPath()).toBe(join(config, "personality-leo.md"));
+    expect(leoAssetDir()).toBe(join(config, "leo"));
+    for (const name of ["jarvis", "me", "leo"]) {
+      writeFileSync(join(repo, "personas", `${name}.md`), `${name} persona`);
+    }
+    expect(jarvisPersonaPath()).toBe(join(repo, "personas", "jarvis.md"));
+    expect(mePersonaPath()).toBe(join(repo, "personas", "me.md"));
+    expect(leoPersonaPath()).toBe(join(repo, "personas", "leo.md"));
+    mkdirSync(join(repo, "assets", "leo"), { recursive: true });
+    expect(leoAssetDir()).toBe(join(repo, "assets", "leo"));
+  } finally {
+    for (const [key, value, env] of [
+      ["dir", old.dir, "JARVIS_PERSONALITIES_DIR"],
+      ["config", old.config, "JARVIS_CONFIG_DIR"],
+      ["jarvis", old.jarvis, "JARVIS_PERSONA_FILE"],
+      ["me", old.me, "JARVIS_ME_PERSONA_FILE"],
+      ["leo", old.leo, "JARVIS_LEO_PERSONA_FILE"],
+      ["assets", old.assets, "JARVIS_LEO_ASSET_DIR"],
+    ] as const) {
+      if (value === undefined) delete process.env[env];
+      else process.env[env] = value;
+    }
+    rmSync(root, { recursive: true, force: true });
+  }
 });

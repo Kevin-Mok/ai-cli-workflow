@@ -80,6 +80,7 @@ class CliFixture:
         self.env.update({
             "PATH": f"{self.bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
             "JARVIS_CONFIG_DIR": str(self.config_dir),
+            "JARVIS_PERSONALITIES_DIR": str(self.root / "personalities"),
             "JARVIS_STATE_DIR": str(self.state_dir),
             "JARVIS_PRIVACY_FILTER": str(PRIVACY_FILTER),
             "FAKE_OPENCODE_MESSAGES": json.dumps(messages or ["one", "two", "three", "four"]),
@@ -260,6 +261,23 @@ class CliTests(unittest.TestCase):
             res = fixture.run("--dry-run", "--messages", "2", "--topic", "x")
             self.assertEqual(res.returncode, 1)
             self.assertIn("persona", res.stderr.lower())
+        finally:
+            fixture.cleanup()
+
+    def test_persona_defaults_to_personalities_checkout(self):
+        fixture = CliFixture(persona=None, messages=["first bit", "second bit"])
+        try:
+            repo = fixture.root / "personalities"
+            (repo / "personas").mkdir(parents=True)
+            (repo / "personas" / "me.md").write_text(PERSONA_TEXT, encoding="utf-8")
+            capture = fixture.root / "capture.json"
+            res = fixture.run(
+                "--dry-run", "--messages", "2", "--topic", "x",
+                env={"FAKE_OPENCODE_CAPTURE": str(capture)},
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            data = json.loads(capture.read_text(encoding="utf-8"))
+            self.assertIn(PERSONA_TEXT, " ".join(data["argv"]))
         finally:
             fixture.cleanup()
 

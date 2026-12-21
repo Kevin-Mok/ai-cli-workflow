@@ -8,7 +8,8 @@ paths at that checkout.
 
 ## Current Context And Scope
 
-- Public `linux-config` tracks only the JARVIS persona prompt/template.
+- Public `linux-config` no longer tracks persona content; it resolves persona
+  files from the private checkout or config fallback.
 - `~/.config/jarvis/personality-me.md` and `personality-leo.md` were untracked
   private 0600 files; `~/.config/jarvis/leo/` held thinking/speaking GIFs.
 - `~/coding` is the `cn` shortcut target.

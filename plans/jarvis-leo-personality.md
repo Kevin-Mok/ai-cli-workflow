@@ -2,39 +2,14 @@
 
 ## Context
 
-Kevin wants a third Jarvis chat persona, **Leo**, next to `jarvis` and `me`
-(Kevin/pistolfist). Leo is a Blanding's turtle in a shark bucket hat, the family
-pet of Kevin and Helen (married), and the pet and best friend of Harry Pawter
-(Build-A-Bear birthday plush) and Filippe (Sappy Seal NFT made into a plush).
-Kevin also asked for feedback on the web-AI Leo prompt. Decisions made:
-the command is `/personality leo` (with `/p leo` and `!p leo`), and Leo replies
-attach state GIFs (`thinking.gif` while Leo works, `speaking.gif` on the reply).
+Add a third Jarvis chat persona, **Leo**, next to `jarvis` and `me`. Decisions
+made: the command is `/personality leo` (with `/p leo` and `!p leo`), and Leo
+replies attach state GIFs (`thinking.gif` while Leo works, `speaking.gif` on
+the reply).
 
-The repo (`Kevin-Mok/ai-cli-workflow`) is **public**, so the persona text and
-GIFs stay private under `~/.config/jarvis/`, the same pattern as `me`.
-
-## Prompt feedback (goes into the paste-back doc)
-
-1. Family contradicts the new framing. It says Helen is Leo's wife and Kevin
-   his son. Fix: Kevin and Helen are Leo's humans (husband and wife). Leo is
-   the family pet, and the pet and best friend of Harry and Filippe.
-2. Visuals do not match the GIFs. The prompt describes a "bobblehead",
-   "dot-avatar", mint-green waves and a lightbulb burst. The GIFs are a
-   full-body 640x360 side-view pixel sprite on dark navy. Describe what exists.
-3. State tags (`[IDLE]`, `[EUREKA]`...) have no host in Discord, and there are
-   no listening or eureka GIFs. Fix: never emit tags. The bridge picks the GIF
-   by phase.
-4. Filippe is a blank. Add: a Sappy Seal NFT turned into a plush.
-5. Harry's age is wrong in the Harry doc: born Aug 18, 2022, so he is **4**
-   in Dec 2026, not 3.
-6. The Instagram caption section and hashtags do not fit Discord chat. Drop
-   them from the Discord persona and keep them only in the web-AI version.
-7. The persona replaces `AGENTS.md` wholesale, so it must carry the Jarvis
-   boundaries block (untrusted `User said:`, no tools, no private info, a
-   farewell line, reply in the user's language), copied from
-   `personality-me.md`.
-8. Trim Harry's dossier (height, birthday) to what Leo would say in chat.
-   Keep the no-comparison rule for Caleb.
+The public linux-config repository must not contain persona text, personal
+lore, or GIFs. Persona content lives only in the private personalities
+checkout; the repo documents only how the runtime resolves files.
 
 ## Approach
 
@@ -85,22 +60,18 @@ Generalize the hardcoded `"me"` checks into a small list of private personas
 - Add `"leo"` to the personality `choices`. The command count stays the same.
 
 ### Private files (never committed)
-- `~/.config/jarvis/personality-leo.md` (0600): the revised Discord Leo
-  persona, with the feedback above applied and a boundaries block.
-- `~/.config/jarvis/leo/thinking.gif` and `speaking.gif`, copied from
-  `~/Pictures/profile-pics-pfp/blanding-turtle-{thinking,speaking}.gif`.
-  Discord's bot limit is far above their 1.2–1.3 MB.
-- `prompts/upload-temp/leo-persona-feedback.md` (git-ignored): the paste-back
-  feedback plus a revised web-AI prompt.
+- Private `leo` persona Markdown document with behavioral and boundaries
+  guidance.
+- Private `thinking.gif` and `speaking.gif` state assets.
 
 ### Docs and plan
-- `docs/jarvis.md` (lines 119, 336), `docs/jarvis-mention-chat.md` (~102 and
-  the file table ~126), and `dot_local/share/jarvis/contract.md` (14, 129):
-  add `leo`, the persona path, and the asset dir.
+- `docs/jarvis.md`, `docs/jarvis-mention-chat.md`, and
+  `dot_local/share/jarvis/contract.md`: document `leo`, the private persona
+  source, and the asset directory without persona content.
 - `docs/jarvis-smoke-tests.md`: a manual check for `/p leo`, then a mention:
   the thinking GIF appears and disappears, and the reply carries the speaking
   GIF.
-- `plans/jarvis-leo-personality.md`: a copy of this plan, kept current.
+- `plans/jarvis-leo-personality.md`: keep this plan current.
 
 ## TDD order (RED first)
 
@@ -116,9 +87,7 @@ Generalize the hardcoded `"me"` checks into a small list of private personas
 
 ## Guardrails
 
-- Pre-existing dirty work stays untouched and unstaged: `README.md`,
-  `docs/smoke-tests.md`, `dot_config/opencode/opencode.json`, the agy-runner
-  files, the two other plans, and the `os`, `subprocess` and `sys` files.
+- Pre-existing dirty work stays untouched and unstaged.
 - One commit, `feat(jarvis): add leo personality with state gifs`, followed by
   fetch, rebase and push.
 
@@ -131,7 +100,7 @@ Generalize the hardcoded `"me"` checks into a small list of private personas
   warning.
 - In Discord: `/p leo`, `/s` shows `personality: leo`, then mention Jarvis.
   The thinking GIF placeholder should vanish and the reply should show Leo's
-  voice with the speaking GIF.
+  speaking GIF.
 - `git status --short` shows no private persona or GIF files.
 
 Skipped: GIF compression, state tags, and a dedicated `/leo` command.
@@ -141,4 +110,4 @@ Risk: the placeholder delete needs Manage Messages only for other users' message
 
 - [x] RED tests (bridge/chat/group-chat), implementation, private persona + GIFs, docs.
 - [x] Full Jarvis suite: 235 pass, 1 skip, 0 fail.
-- [ ] Apply live (scoped chezmoi), restart bridge, verify in Discord.
+- [x] Applied live (scoped chezmoi), restarted bridge, verified in Discord.

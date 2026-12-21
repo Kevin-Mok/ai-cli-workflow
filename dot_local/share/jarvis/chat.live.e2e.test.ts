@@ -33,10 +33,9 @@ describeLive("live mention chat e2e (ds-1214)", () => {
     "real model greets, stores a fact, says goodbye, and recalls it in a new session",
     async () => {
       const stateDir = tempStateDir();
-      const persona = readFileSync(
-        join(import.meta.dir, "../../../prompts/jarvis-iron-man-persona.md"),
-        "utf8",
-      );
+      const persona = process.env.JARVIS_PERSONA_FILE
+        ? readFileSync(process.env.JARVIS_PERSONA_FILE, "utf8")
+        : "Reply concisely as a private chat assistant.";
       const requests: ChatRunRequest[] = [];
       const sent: Array<{ text: string; replyTo: string | null }> = [];
       const chat = createChat({

@@ -11,10 +11,10 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/.env` | 0600 | launcher | `DISCORD_BOT_TOKEN=...` (copied once from `~/.claude/channels/discord/.env`) |
 | `~/.config/jarvis/access.json` | 0600 | setup | `{"owner": "<userId>", "channels": ["<channelId>", ...], "policies": {"guilds": {"<guildId>": {"capabilities": ["remind"]}}}}` |
 | `~/.config/jarvis/channels.json` | 0600 | setup, `/bind` | `{"<channelId>": {"key", "harness", "model", "effort", "workdir", "personality"}}` |
-| `~/.config/jarvis/personality-jarvis.md` | symlink 0600 | private repo | Default JARVIS persona symlinked to `~/coding/jarvis-personalities/personas/jarvis.md`; `jarvis-bridge.service` sets `JARVIS_PERSONA_FILE` here |
-| `~/.config/jarvis/personality-me.md` | symlink 0600 | private repo | Kevin-voice persona for `/personality me` and `kevin-dialogue`; symlink to `~/coding/jarvis-personalities/personas/me.md` (`JARVIS_ME_PERSONA_FILE` overrides) |
-| `~/.config/jarvis/personality-leo.md` | symlink 0600 | private repo | Leo persona for `/personality leo`; symlink to `~/coding/jarvis-personalities/personas/leo.md` (`JARVIS_LEO_PERSONA_FILE` overrides) |
-| `~/.config/jarvis/leo/` | symlink, 0600 files | private repo | Leo GIFs symlinked to `~/coding/jarvis-personalities/assets/leo/` (`JARVIS_LEO_ASSET_DIR` overrides); thinking placeholder is deleted after the reply |
+| `~/coding/jarvis-personalities/personas/` | 0600 files | private repo | Default source for `jarvis`, `me`, and `leo` personas (`JARVIS_PERSONALITIES_DIR` overrides; `JARVIS_*_PERSONA_FILE` overrides one file) |
+| `~/coding/jarvis-personalities/assets/leo/` | 0600 files | private repo | Optional `leo` state GIFs (`JARVIS_LEO_ASSET_DIR` overrides); thinking placeholder is deleted after the reply |
+| `~/.config/jarvis/personality-{jarvis,me,leo}.md` | symlink 0600 | private repo | Fallback persona files when the private checkout is unavailable |
+| `~/.config/jarvis/leo/` | symlink, 0600 files | private repo | Fallback `leo` GIF directory |
 | `~/.config/jarvis/kevin-dialogue.json` | 0600 | private | `{"channel": "<id-or-name>"}` default destination for `kevin-dialogue`; never committed (`--channel`/`JARVIS_KEVIN_CHANNEL` override) |
 | `~/.config/jarvis/webhooks.env` | 0600 | setup | `JARVIS_WEBHOOK_<KEY>=https://discord.com/api/webhooks/...` |
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
@@ -26,7 +26,7 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.local/state/jarvis/memory/users/<userId>.json` | 0600 | bridge chat | private per-user memory: `facts`/`preferences` `{text}` entries, `summary`, `open_loops` |
 | `~/.local/state/jarvis/memory/conversations/<userId>/<channelId>.json` | 0600 | bridge chat | private per-channel conversation: `session_id`, `status`, `turns`, `last_active`, optional `personality`, last 6 `{role,text}` messages |
 | `~/.local/state/jarvis/chat-home/` | dir, `AGENTS.md` 0600 | bridge chat | isolated reply workdir whose `AGENTS.md` is the JARVIS persona |
-| `~/.local/state/jarvis/chat-home-me/` | dir, `AGENTS.md` 0600 | bridge chat | isolated reply workdir whose `AGENTS.md` is the private Kevin-voice persona |
+| `~/.local/state/jarvis/chat-home-me/` | dir, `AGENTS.md` 0600 | bridge chat | isolated reply workdir whose `AGENTS.md` is the private `me` persona |
 | `~/.local/state/jarvis/chat-extract-home/` | dir | bridge chat | empty isolated workdir for stateless memory extraction |
 | `~/.local/state/jarvis/chat-config/` | dir | bridge chat | empty `XDG_CONFIG_HOME` for chat subprocesses |
 | `~/.local/state/jarvis/chat-images-<random>/` | dir 0700, files 0600 | bridge chat | transient downloaded direct/referenced chat images for one reply turn; removed after the reply call |

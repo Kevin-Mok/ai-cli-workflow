@@ -10,9 +10,9 @@ to a configured Discord channel, or prints them with `--dry-run`.
 
 ## Current context
 
-- The private Kevin-voice persona lives at
-  `~/.config/jarvis/personality-me.md` (0600, untracked). It is read at runtime
-  and never copied into the repository.
+- The private `me` persona lives in the private personalities checkout at
+  `~/coding/jarvis-personalities/personas/me.md` (0600, untracked; config-path
+  fallback). It is read at runtime and never copied into the repository.
 - Jarvis config lives under `JARVIS_CONFIG_DIR` (`~/.config/jarvis`), state
   under `JARVIS_STATE_DIR` (`~/.local/state/jarvis`), and installed shared
   scripts under `JARVIS_HOME` (`~/.local/share/jarvis`).
@@ -50,8 +50,9 @@ zero relevant results. No external code is borrowed.
   name across the bot's guilds. `--dry-run` does not resolve a channel or need
   a token.
 - Persona precedence: `--persona` > `JARVIS_ME_PERSONA_FILE` >
-  `$JARVIS_CONFIG_DIR/personality-me.md`. Missing/empty persona fails with an
-  actionable error.
+  `$JARVIS_PERSONALITIES_DIR/personas/me.md` (default checkout under
+  `~/coding/jarvis-personalities`) > `$JARVIS_CONFIG_DIR/personality-me.md`.
+  Missing/empty persona fails with an actionable error.
 - Model default: `opencode-go/deepseek-v4.1-flash#low`; overridable by
   `--model` or `KEVIN_DIALOGUE_MODEL`. The generator runs one tool-less
   `opencode run` call in an empty temporary workdir with an empty isolated

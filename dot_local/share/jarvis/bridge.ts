@@ -28,16 +28,33 @@ export function configDir(): string {
   return process.env.JARVIS_CONFIG_DIR ?? join(homedir(), ".config", "jarvis");
 }
 
+export function personalitiesDir(): string {
+  return process.env.JARVIS_PERSONALITIES_DIR ?? join(homedir(), "coding", "jarvis-personalities");
+}
+
+function privatePersonaPath(name: Personality, explicit: string | undefined): string {
+  if (explicit !== undefined) return explicit;
+  const external = join(personalitiesDir(), "personas", `${name}.md`);
+  if (existsSync(external)) return external;
+  return join(configDir(), `personality-${name}.md`);
+}
+
+export function jarvisPersonaPath(): string {
+  return privatePersonaPath("jarvis", process.env.JARVIS_PERSONA_FILE);
+}
+
 export function mePersonaPath(): string {
-  return process.env.JARVIS_ME_PERSONA_FILE ?? join(configDir(), "personality-me.md");
+  return privatePersonaPath("me", process.env.JARVIS_ME_PERSONA_FILE);
 }
 
 export function leoPersonaPath(): string {
-  return process.env.JARVIS_LEO_PERSONA_FILE ?? join(configDir(), "personality-leo.md");
+  return privatePersonaPath("leo", process.env.JARVIS_LEO_PERSONA_FILE);
 }
 
 export function leoAssetDir(): string {
-  return process.env.JARVIS_LEO_ASSET_DIR ?? join(configDir(), "leo");
+  if (process.env.JARVIS_LEO_ASSET_DIR !== undefined) return process.env.JARVIS_LEO_ASSET_DIR;
+  const external = join(personalitiesDir(), "assets", "leo");
+  return existsSync(external) ? external : join(configDir(), "leo");
 }
 
 export function stateDir(): string {
@@ -1141,7 +1158,7 @@ export async function startBridge(opts: { client?: any } = {}) {
   const filterPath = process.env.JARVIS_PRIVACY_FILTER ?? join(SCRIPT_DIR, "privacy-filter.py");
   const queue = new ChatQueue();
   let chat: ReturnType<typeof createChat> | null = null;
-  const personaPath = process.env.JARVIS_PERSONA_FILE ?? join(SCRIPT_DIR, "jarvis-persona.md");
+  const personaPath = jarvisPersonaPath();
   let persona = "";
   try { persona = readFileSync(personaPath, "utf8"); } catch {}
   if (!persona.trim()) {

@@ -3,9 +3,9 @@
 
 Usage: kevin-dialogue [--messages N] [--topic TOPIC ...] [TOPIC ...]
 
-Reads Kevin's private voice document at
-`~/.config/jarvis/personality-me.md` (or `--persona`/`JARVIS_ME_PERSONA_FILE`),
-asks a tool-less one-shot OpenCode run for exactly N alternating lines, prefixes
+Reads the private persona document from the configured personalities directory
+(or `--persona`/`JARVIS_ME_PERSONA_FILE`), asks a tool-less one-shot OpenCode
+run for exactly N alternating lines, prefixes
 them `Kevin 1: ` / `Kevin 2: `, passes every line through the Jarvis privacy
 filter, and posts them in order with Discord REST.
 
@@ -231,9 +231,21 @@ def format_dialogue(messages: list[str]) -> list[str]:
     return formatted
 
 
+def personalities_dir() -> Path:
+    return Path(
+        os.environ.get("JARVIS_PERSONALITIES_DIR")
+        or Path.home() / "coding" / "jarvis-personalities"
+    )
+
+
 def resolve_persona_path(args: argparse.Namespace) -> Path:
     explicit = args.persona or os.environ.get("JARVIS_ME_PERSONA_FILE")
-    return Path(explicit).expanduser() if explicit else config_dir() / "personality-me.md"
+    if explicit:
+        return Path(explicit).expanduser()
+    external = personalities_dir() / "personas" / "me.md"
+    if external.is_file():
+        return external
+    return config_dir() / "personality-me.md"
 
 
 def load_persona(path: Path) -> str:
@@ -607,7 +619,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"total messages to generate and post (1-{MAX_MESSAGES}; default {DEFAULT_MESSAGES})",
     )
     parser.add_argument("--channel", help="Discord channel id or exact channel name")
-    parser.add_argument("--persona", help="path to the private Kevin-voice persona file")
+    parser.add_argument("--persona", help="path to the private persona file")
     parser.add_argument("--model", help=f"OpenCode model id (default {DEFAULT_MODEL})")
     parser.add_argument(
         "--delay",
