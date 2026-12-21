@@ -1576,6 +1576,13 @@ Kitty's native history limit is 500,000 lines; tmux keeps its separate
   `--port=60001` into `pc-mosh` when `--mosh-port 60001` is supplied, and
   starts a Mosh session through the PC's forwarded UDP port or range without
   exposing an SSH server from Android.
+- Action: Run `python3 scripts/tailscale_e2e_mock/server.py` on the host,
+  ensure `tailscale serve` proxies port 8787, then from a phone on mobile data
+  with Tailscale enabled open the tailnet HTTPS URL at `/` and press
+  `POST mock payload`.
+  Expected: The page shows `online` with latency, health and four mock items,
+  and the POST returns the echoed payload. The server log records each request
+  from the local Tailscale proxy address.
 - Action: Run `sudo ./scripts/executable_update-chrome.sh` on a Debian or Ubuntu host with the Google Chrome apt repo configured.
   Expected: The script immediately prints that it is checking Chrome, refreshes APT metadata, then displays the installed and refreshed candidate versions. It upgrades `google-chrome-stable` only when installed is older, re-reads the candidate after installation, and accepts installed versions equal to or newer than that candidate. A failed policy query prints an actionable error instead of exiting silently. `--check` remains read-only and uses cached metadata. Relaunch Chrome and check `chrome://settings/help` afterward.
 - Action: Run `sudo ./scripts/executable_update-vesktop.sh` on a Debian or Ubuntu host with network access to Vesktop's official download endpoint.

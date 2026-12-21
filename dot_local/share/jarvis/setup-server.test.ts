@@ -208,11 +208,9 @@ describe("applyLayout", () => {
     const names = mock.commands.map((c: any) => c.name);
     expect(names).toContain("harness");
     expect(names).toContain("h");
-    expect(names.length).toBe(28);
+    expect(names.length).toBe(26);
     expect(names).toContain("usage");
     expect(names).toContain("u");
-    expect(names).toContain("version");
-    expect(names).toContain("v");
     const remind = mock.commands.find((c: any) => c.name === "remind");
     expect(remind.options.map((o: any) => o.name)).toEqual(["description", "when", "user", "both"]);
     expect(remind.options[2]).toMatchObject({ type: 6, required: false });

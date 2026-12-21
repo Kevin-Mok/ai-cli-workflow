@@ -121,7 +121,6 @@ interaction checks `user.id == owner`; anyone else gets an ephemeral refusal.
 | `/new` | `/n` | none | Start a fresh session |
 | `/cd` | `/c` | directory | Autocomplete `~/coding/*`, `~/linux-config` (25 choices, filtered) |
 | `/status` | `/s` | none | Ephemeral chat state |
-| `/version` | `/v` | optional `jarvis\|me\|leo` | Ephemeral personality version(s) derived from commits touching `personas/<name>.md` (`jarvis` is `v2.0.0`; each persona commit bumps the major version) |
 | `/bind` | `/b` | none | Save current state as this channel's default |
 | `/approve` | `/a` | approval id | Approve/Deny buttons also work |
 | `/deny` | `/x` | approval id | |
@@ -350,13 +349,6 @@ or `~/.config/jarvis/leo/`; `JARVIS_PERSONA_FILE`,
 override individual paths. While a `leo` turn runs, the bot posts a placeholder
 message with `thinking.gif`, deletes it after the reply, and attaches
 `speaking.gif` to the reply when present; missing GIFs mean plain text replies.
-
-Personality versions are derived from the private checkout's Git history:
-each commit touching `personas/<name>.md` increments the major version
-(`v<commit-count>.0.0`), so current `jarvis` (`v2.0.0`) is ahead of `me` and
-`leo` (`v1.0.0` each). `/version` (`/v`) shows all three; `/version
-<jarvis|me|leo>` shows one. Missing git history reports `unavailable`. The
-reply is ephemeral like `/status`.
 
 User identity lives in private `~/.config/jarvis/users.json` (0600), managed
 with `jarvis users add <userId> <name> [--notes <text>] [--ping]` and listed

@@ -2,7 +2,6 @@ import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
 import {
   buildArgv,
   buildEnv,
@@ -52,8 +51,6 @@ import {
   mePersonaPath,
   leoPersonaPath,
   leoAssetDir,
-  personalityVersion,
-  personalityVersions,
 } from "./bridge";
 
 const H = loadHarnesses();
@@ -400,20 +397,6 @@ describe("4. applyCommand", () => {
     expect(applyCommand(cur, "x", ["abc123"]).reply).toContain("abc123");
     expect(applyCommand(cur, "approve", []).reply).toContain("usage");
     expect(applyCommand(cur, "nope", []).reply).toContain("unknown command");
-  });
-
-  test("version lists all personalities or one, validates, and reports unavailable", () => {
-    const cur = defaultState();
-    const versions = { jarvis: "v2.0.0", me: "v1.0.0", leo: null };
-    const all = applyCommand(cur, "v", [], { personalityVersions: versions });
-    expect(all.state).toEqual(cur);
-    expect(all.reply).toBe("jarvis: v2.0.0\nme: v1.0.0\nleo: unavailable");
-    const one = applyCommand(cur, "version", ["jarvis"], { personalityVersions: versions });
-    expect(one.reply).toBe("jarvis: v2.0.0");
-    const bad = applyCommand(cur, "version", ["other"], { personalityVersions: versions });
-    expect(bad.state).toEqual(cur);
-    expect(bad.reply).toContain("unknown personality");
-    expect(bad.reply).toContain("jarvis, me, leo");
   });
 });
 
@@ -1072,49 +1055,6 @@ describe("15. read-back, resume hint, model choices, check-in", () => {
     const idle = checkinText({ ...state, session_id: null }, 0, 0);
     expect(idle).toContain("no session yet");
   });
-});
-
-test("personality versions count commits touching each persona file", () => {
-  const root = mkdtempSync(join(tmpdir(), "jarvis-persona-versions-"));
-  const repo = join(root, "repo");
-  const git = (args: string[]) =>
-    execFileSync("git", ["-C", repo, ...args], {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: "Test",
-        GIT_AUTHOR_EMAIL: "test@example.com",
-        GIT_COMMITTER_NAME: "Test",
-        GIT_COMMITTER_EMAIL: "test@example.com",
-      },
-    });
-  try {
-    mkdirSync(join(repo, "personas"), { recursive: true });
-    execFileSync("git", ["init", "-q", repo]);
-    writeFileSync(join(repo, "personas", "jarvis.md"), "jarvis one\n");
-    writeFileSync(join(repo, "personas", "me.md"), "me one\n");
-    git(["add", "."]);
-    git(["commit", "-q", "-m", "initial"]);
-    expect(personalityVersion("jarvis", repo)).toBe("v1.0.0");
-    expect(personalityVersion("me", repo)).toBe("v1.0.0");
-    expect(personalityVersion("leo", repo)).toBeNull();
-
-    writeFileSync(join(repo, "personas", "jarvis.md"), "jarvis two\n");
-    git(["add", "personas/jarvis.md"]);
-    git(["commit", "-q", "-m", "update jarvis"]);
-    expect(personalityVersion("jarvis", repo)).toBe("v2.0.0");
-    expect(personalityVersion("me", repo)).toBe("v1.0.0");
-    expect(personalityVersion("leo", repo)).toBeNull();
-    expect(personalityVersions(repo)).toEqual({ jarvis: "v2.0.0", me: "v1.0.0", leo: null });
-
-    writeFileSync(join(repo, "personas", "leo.md"), "leo one\n");
-    git(["add", "personas/leo.md"]);
-    git(["commit", "-q", "-m", "add leo"]);
-    expect(personalityVersion("leo", repo)).toBe("v1.0.0");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-  expect(personalityVersion("jarvis", join(root, "missing"))).toBeNull();
 });
 
 test("private personas resolve from the personalities checkout before config fallback", () => {
