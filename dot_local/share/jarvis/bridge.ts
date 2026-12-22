@@ -1757,10 +1757,15 @@ export async function startBridge(opts: { client?: any } = {}) {
       if (mode === "private" && (await chat?.handle(msg, channel))) return;
       if (!isOwner(msg.author.id, owner)) {
         if (!caps.has("tweet-unfurl")) return;
-        await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null });
+        if (await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null })) {
+          cap.noteReplyActivity(msg.channelId);
+        }
         return;
       }
-      if (caps.has("tweet-unfurl") && (await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null }))) return;
+      if (caps.has("tweet-unfurl") && (await tweetUnfurler.handle(msg, channel, { guildId: msg.guildId ?? null }))) {
+        cap.noteReplyActivity(msg.channelId);
+        return;
+      }
       const content = stripOptionalAddress(msg.content);
       if (!content) return;
 

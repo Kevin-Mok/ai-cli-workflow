@@ -47,6 +47,8 @@ To check sticky placement, post a tweet link in the monitored channel:
 
 1. The summary appears below the new message within the next second.
 2. Its count updates to include the new message without the old copy reappearing.
+3. After Jarvis posts its unfurl preview reply below the link, the summary
+   reposts once more and ends below that reply as the channel's newest message.
 
 Bursts of links must not queue one full delete-plus-send per link; the summary
 moves once per drain pass and then edits.

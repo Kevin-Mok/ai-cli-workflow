@@ -504,6 +504,33 @@ describe("sticky dashboard placement", () => {
     }
   });
 
+  test("reposts the adopted summary when newer messages sit below it", async () => {
+    const dir = tmpDir("cap-sticky-adopt-stale-");
+    try {
+      const { store, tracker } = newTracker(dir, { cap: 50 });
+      await tracker.setUserCap(PISTOL_ID, 50);
+      const dash = {
+        id: id(3),
+        content: `📊 Daily tweet summary\n🐦 1 tweet sent · 📥 1 retained · 🎯 cap 50\n`,
+        author: { id: BOT_ID },
+      };
+      const history = {
+        id: CHANNEL,
+        messages: {
+          fetch: async () => [{ id: id(9), content: "hello", author: { id: "42" } }, dash],
+        },
+      };
+      const { dashboard, events } = dashboardFor(store, tracker);
+      await dashboard.reconcile(history, BOT_ID);
+      await dashboard.refresh();
+      expect(events).toContain("send");
+      expect(events).toContain(`del:${id(3)}`);
+      expect(store.statusIds().map(([messageId]) => messageId)).not.toContain(id(3));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("keeps the tracked dashboard and deletes only orphan copies", async () => {
     const dir = tmpDir("cap-sticky-adopt-tracked-");
     try {
@@ -1131,6 +1158,62 @@ describe("twitter-cap service", () => {
       expect(await cap.handleRaw({ t: "MESSAGE_DELETE", d: { id: message.id, channel_id: CHANNEL } })).toBe(true);
       expect(controller.tracker.deletedIds.has(message.id)).toBe(true);
       expect(await cap.handleMessage(fakeMessage("1000000000000000101", TARGET_ID, "Tester", "again", dateOnly("2026-12-20T16:00:00Z")), new Set() as any)).toBe(false);
+      cap.stop();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("moves the sticky summary below a Jarvis reply posted after it", async () => {
+    const dir = tmpDir("cap-service-reply-bottom-");
+    try {
+      const { channel, actor } = fakeChannel();
+      const { cap } = setupService(dir, channel);
+      await cap.configureChannel(GUILD, channel, actor);
+      const events: string[] = [];
+      const rawSend = channel.send;
+      channel.send = async (payload: any) => {
+        events.push("send");
+        return rawSend(payload);
+      };
+      const caps = new Set(["twitter-cap"]) as any;
+      const link = fakeMessage(
+        "1000000000000000200",
+        TARGET_ID,
+        "Pistol",
+        "https://x.com/a/status/1",
+        dateOnly("2026-12-20T16:00:00Z"),
+      );
+      await cap.handleMessage(link, caps);
+      const controller = cap.controllers.get(GUILD)!;
+      await controller.dashboard.idle();
+      expect(events).toEqual(["send"]);
+      // The unfurl preview reply is Jarvis-authored, so counting never kicks it.
+      events.push("reply");
+      cap.noteReplyActivity(CHANNEL);
+      await controller.dashboard.idle();
+      expect(events).toEqual(["send", "reply", "send"]);
+      cap.stop();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("ignores reply activity outside the tracked channel", async () => {
+    const dir = tmpDir("cap-service-reply-other-");
+    try {
+      const { channel, actor } = fakeChannel();
+      const { cap } = setupService(dir, channel);
+      await cap.configureChannel(GUILD, channel, actor);
+      const events: string[] = [];
+      const rawSend = channel.send;
+      channel.send = async (payload: any) => {
+        events.push("send");
+        return rawSend(payload);
+      };
+      cap.noteReplyActivity("500000000000000000");
+      await Bun.sleep(0);
+      expect(events).toEqual([]);
       cap.stop();
     } finally {
       rmSync(dir, { recursive: true, force: true });

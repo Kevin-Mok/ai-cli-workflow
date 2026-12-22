@@ -75,3 +75,24 @@ then shows the updated count.
 - Chunk-count changes fall back to a full repost.
 - Discord's per-channel create bucket still bounds repost rate; coalescing keeps
   at most one queued repost.
+
+## Follow-up: unfurl replies and stale startup copy (2026-12-21)
+
+Gap: the summary was kicked only by counted messages. Jarvis's tweet unfurl
+preview is bot-authored and not counted, so it landed below the summary and
+pushed the summary up until the next counted tweet.
+
+- [x] RED: `bun test cap.test.ts` fails with
+      `TypeError: cap.noteReplyActivity is not a function`.
+- [x] `CapService.noteReplyActivity(channelId)` kicks the tracked channel's
+      dashboard; `bridge.ts` calls it from both unfurl call sites after a reply
+      is posted.
+- [x] Startup reconcile notes activity when fetched channel messages sit below
+      the adopted summary, so one repost fixes an already-misplaced copy.
+- [x] Tests: reply-after-summary repost, untracked-channel no-op, stale-startup
+      repost.
+- [ ] Apply live, restart `jarvis-bridge.service`, confirm the summary is the
+      newest channel message.
+
+Verification: `bun test cap.test.ts` 36 pass; full `bun test` 292 pass, 1 skip;
+`bunx tsc --noEmit` reports 0 errors.

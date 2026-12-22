@@ -77,8 +77,10 @@ export class Dashboard {
       if (this.tracker.retired) return;
       const header = "📊 Daily tweet summary";
       const dashboards: string[] = [];
+      let newestMessage: string | null = null;
       for await (const message of iterateHistoryBackwards(channel, { limit: 20 })) {
         if (this.tracker.retired) return;
+        if (newestMessage === null) newestMessage = String(message.id);
         if (String(message.author?.id ?? "") !== String(botId)) continue;
         if (!String(message.content ?? "").startsWith(header)) continue;
         dashboards.push(String(message.id));
@@ -106,6 +108,10 @@ export class Dashboard {
       }
       this.batchIds = [[newest, this.tracker.channelId]];
       this.published = -1;
+      if (newestMessage !== null && compareIds(newestMessage, newest) > 0) {
+        // Messages landed below the adopted summary; the next pass reposts it at the bottom.
+        this.noteActivity();
+      }
     });
   }
 

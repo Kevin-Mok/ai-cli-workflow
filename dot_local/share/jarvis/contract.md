@@ -147,7 +147,10 @@ newest copy below the new message before deleting the old copies, then re-render
 once and edits the new copy with the newest counts when it already sits below
 every counted message; messages that arrive after the send trigger one more
 repost. Failures to delete or edit an old copy are logged and retried on the
-next pass instead of stopping tracking. The first tick after startup reconciles
+next pass instead of stopping tracking. Jarvis's own tweet unfurl preview is not
+a counted message, so after it posts in the monitored channel the unfurl path
+calls `noteReplyActivity(channelId)`, which kicks the same coalesced refresh and
+moves the summary below the preview pair. The first tick after startup reconciles
 the channel: it adopts the newest existing dashboard as the tracked copy and
 deletes older bot-authored duplicates left behind by a restart that interrupted
 the send-then-record sequence (`cap: adopted existing counter ...`). Fresh sends

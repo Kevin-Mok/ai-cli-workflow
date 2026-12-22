@@ -737,6 +737,17 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: Live activation waits for the next bridge restart; delete failures outside Manage Messages keep the row and log `could not remove duplicate counter` for the next repost.
 - Source: [Jarvis posted two daily tweet dashboards](../../../../docs/postmortem/2026-12-21-jarvis-duplicate-tweet-dashboard.md); reviewed hash and aliases in [sources.json](../sources.json).
 
+## local-jarvis-sticky-bottom-reply-and-startup
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: The `📊 Daily tweet summary` dashboard sits above a member's tweet link and Jarvis's unfurl preview reply instead of being the newest channel message, with counts still correct.
+- Applicability: Jarvis twitter-cap sticky dashboard after a bot-authored reply (tweet unfurl preview) posts below the summary, or after a startup reconcile adopts a summary that has newer channel messages below it.
+- Diagnostic checks: Compare the channel's newest messages with the tracked `status` row; the summary is kicked only by counted messages, and unfurl replies are bot-authored so `cap.handleMessage` ignores them. Check `cap-dashboard.ts` `kick`/`request` call sites and whether `reconcile` reposts.
+- Remedy: Call `CapService.noteReplyActivity(channelId)` from every Jarvis reply path in the monitored channel (both tweet-unfurl call sites in `bridge.ts`); `Dashboard.reconcile` must `noteActivity()` when the newest fetched message is below the adopted summary so one refresh reposts it.
+- Verification evidence: RED `bun test cap.test.ts` failed with `TypeError: cap.noteReplyActivity is not a function`; GREEN `cap.test.ts` 36 pass and full `bun test` 292 pass, 1 skip, 0 fail (1483 expects, 13 files); `bunx tsc --noEmit` 0 errors; live restart moved the summary below the preview pair, confirmed by Discord REST newest-first order summary, preview reply, link.
+- Limitations: Other bot-authored reply paths still need the same kick; startup repost only sees the newest 20 fetched messages.
+- Source: [Jarvis tweet summary not at the bottom](../../../../docs/postmortem/2026-12-21-jarvis-tweet-summary-not-bottom.md); reviewed hash and aliases in [sources.json](../sources.json).
+
 ## local-software-gain-clipping-static
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.

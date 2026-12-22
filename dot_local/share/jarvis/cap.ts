@@ -178,6 +178,17 @@ export class CapService {
     return null;
   }
 
+  /**
+   * Relocate the sticky summary below a reply Jarvis just sent to the tracked
+   * channel, such as a tweet unfurl preview that is not a counted message.
+   */
+  noteReplyActivity(channelId: string | null | undefined): void {
+    if (channelId == null) return;
+    const controller = this.controllerForChannel(String(channelId));
+    if (!controller) return;
+    controller.dashboard.kick();
+  }
+
   async resolveChannel(channelId: string): Promise<any> {
     const cached = this.client?.channels?.cache?.get?.(channelId);
     if (cached) return cached;

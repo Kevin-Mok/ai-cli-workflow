@@ -8539,6 +8539,27 @@
    ]
   },
   {
+   "id": "local-jarvis-sticky-bottom-reply-and-startup",
+   "reference": "references/operational-drift.md#local-jarvis-sticky-bottom-reply-and-startup",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "The daily tweet summary dashboard sits above a member's tweet link and Jarvis's unfurl preview reply instead of being the newest channel message, with counts still correct."
+   ],
+   "applicability": "Jarvis twitter-cap sticky dashboard after a bot-authored reply (tweet unfurl preview) posts below the summary, or after a startup reconcile adopts a summary that has newer channel messages below it.",
+   "diagnostics": [
+    "Compare the channel's newest messages with the tracked status row; the summary is kicked only by counted messages, and unfurl replies are bot-authored so cap.handleMessage ignores them.",
+    "Inspect cap-dashboard.ts kick/request call sites and whether reconcile reposts after adopting a stale summary."
+   ],
+   "remedy": "Call CapService.noteReplyActivity(channelId) from every Jarvis reply path in the monitored channel (both tweet-unfurl call sites in bridge.ts); Dashboard.reconcile must noteActivity when the newest fetched message is below the adopted summary so one refresh reposts it.",
+   "verification": "RED bun test cap.test.ts failed with TypeError: cap.noteReplyActivity is not a function; GREEN cap.test.ts 36 pass and full bun test 292 pass, 1 skip, 0 fail with 1483 expects across 13 files; bunx tsc --noEmit 0 errors; live restart moved the summary below the preview pair, confirmed by Discord REST newest-first order summary, preview reply, link.",
+   "limitations": "Other bot-authored reply paths still need the same kick; startup repost only sees the newest 20 fetched messages.",
+   "sources": [
+    "542d83f5e7599a62a53001c24184726ec7525856166543cbde145371d3ed2c2c"
+   ]
+  },
+  {
    "id": "local-software-gain-clipping-static",
    "reference": "references/operational-drift.md#local-software-gain-clipping-static",
    "status": "verified_fix",
@@ -17541,6 +17562,16 @@
     "local-fish-last-dir-kitty-inherited-cwd"
    ],
    "decision": "New generalized learning: a terminal-inherited cwd is not an intentional launch, so the fish startup restore must treat a kitty-inherited directory like $HOME while preserving tmux -c and non-interactive launches."
+  },
+  {
+   "sha256": "542d83f5e7599a62a53001c24184726ec7525856166543cbde145371d3ed2c2c",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-jarvis-tweet-summary-not-bottom.md"
+   ],
+   "reviewed_on": "2026-12-21",
+   "findings": [
+    "local-jarvis-sticky-bottom-reply-and-startup"
+   ]
   }
  ],
  "review": {
