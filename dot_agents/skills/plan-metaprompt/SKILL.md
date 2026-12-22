@@ -25,8 +25,10 @@ the prompt its workers run.
 - Report: put metaprompt's eight sections in the plan under "Worker prompt". A card's
   done-check is the Success Criteria and its files are the External Context; do not repeat them.
 - Model: the model the user names wins over the `plan` default. Never swap it silently.
-- Plan mode: keep the full prompt inside the harness plan. The first step after approval saves
-  it to `prompts/<slug>.md` and commits it with `plans/<slug>.md`.
+- Plan mode: same as any other mode. Write `plans/<slug>.md` and `prompts/<slug>.md` in the
+  owning repository and commit both (`docs(plan): add <slug>`) before handing off. When the
+  active agent cannot write files, stop and ask the user to switch to an agent that can; never
+  leave either file in a harness plan directory or only in chat.
 - Running: this skill plans and writes. Launching workers needs the user's approval.
 
 ## Before handing off

@@ -70,8 +70,8 @@ were not individually ranked and do not create extra rows here.
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 264 | 5681 | 208 | 4.81 | Unique script engineering contract; task-to-script trigger | 2026-12-19 any-script skill; 2026-12-22 `script` trigger and claim-done checklist | none |
-| existing:plan | 4 | 1 | 147 | 2925 | 110 | 8.19 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-19 git-tracked rule edit | none |
-| existing:plan-metaprompt | 3 | 1 | 142 | 1769 | 80 | 8.78 | One pass from idea or pasted plan to plan plus worker prompt | 2026-12-21 combine plan and metaprompt request | none |
+| existing:plan | 4 | 1 | 147 | 3068 | 113.45 | 7.93 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-22 Plan-mode harness-plan-dir routing removed | none |
+| existing:plan-metaprompt | 3 | 1 | 142 | 1951 | 84.275 | 8.31 | One pass from idea or pasted plan to plan plus worker prompt | 2026-12-21 combine plan and metaprompt request; 2026-12-22 Plan-mode routing fixed | none |
 | existing:img-gen | 3 | 1 | 108 | 1645 | 68 | 10.28 | Image job handoff to Gemini with pics, plans, prompts | 2026-12-21 img-gen skill request | none |
 | existing:gh-prior-repos | 4 | 2 | 187 | 1324 | 80 | 12.52 | Unique GitHub prior-art search and reuse | 2026-12-19 prior-art repo lookup request | none |
 | existing:discord-msg | 4 | 2 | 184 | 1233 | 77 | 13.02 | Unique casual friend-facing Discord TLDR | 2026-12-19 friend Discord msg skill request | none |

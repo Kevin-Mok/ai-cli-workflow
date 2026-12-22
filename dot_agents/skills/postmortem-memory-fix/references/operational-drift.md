@@ -813,3 +813,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: The idle daemon went from 2 probes/second to 1 per 30s; NVIDIA probe logging fell from about 2240/min to 112/min at service restart, Xorg sampled 0% CPU, load average fell from 17–21 to 9.5–12.4, and a Spotify relaunch painted in 1678ms (down from about 12.7s to library content under the earlier load).
 - Limitations: A layout change made inside the 30s cache window is noticed only after the cache expires; verified with one NVIDIA X11 desktop.
 - Source: [Spotify slow launch from CPU starvation](../../../../docs/postmortem/2026-12-22-spotify-slow-launch-cpu-starvation.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-ai-instruction-routing-drift
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **code**.
+- Symptoms: A Plan-mode agent writes its plan or metaprompt into a harness directory such as `~/.opencode/plan` or `~/.claude/plans` while the repository policy requires `plans/`, `prompts/` or `docs/`; the artifact is untracked, so workers in a checkout or a new session cannot read it.
+- Applicability: Repository skills or rule text that describes Plan-mode file locations on Claude or OpenCode/Z.ai harnesses whose policy requires a tracked artifact.
+- Diagnostic checks: Read the loaded skill body for the harness artifact directory it names and compare it with the canonical `AGENTS.md` and the newest `feedback.log` entries on plan location; search skill and instruction sources for harness paths, e.g. `grep -rn "opencode/plan|claude/plans|harness plan"` over the skill and instruction directories; check whether the skill is an audited KEEP entry with real use, since a loaded skill body can outweigh an always-loaded policy line.
+- Remedy: Rewrite the bullet to write `plans/<slug>.md` and `prompts/<slug>.md` in the owning repository and commit them before handoff; state that Plan mode changes nothing and that an agent which cannot write files must stop and ask for a capable harness. Never draft a durable artifact in a harness plan directory.
+- Verification evidence: Both plan skills now name `plans/<slug>.md` in the owning repository and prohibit harness plan directories; the admission gate re-scored `plan` at cost 113.45/score 7.93 and `plan-metaprompt` at 84.275/8.31; the skill-admissions unittest dropped both stale-cost errors while unrelated pre-existing failures stayed, and `trigger-eval` exited 0.
+- Limitations: Proven on repository text and the admission ledger, not on a fresh harness session; live behaviour changes only after the skills are reinstalled. The admission gate still does not compare a skill body against the instruction policy.
+- Source: [Plan skills routed plans to a harness directory](../../../../docs/postmortem/2026-12-22-plan-skill-harness-plan-dir.md); reviewed hash and aliases in [sources.json](../sources.json).

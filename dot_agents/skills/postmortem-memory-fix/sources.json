@@ -8849,6 +8849,29 @@
    "sources": [
     "e25552005dce78186cca39252e5bcd633c0e151ed274a01d3ddd2ccd96e179da"
    ]
+  },
+  {
+   "id": "local-ai-instruction-routing-drift",
+   "reference": "references/operational-drift.md#local-ai-instruction-routing-drift",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "symptoms": [
+    "A Plan-mode agent writes its plan or metaprompt into a harness directory such as ~/.opencode/plan or ~/.claude/plans while the repository policy requires plans/, prompts/ or docs/.",
+    "The artifact is untracked, so workers in a checkout or a new session cannot read it, and the canonical AGENTS.md rule visibly conflicts with the skill text the agent loaded."
+   ],
+   "applicability": "Repository skills or rule text that describes Plan-mode file locations on Claude or OpenCode/Z.ai harnesses whose policy requires a tracked plans/, prompts/ or docs/ artifact.",
+   "diagnostics": [
+    "Read the loaded skill body for the harness artifact directory it names and compare it with the canonical AGENTS.md and the newest feedback entries on plan location.",
+    "Search skill and instruction sources for harness paths, e.g. grep -rn \"opencode/plan|claude/plans|harness plan\" over the skill and instruction directories.",
+    "Check whether the skill is an audited KEEP entry with real use, since a loaded skill body can outweigh an always-loaded policy line."
+   ],
+   "remedy": "Rewrite the skill bullet to write plans/<slug>.md and prompts/<slug>.md in the owning repository and commit them before handoff; state that Plan mode changes nothing and that an agent which cannot write files must stop and ask for a capable harness. Never draft a durable artifact in a harness plan directory.",
+   "verification": "Both plan skills now name plans/<slug>.md in the owning repository and prohibit harness plan directories; the admission gate re-scored plan at cost 113.45/score 7.93 and plan-metaprompt at 84.275/8.31; the skill-admissions unittest dropped both stale-cost errors while unrelated pre-existing failures stayed, and trigger-eval exited 0.",
+   "limitations": "Proven on repository text and the admission ledger, not on a fresh harness session; live behaviour changes only after the skills are reinstalled. The admission gate still does not compare a skill body against the instruction policy.",
+   "sources": [
+    "818eddf03fc93a6d6868365885c0c132d3cc5ea970944152d5e6184ef32bc062"
+   ]
   }
  ],
  "reports": [
@@ -17802,6 +17825,18 @@
    ],
    "reviewed_on": "2026-12-22",
    "decision": "Generalized the incident as an X11 polling-cost finding: repeated xrandr probes starve the display server, so daemons must cache geometry and prefer event-driven watches."
+  },
+  {
+   "sha256": "818eddf03fc93a6d6868365885c0c132d3cc5ea970944152d5e6184ef32bc062",
+   "aliases": [
+    "/home/kevin/linux-config/.worktrees/plan-skill-repo-tracking/docs/postmortem/2026-12-22-plan-skill-harness-plan-dir.md",
+    "/home/kevin/linux-config/docs/postmortem/2026-12-22-plan-skill-harness-plan-dir.md"
+   ],
+   "findings": [
+    "local-ai-instruction-routing-drift"
+   ],
+   "reviewed_on": "2026-12-22",
+   "decision": "Generalized the incident as instruction-routing drift: a skill body that names a harness artifact directory can override the canonical tracked-artifact policy, so plan skills must write into the owning repository."
   }
  ],
  "review": {

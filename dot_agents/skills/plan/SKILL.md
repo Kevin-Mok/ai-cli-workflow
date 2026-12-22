@@ -19,10 +19,10 @@ decisions, exact interfaces and checks; a 1214 worker
   plan in an untracked directory.
 - Commit the plan first (`docs(plan): add <task-slug>`) before any card runs.
   Later checkbox and evidence updates ride in the commit with their work.
-- Plan mode that allows only the harness plan file (Claude, OpenCode/Z.ai):
-  write the full plan there; the first step after approval copies it to
-  `plans/<slug>.md` and commits it. Until that commit exists, report "plan
-  not yet tracked".
+- Plan mode changes nothing: write the plan to `plans/<slug>.md` in the owning
+  repository and commit it there (Claude, OpenCode/Z.ai included). When the
+  active agent cannot write files, stop and say so; ask the user to switch to
+  an agent that can. Never draft a plan in a harness plan directory.
 
 ## Before writing
 

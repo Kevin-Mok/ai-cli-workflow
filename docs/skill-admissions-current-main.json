@@ -201,18 +201,18 @@
       "checks": "public"
     },
     {
-      "date": "2026-12-21",
+      "date": "2026-12-22",
       "name": "plan-metaprompt",
       "verdict": "PASS",
       "value": 3,
       "uniqueness": 1,
       "description_bytes": 142,
-      "body_bytes": 1769,
+      "body_bytes": 1951,
       "description_tokens": 35.5,
-      "body_tokens": 442.25,
-      "weighted_cost": 79.725,
-      "score": 8.780182,
-      "evidence": "2026-12-21 explicit request to combine plan and metaprompt, after one session ran both by hand.",
+      "body_tokens": 487.75,
+      "weighted_cost": 84.275,
+      "score": 8.306141,
+      "evidence": "2026-12-21 explicit request to combine plan and metaprompt, after one session ran both by hand; 2026-12-22 Plan-mode harness-plan-dir routing removed.",
       "distinct": "Sequences plan and metaprompt, resolves their conflicts and fact-checks pasted plans; plan compiles no prompt and metaprompt writes no plan.",
       "case_ids": [
         "plan-metaprompt-paste"
