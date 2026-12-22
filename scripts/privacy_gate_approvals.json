@@ -724,6 +724,70 @@
       "ip_address"
     ],
     "reason": "Reviewed public anycast resolver defaults used for ICMP reachability probes; no host or private address. Exact bytes only; any edit requires fresh review."
+  },
+  {
+    "path_ref": "f9fa866fadf2",
+    "content_sha256": "253bff49b1ebe00924921af526abb6ca255c8d3948655e0dbb9596d01c042cb3",
+    "categories": [
+      "email"
+    ],
+    "reason": "Binary PNG pixel data coincidentally matches an email-shaped string; not a real address or personal data. Existing tracked emote image; any byte edit requires review."
+  },
+  {
+    "path_ref": "10c763b382cd",
+    "content_sha256": "813bb9abff7a171e7c33d21ec3903a0d11ec6dc2ef4609bcb1452e3f88479673",
+    "categories": [
+      "email"
+    ],
+    "reason": "Binary GIF/WebP compression bytes coincidentally match an email-shaped string; not a real address or personal data. Any byte edit requires review."
+  },
+  {
+    "path_ref": "9a55318de6c6",
+    "content_sha256": "3b1dbb0a0efc92fb297647ff23ab578906154646da03b9cd25b4e7d1793bcde6",
+    "categories": [
+      "email"
+    ],
+    "reason": "Binary GIF/WebP compression bytes coincidentally match an email-shaped string; not a real address or personal data. Any byte edit requires review."
+  },
+  {
+    "path_ref": "539ed762def9",
+    "content_sha256": "939e11f7865d37acd8fc571bef59e9eac255a0529dcc1e58b866d2034b0f3856",
+    "categories": [
+      "email"
+    ],
+    "reason": "Binary GIF/WebP compression bytes coincidentally match an email-shaped string; not a real address or personal data. Any byte edit requires review."
+  },
+  {
+    "path_ref": "c5c3a0bac116",
+    "content_sha256": "6f02c92663d996adac9e729c55bd9382ce6cd2df9b8972f950fb4590e960b592",
+    "categories": [
+      "email"
+    ],
+    "reason": "Binary GIF/WebP compression bytes coincidentally match an email-shaped string; not a real address or personal data. Any byte edit requires review."
+  },
+  {
+    "path_ref": "889b92e4a995",
+    "content_sha256": "c75aa328c7037ba1b6ed59b9c36bd4479be5d0fdf7d529890d54670c65070fe5",
+    "categories": [
+      "email"
+    ],
+    "reason": "Binary GIF/WebP compression bytes coincidentally match an email-shaped string; not a real address or personal data. Any byte edit requires review."
+  },
+  {
+    "path_ref": "34d78c3244e9",
+    "content_sha256": "3fc860d4e964ecefed7eb8f150e909c4ea51c1649326dd6ba709097047a46c7d",
+    "categories": [
+      "email"
+    ],
+    "reason": "Binary GIF/WebP compression bytes coincidentally match an email-shaped string; not a real address or personal data. Any byte edit requires review."
+  },
+  {
+    "path_ref": "64bac82af6ce",
+    "content_sha256": "19abc771b0183c6188fb2f0d0b012b8df28e9dffd2dbc5806762a7a0de28d0bc",
+    "categories": [
+      "email"
+    ],
+    "reason": "Binary GIF/WebP compression bytes coincidentally match an email-shaped string; not a real address or personal data. Any byte edit requires review."
   }
   ]
 }
