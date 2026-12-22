@@ -281,7 +281,7 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         output = self.mod["render"](state, plain=True)
         self.assertIn("codex", output)
 
-    def test_expiring_use_now_lane_renders_first(self):
+    def test_usable_lanes_order_by_push_headroom(self):
         now = self.now
         quota = {"providers": [
             {"provider": "claude", "windows": [
@@ -316,14 +316,16 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
                                  if claude_idx < go_idx else
                                  lines[claude_idx:claude_idx + 2])
         self.assertIn("Use now", claude_block)
-        self.assertLess(claude_idx, go_idx)
+        # go burns 0.2x, claude 1.5x: bigger headroom ranks first.
+        self.assertLess(go_idx, claude_idx)
 
-    def test_throttled_lanes_keep_daily_driver_order(self):
+    def test_throttled_lanes_order_by_throttle_depth(self):
         state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
         output = self.mod["render"](state, plain=True)
         table = output.split("Back off", 1)[1]
+        # codex burns 1.5x, oc 2.0x, z.ai 3.5x: least throttled first, deepest last.
         positions = [table.index(name) for name in
-                     ("oc", "codex", "z.ai")]
+                     ("codex", "oc", "z.ai")]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("Throttle", output)
 

@@ -1550,13 +1550,17 @@ def assemble_rows(state, plain=False, debug=False):
                        else pool["status"]),
             "throttle": False,
         }
-    usable = sorted([r for r in rows if not r["throttle"]],
-                    key=lambda r: (r["status"] != "USE NOW (EXPIRING)",
-                                   r["pace_burn"] is None, r["pace_burn"] or 0))
-    throttled = sorted([r for r in rows if r["throttle"]],
-                       key=lambda r: (THROTTLE_ORDER.get(r["lane"]["provider"],
-                                                         len(THROTTLE_ORDER)),
-                                      r["pace_burn"] if r["pace_burn"] is not None else -1))
+    # Rows are ordered by push headroom: lowest burn (largest `push Nx`) first.
+    # Throttled lanes continue the same order, least throttled at the top
+    # down to the deepest throttle at the bottom.
+    def push_key(row):
+        burn = row["pace_burn"]
+        return (burn is None, burn if burn is not None else 0,
+                THROTTLE_ORDER.get(row["lane"]["provider"],
+                                   len(THROTTLE_ORDER)))
+
+    usable = sorted([r for r in rows if not r["throttle"]], key=push_key)
+    throttled = sorted([r for r in rows if r["throttle"]], key=push_key)
     top_rows = ([] if free_exhausted else [free_row] if free_row else []) + usable
     all_rows = list(top_rows)
     if throttled:
