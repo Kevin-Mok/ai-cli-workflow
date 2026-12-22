@@ -50,6 +50,9 @@ the preserved rules below before acting; active user/developer instructions gove
   committed `scripts/serve.mjs` backs `pnpm dev` and `pnpm start`; `--dry-run`
   shows the plan, `--strict-port` fails instead of scanning, `--host 0.0.0.0`
   opens the LAN case, and exit codes are 2 for usage and 3 for runtime failure.
+  `--tailscale` binds `0.0.0.0`, prints `http://<tailnet-ip>:<port>`, and proves
+  it answers (30 s probe); `--tailscale-serve` also runs
+  `tailscale serve --bg <port>` and prints `https://<host>.<tailnet>.ts.net/`.
   `--init` never overwrites another project's `scripts/serve.mjs` or its
   existing `dev`/`start` scripts without `--force`, and it preserves the
   file's JSON indentation. Do not fix a busy port by changing a project's

@@ -66,6 +66,13 @@ class ServeWebTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn('Unknown argument', result.stderr)
 
+    def test_help_documents_tailscale_flags(self):
+        result = self.run_cli('--help')
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--tailscale', result.stdout)
+        self.assertIn('--tailscale-serve', result.stdout)
+
     def test_unknown_mode_exits_two(self):
         result = self.run_cli('serve')
 
@@ -103,6 +110,37 @@ class ServeWebTest(unittest.TestCase):
         self.assertEqual(plan['staticDir'], 'out')
         self.assertNotEqual(plan['port'], port)
         self.assertEqual(plan['url'], f"http://127.0.0.1:{plan['port']}")
+
+    def test_tailscale_plan_binds_wildcard(self):
+        (self.tmp / 'out').mkdir()
+        (self.tmp / 'out' / 'index.html').write_text('<h1>ok</h1>')
+
+        result = self.run_cli('static', '--tailscale', '--dry-run', '--json')
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = json.loads(result.stdout)
+        self.assertEqual(plan['host'], '0.0.0.0')
+        self.assertEqual(plan['url'], f"http://0.0.0.0:{plan['port']}")
+        self.assertIn('tailnetUrl', plan)
+        if plan['tailnetUrl']:
+            self.assertRegex(plan['tailnetUrl'], rf'http://\S+:{plan["port"]}')
+
+    def test_tailscale_refuses_loopback_host(self):
+        (self.tmp / 'out').mkdir()
+        (self.tmp / 'out' / 'index.html').write_text('<h1>ok</h1>')
+
+        result = self.run_cli('static', '--tailscale', '--host', '127.0.0.1', '--dry-run')
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('--tailscale needs a reachable bind', result.stderr)
+
+    def test_tailscale_with_init_exits_two(self):
+        self.write_project()
+
+        result = self.run_cli('--init', '--tailscale')
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('does not serve', result.stderr)
 
     def test_dev_plan_uses_the_chosen_port(self):
         port, sock = occupied_port()

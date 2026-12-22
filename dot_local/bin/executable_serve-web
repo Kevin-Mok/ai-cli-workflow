@@ -24,7 +24,7 @@
  */
 
 import { createReadStream, existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { access, chmod, copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
@@ -36,6 +36,8 @@ const DEFAULT_PORT = Number(process.env.SERVE_WEB_PORT ?? process.env.PORT ?? 30
 const DEFAULT_HOST = process.env.SERVE_WEB_HOST ?? '127.0.0.1';
 const DEFAULT_MAX_TRIES = 50;
 const STATIC_DIRS = ['out', 'dist', 'build', 'public'];
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+const TAILNET_PROBE_MS = 30000;
 
 const MIME_TYPES = new Map([
   ['.avif', 'image/avif'],
@@ -80,6 +82,8 @@ Options:
   --strict-port       Fail when --port itself is busy instead of scanning
   --dir DIR           Project directory (default the current directory)
   --force             Overwrite scripts/serve.mjs and existing dev/start scripts on --init
+  --tailscale         Bind 0.0.0.0, print the tailnet URL and prove it answers
+  --tailscale-serve   Also run "tailscale serve --bg PORT" and print the HTTPS URL
   --dry-run           Print the plan without starting anything
   --json              Print one machine-readable JSON line
   --plain             Plain text output without glyphs
@@ -91,6 +95,7 @@ Examples:
   serve-web dev -- --port 4317
   serve-web --init
   serve-web --init --force
+  serve-web --tailscale
   serve-web --dry-run --json
 
 Exit codes:
@@ -129,6 +134,9 @@ function parseArgs(argv) {
     strictPort: false,
     init: false,
     force: false,
+    tailscale: false,
+    tailscaleServe: false,
+    hostExplicit: false,
     dryRun: false,
     json: false,
     plain: false,
@@ -159,6 +167,7 @@ function parseArgs(argv) {
       options.port = parseInteger(arg, argv[(index += 1)], { min: 1, max: 65535 });
     } else if (arg === '-H' || arg === '--host') {
       options.host = argv[(index += 1)];
+      options.hostExplicit = true;
     } else if (arg === '--max-tries') {
       options.maxTries = parseInteger(arg, argv[(index += 1)], { min: 1, max: 1000 });
     } else if (arg === '--dir') {
@@ -169,6 +178,10 @@ function parseArgs(argv) {
       options.init = true;
     } else if (arg === '--force') {
       options.force = true;
+    } else if (arg === '--tailscale') {
+      options.tailscale = true;
+    } else if (arg === '--tailscale-serve') {
+      options.tailscaleServe = true;
     } else if (arg === '--dry-run') {
       options.dryRun = true;
     } else if (arg === '--json') {
@@ -182,6 +195,20 @@ function parseArgs(argv) {
 
   if (!options.host) {
     throw new UsageError('--host needs a value, such as 127.0.0.1.');
+  }
+
+  if (options.tailscale && options.hostExplicit && LOOPBACK_HOSTS.has(options.host)) {
+    throw new UsageError(
+      '--tailscale needs a reachable bind; drop the loopback --host (it implies 0.0.0.0).',
+    );
+  }
+
+  if (options.tailscale && !options.hostExplicit) {
+    options.host = '0.0.0.0';
+  }
+
+  if (options.init && (options.tailscale || options.tailscaleServe)) {
+    throw new UsageError('--init installs the wrapper; it does not serve. Drop --tailscale/--tailscale-serve.');
   }
 
   if (options.init && options.mode !== 'auto') {
@@ -258,6 +285,154 @@ async function choosePort(options) {
   }
 
   return findFreePort(options);
+}
+
+function haveTailscale() {
+  try {
+    execFileSync('tailscale', ['version'], { stdio: 'ignore' });
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+export function tailnetIPv4() {
+  if (!haveTailscale()) {
+    return null;
+  }
+
+  try {
+    const output = execFileSync('tailscale', ['ip', '-4'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+
+    return output.split(/\s+/).filter(Boolean)[0] ?? null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function tailnetHttpsUrl() {
+  try {
+    const output = execFileSync('tailscale', ['status', '--json'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const dnsName = JSON.parse(output)?.Self?.DNSName;
+
+    return dnsName ? `https://${dnsName.replace(/\.$/, '')}/` : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function urlLinks(options, port) {
+  const links = { local: `http://${options.host}:${port}` };
+
+  if (options.tailscale) {
+    const ip = tailnetIPv4();
+    links.tailnet = ip ? `http://${ip}:${port}` : null;
+  }
+
+  if (options.tailscaleServe) {
+    links.https = tailnetHttpsUrl();
+  }
+
+  return links;
+}
+
+async function probeUrl(url, timeoutMs = TAILNET_PROBE_MS) {
+  const deadline = Date.now() + timeoutMs;
+
+  do {
+    try {
+      const response = await fetch(url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(2000),
+      });
+
+      return response.status;
+    } catch (error) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+  } while (Date.now() < deadline);
+
+  return null;
+}
+
+function announce(options, port, extra = {}) {
+  const links = urlLinks(options, port);
+  const payload = {
+    ok: true,
+    host: options.host,
+    port,
+    url: links.local,
+    tailnetUrl: links.tailnet ?? null,
+    serveUrl: links.https ?? null,
+    ...extra,
+  };
+
+  if (options.json) {
+    console.log(JSON.stringify(payload));
+    return links;
+  }
+
+  say(options, '🌐', `Open ${links.local}`);
+
+  if (links.tailnet) {
+    say(options, '📱', `Phone (tailnet): ${links.tailnet}`);
+  } else if (options.tailscale) {
+    warn(options, 'Tailscale is not connected; phone URL unavailable. Run "tailscale status".');
+  }
+
+  if (links.https) {
+    say(options, '🔒', `Tailnet HTTPS: ${links.https}`);
+  }
+
+  return links;
+}
+
+async function finishTailnet(options, port, links) {
+  if (options.tailscaleServe) {
+    try {
+      execFileSync('tailscale', ['serve', '--bg', String(port)], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      const detail = (error.stderr ?? '').toString().trim() || error.message;
+
+      warn(options, `tailscale serve failed: ${detail}`);
+    }
+  }
+
+  if (!options.tailscale) {
+    return;
+  }
+
+  const localProbe = options.host === '0.0.0.0' ? `http://127.0.0.1:${port}/` : `${links.local}/`;
+  const localStatus = await probeUrl(localProbe);
+
+  if (localStatus === null) {
+    warn(options, `Local URL did not answer: ${localProbe}. Check the server output.`);
+    return;
+  }
+
+  if (!links.tailnet) {
+    return;
+  }
+
+  const tailnetStatus = await probeUrl(`${links.tailnet}/`);
+
+  if (tailnetStatus === null) {
+    warn(options, `Tailnet URL did not answer: ${links.tailnet}/. Check the bind, firewall and "tailscale status".`);
+    return;
+  }
+
+  if (!options.json) {
+    say(options, '📱', `Tailnet reached: ${links.tailnet}/ -> HTTP ${tailnetStatus}`);
+  }
 }
 
 async function fileExists(filePath) {
@@ -440,8 +615,12 @@ async function serveStatic(options, port, staticDir) {
     server.once('error', reject);
   });
 
-  say(options, '🚀', `Serving ${staticDir}`);
-  say(options, '🌐', `Open http://${options.host}:${port}`);
+  if (!options.json) {
+    say(options, '🚀', `Serving ${staticDir}`);
+  }
+  const links = announce(options, port, { mode: 'static', staticDir });
+
+  await finishTailnet(options, port, links);
 }
 
 function startDev(options, port, command) {
@@ -452,8 +631,14 @@ function startDev(options, port, command) {
     stdio: 'inherit',
   });
 
-  say(options, '🚀', `Starting ${bin} ${command.args.join(' ')} in ${options.dir}`);
-  say(options, '🌐', `Open http://${options.host}:${port}`);
+  if (!options.json) {
+    say(options, '🚀', `Starting ${bin} ${command.args.join(' ')} in ${options.dir}`);
+  }
+  const links = announce(options, port, {
+    mode: 'dev',
+    command: `${bin} ${command.args.join(' ')}`,
+  });
+  void finishTailnet(options, port, links).catch((error) => warn(options, error.message));
 
   const forward = (signal) => {
     if (!child.killed) {
@@ -489,6 +674,16 @@ function reportPlan(options, plan) {
   say(options, '🔎', `Project: ${plan.dir}`);
   say(options, '🔎', `Mode: ${plan.mode}`);
   say(options, '🌐', `URL: ${plan.url}`);
+
+  if (plan.tailnetUrl) {
+    say(options, '📱', `Tailnet URL: ${plan.tailnetUrl}`);
+  } else if (options.tailscale) {
+    warn(options, 'Tailscale is not connected; no tailnet URL in this plan.');
+  }
+
+  if (plan.serveUrl) {
+    say(options, '🔒', `Tailnet HTTPS: ${plan.serveUrl}`);
+  }
 
   if (plan.staticDir) {
     say(options, '🔎', `Static directory: ${plan.staticDir}`);
@@ -661,12 +856,16 @@ async function planAndServe(options) {
     say(options, '🔎', `Port ${options.port} is busy, using ${port}.`);
   }
 
+  const tailnetIp = options.tailscale ? tailnetIPv4() : null;
+
   const plan = {
     mode,
     dir: options.dir,
     host: options.host,
     port,
     url: `http://${options.host}:${port}`,
+    tailnetUrl: tailnetIp ? `http://${tailnetIp}:${port}` : null,
+    serveUrl: options.tailscaleServe ? tailnetHttpsUrl() : null,
     staticDir: staticDir ? path.relative(options.dir, staticDir) || '.' : null,
     command: command ? `${command.manager} ${command.args.join(' ')}` : null,
   };
