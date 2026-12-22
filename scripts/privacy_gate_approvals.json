@@ -700,6 +700,22 @@
         "credential"
       ],
       "reason": "Reviewed OpenDesign config: credential match is the env reference {env:OPENDESIGN_API_KEY}, not a stored credential. Exact bytes only; any edit requires fresh review."
+    },
+    {
+      "path_ref": "8c5d2af0ca16",
+      "content_sha256": "d6cfa8a6f32519c6c099a2d4ea39c42629b2abc7fbe5fcd5babde29e423c5557",
+      "categories": [
+        "email"
+      ],
+      "reason": "Reviewed private-repo postmortem: repository remote address, not a personal mailbox."
+    },
+    {
+      "path_ref": "e3f38f2f0e7b",
+      "content_sha256": "1c3238e5580121c149f324f8d9861e573835207e73704ad3ccef29b56cf4e5f1",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed private-repo Next.js dev origin: LAN address for local phone preview, not a public address."
     }
   ]
 }
