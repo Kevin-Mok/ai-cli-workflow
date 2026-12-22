@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Render a "my AI setup" social post from ai-pace quota data.
+
+Usage:
+  ai-setup-post                 # read live `ai-pace --json`
+  ai-setup-post --from-file f   # read a saved ai-pace JSON dump
+  executable_ai-setup-post --plan go       # Go instead of Go Plus headroom
+  executable_ai-setup-post --plain         # ASCII labels, no emoji
+  executable_ai-setup-post --json          # dump the numbers used, not the post
+
+Exit codes: 0 ok, 2 bad usage or missing input, 3 unreadable/invalid ai-pace data.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from typing import Any
+
+PROVIDER_MODELS = {
+    "claude": "Claude Opus (high effort)",
+    "zai": "glm-5.4",
+    "codex": "gpt-6-luna",
+    "opencode-go": "ds-1214 (paid)",
+    "opendesign": "1214-eco",
+    "agy": "Gemini low",
+}
+
+Status_EMOJI = {
+    "SURPLUS": "\U0001f4b0",
+    "ON PACE": "\U0001f7e9",
+    "USE NOW (EXPIRING)": "\U0001f7e2",
+    "THROTTLE": "\U0001f525",
+}
+
+
+def load_pace(path: str | None) -> dict[str, Any]:
+    if path:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+        except OSError as exc:
+            print(f"error: cannot read {path}: {exc}", file=sys.stderr)
+            raise SystemExit(2) from exc
+        except json.JSONDecodeError as exc:
+            print(f"error: {path} is not valid JSON: {exc}", file=sys.stderr)
+            raise SystemExit(2) from exc
+
+    if not shutil.which("ai-pace"):
+        raise SystemExit("error: ai-pace not found on PATH (install ai-pace or pass --from-file)")
+    proc = subprocess.run(["ai-pace", "--json"], capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise SystemExit(f"error: ai-pace --json failed ({proc.returncode}): {proc.stderr.strip()}")
+    try:
+        return json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"error: ai-pace --json output not valid JSON: {exc}") from exc
+
+
+def pct(value: Any) -> str:
+    return f"{float(value):.0f}%"
+
+
+def summary(data: dict[str, Any], plan: str) -> dict[str, Any]:
+    od = data.get("opendesign", {})
+    free = data.get("free_pool", {})
+    zen = data.get("zen_free", {}).get("limits", {})
+    pools = data.get("kimi_bench", {}).get("plans", {})
+    plan_data = pools.get(plan, {}).get("windows", {}).get(free_window(data), {})
+
+    lanes = []
+    for lane in data.get("lanes", []):
+        wins = lane.get("windows", [])
+        big = max(wins, key=lambda w: w.get("days_left") or 0) if wins else {}
+        lanes.append(
+            {
+                "provider": lane.get("provider"),
+                "model": PROVIDER_MODELS.get(lane.get("provider"), lane.get("name")),
+                "status": lane.get("status"),
+                "window": big.get("label"),
+                "remaining": big.get("remaining_pct"),
+                "reset": big.get("resets_in"),
+                "burn": big.get("sustain_pct_day"),
+                "multiple": (1 / big["burn_multiple"]) if big.get("burn_multiple") else None,
+            }
+        )
+
+    return {
+        "driver_model": "1214-eco",
+        "driver_full": od.get("model", "1214-eco"),
+        "concurrency": od.get("concurrency"),
+        "pool_7d": od.get("eco_pool_7d_usd"),
+        "spent_7d": od.get("spend_7d_usd"),
+        "headroom_m": plan_data.get("token_headroom_m"),
+        "free_tokens_24h": free.get("remaining_tokens"),
+        "ctx": zen.get("context"),
+        "out": zen.get("output"),
+        "lanes": lanes,
+        "throttled": [l["model"] for l in lanes if l["status"] == "THROTTLE"],
+    }
+
+
+def free_window(data: dict[str, Any]) -> str:
+    return "7d"
+
+
+def render(info: dict[str, Any], emoji: bool = True) -> str:
+    e = (lambda name, fallback: name) if not emoji else (lambda name, fallback: fallback)
+    lines: list[str] = []
+    lines.append(
+        f"## {e('*', '\u26a1')} AI setup update: {info['driver_model']} + Opus"
+    )
+    lines.append(f"{e('-', '\U0001f9e0')} **Daily driver:** DeepSeek V4.1 Flash Eco ({info['driver_full']})")
+    lines.append(f"{e('-', '\U0001f9be')} **Big brain:** Claude Opus at high effort")
+    lines.append(f"{e('-', '\U0001f680')} **Engine:** ai-pace, one quota router over {len(info['lanes'])} paid lanes")
+    lines.append("")
+    lines.append(f"**{info['driver_model']} capacity:**")
+    if info["concurrency"]:
+        lines.append(f"{e('-', '\U0001f4bb')} Writing code: **{info['concurrency']} concurrent swarms**, no 5h rolling cap")
+    if info["headroom_m"] is not None:
+        lines.append(f"{e('-', '\u270d\ufe0f')} Writing text: **{info['headroom_m']:.1f}M** tokens of headroom on the 7d window")
+    if info["ctx"] and info["out"]:
+        lines.append(f"{e('-', '\U0001f4d6')} Reading: **{info['ctx'] // 1000}k** context, **{info['out'] // 1000}k** output on the free lane")
+    if info["pool_7d"]:
+        lines.append(f"{e('-', '\U0001f4b8')} Pool: **US${info['pool_7d']:.0f} / 7d**, only **US${info['spent_7d']:.2f}** spent")
+    lines.append("")
+
+    for lane in info["lanes"]:
+        mark = Status_EMOJI.get(lane["status"], "\u25aa") if emoji else "-"
+        lines.append(f"**{lane['model']}:**")
+        if lane["remaining"] is not None:
+            lines.append(f"{mark} {lane['window']} **{pct(lane['remaining'])}** left, resets {lane['reset']}")
+        if lane["burn"] is not None:
+            lines.append(f"{e('-', '\U0001f4c9')} Burning **{lane['burn']:.1f}%/day**")
+        if lane["multiple"] is not None:
+            lines.append(f"{e('-', '\u26a1')} Push **{lane['multiple']:.1f}x** ({lane['status'].lower()})")
+        lines.append("")
+
+    tokens = info["free_tokens_24h"]
+    if tokens:
+        lines.append("**Free lane:**")
+        lines.append(f"{e('-', '\U0001f193')} **{tokens / 1_000_000:.1f}M** tokens per 24h at **$0**")
+        lines.append("")
+
+    throttled = ", ".join(info["throttled"]) if info["throttled"] else "none"
+    surplus = ", ".join(
+        f"{l['model']} {l['multiple']:.1f}x"
+        for l in info["lanes"]
+        if l["status"] == "SURPLUS" and l["multiple"] is not None
+    ) or "none"
+    lines.append("**Live quota audit, right now:**")
+    lines.append(f"{e('-', '\U0001f513')} Surplus lanes: **{surplus}**")
+    lines.append(f"{e('-', '\U0001f6e0\ufe0f')} Throttled: **{throttled}**")
+    lines.append("")
+    lines.append(
+        "Last week I was guessing which subscription to burn next. Now the router says it: "
+        f"**{surplus}**. {len(info['lanes'])} lanes. One dashboard. At home. "
+        + ("\U0001f525" if emoji else "")
+    )
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="ai-setup-post",
+        description="Render a setup-showoff post from ai-pace quota data.",
+        epilog="examples:\n  executable_ai-setup-post\n  ai-setup-post --from-file /tmp/aip.json --plain",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--from-file", metavar="PATH", help="ai-pace JSON dump instead of live data")
+    parser.add_argument("--plan", default="go_plus", choices=["go", "go_plus"], help="plan for token headroom (default: go_plus)")
+    parser.add_argument("--json", action="store_true", help="print the numbers used as JSON")
+    parser.add_argument("--plain", action="store_true", help="ASCII labels instead of emoji")
+    args = parser.parse_args(argv)
+
+    data = load_pace(args.from_file)
+    info = summary(data, args.plan)
+    if args.json:
+        print(json.dumps(info, indent=2))
+    else:
+        print(render(info, emoji=not args.plain))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 - runtime failure exit code
+        print(f"error: {exc}", file=sys.stderr)
+        raise SystemExit(3)

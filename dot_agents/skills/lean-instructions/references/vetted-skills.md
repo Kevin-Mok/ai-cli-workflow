@@ -68,7 +68,7 @@ were not individually ranked and do not create extra rows here.
 | existing:cli-output | 4 | 2 | 194 | 3637 | 139 | 7.17 | Unique CLI/TUI output UX | 2026-12-14 ai-pace UX miss | none |
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
-| existing:reusable-script | 4 | 2 | 206 | 3246 | 133 | 7.54 | Unique script engineering contract | 2026-12-19 user requested any-script skill | none |
+| existing:reusable-script | 4 | 2 | 264 | 4018 | 166 | 6.01 | Unique script engineering contract; task-to-script trigger | 2026-12-19 any-script skill; 2026-12-22 `script` trigger | none |
 | existing:plan | 4 | 1 | 147 | 2925 | 110 | 8.19 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-19 git-tracked rule edit | none |
 | existing:plan-metaprompt | 3 | 1 | 142 | 1769 | 80 | 8.78 | One pass from idea or pasted plan to plan plus worker prompt | 2026-12-21 combine plan and metaprompt request | none |
 | existing:img-gen | 3 | 1 | 108 | 1645 | 68 | 10.28 | Image job handoff to Gemini with pics, plans, prompts | 2026-12-21 img-gen skill request | none |
@@ -727,9 +727,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:reusable-script": {
       "candidate": "existing:reusable-script",
-      "description": "Use when creating any script file (shell, Python, Node/JS/TS, PowerShell), including application script files, to add usage/help, safe args, defaults, dry-run, exit codes, dependency checks and a smoke run.",
-      "description_sha256": "f23cfda5e6ce76e48f3430c5ef46dc7d12012f19d75cafee2eea8bc8609e3ea4",
-      "job": "Create and verify reusable standalone scripts and application script modules.",
+      "description": "Use when creating, editing or generating any script file (shell, Python, Node/JS/TS, PowerShell), including application script files, and when the user just says `script`. Add usage/help, safe args, defaults, dry-run, exit codes, dependency checks and a smoke run.",
+      "description_sha256": "811389539be54b18e5e1a7e153dddca026784ccb34d55875f23684173ae81f48",
+      "job": "Create and verify reusable standalone scripts, application script modules, and task-to-script conversions.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

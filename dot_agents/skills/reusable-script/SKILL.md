@@ -1,6 +1,6 @@
 ---
 name: reusable-script
-description: Use when creating any script file (shell, Python, Node/JS/TS, PowerShell), including application script files, to add usage/help, safe args, defaults, dry-run, exit codes, dependency checks and a smoke run.
+description: Use when creating, editing or generating any script file (shell, Python, Node/JS/TS, PowerShell), including application script files, and when the user just says `script`. Add usage/help, safe args, defaults, dry-run, exit codes, dependency checks and a smoke run.
 ---
 
 # Reusable Script
@@ -34,6 +34,21 @@ entrypoint, logging and module conventions instead of adding a second CLI layer.
   aligned labels, `NO_COLOR`, `--details`) to the `cli-output` skill.
 - Check required external commands with `command -v` (or language equivalent)
   before use and print an install hint when missing.
+
+## Task to script
+
+When the user says `script`, or asks to turn a task that just ran into a
+reusable script, capture the real invocation from the session instead of
+inventing arguments. Repeating one-off work is the reason the script exists.
+
+- Read the exact command, inputs, flags and output the session used.
+- Write the smallest general script that repeats it: overridable flags with
+  safe defaults, a header naming purpose and a usage example.
+- Keep the requested output shape (post, table, JSON) in a render function, so
+  a later format change stays one edit.
+- Name it `executable_<kebab-name>` under `scripts/`; run the smoke test and add
+  `tests/test_<name>.py` when the script encodes logic.
+- Run `refresh-config`, then report the `git diff --stat` table.
 
 ## Language notes
 
