@@ -113,7 +113,9 @@ LANES = [
         "monthly": ("30d", 100.0)}),
     ("opendesign", "od", "$", {
         "rolling_7d": ("7d", OPENDESIGN_POOL_7D_USD)}),
-    ("codex", "codex", None, {"window:720h": ("720h", None)}),
+    ("codex", "codex", None, {
+        "five_hour": ("5h", None), "weekly": ("7d", None),
+        "window:720h": ("720h", None)}),
     ("agy", "agy", None, {
         "gemini_5h": ("Gemini 5h", None), "gemini_weekly": ("Gemini 7d", None),
         "claude_gpt_5h": ("Claude/GPT 5h", None),

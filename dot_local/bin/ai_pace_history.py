@@ -59,8 +59,8 @@ QUOTA_WINDOWS = {
     "claude_5h_pct": ("claude", ("five_hour",)),
     "claude_7d_pct": ("claude", ("seven_day",)),
     "zai_7d_pct": ("zai", ("weekly", "seven_day")),
-    "codex_30d_pct": ("codex", ("window:720h", "monthly", "thirty_day",
-                                "seven_day")),
+    "codex_30d_pct": ("codex", ("weekly", "window:720h", "monthly",
+                                "thirty_day", "seven_day")),
 }
 
 

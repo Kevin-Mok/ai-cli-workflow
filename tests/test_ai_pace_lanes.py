@@ -255,6 +255,32 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         self.assertIn("gpt-test-codex", output)
         self.assertIn("Backup", output)
 
+    def test_codex_lane_maps_five_hour_and_weekly_windows(self):
+        now = self.now
+        quota = {"providers": [
+            {"provider": "codex", "windows": [
+                {"id": "five_hour", "label": "session",
+                 "percentRemaining": 97,
+                 "resetsAt": datetime.fromtimestamp(
+                     now + 5 * 3600, timezone.utc).isoformat(),
+                 "pace": {"burnMultiple": 1.7}},
+                {"id": "weekly", "label": "week",
+                 "percentRemaining": 100,
+                 "resetsAt": datetime.fromtimestamp(
+                     now + 7 * 86400, timezone.utc).isoformat(),
+                 "pace": {"burnMultiple": 0}}]},
+        ]}
+        state = self.mod["build"](now, self.local, quota)
+        lane = next(lane for lane in state["lanes"]
+                    if lane["provider"] == "codex")
+        self.assertTrue(lane["available"])
+        self.assertEqual([m["id"] for m in lane["windows"]],
+                         ["five_hour", "weekly"])
+        self.assertEqual([m["label"] for m in lane["windows"]], ["5h", "7d"])
+        self.assertNotEqual(lane["status"], "UNKNOWN")
+        output = self.mod["render"](state, plain=True)
+        self.assertIn("codex", output)
+
     def test_expiring_use_now_lane_renders_first(self):
         now = self.now
         quota = {"providers": [
