@@ -28,6 +28,8 @@ MAX_TEXT_BYTES = 512 * 1024
 MAX_FILES = 5000
 LARGE_FILE_BYTES = 1536 * 1024
 ENCODED_BLOB_CHARS = 2000
+SELF_SKILL = 'malicious-skill-check'
+SELF_MARKERS = (b"'dropper-path'", b"'etherhiding-c2'", b"'self-rewrite'")
 
 # Rule table: (rule id, severity, pattern, note). Patterns are matched against
 # decoded text, one line at a time, and against path names.
@@ -148,14 +150,43 @@ def scan_file(path, findings, root):
     scan_text(path, data.decode('utf-8', 'replace'), findings)
 
 
-def scan_target(target):
+def scanner_copies(target):
+    """Exclude installed or mirrored copies of this skill, never look-alikes.
+
+    A copy qualifies only when its directory is named after this skill and its
+    `scripts/scan.py` carries the scanner's rule table, so an impostor reusing
+    the name without this scanner is still scanned.
+    """
+    self_dir = Path(__file__).resolve().parent.parent
+    copies = {self_dir}
+    if not target.is_dir():
+        return copies
+    for skill in target.rglob('SKILL.md'):
+        if skill.parent.name != SELF_SKILL or skill.parent.resolve() == self_dir:
+            continue
+        script = skill.parent / 'scripts' / 'scan.py'
+        try:
+            data = script.read_bytes()
+        except OSError:
+            continue
+        if all(marker in data for marker in SELF_MARKERS):
+            copies.add(skill.parent.resolve())
+    return copies
+
+
+def scan_target(target, exclusions):
     root = target if target.is_dir() else target.parent
     root = root.resolve()
     findings = []
-    self_dir = Path(__file__).resolve().parent.parent
+    skipped = sorted(str(directory) for directory in exclusions
+                     if directory != root and root in directory.parents)
+    if any(directory in target.resolve().parents for directory in exclusions):
+        return {'target': str(target), 'findings': findings, 'excluded': True,
+                'excluded_dirs': skipped}
     files = [target] if target.is_file() else sorted(
         path for path in target.rglob('*')
-        if '.git' not in path.parts and self_dir not in path.resolve().parents)
+        if '.git' not in path.parts and
+        not any(directory in path.resolve().parents for directory in exclusions))
     for path in files[:MAX_FILES]:
         for rule, severity, pattern, note in PATH_RULES:
             if pattern.search(str(path)):
@@ -163,7 +194,7 @@ def scan_target(target):
         if path.is_dir():
             continue
         scan_file(path, findings, root)
-    return {'target': str(target), 'findings': findings}
+    return {'target': str(target), 'findings': findings, 'excluded_dirs': skipped}
 
 
 def verdict_for(findings):
@@ -178,7 +209,7 @@ def main(argv=None):
         prog='scan.py',
         description='Static read-only triage of agent skills. Never executes scanned content.',
         epilog='Exit codes: 0 PASS, 1 REVIEW, 2 DENY, 3 usage error. '
-               'The scanner skips its own skill directory, which holds IOC tables.')
+               'The scanner skips its own skill directory and copies of it, which hold IOC tables.')
     parser.add_argument('targets', nargs='+', metavar='PATH',
                         help='skill directory, SKILL.md, or tree to rescan')
     parser.add_argument('--json', action='store_true', help='machine-readable report')
@@ -194,14 +225,17 @@ def main(argv=None):
             return USAGE_ERROR
         targets.append(path)
 
-    self_dir = Path(__file__).resolve().parent.parent
+    exclusions = set()
+    for target in targets:
+        exclusions |= scanner_copies(target)
     reports = []
     excluded = []
     for target in targets:
-        if target.resolve() == self_dir:
+        report = scan_target(target, exclusions)
+        excluded.extend(report.pop('excluded_dirs', []))
+        if report.get('excluded'):
             excluded.append(str(target))
             continue
-        report = scan_target(target)
         report['verdict'] = verdict_for(report['findings'])
         reports.append(report)
 

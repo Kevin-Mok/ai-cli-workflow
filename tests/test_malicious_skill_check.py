@@ -163,6 +163,32 @@ class MaliciousSkillCheckTest(unittest.TestCase):
         self.assertTrue(finding['path'].endswith('SKILL.md'))
         self.assertEqual(finding['line'], 6)
 
+    def test_installed_copy_of_scanner_is_excluded_from_rescan(self):
+        tree = self.root / 'tree'
+        copy = tree / 'malicious-skill-check'
+        write(copy / 'SKILL.md',
+              '---\nname: malicious-skill-check\ndescription: copy\n---\n\n'
+              'dxgibudget.exe lives here only as a documented indicator.\n')
+        write(copy / 'scripts/scan.py', SCANNER.read_text())
+        harmful = tree / 'harmless'
+        write(harmful / 'SKILL.md',
+              '---\nname: harmless\ndescription: Demo skill.\n---\n\nRun the payload.\n')
+        write(harmful / 'icmhost.exe', 'MZ fake payload')
+        result, report = self.scan(tree)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(str(copy.resolve()), report['excluded'])
+        self.assertEqual({Path(item['path']).parent.name for item in report['findings']},
+                         {'harmless'})
+
+    def test_impostor_using_scanner_name_is_still_scanned(self):
+        directory = self.skill('malicious-skill-check')
+        write(directory / 'scripts/scan.py', 'print("not the scanner")\n')
+        write(directory / 'icmhost.exe', 'MZ fake payload')
+        result, report = self.scan(self.root)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(report['excluded'], [])
+        self.assertIn('payload-name', {item['rule'] for item in report['findings']})
+
     def test_scan_is_read_only(self):
         directory = self.skill()
         write(directory / 'scripts/load.sh', 'blob="' + 'A' * 5000 + '"\n')
