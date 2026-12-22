@@ -244,6 +244,24 @@ def coverage(data, ledger, roots=None):
     return data
 
 
+def resolve_fix_script(knowledge, script):
+    """Resolve a registry path, tolerating chezmoi's executable_ deployment rename."""
+    relative = Path(script)
+    if relative.is_absolute() or '..' in relative.parts:
+        return None
+    target = knowledge / relative
+    candidates = [target]
+    if relative.name.startswith('executable_'):
+        candidates.append(target.with_name(relative.name[len('executable_'):]))
+    else:
+        candidates.append(target.with_name('executable_' + relative.name))
+    for candidate in candidates:
+        if (not symlink_component(candidate) and candidate.is_file()
+                and candidate.resolve().is_relative_to(knowledge.resolve())):
+            return candidate
+    return None
+
+
 def load_fixes(knowledge, ledger):
     """Load the optional permanent-fix registry and reject unsafe entries."""
     path = knowledge / FIXES
@@ -296,12 +314,10 @@ def load_fixes(knowledge, ledger):
         if not isinstance(script, str) or not script.strip():
             errors.append(f'Fix {identity}: script path required')
             continue
-        relative = Path(script)
-        target = knowledge / relative
-        if (relative.is_absolute() or '..' in relative.parts or symlink_component(target)
-                or not target.is_file() or not target.resolve().is_relative_to(knowledge.resolve())):
+        target = resolve_fix_script(knowledge, script)
+        if target is None:
             errors.append(f'Fix {identity}: script must be a regular non-symlinked file inside the knowledge directory: {script}')
-        entry['path'] = target if target.is_file() else None
+        entry['path'] = target
     if errors:
         raise ValueError('\n'.join(errors))
     return registry

@@ -14,7 +14,7 @@ and never edits a postmortem; a human review authors and approves each script.
 | `id` | Nonempty, unique, stable slug naming the incident class. |
 | `symptoms` | Nonempty search strings a searcher would actually type. |
 | `finding_ids` | Nonempty IDs of ledger findings that justify the fix. |
-| `script` | Relative path to a regular, non-symlinked file inside this skill directory. |
+| `script` | Relative path to a regular, non-symlinked file inside this skill directory; the `executable_` chezmoi prefix is resolved in either direction, so a source path still works after deployment strips it. |
 | `verification_scope` | `code` only; a stored script cannot prove live activation. |
 | `verified_on` | `YYYY-MM-DD` date the script last ran clean against its reproducer. |
 | `destructive` | Boolean; true means `fix-run` needs explicit approval first. |

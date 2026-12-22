@@ -308,6 +308,14 @@ class FixRegistryTest(MemoryTest):
         self.write_fixes(self.entry())
         self.cli('check', '--root', str(self.root))
 
+    def test_fix_run_resolves_executable_renamed_deployment(self):
+        # chezmoi strips the executable_ prefix when it deploys the skill.
+        self.write_fixes(self.entry(script='scripts/fixes/executable_sandbox.sh'))
+        data = self.cli('fix-run', 'sandbox-repair')
+        self.assertEqual(data['returncode'], 0)
+        self.assertIn('fixture-fix-ran', data['stdout'])
+        self.assertEqual(data['script'], str(self.script))
+
     def test_fix_run_refuses_escaping_symlinked_and_directories(self):
         outside = self.base / 'outside.sh'
         outside.write_text('#!/usr/bin/env bash\nexit 0\n')

@@ -75,3 +75,24 @@ lookup/check/search, no edits to frozen historical benchmark snapshots.
 
 Recorded in the final report: commands, exit codes, before/after accuracy, and
 the exact registry safety tests.
+
+## Deployment notes
+
+- chezmoi strips the `executable_` prefix on deploy, so a registry `script`
+  written as `scripts/executable_fix-*.sh` used to fail validation from
+  `~/.agents`. `resolve_fix_script` now tries the registered name and its
+  `executable_`/de-prefixed sibling, refusing symlinks and paths outside the
+  knowledge dir either way.
+- `~/.agents/skills/postmortem-memory/**` was listed in the machine-local
+  `migrationPreservedTargets` (it held `/home/example` placeholders at cutover),
+  so chezmoi would never update the stale long-form `SKILL.md`. Dropping those
+  thirteen targets (backup at `/tmp/opencode/postmortem-rename-backup/`) let the
+  thin alias deploy; the stale duplicate `references/`, `scripts/` and
+  `sources.json` copies were then removed from that directory only. Tracked
+  source was already complete under `postmortem-memory-fix`.
+- Evidence: repo and deployed `postmortem-memory/SKILL.md` byte-identical; live
+  `fix-list` resolves
+  `/home/kevin/.agents/skills/postmortem-memory-fix/scripts/fix-gpg-agent-pinentry-stuck.sh`;
+  live `fix-run ... --dry-run` exits 0; `test_postmortem_memory` 61/62 (only the
+  pre-existing sanitized-root ledger failure); doctor reports no postmortem
+  findings.
