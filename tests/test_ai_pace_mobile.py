@@ -137,6 +137,37 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         self.assertIn("Quota \u00b7", self.mod["render"](
             self.state, plain=True, width=140, mobile=True))
 
+    def widest(self, text):
+        return max(self.dwidth(self.ansi.sub("", line))
+                   for line in text.split("\n"))
+
+    def test_plain_table_fits_a_narrow_zoom_before_cards(self):
+        wide = self.mod["render"](self.state, plain=True, width=140)
+        full = self.widest(wide)
+        self.assertGreater(full, 60)
+        compact = self.mod["render"](self.state, plain=True, width=full - 1)
+        self.assertIn("Lane", compact)
+        self.assertIn("Best for", compact)
+        self.assertIn("tok/24h", compact)
+        self.assertNotIn("Status", compact)
+        self.assertLessEqual(self.widest(compact), full - 1)
+        # Only under the compact table width do phone cards take over.
+        self.assertIn("Quota \u00b7", self.mod["render"](
+            self.state, plain=True, width=self.widest(compact) - 1))
+
+    def test_color_table_fits_a_narrow_zoom_with_status_glyphs(self):
+        wide = self.mod["render"](self.state, plain=False, color=True, width=140)
+        full = self.widest(wide)
+        text = self.mod["render"](self.state, plain=False, color=True,
+                                  width=full - 1)
+        bare = self.ansi.sub("", text)
+        self.assertIn("Lane", bare)
+        self.assertIn("Best for", bare)
+        self.assertNotIn("Surplus", bare)
+        self.assertNotIn("On pace", bare)
+        self.assertIn("\U0001f4b0", text)
+        self.assertLessEqual(self.widest(text), full - 1)
+
 
 class AiPaceMobileCliTest(unittest.TestCase):
     def setUp(self):

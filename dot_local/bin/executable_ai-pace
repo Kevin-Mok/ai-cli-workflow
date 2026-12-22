@@ -14,8 +14,8 @@ Human output (no flags) is a merged quota + routing table. Machine interfaces:
   ai-pace --watch [SECONDS]  live-refresh dashboard (default 5s; auto on TTY)
   ai-pace --once             print one dashboard snapshot without watching
   ai-pace --details          include all windows and absolute reset times
-  ai-pace --mobile           phone cards for narrow terminals (auto when the
-                             table does not fit the current width)
+  ai-pace --mobile           phone cards for narrow terminals (auto when even
+                             the compact table does not fit the current width)
   ai-pace --wide             always print the full table, even when narrow
   ai-pace --plain            ASCII output, no glyphs/color (also NO_COLOR)
   ai-pace --debug            add the paid-model debug block
@@ -1772,22 +1772,29 @@ def render_mobile(state, width=44, plain=False, color=True, details=False,
 
 def render(state, plain=False, color=True, details=False, debug=False,
            width=None, mobile=False):
-    """Wide table when it fits; phone cards on narrow terminals or `mobile`."""
+    """Wide table when it fits; compact table, then cards, when narrow."""
     if mobile:
         return render_mobile(state, width=width or 44, plain=plain,
                              color=color, details=details, debug=debug)
     text = render_wide(state, plain=plain, color=color, details=details,
                        debug=debug)
-    if width:
-        longest = max(dwidth(ANSI_RE.sub("", line))
-                      for line in text.split("\n"))
-        if longest > int(width):
-            return render_mobile(state, width=width, plain=plain, color=color,
-                                 details=details, debug=debug)
+
+    def longest(rendered):
+        return max(dwidth(ANSI_RE.sub("", line))
+                   for line in rendered.split("\n"))
+
+    if width and longest(text) > int(width):
+        compact = render_wide(state, plain=plain, color=color,
+                              details=details, debug=debug, compact=True)
+        if longest(compact) <= int(width):
+            return compact
+        return render_mobile(state, width=width, plain=plain, color=color,
+                             details=details, debug=debug)
     return text
 
 
-def render_wide(state, plain=False, color=True, details=False, debug=False):
+def render_wide(state, plain=False, color=True, details=False, debug=False,
+                compact=False):
     def paint(text, style):
         if plain or not color or not style:
             return text
@@ -1818,6 +1825,10 @@ def render_wide(state, plain=False, color=True, details=False, debug=False):
 
     heads = [["Lane"], ["Best for"], ["Use now"], ["Left"], ["Resets"],
              ["Pace", "tok/24h"], ["Status"]]
+    compact_status = compact and not plain and color
+    if compact and not compact_status:
+        heads = heads[:-1]
+    gap = " " if compact else "  "
 
 
     def asc(val):
@@ -1833,15 +1844,18 @@ def render_wide(state, plain=False, color=True, details=False, debug=False):
             continue
         st = r["status"]
         glyph = "" if plain else STATUS_GLYPH.get(st, "") + " "
-        cells.append([
+        specs = [
             [abbrev_ds(asc(line)) for line in (r["lane"]["name"],)],
             [abbrev_ds(asc(line)) for line in r["best"]],
             [abbrev_ds(asc(line)) for line in r["use"]],
             [abbrev_ds(asc(line)) for line in r["left"]],
             [abbrev_ds(asc(line)) for line in r["resets"]],
             [abbrev_ds(asc(line)) for line in r["pace"]],
-            [abbrev_ds(glyph + STATUS_TEXT.get(st, st))],
-        ])
+        ]
+        if len(heads) == 7:
+            status_text = glyph if compact else glyph + STATUS_TEXT.get(st, st)
+            specs.append([abbrev_ds(status_text)])
+        cells.append(specs)
     widths = []
     for i in range(len(heads)):
         candidates = list(heads[i])
@@ -1850,14 +1864,14 @@ def render_wide(state, plain=False, color=True, details=False, debug=False):
         widths.append(max(dwidth(line) for line in candidates))
     head_height = max(len(h) for h in heads)
     for line_idx in range(head_height):
-        line = "  " + "  ".join(
+        line = "  " + gap.join(
             pad(heads[i][line_idx] if line_idx < len(heads[i]) else "",
                 widths[i], False)
             for i in range(len(heads)))
         out.append(paint(line.rstrip(), "dim"))
-    out.append(paint("  " + "  ".join(box * widths[i]
-                                      for i in range(len(heads))), "dim"))
-    divider_width = sum(widths) + 2 * (len(widths) - 1)
+    out.append(paint("  " + gap.join(box * widths[i]
+                                     for i in range(len(heads))), "dim"))
+    divider_width = sum(widths) + len(gap) * (len(widths) - 1)
     row_cells = iter(cells)
     for r in all_rows:
         if isinstance(r, tuple):
@@ -1894,7 +1908,7 @@ def render_wide(state, plain=False, color=True, details=False, debug=False):
                     line_cells.append(paint(text, style) + " " * pad_len)
                 else:
                     line_cells.append(text + " " * pad_len)
-            out.append(("  " + "  ".join(line_cells)).rstrip())
+            out.append(("  " + gap.join(line_cells)).rstrip())
 
     if details:
         out.append("")
@@ -2408,8 +2422,8 @@ def main():
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--plain", action="store_true")
     ap.add_argument("--mobile", action="store_true",
-                    help="phone-width lane cards (default when the table does "
-                         "not fit the terminal)")
+                    help="phone-width lane cards (default when even the compact "
+                         "table does not fit the terminal)")
     ap.add_argument("--wide", action="store_true",
                     help="force the full table even on a narrow terminal")
     ap.add_argument("--at")

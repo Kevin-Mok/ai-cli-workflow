@@ -1,0 +1,42 @@
+# ai-pace compact table for zoomed terminals
+
+## Purpose
+
+At a zoomed kitty font size the wide dashboard no longer fits the window. It
+used to fall straight from the full table to phone cards. Keep the table at
+those widths instead: shrink the column gaps and drop the status words.
+
+## Scope
+
+- `dot_local/bin/executable_ai-pace`: `render_wide(compact=True)`, and
+  `render` tries the compact table before phone cards.
+- `tests/test_ai_pace_mobile.py`: narrow-zoom tests in plain and colour mode.
+- `docs/smoke-tests.md`: narrow-width expectations updated.
+
+## Decisions
+
+- Compact mode uses one space between columns and keeps only the status glyph
+  in colour output; plain and `NO_COLOR` output drop the `Status` column
+  because a bare `!` repeats and carries no meaning.
+- Order stays full table, compact table, phone cards. `--wide` still forces the
+  full table and `--mobile` still forces cards.
+- Measured on the live state: full table 93 columns, compact colour 84, compact
+  plain 77, cards below that.
+
+## Checks
+
+- [x] RED tests: render at `full - 1` columns and require a table that fits.
+- [x] Implement compact gaps and glyph-only status column.
+- [x] Focused `tests.test_ai_pace_mobile tests.test_ai_pace_lanes
+      tests.test_ai_pace_agy`: 128 tests, OK.
+- [x] Live pty run at 92, 90, 82 and 77 columns keeps the compact table; 76
+      switches to phone cards.
+- [x] Apply live copy with `chezmoi apply --no-tty ~/.local/bin/ai-pace`.
+
+## Risks and rollback
+
+- Compact colour output loses the status words (`Use first`, `Surplus`), so the
+  glyph and its colour carry that meaning. A reader who needs words can widen
+  the window or use `--mobile`.
+- Revert the commit and re-apply the live copy if the narrower table reads worse
+  than cards.
