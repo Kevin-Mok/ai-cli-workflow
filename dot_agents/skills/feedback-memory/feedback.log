@@ -113,3 +113,4 @@
 
 2026-12-22 - In repo proofs/tests, put opening the relevant doc with nvim at its full absolute path first, as the most important command; measurement/verification commands follow.
 2026-12-22 - Privacy gate: skip privacy/PII checks for private repos. Before deciding, check visibility with gh (GitHub) or tea (Gitea); only public repos get the privacy gate.
+2026-12-22 - Proof commands: do not pad to three. End replies with only the one most critical command the user must run (a doc under nvim or the actual run command). Add a second only when the first truly cannot verify the result alone (supersedes the "3 most important commands" rule).
