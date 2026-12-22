@@ -8,6 +8,8 @@ those widths instead: shrink the column gaps and drop the status words.
 
 ## Scope
 
+- `dot_config/i3/config.tmpl`: Windows+A opens `kitty -o font_size=27 -e ai-pace`
+  on workspace 4; the old Android File Transfer binding is commented out.
 - `dot_local/bin/executable_ai-pace`: `render_wide(compact=True)`, and
   `render` tries the compact table before phone cards.
 - `tests/test_ai_pace_mobile.py`: narrow-zoom tests in plain and colour mode.
@@ -32,6 +34,11 @@ those widths instead: shrink the column gaps and drop the status words.
 - [x] Live pty run at 92, 90, 82 and 77 columns keeps the compact table; 76
       switches to phone cards.
 - [x] Apply live copy with `chezmoi apply --no-tty ~/.local/bin/ai-pace`.
+- [x] Windows+A live: i3 switches to workspace 4 and opens ai-pace at a 27pt
+      baseline (16.07pt on the right screen); a screen capture shows the full
+      table with `Use first`/`Surplus`/`On pace`/`Throttle` uncut. The first
+      32pt pass clipped the right edge, so the override dropped to 27pt.
+- [x] `python3 -B -m unittest tests.test_i3_ai_pace_binding`: 2 tests, OK.
 
 ## Risks and rollback
 

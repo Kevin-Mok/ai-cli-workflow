@@ -1191,6 +1191,12 @@ this.
   follow the worst burn across all visible windows (5h/7d/30d), and OpenCode Go
   keeps the worse of live quota burn and local 1214 spend rather than letting
   one estimate hide the other.
+  **Windows+A** jumps to i3 workspace 4 and opens the dashboard in its own
+  zoomed terminal (`kitty -o font_size=27 -e ai-pace`): the larger font lasts
+  only while that window is open, the monitor watcher scales it to the display
+  (16.07pt on the right screen), and the table falls back to the compact
+  one-space layout before the window gets too narrow. Android File Transfer's
+  old Windows+A binding is disabled; run it from a launcher instead.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The
