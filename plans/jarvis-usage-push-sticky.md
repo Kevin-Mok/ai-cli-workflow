@@ -103,7 +103,14 @@ instead of reposting, and the provider header carries ai-pace's push rate
 
 ## Review Notes
 
-- The real channel still holds pre-sticky usage messages; the next natural
-  push posts one fresh message per provider and edits those from then on. Old
-  copies can be deleted once.
-- Net diff: notifier +~96/−? lines, tests +111, docs 3 files.
+- Live migration done 2026-12-21 21:0x: one truthful baseline push per
+  provider into `#claude-usage-notify` (Codex `push 14x`
+  `1584752869217931307`, Cursor `1584752870299799556`, Z.ai `push 2.5x`
+  `1584752872208343061`, agy `1.8x fast · ease off`
+  `1584752873416302674`, OpenCode Go `2.7x fast · ease off`
+  `1584752876071424001`); captured IDs copied into the live state so the timer
+  edits those messages from now on. Live state backed up as
+  `claude-usage-notify.json.bak-20261221-sticky`.
+- Claude posted nothing that run (quota stale), so it has no sticky record yet;
+  its next change posts fresh and then sticks.
+- Older pre-sticky usage messages remain above in the channel; delete once.
