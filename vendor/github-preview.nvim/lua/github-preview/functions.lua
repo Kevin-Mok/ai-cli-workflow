@@ -53,11 +53,14 @@ M.start = function()
 	local buffer_name = vim.api.nvim_buf_get_name(0)
 	local init_path = vim.fn.fnamemodify(buffer_name, ":p")
 
-	-- search for ".git" upwards starting from the current file's directory,
+	-- Search for ".git" upwards starting from the current file's directory,
 	-- not from cwd: the file being edited may live outside of nvim's cwd.
 	-- should look like "/Users/.../github-preview/.git"
-	-- finddir only returns a list when called with a {count} argument
-	local root = single_file and "" or vim.fn.finddir(".git", vim.fn.fnamemodify(init_path, ":h") .. ";") --[[@as string]]
+	-- finddir only returns a list when called with a {count} argument.
+	-- Root detection stays on even in single-file mode: image and link paths
+	-- are resolved against the repo root, and single-file mode only changes
+	-- navigation in the preview UI.
+	local root = vim.fn.finddir(".git", vim.fn.fnamemodify(init_path, ":h") .. ";") --[[@as string]]
 
 	if root == "" then
 		-- if repo root not found or single-file mode is enabled,

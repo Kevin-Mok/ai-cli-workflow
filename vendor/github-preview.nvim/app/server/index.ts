@@ -24,7 +24,7 @@ export function startServer<T>(app: GithubPreview, isDev: boolean): Server<T> {
          // We rely on that error to detect taken ports.
          reusePort: false,
          routes: {
-            [IMAGE_PREFIX + "*"]: (req: Request) => {
+            [IMAGE_PREFIX + "*"]: async (req: Request) => {
                app.nvim.logger?.info({ route: req.url });
                const pathname = new URL(req.url).pathname;
                let filePath: string;
@@ -41,6 +41,11 @@ export function startServer<T>(app: GithubPreview, isDev: boolean): Server<T> {
                app.nvim.logger?.info({ filePath: fullPath });
                // images with relative sources
                const file = Bun.file(fullPath);
+               // Bun.file is lazy, so a missing file throws while streaming
+               // the response and surfaces as a 500 instead of a 404
+               if (!(await file.exists())) {
+                  return new Response(null, { status: 404 });
+               }
                return new Response(file);
             },
             [UNALIVE_URL]: async (req) => {
