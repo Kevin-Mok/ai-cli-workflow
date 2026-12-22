@@ -626,10 +626,9 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(len(row["pace"]), len(row["left"]))
         self.assertEqual(row["pace"][0], "push 3.8x")
         self.assertEqual(row["pace"][1], "push 2.9x")
-        # Each rate column sits on its own window's line: 5h burn on `5h`,
-        # Day rate on `7d`.
-        self.assertEqual(row["hour"], ["17.5%/h", ""])
-        self.assertEqual(row["day"], ["", "18.0%/d"])
+        # The single `Burn` column carries each window's own rate: `%/h` on
+        # the `5h` line, `%/d` on `7d`.
+        self.assertEqual(row["rate"], ["17.5%/h", "18.0%/d"])
         output = mod["render"](state, plain=True)
         self.assertIn("push 3.8x", output)
         self.assertIn("push 2.9x", output)
@@ -1679,8 +1678,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
         self.assertEqual(row["left"], ["7d 95%"])
         self.assertEqual(row["resets"], ["6d 21h"])
         self.assertEqual(row["pace"], ["push 21x"])
-        self.assertEqual(row["hour"], [""])
-        self.assertEqual(row["day"], ["13.6%/d"])
+        self.assertEqual(row["rate"], ["13.6%/d"])
         self.assertAlmostEqual(row["left_min"], 95.405405, places=4)
         plain = mod["render"](state, plain=True).splitlines()
         start = next(i for i, line in enumerate(plain)

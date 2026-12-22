@@ -149,8 +149,7 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         self.assertIn("Lane", compact)
         self.assertIn("Best for", compact)
         self.assertIn("tok/24h", compact)
-        self.assertIn("5h burn", compact)
-        self.assertIn("Day rate", compact)
+        self.assertIn("Burn", compact)
         # Status keeps its words; only the column gaps tighten.
         self.assertIn("Status", compact)
         self.assertIn("Surplus", compact)

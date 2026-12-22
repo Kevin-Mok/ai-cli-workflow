@@ -5,14 +5,15 @@
 The wide table crammed the daily allowance and its hourly equivalent into the
 `Pace` cell (`push 12x · 13.2%/d · 0.55%/h`) and had to fall back to a
 glyph-only `Status` column at zoomed widths, so the status words were cut off.
-Split the two rates into their own columns and keep `Status` readable.
+Split the two rates out of `Pace` and keep `Status` readable. A later request
+merged them into one `Burn` column that still shows each window's own rate.
 
 ## Scope
 
-- `dot_local/bin/executable_ai-pace`: new `%s%/h` (`5h burn`) and `%.1f%%/d`
-  (`Day rate`) columns in `render_wide`, full status words in every table mode,
-  `rate_cells()` helper, `hour`/`day`/`hour_burns`/`day_burns` row fields in
-  `assemble_rows`.
+- `dot_local/bin/executable_ai-pace`: one `Burn` column in `render_wide`
+  holding `%s%/h` for session windows and `%.1f%%/d` for long windows, full
+  status words in every table mode, `rate_cells()` helper, `rate`/`rate_burns`
+  row fields in `assemble_rows`.
 - `tests/test_ai_pace_lanes.py`, `tests/test_ai_pace_mobile.py`: row fields and
   narrow-zoom expectations.
 - `docs/smoke-tests.md`: table and zoom smoke expectations.
@@ -20,32 +21,34 @@ Split the two rates into their own columns and keep `Status` readable.
 
 ## Decisions
 
-- Each rate column follows the window it describes: `5h burn` uses the session
-  window's own `sustain_pct_day` (remaining quota ÷ hours to its reset) and sits
-  on that `5h` line, while `Day rate` uses each long window's own value and sits
-  on that window's line (`7d`, and also `30d`/`720h` where a lane has one).
-  Every window line leaves the other rate cell blank.
+- The one `Burn` cell follows the window on its line: a session window uses its
+  own `sustain_pct_day` (remaining quota ÷ hours to its reset) on the `5h` line,
+  while a long window uses its own value (`%/d`) on that window's line (`7d`,
+  and also `30d`/`720h` where a lane has one).
 - The fire glyph and the `· %/d · %/h` suffix leave the `Pace` cell entirely;
   colour on the rate cells follows each window's own `burn_multiple`.
 - `Status` prints `STATUS_TEXT` words in the full and compact table and in plain
   output; the status glyph column is gone. The emoji saved three columns, which
   is what makes the words fit at 106 columns.
-- Compact mode keeps one-space gaps: full table 112 columns, compact 104, phone
-  cards below 104. Measured against the live state on 2026-12-22.
+- Compact mode keeps one-space gaps: full table 97 columns, compact 90, phone
+  cards below 90. Measured against the live state on 2026-12-22.
 
 ## Checks
 
 - [x] `python3 -B -m unittest tests.test_ai_pace_lanes tests.test_ai_pace_mobile
-      tests.test_ai_pace_agy tests.test_i3_ai_pace_binding`: 132 tests, OK.
-- [x] Live render at 106 columns (the zoomed kitty window width) picks the
-      compact table at 104 columns with `Surplus`, `On pace`, `Throttle` words
-      and `21.2%/h` on the `5h` lines, `16.0%/d` on `7d` lines.
-- [x] Render at 140 columns keeps the full table at 112 columns.
-- [ ] Apply the live copy with `chezmoi apply --no-tty ~/.local/bin/ai-pace`.
+      tests.test_ai_pace_agy tests.test_ai_pace_start_clock
+      tests.test_i3_ai_pace_binding`: 148 tests, OK.
+- [x] Full render fits any width from 97 columns up with `Surplus`, `On pace`,
+      `Throttle`/`Use first` words and `23.4%/h` on the `5h` lines, `16.1%/d` on
+      `7d` lines.
+- [x] Under 97 columns it keeps the compact table at 90 columns; below 90 it
+      falls to phone cards.
+- [x] Apply the live copy with `chezmoi apply --no-tty ~/.local/bin/ai-pace`;
+      live `ai-pace --once` matches the repo.
 
 ## Risks and rollback
 
-- Two extra columns make the compact table wider (96 → 104), so windows under
-  104 columns now go straight to phone cards.
-- Revert the commit and re-apply the live copy to return to the combined
-  `Pace` allowance suffix and glyph-only compact status.
+- The single `Burn` column is one column wider than the old `Pace`-only table
+  (90 compact, 97 full), so windows under 90 columns go straight to phone cards.
+- Revert the commit and re-apply the live copy to restore the `Pace` allowance
+  suffix with no `Burn` column.

@@ -1385,19 +1385,15 @@ def day_cell(metric):
 
 
 def rate_cells(metrics):
-    """Per-window `5h burn` and `Day rate` cells, indexed like `metrics`."""
-    hours = [""] * len(metrics)
-    days = [""] * len(metrics)
+    """One `Burn` cell per window: `%/h` for sessions, `%/d` for long windows."""
+    rates = [""] * len(metrics)
     burns = [None] * len(metrics)
     for idx, m in enumerate(metrics):
         if m.get("sustain_pct_day") is None:
             continue
-        if m["id"] in SESSION_IDS:
-            hours[idx] = hour_cell(m)
-        else:
-            days[idx] = day_cell(m)
+        rates[idx] = hour_cell(m) if m["id"] in SESSION_IDS else day_cell(m)
         burns[idx] = m["burn_multiple"]
-    return hours, days, burns
+    return rates, burns
 
 
 def allowance_window(metrics):
@@ -1526,8 +1522,8 @@ def assemble_rows(state, plain=False, debug=False):
                                        window["remaining_pct"])],
                 "resets": [reset_display(window, state["generated_ts"])],
                 "pace": pace_lines,
-                "hour": [""], "day": [day_cell(window)],
-                "hour_burns": [None], "day_burns": [burn],
+                "rate": [day_cell(window)],
+                "rate_burns": [burn],
                 "pace_burn": burn,
                 "left_min": window["remaining_pct"],
                 "status": lane["status"],
@@ -1545,7 +1541,7 @@ def assemble_rows(state, plain=False, debug=False):
         left_lines = ["%s %.0f%%" % (m["label"], m["remaining_pct"])
                       for m in budget]
         pace_lines = [window_pace_text(m) for m in budget]
-        hour_lines, day_lines, rate_burns = rate_cells(budget)
+        rate_lines, rate_burns = rate_cells(budget)
         if (lane["provider"] == "opencode-go" and debug
                 and go.get("daily_burn_pct") is not None
                 and go["daily_burn_pct"] > 3.3):
@@ -1558,8 +1554,7 @@ def assemble_rows(state, plain=False, debug=False):
             "left": left_lines,
             "resets": resets,
             "pace": pace_lines,
-            "hour": hour_lines, "day": day_lines,
-            "hour_burns": rate_burns, "day_burns": rate_burns,
+            "rate": rate_lines, "rate_burns": rate_burns,
             "pace_burn": burn, "left_min": low["remaining_pct"],
             "status": lane["status"],
             "throttle": lane["status"] == "THROTTLE",
@@ -1586,8 +1581,7 @@ def assemble_rows(state, plain=False, debug=False):
             "resets": [pool["resets_in"] if pool.get("resets_in")
                        else "\u2014"],
             "pace": pace_lines,
-            "hour": ["\u2014"], "day": ["\u2014"],
-            "hour_burns": [None], "day_burns": [None],
+            "rate": ["\u2014"], "rate_burns": [None],
             "pace_burn": None, "left_min": 100 if is_free else 0,
             "status": ("EXHAUSTED" if pool["status"] == "BUFFER"
                        else pool["status"]),
@@ -1870,7 +1864,7 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
         out.append("")
 
     heads = [["Lane"], ["Best for"], ["Use now"], ["Left"], ["Resets"],
-             ["Pace", "tok/24h"], ["5h burn"], ["Day rate"], ["Status"]]
+             ["Pace", "tok/24h"], ["Burn"], ["Status"]]
     gap = " " if compact else "  "
 
 
@@ -1893,8 +1887,7 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
             [abbrev_ds(asc(line)) for line in r["left"]],
             [abbrev_ds(asc(line)) for line in r["resets"]],
             [abbrev_ds(asc(line)) for line in r["pace"]],
-            [abbrev_ds(asc(line)) for line in r["hour"]],
-            [abbrev_ds(asc(line)) for line in r["day"]],
+            [abbrev_ds(asc(line)) for line in r["rate"]],
             [STATUS_TEXT.get(st, st)],
         ]
         cells.append(specs)
@@ -1932,8 +1925,7 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
                       "yellow" if r["left_min"] >= 20 else "red")
         pc = pace_color(r["pace_burn"])
         sc = STATUS_COLOR.get(st)
-        hour_burns = r.get("hour_burns") or [None]
-        day_burns = r.get("day_burns") or [None]
+        rate_burns = r.get("rate_burns") or [None]
         row_height = max(len(cell) for cell in specs)
         for li in range(row_height):
             line_cells = []
@@ -1947,12 +1939,9 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
                     elif i == 5:
                         style = pc
                     elif i == 6:
-                        style = pace_color(hour_burns[li]
-                                           if li < len(hour_burns) else None)
+                        style = pace_color(rate_burns[li]
+                                           if li < len(rate_burns) else None)
                     elif i == 7:
-                        style = pace_color(day_burns[li]
-                                           if li < len(day_burns) else None)
-                    elif i == 8:
                         style = sc
                 if style:
                     line_cells.append(paint(text, style) + " " * pad_len)

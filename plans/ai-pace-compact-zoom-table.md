@@ -19,13 +19,13 @@ those widths instead: shrink the column gaps and drop the status words.
 
 - Compact mode uses one space between columns and keeps the `Status` words
   (`Use first`, `Surplus`, `On pace`, `Throttle`) in plain and colour output;
-  the separate `5h burn` and `Day rate` columns added later widen the compact
-  table to 104 columns.
+  the later `Burn` column (one cell per window, `%/h` or `%/d`) brings the
+  compact table to 90 columns.
 - Order stays full table, compact table, phone cards. `--wide` still forces the
   full table and `--mobile` still forces cards.
 - Measured on the live state: full table 93 columns, compact colour 84, compact
-  plain 77, cards below that. After the rate columns (2026-12-22): full 112,
-  compact 104 in both modes.
+  plain 77, cards below that. After the `Burn` column merge (2026-12-22): full
+  97, compact 90 in both modes.
 
 ## Checks
 
