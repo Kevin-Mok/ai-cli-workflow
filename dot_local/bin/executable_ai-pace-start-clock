@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""⏱️  Start the 5h usage clocks that providers only open on first use.
+
+Z.ai and Claude begin their 5h window when the first request arrives, so the
+quota API has no reset time until you actually use them. While the terminal is
+active, this looks for 5h windows that report `resets_at: null` with 100%
+remaining, sends one minimal request to that provider, and reports the new
+reset clock.
+
+Sampling settings: `--active-within` (fish history age, default 15 minutes),
+`--min-gap` (per-provider cooldown, default 30 minutes), `--check` (report only,
+never send), `--json`, `--plain`, `--details`, `--no-notify`.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+TORONTO = ZoneInfo('America/Toronto')
+SESSION_WINDOW_IDS = ('five_hour', 'rolling')
+DEFAULT_ACTIVE_WITHIN = 15
+DEFAULT_MIN_GAP = 30
+DEFAULT_TIMEOUT = 180
+STATE_DIR = Path.home() / '.local/state/ai-pace'
+DEFAULT_STATE = STATE_DIR / 'start-clock.json'
+DEFAULT_HISTORY = Path.home() / '.local/share/fish/fish_history'
+
+# One minimal request per provider. Windows whose clock is synthesized from the
+# cycle length (Codex, OpenCode Go) never qualify, so they have no starter.
+DISPLAY_NAMES = {'zai': 'z.ai', 'claude': 'claude'}
+
+STARTERS = {
+    'zai': ['zai-plan-doctor', '--poke'],
+    'claude': ['claude', '-p', 'ok', '--model', 'haiku'],
+}
+
+RESET = '\033[0m'
+DIM = '\033[2m'
+GREEN = '\033[32m'
+YELLOW = '\033[33m'
+
+
+class Completed:
+    def __init__(self, returncode, stdout, stderr):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+def run_command(command, timeout):
+    return subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+
+
+def paint(text, code, enabled):
+    return f'{code}{text}{RESET}' if enabled and code else text
+
+
+def use_color(plain, stream=None):
+    stream = stream or sys.stdout
+    if plain or os.environ.get('NO_COLOR'):
+        return False
+    return bool(getattr(stream, 'isatty', lambda: False)())
+
+
+def parse_timestamp(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip()
+    if raw.endswith('Z'):
+        raw = raw[:-1] + '+00:00'
+    try:
+        return datetime.fromisoformat(raw).astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def format_clock(iso, now_utc):
+    """Toronto wall-clock label for a reset timestamp, e.g. `8:29pm` or `Wed 8:29pm`."""
+    moment = parse_timestamp(iso)
+    if moment is None:
+        return 'unknown'
+    local = moment.astimezone(TORONTO)
+    now_local = now_utc.astimezone(TORONTO)
+    hour12 = local.hour % 12 or 12
+    clock = f'{hour12}:{local.minute:02d}{"am" if local.hour < 12 else "pm"}'
+    if local.date() == now_local.date():
+        return clock
+    if (local.date() - now_local.date()).days == 1:
+        return f'{clock} tmr'
+    if (local.date() - now_local.date()).days < 7:
+        return f'{local.strftime("%a")} {clock}'
+    return f'{local.strftime("%b")} {local.day} {clock}'
+
+
+def session_windows(state):
+    """Iterate (provider, window) pairs for session-length windows."""
+    for lane in (state.get('lanes') if isinstance(state, dict) else None) or []:
+        if not isinstance(lane, dict):
+            continue
+        for win in lane.get('windows') or []:
+            if isinstance(win, dict) and win.get('id') in SESSION_WINDOW_IDS:
+                yield lane.get('provider'), win
+
+
+def unstarted_clock_candidates(state):
+    """Providers whose 5h window has no reset time and no recorded usage."""
+    found = []
+    for provider, win in session_windows(state):
+        if not provider or win.get('resets_at') is not None:
+            continue
+        remaining = win.get('remaining_pct')
+        if not isinstance(remaining, (int, float)) or remaining < 99.999:
+            continue
+        if any(item['provider'] == provider for item in found):
+            continue
+        found.append({'provider': provider, 'label': win.get('label') or win.get('id')})
+    return found
+
+
+def terminal_active(history_path, within_minutes, now):
+    if within_minutes <= 0:
+        return True
+    try:
+        mtime = os.stat(history_path).st_mtime
+    except OSError:
+        return False
+    return (now - mtime) <= within_minutes * 60
+
+
+def load_state(path):
+    try:
+        data = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return {'providers': {}}
+    if not isinstance(data, dict) or not isinstance(data.get('providers'), dict):
+        return {'providers': {}}
+    return data
+
+
+def save_state(path, state):
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix('.tmp')
+    temporary.write_text(json.dumps(state, indent=1, sort_keys=True))
+    os.chmod(temporary, 0o600)
+    temporary.replace(target)
+
+
+def load_pace_state(input_path, timeout):
+    if input_path:
+        try:
+            return json.loads(Path(input_path).read_text())
+        except OSError as error:
+            raise RuntimeError(f'cannot read {input_path}: {error}') from error
+        except ValueError as error:
+            raise RuntimeError(f'malformed JSON in {input_path}') from error
+    process = run_command(['ai-pace', '--json'], timeout)
+    if process.returncode != 0:
+        detail = (process.stderr or '').strip() or f'exit status {process.returncode}'
+        raise RuntimeError(f'ai-pace --json failed: {detail}')
+    try:
+        return json.loads(process.stdout)
+    except ValueError as error:
+        raise RuntimeError('ai-pace --json returned malformed JSON') from error
+
+
+def plan_starters(candidates, state, now, min_gap_minutes):
+    """Split candidates into due starters and skips with reasons."""
+    planned, skipped = [], []
+    known = state.get('providers') or {}
+    for candidate in candidates:
+        provider = candidate.get('provider')
+        argv = STARTERS.get(provider)
+        if not argv:
+            skipped.append((provider, 'no starter command mapped'))
+            continue
+        entry = known.get(provider) if isinstance(known.get(provider), dict) else {}
+        last = entry.get('last_attempt_ts')
+        if isinstance(last, (int, float)) and (now - last) < min_gap_minutes * 60:
+            skipped.append((provider, f'last attempt {int((now - last) / 60)}m ago'))
+            continue
+        planned.append({
+            'provider': provider,
+            'argv': list(argv),
+            'attempts': int(entry.get('attempts') or 0) + 1,
+        })
+    return planned, skipped
+
+
+def notify_user(title, body):
+    if not shutil.which('notify-send'):
+        return False
+    try:
+        subprocess.run(['notify-send', '-a', 'ai-pace', '-i', 'appointment-soon', title, body],
+                       capture_output=True, text=True, timeout=10)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def provider_clock(state, provider, now_utc):
+    for lane_provider, win in session_windows(state):
+        if lane_provider != provider:
+            continue
+        if win.get('resets_at') is None:
+            return None
+        return format_clock(win['resets_at'], now_utc)
+    return None
+
+
+def build_parser(plain):
+    parser = argparse.ArgumentParser(
+        prog='ai-pace-start-clock',
+        description=('Start 5h usage clocks for providers that only begin them on first request.'
+                     if plain else
+                     '⏱️  Start 5h usage clocks for providers that only begin them on first request.'),
+        epilog='Exit status: 0 done or nothing to do, 1 a starter failed, 2 usage error.')
+    parser.add_argument('--check', action='store_true',
+                        help='Report what would start, and send nothing.')
+    parser.add_argument('--active-within', type=int, default=DEFAULT_ACTIVE_WITHIN, metavar='MINUTES',
+                        help=f'Terminal counts as active when fish history changed within MINUTES (0 disables, default {DEFAULT_ACTIVE_WITHIN}).')
+    parser.add_argument('--min-gap', type=int, default=DEFAULT_MIN_GAP, metavar='MINUTES',
+                        help=f'Per-provider cooldown between start attempts (default {DEFAULT_MIN_GAP}).')
+    parser.add_argument('--history', default=str(DEFAULT_HISTORY), metavar='PATH',
+                        help='Shell history file whose mtime proves terminal activity.')
+    parser.add_argument('--state', default=str(DEFAULT_STATE), metavar='PATH',
+                        help='Attempt ledger path (default ~/.local/state/ai-pace/start-clock.json).')
+    parser.add_argument('--input', metavar='PATH',
+                        help='Read `ai-pace --json` state from PATH instead of running ai-pace.')
+    parser.add_argument('--refresh-from-quota', action='store_true',
+                        help='After firing, re-run ai-pace --json even when --input was given.')
+    parser.add_argument('--no-notify', action='store_true', help='Do not send a desktop notification.')
+    parser.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT,
+                        help=f'Seconds per starter command (default {DEFAULT_TIMEOUT}).')
+    parser.add_argument('--json', action='store_true', help='Print one JSON object instead of lines.')
+    parser.add_argument('--plain', action='store_true', help='ASCII output without emoji or color.')
+    parser.add_argument('--details', action='store_true', help='Also show candidates and skip reasons.')
+    return parser
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    plain = '--plain' in argv or os.environ.get('CLI_PLAIN') == '1'
+    args = build_parser(plain).parse_args(argv)
+    plain = plain or args.plain
+    color = use_color(plain)
+    now_ts = time.time()
+    now_utc = datetime.fromtimestamp(now_ts, timezone.utc)
+    report = {'active': False, 'candidates': [], 'fired': [], 'skipped': [], 'failed': [],
+              'notifications': [], 'reason': None}
+
+    active = terminal_active(Path(args.history), args.active_within, now_ts)
+    report['active'] = active
+    if not active:
+        report['reason'] = f'terminal idle past {args.active_within}m'
+        if args.json:
+            print(json.dumps(report, sort_keys=True))
+        elif args.details:
+            print(paint(f'⏸️  ai-pace start-clock · {report["reason"]} · nothing started', DIM, color))
+        return 0
+
+    try:
+        pace = load_pace_state(args.input, args.timeout)
+    except RuntimeError as error:
+        print(f'❌ ai-pace start-clock: {error}', file=sys.stderr)
+        return 1
+
+    candidates = unstarted_clock_candidates(pace)
+    report['candidates'] = [item['provider'] for item in candidates]
+    state = load_state(args.state)
+    planned, skipped = plan_starters(candidates, state, now_ts, args.min_gap)
+    report['skipped'] = [f'{provider} ({reason})' for provider, reason in skipped]
+
+    if args.check:
+        report['reason'] = 'check only'
+        if args.json:
+            print(json.dumps(report, sort_keys=True))
+        else:
+            lines = [paint(f'🕵️  ai-pace start-clock · would start {", ".join(p["provider"] for p in planned) or "nothing"}',
+                           YELLOW, color)]
+            for item in planned:
+                lines.append(f'   {item["provider"]}: {" ".join(item["argv"])}')
+            for line in report['skipped'] if args.details else []:
+                lines.append(f'   skipped {line}')
+            print('\n'.join(lines))
+        return 0
+
+    if not planned:
+        report['reason'] = 'no unstarted clocks due'
+        if args.json:
+            print(json.dumps(report, sort_keys=True))
+        elif args.details or candidates:
+            detail = f' · skipped {", ".join(report["skipped"])}' if report['skipped'] else ''
+            print(paint(f'✅ ai-pace start-clock · every 5h clock is running{detail}', DIM, color))
+        return 0
+
+    providers_state = state.setdefault('providers', {})
+    for item in planned:
+        provider, argv = item['provider'], item['argv']
+        entry = providers_state.get(provider) if isinstance(providers_state.get(provider), dict) else {}
+        try:
+            process = run_command(argv, args.timeout)
+            ok = process.returncode == 0
+            detail = ((process.stderr or process.stdout) or '').strip().splitlines()
+            message = detail[-1] if detail else f'exit status {process.returncode}'
+        except (OSError, subprocess.SubprocessError) as error:
+            ok, message = False, str(error)
+        providers_state[provider] = {
+            'last_attempt_ts': now_ts,
+            'attempts': item['attempts'],
+            'last_status': 'ok' if ok else 'failed',
+            'last_argv': argv,
+            'last_message': message[:500],
+        }
+        if ok:
+            report['fired'].append(provider)
+        else:
+            report['failed'].append(f'{provider}: {message}')
+    save_state(args.state, state)
+
+    refreshed = pace
+    if report['fired']:
+        source = None if (args.refresh_from_quota or not args.input) else args.input
+        try:
+            refreshed = load_pace_state(source, args.timeout)
+        except RuntimeError as error:
+            report['skipped'].append(f'refresh ({error})')
+
+    for provider in report['fired']:
+        clock = provider_clock(refreshed, provider, now_utc)
+        name = DISPLAY_NAMES.get(provider, provider)
+        body = (f'{name} 5h started · resets {clock}' if clock
+                else f'{name} 5h started · reset time not visible yet')
+        if not args.no_notify and notify_user('ai-pace clock started', body):
+            report['notifications'].append(body)
+        print(paint(f'⏱️  {body}', GREEN, color))
+
+    for failure in report['failed']:
+        print(paint(f'❌ start failed · {failure}', YELLOW if color else None, color), file=sys.stderr)
+
+    if args.json:
+        print(json.dumps(report, sort_keys=True))
+    elif args.details and report['skipped']:
+        print(paint(f'   skipped {", ".join(report["skipped"])}', DIM, color))
+    return 1 if report['failed'] else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -598,25 +598,6 @@ def print_value_review(findings, matches, *, plain: bool, details: bool):
             field("Context", match["context"])
 
 
-def remote_is_private(url: str, run=subprocess.run) -> bool:
-    """True only when the push target is known private; unknown or public means scan."""
-    match = re.match(r"(?:ssh://)?(?:[^@/]+@)?([^/:]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?$", url)
-    if not match:
-        return False
-    host, owner, name = match.groups()
-    try:
-        if host == "github.com":
-            out = run(["gh", "repo", "view", f"{owner}/{name}", "--json", "isPrivate", "-q", ".isPrivate"],
-                      capture_output=True, text=True, timeout=20)
-            return out.returncode == 0 and out.stdout.strip() == "true"
-        if host == "git.kevin-mok.com":
-            out = run(["tea", "api", f"/repos/{owner}/{name}"], capture_output=True, text=True, timeout=20)
-            return out.returncode == 0 and json.loads(out.stdout).get("private") is True
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return False
-    return False
-
-
 def main() -> int:
     parser = SafeParser(description="Local privacy gate: inspect exact staged bytes; explicit --show-values enables private review.")
     parser.add_argument("command", nargs="?", choices=("check", "pre-push", "install", "status", "uninstall", "sanitize"), default="check")
@@ -661,12 +642,7 @@ def main() -> int:
         else:
             records = sys.stdin.buffer.read() if args.command == "pre-push" else b""
             matches = [] if args.show_values else None
-            # Private push targets skip the scan; public or unknown targets keep it.
-            private_push = args.command == "pre-push" and args.hook_args is not None and len(args.hook_args) > 1 and remote_is_private(args.hook_args[1])
-            if private_push:
-                findings = []
-            else:
-                findings = pre_push(args.repo, records, args.rules) if args.command == "pre-push" else check(args.repo, tree=args.tree, rules_path=args.rules, matches=matches)
+            findings = pre_push(args.repo, records, args.rules) if args.command == "pre-push" else check(args.repo, tree=args.tree, rules_path=args.rules, matches=matches)
             if matches is not None:
                 if args.json:
                     print(json.dumps({"status": "blocked" if findings else "pass",

@@ -238,6 +238,8 @@ def main(argv=None, transport=None):
                      '🔑 Check the OpenCode Z.ai Coding Plan credential and repair the legacy quota-axi file.'),
         epilog='Exit status: 0 plan answers, 1 a fault was found, 2 usage error.')
     parser.add_argument('--model', help=f'Model to probe (default: the opencode.json model, else {DEFAULT_MODEL}).')
+    parser.add_argument('--poke', action='store_true',
+                        help='Send only the minimal 4-token coding-plan request that starts the 5h window.')
     parser.add_argument('--sync', action='store_true',
                         help='Copy the active key into the legacy auth.json that quota-axi reads.')
     parser.add_argument('--json', action='store_true', help='Print one JSON object instead of a report.')
@@ -276,6 +278,22 @@ def main(argv=None, transport=None):
                   key_hint=key_hint(key, plain=True), base_url=base_url)
     out.line(OK, f'Z.ai Coding Plan doctor - model {model}')
     out.line(INFO, f'Credential: {credential["source"]} "{credential["label"]}" ({key_hint(key, plain)})')
+
+    if args.poke:
+        # Minimal request that opens the 5h coding-plan window, nothing else.
+        body = {'model': model, 'messages': [{'role': 'user', 'content': 'ok'}], 'max_tokens': 4}
+        poke_status, poke_payload = transport(
+            'POST', f'{base_url}/coding/paas/v4/chat/completions', key, body=body, timeout=args.timeout)
+        verdict = classify_chat(poke_status, poke_payload)
+        started = verdict == 'working'
+        report.update(poke='ok' if started else 'failed', verdict=verdict, chat_status=poke_status)
+        if args.details:
+            out.line(INFO, f'Poke HTTP {poke_status}: {json.dumps(poke_payload)}')
+        out.line(PASS if started else FAIL,
+                 f'{model} started the 5h window.' if started
+                 else f'{model} did not start the 5h window (HTTP {poke_status}, {verdict}).',
+                 error=not started)
+        return finish(0 if started else 1)
 
     out.line(WAIT, 'Asking the quota endpoint…')
     quota_status, quota_payload = transport('GET', f'{base_url}/monitor/usage/quota/limit', key, timeout=args.timeout)

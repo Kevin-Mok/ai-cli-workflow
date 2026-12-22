@@ -557,9 +557,6 @@ Before daily commits, `python3 scripts/executable_privacy-gate check` scans the
 entire exact index candidate, including unchanged files and names, rather than
 the worktree or added patch lines. Git commits invoke the installed gate
 automatically. It checks again after a preserved hook modifies the index.
-The pre-push hook skips its scan only when `gh` or `tea` confirms the target
-repository is private; public, unknown or failed lookups are scanned. The
-pre-commit check is unchanged.
 A refusal leaves the gate's HEAD/index inputs unchanged; repair the private data
 locally, stage the safe replacement or removal, and retry. Existing hooks retain
 their own side effects and output. The three commit skills require the same check;
@@ -1202,6 +1199,16 @@ this.
   (16.07pt on the right screen), and the table falls back to the compact
   one-space layout before the window gets too narrow. Android File Transfer's
   old Windows+A binding is disabled; run it from a launcher instead.
+  Z.ai and Claude only start their 5h window on the first request, so the quota
+  API has no reset time until you use them. The 15-minute
+  `ai-pace-start-clock.timer` treats fish history newer than 15 minutes as an
+  active terminal, then sends one minimal request to any 5h window still
+  reporting no reset time and 100% left: `zai-plan-doctor --poke` (a 4-token
+  coding-plan message) for Z.ai, and `claude -p ok --model haiku` for Claude.
+  It reports the new reset clock in a dunst notification, attempts each provider
+  at most once per 30 minutes, and `ai-pace-start-clock --check` shows what would
+  start without sending anything. Windows whose clock is synthesized from the
+  cycle length (Codex, OpenCode Go) are never probed.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The
