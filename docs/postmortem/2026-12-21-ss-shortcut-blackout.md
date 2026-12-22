@@ -1,17 +1,20 @@
-# Fish ss shortcut runs blanked-until-10 timer
+# Fish ss shortcut bypasses unavailable media mount and starts playback immediately
 
 ## Symptom and impact
 
-Pressing the fish abbreviation `ss` ran `~/scripts/media-screensaver preview`
-instead of a working screensaver action. The preview repeated
-`🔍 Discovering supported media…` and `0 candidates`, then failed with
-`❌ [Errno 19] No such device: '/mnt/linux-files-3/hevin'`. The user asked for
-`ss` to run the black-until-10 screensaver timer immediately.
+Pressing the fish abbreviation `ss` ran
+`~/scripts/media-screensaver preview`, which targets `/mnt/linux-files-3/hevin`.
+The preview repeated `🔍 Discovering supported media…` and `0 candidates`, then
+failed with `❌ [Errno 19] No such device: '/mnt/linux-files-3/hevin'`.
+An initial remediation misread the request and mapped `ss` to the blackout timer
+`executable_setup-screensaver-timer --black-until-10`; the user clarified that
+`ss` must start the media screensaver immediately.
 
-The preview defect remains unresolved while the media mount is unavailable.
-The interactive shortcut now runs `~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10`,
-which blanks displays until the next daily 10 AM launch (input can wake them
-early).
+The mounted media library is `/mnt/usb-8tb/hevin` (ext4 on `/dev/sdc1`), which
+contains 6,627 supported media candidates and scans in about 0.3 seconds. The
+`/mnt/linux-files-3` automount still waits for absent UUID
+`a5df87ef-7cfa-44d2-a5bb-e24fa19584d6`, so the default preview path remains
+unavailable.
 
 ## Lookup record
 
@@ -30,30 +33,33 @@ Before remediation, searched the tracked postmortem memory:
 
 ## Cause
 
-1. `aliases/key_aliases.tmpl` mapped `ss` to `~/scripts/media-screensaver preview`.
-   The preview targets `/mnt/linux-files-3/hevin`, but `/mnt/linux-files-3`
-   exists root-owned and `/mnt/linux-files-3/hevin` returns `ENODEV`; the fstab
-   UUID `a5df87ef-7cfa-44d2-a5bb-e24fa19584d6` has no mounted device.
+1. `aliases/key_aliases.tmpl` originally mapped `ss` to
+   `~/scripts/media-screensaver preview`. The preview's default library is
+   `/mnt/linux-files-3/hevin`, which returns `ENODEV` because its fstab UUID has
+   no mounted device.
 2. The shortcut generator reads the migration-preserved live catalog
    `~/aliases/key_aliases`, not the tracked template directly. Its active `ss`
    row and the generated `~/.config/fish/key_abbr.fish` row still expanded to
-   `preview` after changing the template alone.
+   the mapped command after changing the template alone.
+3. The initial fix mapped `ss` to the blackout timer instead of immediate
+   playback, contrary to the user's intended shortcut behavior.
 
 ## Resolution
 
-- Added a failing regression in `tests/test_screensaver_timer.py` requiring the
-  template `ss` mapping to be `~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10`,
-  observed RED, then applied the change with the fish-alias helper (old row
-  commented, new row added in the `power options` section; `sofs`, `sofss`,
-  `ssd`, and `ssof` left unchanged).
-- Added `scripts/executable_fix-ss-screensaver-shortcut` plus
-  `tests/test_ss_shortcut_fix.py`. The script reconciles only the active `ss`
-  row in `~/aliases/key_aliases`, supports `--check`, `--dry-run`, `--json`,
-  `--plain`, and `--quiet`, runs the checkout's `sync-shortcuts`, and verifies
-  the generated fish abbreviation without executing the mapped command.
-- Updated `README.md`, `docs/media-screensaver.md`, and `docs/smoke-tests.md`
-  to describe `ss` as the blackout timer and use the explicit preview command
-  for immediate playback.
+- Changed the template `ss` mapping to
+  `~/scripts/media-screensaver preview --media /mnt/usb-8tb/hevin` so the
+  installed launcher immediately plays from the available mounted library
+  without repairing the absent `/mnt/linux-files-3` mount. Existing `sofs`,
+  `sofss`, `ssd`, and `ssof` mappings are unchanged.
+- Updated `scripts/executable_fix-ss-screensaver-shortcut` and its regression
+  `tests/test_ss_shortcut_fix.py` to reconcile only the active `ss` row in
+  `~/aliases/key_aliases`, support `--check`, `--dry-run`, `--json`, `--plain`,
+  and `--quiet`, run the checkout's `sync-shortcuts`, and verify the generated
+  fish abbreviation without executing the mapped command.
+- Updated `tests/test_screensaver_timer.py`, `README.md`,
+  `docs/media-screensaver.md`, and `docs/smoke-tests.md` to describe `ss` as
+  immediate media playback from `/mnt/usb-8tb/hevin` while keeping `sofs` and
+  `sofss` as the blackout timer.
 
 One-line invocation:
 
@@ -63,26 +69,27 @@ One-line invocation:
 
 ## Verification
 
-- `tests.test_screensaver_timer.TimerTests.test_ss_shortcut_expands_to_black_until_10_timer`
-  failed before the template edit and passed afterward.
-- `python3 -B -m unittest tests.test_ss_shortcut_fix -v` passed, covering
-  check/dry-run/apply/idempotence, unrelated `sofs` preservation, generated fish
-  syntax, and expansion without executing the command.
+- Focused regression tests for the template `ss` target and the reconciler
+  passed after the fix.
 - Ran the reconciler live: it updated the active `ss` row in
-  `~/aliases/key_aliases`, then `scripts/executable_check-fish-abbr ss '~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10'`
+  `~/aliases/key_aliases`, then `scripts/executable_check-fish-abbr ss '~/scripts/media-screensaver preview --media /mnt/usb-8tb/hevin'`
   printed `✅ PASS` without execution.
 - `fish --no-config -c 'source ~/.config/fish/key_abbr.fish; abbr --show'`
-  shows `ss` pointing to the timer while `sofs`, `sofss`, `ssd`, and `ssof`
-  retain their prior mappings. Focused fish-alias, abbreviation-check and timer
-  test suites passed.
+  shows `ss` pointing to the immediate preview while `sofs`, `sofss`, `ssd`,
+  and `ssof` retain their prior mappings. Focused fish-alias,
+  abbreviation-check and screensaver tests passed.
+- `discover(Path('/mnt/usb-8tb/hevin'))` found 6,627 supported items, confirming
+  the target library is readable without executing playback.
 
 ## Limitations
 
-- The media preview still fails while `/mnt/linux-files-3/hevin` is unavailable
-  (`ENODEV`). This change does not mount or repair the media filesystem and does
-  not alter the preview code.
-- The blackout command was not executed during verification; it would blank the
-  displays. Its expansion, syntax, and timer behavior tests were verified, and
-  physical blackout/wake remains a manual acceptance check.
+- The media-screensaver default library remains `/mnt/linux-files-3/hevin`,
+  which is unavailable (`ENODEV`). Automatic service/scheduled playback and
+  bare `preview` without `--media` still use that default; this change bypasses
+  it only for the `ss` shortcut and documented command. Repair or reconfigure
+  the default library separately.
+- The shortcut was not left running as a destructive live check; expansion,
+  syntax, target library discovery, and reconciler tests were verified, while
+  physical full-screen playback/dismissal remains a manual acceptance check.
 - Existing fish shells must reload `~/.config/fish/key_abbr.fish` (or open a new
   shell) to pick up the `ss` change.

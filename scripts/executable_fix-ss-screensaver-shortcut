@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reconcile the live fish ss shortcut with the black-until-10 screensaver timer.
+"""Reconcile the live fish ss shortcut with immediate media screensaver playback.
 
 Usage:
   fix-ss-screensaver-shortcut            # apply the live mapping, sync shortcuts, verify
@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 
-TARGET = '~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10'
+TARGET = '~/scripts/media-screensaver preview --media /mnt/usb-8tb/hevin'
 LINE = 'ss "' + TARGET + '"'
 
 

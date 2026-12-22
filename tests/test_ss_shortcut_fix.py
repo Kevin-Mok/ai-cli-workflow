@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'scripts/executable_fix-ss-screensaver-shortcut'
-TARGET = '~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10'
+TARGET = '~/scripts/media-screensaver preview --media /mnt/usb-8tb/hevin'
 
 
 class SsShortcutFixTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class SsShortcutFixTests(unittest.TestCase):
             (aliases / 'key_files').write_text('')
             catalog = ('# power options  [[[ #\n'
                        'ss "~/scripts/media-screensaver preview"\n'
-                       'sofs "' + TARGET + '"\n'
+                       'sofs "~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10"\n'
                        '# ]]] power options  #\n')
             (aliases / 'key_aliases').write_text(catalog)
             env = {**os.environ, 'HOME': str(home)}
@@ -45,7 +45,7 @@ class SsShortcutFixTests(unittest.TestCase):
             self.assertIn('# ss "~/scripts/media-screensaver preview"\n', live)
             active = [line for line in live.splitlines() if line.startswith('ss ')]
             self.assertEqual(active, ['ss "' + TARGET + '"'])
-            self.assertIn('sofs "' + TARGET + '"\n', live)
+            self.assertIn('sofs "~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10"\n', live)
             generated = (home / '.config/fish/key_abbr.fish').read_text()
             self.assertIn('abbr ss "' + TARGET + '"', generated)
             syntax = subprocess.run(['fish', '-n', str(home / '.config/fish/key_abbr.fish')])

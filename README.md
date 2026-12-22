@@ -1389,8 +1389,9 @@ this.
   and saves a private additional rotation without rewriting the original.
   [`setup-screensaver-timer`](scripts/executable_setup-screensaver-timer) installs a separate
   daily **10:00 AM local-time** user timer after updating the launcher; suspend can delay playback.
-  Fish abbreviation `ss` (also `sofs` and `sofss`) pauses idle playback and turns displays off until that
-  next launch. `ssd HOURS` instead schedules one launch after that many hours (for example,
+  Fish abbreviation `ss` starts immediate media screensaver playback from the mounted
+  `/mnt/usb-8tb/hevin` library. Fish abbreviations `sofs` and `sofss` instead pause idle playback
+  and turn displays off until that next launch. `ssd HOURS` schedules one launch after that many hours (for example,
   `ssd 2` or `ssd 0.5`), replacing the daily schedule; reboot cancels the delay.
   Input can wake displays early. Run `sofs` to restore daily 10 AM scheduling. At launch the timer powers displays on
   and resumes idle monitoring before playback. Scheduled playback tolerates a missing

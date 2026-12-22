@@ -1918,7 +1918,7 @@ play audio, so exercise them deliberately.
   Expected: One video and two photos fill the screens at launch and after the slide settles. Include a 4K clip and check motion both while its card is stationary on the 4K monitor and while it crosses onto that monitor. The photos stay visible and the video keeps its aspect ratio.
 
 - Action: In fish, type `ssd`, then Space, append `0.01`, inspect the expansion and cancel without Enter. Then dismiss any preview, deliberately execute the shortcut and leave keyboard/mouse untouched for 36 seconds. Repeat with a new delay; restore daily scheduling with `sofs` afterward.
-  Expected: Expansion is `~/linux-config/scripts/executable_setup-screensaver-timer --delay-hours 0.01`. Displays turn off, then wake for scheduled playback after 36 seconds; repeated scheduling resets the full delay. The one-shot replaces 10 AM scheduling and does not survive reboot. Input can wake displays early; locked sessions suppress playback. `ss` and `sofs` both blank until the next 10 AM launch, and `sofs` restores daily 10 AM scheduling.
+  Expected: Expansion is `~/linux-config/scripts/executable_setup-screensaver-timer --delay-hours 0.01`. Displays turn off, then wake for scheduled playback after 36 seconds; repeated scheduling resets the full delay. The one-shot replaces 10 AM scheduling and does not survive reboot. Input can wake displays early; locked sessions suppress playback. `sofs` blanks until the next 10 AM launch and restores daily 10 AM scheduling.
 - Action: Run the timer installer with `--delay-hours 0`, `--delay-hours -1`, `--delay-hours nan`, or no value after `--delay-hours`.
   Expected: Each invalid invocation exits 2 before systemctl, file writes or display changes; the existing schedule remains intact.
 
@@ -1944,8 +1944,8 @@ play audio, so exercise them deliberately.
 - Action: After refreshing and reloading i3, press left Alt (keycode 64)+Shift+S and release the keys; repeat with Super+Shift+S; wait without moving the mouse, then move it.
   Expected: Releasing the shortcut starts the Hevin preview without opening a terminal; subsequent physical input dismisses it. Super+S still opens Spotify and Alt+S still selects stacking layout.
 
-- Action: Load the generated fish abbreviations, type `ss` and press Space to inspect its expansion, then cancel without pressing Enter.
-  Expected: It expands to `~/linux-config/scripts/executable_setup-screensaver-timer --black-until-10`. Do not run it in an automated check; the previous preview mapping remains commented in the command template.
+- Action: Load the generated fish abbreviations, type `ss` and press Space to inspect its expansion, then press Enter on the unlocked desktop and dismiss playback with physical input.
+  Expected: It expands to `~/scripts/media-screensaver preview --media /mnt/usb-8tb/hevin` and immediately starts media playback from the mounted library. `sofs`, `sofss`, `ssd`, and `ssof` keep their existing mappings.
 
 - Action: Update the installed launcher, run `ssof` in fish and check `~/scripts/media-screensaver status --plain`. Play moving video on the middle 4K display for five minutes without input, then pause it and wait five quiet minutes while i3 bar widgets update. Move the mouse, then run `~/scripts/media-screensaver idle-playback`.
   Expected: Status shows `Idle mode: blank displays`. Video keeps the displays awake. Five quiet minutes black out all displays without starting the conveyor, and mouse input wakes them. Restoring idle playback selects `Idle mode: play media`.

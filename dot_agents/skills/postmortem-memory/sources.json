@@ -17414,13 +17414,13 @@
    ]
   },
   {
-   "sha256": "893e7a1b154c5a7ed73d8d8b7696775cad04ebd4e45fa3753c005364f0f3a04f",
+   "sha256": "8045bd0711c228c3ad28c6873b837f2860bcb50df57c8ca36c8ec84ffd009837",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-21-ss-shortcut-blackout.md"
    ],
    "reviewed_on": "2026-12-21",
    "findings": [],
-   "decision": "No new generalized learning. Live fish shortcut reconciliation for a migration-preserved catalog is already covered by local-chezmoi-preserved-target-activation. The preview ENODEV failure remains an unavailable media mount and was bypassed by remapping ss to the existing black-until-10 timer; focused timer, shortcut-fix, fish-alias and abbreviation checks passed."
+   "decision": "No new generalized learning. Live fish shortcut reconciliation for a migration-preserved catalog is already covered by local-chezmoi-preserved-target-activation. The preview ENODEV failure was bypassed for ss by pointing the immediate preview at the available mounted library /mnt/usb-8tb/hevin; focused timer, shortcut-fix, fish-alias and abbreviation checks passed."
   }
  ],
  "review": {
