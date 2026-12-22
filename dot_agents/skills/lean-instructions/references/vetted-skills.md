@@ -58,6 +58,7 @@ were not individually ranked and do not create extra rows here.
 | existing:morning | 2 | 2 | 258 | 1328 | 97 | 6.14 | Small explicit start-of-day workflow | L1; pairs with overnight workflow | none |
 | existing:metaprompt | 5 | 1 | 224 | 4947 | 179 | 6.12 | Distinct prompt-authoring job | L37; heavy explicit use across repos | none |
 | existing:feedback-memory | 4 | 2 | 339 | 3501 | 172 | 5.80 | Preferences differ from bug lessons | L32/F28; durable preference capture | none |
+| existing:tailscale-preview | 4 | 2 | 303 | 3848 | 172 | 5.82 | Owns phone/LAN web preview | 2026-12-21 card phone preview | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
 | existing:readme-recruiter-sync | 4 | 2 | 237 | 5461 | 195 | 5.11 | Effective; narrow broad trigger | L110/F109; public READMEs; overfires observed | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
@@ -747,6 +748,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when work in this repo introduces a concrete manual verification step, changes the expected outcome of an existing manual check, or exposes an obvious gap in the shared smoke-test checklist.",
       "description_sha256": "013afacdd9de2634a504e466c4d9d5a8682184ef233ceb4dc585a7a613076cc9",
       "job": "Maintain reusable manual verification actions and expected results.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:tailscale-preview": {
+      "candidate": "existing:tailscale-preview",
+      "description": "Use when a local web app must be opened on a phone, tablet or other device over Tailscale, or when asked to preview/serve a site on the phone, make it reachable, or check it from mobile. Binds a free port to 0.0.0.0, prints the tailnet URL, verifies it answers, and can proxy HTTPS with tailscale serve.",
+      "description_sha256": "6b52c58773baae4adb2aa2f6bf5b9b795170463f0fd03e8ea5f724d6f5292760",
+      "job": "Serve local web apps to phones over Tailscale with a free port, wildcard bind and verified tailnet URL.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

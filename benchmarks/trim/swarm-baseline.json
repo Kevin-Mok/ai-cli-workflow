@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "d5bc8803ae30fbce3f927b2ec2df6abb450c981e14f0d1718d907b60c94a75e4",
-  "catalog_sha256": "434288e7c2b3383862e68f89e54e12904f966befae8da60ab306af4305fe4fe3",
-  "case_count": 75,
-  "exact_matches": 67,
-  "exact_match_accuracy": 0.8933333333333333,
-  "micro_precision": 0.9354838709677419,
-  "micro_recall": 0.9354838709677419,
-  "micro_f1": 0.9354838709677419,
+  "cases_sha256": "7e7f57a137b4182f95657f9ea78f22018a4094c80e0f32a079a14c5c588f2b54",
+  "catalog_sha256": "c51074f401e15f5b3f1b03f0ede5fa05757b1ac85257915d1d364f0bd0738f7a",
+  "case_count": 76,
+  "exact_matches": 68,
+  "exact_match_accuracy": 0.8947368421052632,
+  "micro_precision": 0.9365079365079365,
+  "micro_recall": 0.9365079365079365,
+  "micro_f1": 0.9365079365079365,
   "per_case": [
     {
       "id": "brand-kit",
@@ -309,6 +309,10 @@
     },
     {
       "id": "vocab-suggestions-plan",
+      "exact_match": true
+    },
+    {
+      "id": "tailscale-preview-phone",
       "exact_match": true
     }
   ],

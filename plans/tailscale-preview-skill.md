@@ -1,0 +1,120 @@
+# Tailscale preview skill
+
+## Purpose
+
+Make every web-app preview reachable from the phone over Tailscale without
+re-deriving the command each time. Observable outcome: from any project
+directory, one `preview` call starts the app on a free port bound to `0.0.0.0`
+(or behind `tailscale serve`) and prints a URL the phone can open.
+
+## Scope
+
+In scope:
+- New skill `dot_agents/skills/tailscale-preview/` (`SKILL.md` + `scripts/preview.py`).
+- Fish autoload function `dot_config/fish/functions/preview.fish`.
+- Lean-gate admission record, vetted-skills calibration row, trigger case,
+  refreshed trigger baseline.
+- Manual smoke check in `docs/smoke-tests.md` and a short usage doc.
+
+Out of scope:
+- Public deployment, DNS, auth, or `tailscale funnel`.
+- Framework-specific rewrites; the script only passes host/port flags.
+
+## Context and assumptions
+
+- This card repo proved the working command:
+  `HOST=0.0.0.0 PORT=8080 node scripts/serve-static.mjs`, verified with `curl`
+  against `<tailnet-ip>:8080` returning 200.
+- Tailscale is installed; `tailscale ip -4` printed a `100.x` tailnet address.
+- A similar, older workflow exists only as docs (`docs/tailscale-e2e-mock-testing.md`)
+  plus a manual `tailscale serve` smoke step; no skill owns local-app preview.
+- Closest precedents for the gate: `existing:github-vercel` (deploy, cloud),
+  `existing:smoke-test-capture` (manual verification upkeep),
+  `existing:fish-alias` (shortcut placement).
+- Repo tests are already red on HEAD (`plan`, `handoff-sa`, `img-gen` stale
+  admission costs, plus AGENTS size and loaded-byte budgets). This plan must not
+  add new failures beyond its own inherent cost.
+
+## Decisions
+
+1. Bundle a Python script instead of instructions only: every run would
+   otherwise retype framework-specific host/port flags.
+2. Support static dirs (own tiny static server), Next/Vite/Astro dev servers,
+   plain `python -m http.server`, and Docker guidance.
+3. Prefer a callable fish function over an abbreviation: it must forward
+   arguments (`preview 3000`, `preview --tailscale-serve`).
+4. Default port scan starts at 8080 because this host already has port 3000
+   occupied by another project's placeholder server.
+5. Phone URL is the raw tailnet `http://100.x` address by default; `tailscale
+   serve` HTTPS is an opt-in flag for secure-context features and blocked ports.
+
+## Checklist
+
+- [x] Record protected dirty state (`git status --short` captured: modified
+      `aliases/key_aliases.tmpl`, `aliases/key_dirs.tmpl`, untracked
+      `docs/command-code.md`, `os`, `subprocess`, `sys`).
+- [x] Duplicate search against `references/vetted-skills.md`.
+- [x] Write provisional skill body, script, and fish function (RED: script
+      `--dry-run`/serve modes untested until run).
+- [x] Unit/smoke test the script in this checkout and in a scratch static dir.
+- [x] Regenerate trigger case + baseline; confirm no routing regression.
+- [x] Record PASS admission with measured bytes, calibration row, snapshot entry.
+- [x] Update `docs/smoke-tests.md`; the skill `SKILL.md` is the usage doc (no duplicate page).
+- [x] Apply live (`refresh-config`) and verify and verify `preview` resolves.
+- [ ] Re-run focused checks and record evidence.
+
+## Verification
+
+- `python3 ~/linux-config/dot_agents/skills/tailscale-preview/scripts/preview.py --help`
+  exits 0 and documents flags.
+- `preview --dry-run` in this checkout prints a static-serve plan for `out/`.
+- `preview` in a scratch dir with `index.html` serves it; `curl http://<tailnet-ip>:<port>`
+  returns 200.
+- `scripts/trigger-eval --check` PASS; `scripts/trigger-eval --plain` accuracy
+  not below the frozen baseline.
+- `python3 -m unittest discover -s tests -p test_skill_admissions.py` shows no
+  new failure names.
+- `scripts/sync-vetted-skills --check` has no new error for this skill.
+- `fish -c 'functions -q preview'` true after `refresh-config`.
+
+## Risks and rollback
+
+- Ports 8080+ may be taken; script scans for a free port and fails loudly if
+  none are free.
+- Framework dev servers may ignore `--host`; the script warns and prints the
+  exact command in `--dry-run`.
+- `tailscale serve` needs privileges; flag is opt-in and errors are printed.
+- Rollback: delete the skill dir, function file, ledger/reference/case entries,
+  rerun `refresh-config`.
+
+## Progress and evidence
+
+Seed run (before skill work):
+- `curl -s -o /dev/null -w "%{http_code}" http://<tailnet-ip>:8080/` → `200`.
+- `python3 scripts/trigger-eval --plain` → 67/75 (89.33%), snapshot match.
+- `python3 -m unittest discover -s tests -p test_skill_admissions.py` → FAIL
+  (pre-existing `plan`, `handoff-sa`, `img-gen`).
+
+Implementation evidence (2026-12-21):
+- `preview.py --help` → exit 0; `--dry-run` in the card repo → `out/`,
+  port 8081, `http://<tailnet-ip>:8081`; `--mode dev --dry-run` →
+  `pnpm run dev -- -H 0.0.0.0 -p 8081`; docker mode prints the `-p` mapping.
+- Live serve in the card repo: localhost `200`, tailnet `200`; scratch
+  `index.html` also served and read over the tailnet IP (piped stdout:
+  `local:200`, `tailnet:200`, body `<h1>preview smoke</h1>`).
+- Errors: missing `--dir` → exit 2; `--port 99999` → exit 2.
+- `python3 scripts/trigger-eval --check` PASS; `--plain` 68/76 (89.47%),
+  micro P/R/F1 93.65%, snapshot refreshed.
+- Smoke found one real bug: with stdout piped the ready banner was block-
+  buffered, so no URL appeared for the server's lifetime. Reproducer added in
+  `tests/test_tailscale_preview.py` (RED, empty first line), fixed by flushing
+  user-facing lines (`emit()`), test GREEN; 3/3 preview tests pass.
+- `test_trigger_eval.py` 19/19 OK. `test_skill_admissions.py` fails only on
+  pre-existing `plan` / `handoff-sa` / `img-gen` drift; `test_vetted_skills.py`
+  fails only on pre-existing `coordinated-plan` / `openai-docs` / ponytail /
+  `postmortem-memory-fix` history drift (verified against `HEAD` reference).
+- `sync-vetted-skills --check`: no error naming `tailscale-preview`.
+- `refresh-config` applied `~/.agents/skills/tailscale-preview/` and
+  `~/.config/fish/functions/preview.fish`; `fish -c 'functions -q preview'`
+  → 0. The full refresh still stops on the pre-existing local
+  `.config/opencode` drift, unrelated to this change.

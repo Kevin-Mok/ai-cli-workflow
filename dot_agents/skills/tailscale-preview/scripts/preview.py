@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""Serve a local web app so a phone on the same tailnet can open it.
+
+Why: a preview that binds 127.0.0.1 is invisible to the phone. This script
+detects the app type, picks a free port, binds the wildcard address, and prints
+the Tailscale URL to open on the phone.
+
+Usage:
+  preview.py                       # detect and run in the current directory
+  preview.py --dry-run             # print the plan, start nothing
+  preview.py --port 9000 --dir dist
+  preview.py --tailscale-serve     # also proxy as https://<host>.<tailnet>.ts.net
+  preview.py --mode dev --json
+
+Modes: auto (default), static, dev, http (python -m http.server), docker.
+Environment overrides: PREVIEW_PORT, PREVIEW_HOST, PREVIEW_START_PORT.
+Exit codes: 0 ok, 2 usage/validation error, 1 runtime failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+DEFAULT_HOST = '0.0.0.0'
+DEFAULT_START_PORT = 8080
+PORT_SCAN_LIMIT = 100
+READY_TIMEOUT_SECONDS = 20
+
+
+def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+    return subprocess.run(command, capture_output=True, text=True, **kwargs)
+
+
+def have(binary: str) -> bool:
+    return shutil.which(binary) is not None
+
+
+def tailnet_ip() -> str | None:
+    if not have('tailscale'):
+        return None
+    result = run(['tailscale', 'ip', '-4'])
+    if result.returncode != 0:
+        return None
+    for line in result.stdout.splitlines():
+        candidate = line.strip()
+        if candidate:
+            return candidate
+    return None
+
+
+def tailnet_dns_name() -> str | None:
+    if not have('tailscale'):
+        return None
+    result = run(['tailscale', 'status', '--json'])
+    if result.returncode != 0:
+        return None
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return None
+    name = str(payload.get('Self', {}).get('DNSName', '')).rstrip('.')
+    return name or None
+
+
+def port_free(port: int, host: str) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
+def pick_port(start: int, host: str) -> int:
+    for port in range(start, start + PORT_SCAN_LIMIT):
+        if port_free(port, host):
+            return port
+    raise RuntimeError(f'no free port in {start}-{start + PORT_SCAN_LIMIT - 1}; pass --port')
+
+
+def package_manager(root: Path) -> str:
+    for lockfile, manager in (('pnpm-lock.yaml', 'pnpm'), ('yarn.lock', 'yarn'),
+                              ('bun.lockb', 'bun'), ('bun.lock', 'bun')):
+        if (root / lockfile).is_file():
+            return manager
+    return 'npm'
+
+
+def dev_info(root: Path) -> dict:
+    """Classify the package.json dev script: next, vite, astro or generic."""
+    package = root / 'package.json'
+    if not package.is_file():
+        return {'framework': 'none', 'dev_args': [], 'why': 'no package.json'}
+    try:
+        dev_script = str(json.loads(package.read_text()).get('scripts', {}).get('dev', ''))
+    except (OSError, json.JSONDecodeError):
+        dev_script = ''
+    if not dev_script:
+        return {'framework': 'none', 'dev_args': [], 'why': 'package.json has no dev script'}
+    lowered = dev_script.lower()
+    if 'next' in lowered:
+        return {'framework': 'next', 'dev_args': ['-H', 'HOST', '-p', 'PORT'],
+                'why': 'next dev script'}
+    if 'vite' in lowered:
+        return {'framework': 'vite', 'dev_args': ['--host', 'HOST', '--port', 'PORT'],
+                'why': 'vite dev script'}
+    if 'astro' in lowered:
+        return {'framework': 'astro', 'dev_args': ['--host', 'HOST', '--port', 'PORT'],
+                'why': 'astro dev script'}
+    return {'framework': 'generic', 'dev_args': [],
+            'why': f'dev script "{dev_script}" (host flags unknown; HOST/PORT env passed)'}
+
+
+def detect(root: Path) -> dict:
+    """Return {'mode', 'dir', 'dev_args', 'framework', 'why'}."""
+    package = root / 'package.json'
+    if (root / 'out' / 'index.html').is_file():
+        return {'mode': 'static', 'dir': 'out', 'why': 'Next.js static export found in out/'}
+    if (root / 'dist' / 'index.html').is_file():
+        return {'mode': 'static', 'dir': 'dist', 'why': 'built site found in dist/'}
+    if (root / 'index.html').is_file() and not package.is_file():
+        return {'mode': 'static', 'dir': '.', 'why': 'standalone index.html found'}
+    if not package.is_file():
+        if (root / 'index.html').is_file():
+            return {'mode': 'static', 'dir': '.', 'why': 'standalone index.html found'}
+        return {'mode': 'http', 'dir': '.', 'why': 'no app marker; serving the directory'}
+    info = dev_info(root)
+    if info['framework'] == 'none':
+        if (root / 'index.html').is_file():
+            return {'mode': 'static', 'dir': '.', 'why': 'index.html with no dev script'}
+        return {'mode': 'http', 'dir': '.', 'why': info['why']}
+    return {'mode': 'dev', 'dir': '.', **info}
+
+
+def dev_command(root: Path, port: int, host: str) -> tuple[list[str], dict]:
+    manager = package_manager(root)
+    extra = []
+    marker = {'HOST': host, 'PORT': str(port)}
+    for value in dev_info(root)['dev_args']:
+        extra.append(marker.get(value, value))
+    command = [manager, 'run', 'dev'] + (['--'] + extra if extra else [])
+    env = os.environ.copy()
+    env.update({'HOST': host, 'PORT': str(port), 'BROWSER': 'none'})
+    return command, env
+
+
+def wait_ready(port: int, timeout: int = READY_TIMEOUT_SECONDS) -> bool:
+    deadline = time.time() + timeout
+    url = f'http://127.0.0.1:{port}/'
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=2) as response:
+                return 200 <= response.status < 500
+        except Exception:
+            time.sleep(0.5)
+    return False
+
+
+def emit(*lines: str) -> None:
+    """Print user-facing lines immediately, even when stdout is a pipe."""
+    for line in lines:
+        print(line, flush=True)
+
+
+def serve_static(directory: Path, host: str, port: int, quiet: bool) -> ThreadingHTTPServer:
+    handler_cls = SimpleHTTPRequestHandler
+    if quiet:
+        handler_cls.log_message = lambda *args, **kwargs: None
+
+    def handler(*args, **kwargs):
+        return handler_cls(*args, directory=str(directory), **kwargs)
+
+    server = ThreadingHTTPServer((host, port), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server
+
+
+def firewall_hint(port: int) -> str | None:
+    if not have('ufw'):
+        return None
+    result = run(['ufw', 'status'])
+    if result.returncode != 0 or 'Status: active' not in result.stdout:
+        return None
+    if f'{port}' in result.stdout and 'tailscale0' in result.stdout:
+        return None
+    return (f'ufw is active and may block port {port} on tailscale0; '
+            f'allow it with: sudo ufw allow in on tailscale0 to any port {port}')
+
+
+def serve_https(port: int) -> tuple[str | None, str]:
+    if not have('tailscale'):
+        raise RuntimeError('tailscale is not installed')
+    result = run(['tailscale', 'serve', '--bg', str(port)])
+    if result.returncode != 0:
+        raise RuntimeError(f'tailscale serve failed: {result.stderr.strip() or result.stdout.strip()}')
+    dns = tailnet_dns_name()
+    return (f'https://{dns}' if dns else None), result.stdout.strip()
+
+
+def parse_port(value: str) -> int:
+    try:
+        port = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'port must be a number, got {value!r}')
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError(f'port must be 1-65535, got {port}')
+    return port
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description='Serve a local web app to a phone over Tailscale.',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='Examples:\n  preview.py --dry-run\n  preview.py --port 9000\n'
+               '  preview.py --tailscale-serve\n  preview.py --mode static --dir out')
+    parser.add_argument('--port', type=parse_port, default=int(os.environ.get('PREVIEW_PORT', 0)),
+                        help='port to use (default: first free from PREVIEW_START_PORT or 8080)')
+    parser.add_argument('--host', default=os.environ.get('PREVIEW_HOST', DEFAULT_HOST),
+                        help=f'bind address (default: {DEFAULT_HOST})')
+    parser.add_argument('--start-port', type=parse_port,
+                        default=int(os.environ.get('PREVIEW_START_PORT', DEFAULT_START_PORT)),
+                        help=f'first port to try when --port is unset (default: {DEFAULT_START_PORT})')
+    parser.add_argument('--dir', type=Path, default=Path.cwd(), help='project directory (default: cwd)')
+    parser.add_argument('--mode', choices=['auto', 'static', 'dev', 'http', 'docker'], default='auto')
+    parser.add_argument('--tailscale-serve', action='store_true',
+                        help='also proxy over tailnet HTTPS with tailscale serve')
+    parser.add_argument('--dry-run', action='store_true', help='print the plan without starting anything')
+    parser.add_argument('--json', action='store_true', help='machine-readable output')
+    parser.add_argument('--quiet', action='store_true', help='suppress request logs')
+    parser.add_argument('--plain', action='store_true', help='ASCII output without decoration')
+    args = parser.parse_args(argv)
+
+    root = args.dir.expanduser().resolve()
+    if not root.is_dir():
+        print(f'preview: --dir is not a directory: {root}', file=sys.stderr)
+        return 2
+
+    detected = detect(root)
+    mode = args.mode if args.mode != 'auto' else detected['mode']
+    if mode == 'dev' and detected['mode'] != 'dev':
+        info = dev_info(root)
+        detected = {'mode': 'dev', 'dir': '.', **info}
+    directory = root / detected['dir'] if mode == 'static' else root
+
+    if mode == 'docker':
+        plan = {'mode': 'docker', 'dir': str(root), 'command':
+                f'docker run --rm -p {args.host}:CONTAINER_PORT:CONTAINER_PORT IMAGE'}
+        tailnet = tailnet_ip()
+        plan['tailnet_ip'] = tailnet
+        print_text = ('Docker mode cannot infer your container port. Map it explicitly, e.g.\n'
+                      '  docker run --rm -p 0.0.0.0:8080:3000 IMAGE\n'
+                      '  docker compose port SERVICE CONTAINER_PORT\n'
+                      'Then open the tailnet URL on the phone.')
+        if args.json:
+            emit(json.dumps(plan, indent=2))
+        else:
+            emit(print_text, *( [f'Tailnet IP: {tailnet}'] if tailnet else []))
+        return 0
+
+    port = args.port or pick_port(args.start_port, args.host)
+    if not port_free(port, args.host):
+        print(f'preview: port {port} on {args.host} is already in use; omit --port or choose another',
+              file=sys.stderr)
+        return 2
+
+    tailnet = tailnet_ip()
+    local_url = f'http://127.0.0.1:{port}'
+    phone_url = f'http://{tailnet}:{port}' if tailnet else None
+
+    if mode in ('dev', 'static', 'http'):
+        if mode == 'static':
+            command = ['static', str(directory)]
+            env = {}
+        elif mode == 'http':
+            command = ['python3', '-m', 'http.server', str(port), '--bind', args.host, '--directory', str(root)]
+            env = {}
+        else:
+            if dev_info(root)['framework'] == 'none':
+                print('preview: --mode dev needs a package.json dev script; use --mode static or http',
+                      file=sys.stderr)
+                return 2
+            command, env = dev_command(root, port, args.host)
+    else:
+        print(f'preview: unsupported mode: {mode}', file=sys.stderr)
+        return 2
+
+    plan = {'mode': mode, 'dir': str(directory), 'host': args.host, 'port': port,
+            'local_url': local_url, 'tailnet_ip': tailnet, 'phone_url': phone_url,
+            'command': command if isinstance(command, list) else command,
+            'why': detected['why']}
+
+    if args.dry_run:
+        if args.json:
+            emit(json.dumps(plan, indent=2))
+        else:
+            emit('Preview plan (dry run)',
+                 f'  mode     {mode} ({detected["why"]})',
+                 f'  dir      {directory}',
+                 f'  bind     {args.host}:{port}',
+                 f'  command  {" ".join(command) if isinstance(command, list) else command}',
+                 f'  local    {local_url}',
+                 f'  phone    {phone_url or "unavailable (tailscale not connected)"}')
+        return 0
+
+    if not tailnet:
+        print('preview: warning: no Tailscale IPv4 found; the phone will not reach this server',
+              file=sys.stderr)
+
+    hint = firewall_hint(port)
+    if hint:
+        print(f'preview: note: {hint}', file=sys.stderr)
+
+    server = None
+    process = None
+    try:
+        if mode == 'static':
+            server = serve_static(directory, args.host, port, args.quiet)
+        else:
+            process = subprocess.Popen(command, cwd=root, env=env)
+        ready = wait_ready(port)
+        https_url, serve_output = (None, '')
+        if args.tailscale_serve:
+            https_url, serve_output = serve_https(port)
+        if args.json:
+            plan.update({'ready': ready, 'https_url': https_url, 'serve_output': serve_output})
+            emit(json.dumps(plan, indent=2))
+        else:
+            emit(f'Preview ready ({mode}: {detected["why"]})' if ready
+                 else f'Preview started, not answering yet ({mode}: {detected["why"]})',
+                 f'  local  {local_url}',
+                 *([f'  phone  {phone_url}'] if phone_url else []),
+                 *([f'  https  {https_url}'] if https_url else []),
+                 *([f'  serve  {serve_output}'] if serve_output else []),
+                 '  stop   ctrl-c')
+        if server is not None:
+            try:
+                while True:
+                    time.sleep(3600)
+            except KeyboardInterrupt:
+                pass
+        else:
+            process.wait()
+            return process.returncode or 0
+        return 0
+    except KeyboardInterrupt:
+        return 0
+    except RuntimeError as error:
+        print(f'preview: {error}', file=sys.stderr)
+        return 1
+    finally:
+        if server is not None:
+            server.shutdown()
+            server.server_close()
+        if process is not None and process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

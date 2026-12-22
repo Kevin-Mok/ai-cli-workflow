@@ -2447,3 +2447,10 @@ Do not use real credentials for this check.
   Expected: `/tweet_channel` confirms tracking; `/tweet_status` shows the current count and cap; the oldest tracked messages are deleted once the cap is exceeded, with Pistol/Saucy reply pairs removed together; the sticky `📊 Daily tweet summary` dashboard moves below each new counted message before its old copy disappears, then edits to the newest count, and a burst of links produces one relocated copy per pass instead of one per link; `/tweet_help` and `/tweet_status` work for a non-owner member while moderator commands refuse without Manage Messages.
 - Action: Run `cd ~/linux-config/dot_local/share/jarvis && bun test cap.test.ts`; then run `bun cap-migrate.ts --from ~/coding/twitter-cap-bot --to /tmp/jarvis-cap-migrate-check --json` and inspect the destination.
   Expected: Tests pass; migration reports each legacy guild as migrated/skipped/invalid, writes `config.json` plus `data.sqlite3` under the destination, leaves the legacy `guild_data` unchanged, and neither config contains a bot token.
+
+## Phone preview over Tailscale
+
+- Action: In a web-app directory, run `preview --dry-run` then `preview` (`python3 ~/linux-config/dot_agents/skills/tailscale-preview/scripts/preview.py`). Open the printed tailnet URL on a phone connected to the same tailnet.
+  Expected: The plan names the detected app type, a free port from 8080, a `0.0.0.0` bind and the exact command; the live run reports `ready` only after localhost answers, prints `http://<tailnet-ip>:<port>`, and the phone loads the site. `curl -s -o /dev/null -w "%{http_code}" "http://$(tailscale ip -4 | head -1):<port>/"` returns the app's real status (not `000`).
+- Action: Run `preview --mode dev --dry-run` in a Next/Vite project, then `preview --tailscale-serve` for a secure-context app and inspect `tailscale serve status`.
+  Expected: The dev plan passes `--host 0.0.0.0` (or `-H 0.0.0.0`) and the free port; `--tailscale-serve` registers `https://<host>.<tailnet>.ts.net` and `tailscale serve reset` removes it. Bad input (`preview --port 99999`, missing directory) exits 2 without starting anything.

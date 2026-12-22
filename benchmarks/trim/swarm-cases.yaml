@@ -494,6 +494,13 @@
       "expected": [
         "vocab-suggestions"
       ]
+    },
+    {
+      "id": "tailscale-preview-phone",
+      "prompt": "serve this web app so I can preview it on my phone over tailscale",
+      "expected": [
+        "tailscale-preview"
+      ]
     }
   ]
 }
