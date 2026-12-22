@@ -65,7 +65,8 @@ were not individually ranked and do not create extra rows here.
 | existing:readme-recruiter-sync | 4 | 2 | 237 | 5461 | 195 | 5.11 | Effective; narrow broad trigger | L110/F109; public READMEs; overfires observed | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
-| existing:cli-output | 4 | 2 | 194 | 3637 | 139 | 7.17 | Unique CLI/TUI output UX | 2026-12-14 ai-pace UX miss | none |
+| existing:cli-output | 4 | 2 | 173 | 3111 | 121 | 8.26 | Unique CLI output UX | 2026-12-14 ai-pace UX miss | none |
+| existing:tui | 4 | 2 | 175 | 4887 | 166 | 6.03 | OpenTUI starter, traps and terminal checks | 2026-12-22 TUI skill request | none |
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 264 | 5681 | 208 | 4.81 | Unique script engineering contract; task-to-script trigger | 2026-12-19 any-script skill; 2026-12-22 `script` trigger and claim-done checklist | none |
@@ -187,7 +188,7 @@ KEEP until the approved replacement actually lands.
 
 ## Current inventory and removal history
 
-The JSON below is the machine-readable companion to the 100 scored entries.
+The JSON below is the machine-readable companion to the 101 scored entries.
 `active` means enabled by current repo sources/configuration, not merely present
 in a home directory. Its current public descriptions and hashes detect trigger drift and make
 overlap searchable. Private installed descriptions are not calibration evidence;
@@ -377,9 +378,19 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:cli-output": {
       "candidate": "existing:cli-output",
-      "description": "Use when asked to build, create, change or review any script, CLI or TUI that prints human-facing output, to apply emoji hierarchy, aligned labels and actionable errors; prefer OpenTUI for TUIs.",
-      "description_sha256": "74f83074072174bb43b665ed744bdf1a4791b9deecef2d1ca4009764aedfe736",
-      "job": "Guide human-facing CLI/TUI/script output UX with emoji hierarchy, OpenTUI preference, aligned labels and --plain/--details.",
+      "description": "Use when asked to build, create, change or review any script or CLI that prints human-facing terminal output, to apply emoji hierarchy, aligned labels and actionable errors.",
+      "description_sha256": "dfaa86507b15d3d200e6a564baed607c5991c46e6fc0029532beea08292325cc",
+      "job": "Guide human-facing CLI/script output UX with emoji hierarchy, aligned labels and --plain/--details.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:tui": {
+      "candidate": "existing:tui",
+      "description": "Use whenever asked to make, build, change, review or debug a TUI, terminal UI, interactive terminal app or full-screen dashboard; builds it with OpenTUI from a tested starter.",
+      "description_sha256": "427476ab332da86b50d3c5464b83acd8ba709b273f4af0ee5d64acab937e64d0",
+      "job": "Build and verify terminal UIs with OpenTUI from a tested starter.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

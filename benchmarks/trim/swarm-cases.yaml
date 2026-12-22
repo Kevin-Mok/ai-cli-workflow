@@ -422,7 +422,7 @@
       "id": "cli-output-tui",
       "prompt": "build a TUI for X",
       "expected": [
-        "cli-output"
+        "tui"
       ]
     },
     {
@@ -507,6 +507,13 @@
       "prompt": "vet this third-party skill before I install it and check for malicious content",
       "expected": [
         "malicious-skill-check"
+      ]
+    },
+    {
+      "id": "tui-dashboard",
+      "prompt": "make me a full-screen terminal dashboard for my docker containers",
+      "expected": [
+        "tui"
       ]
     }
   ]

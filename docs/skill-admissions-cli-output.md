@@ -7,3 +7,8 @@ description 194B, body 3637B; cost 139.425, score 7.172. Closest: `existing:ai-w
 `existing:fish-alias` (shell shortcuts); neither owns script/CLI presentation.
 Frozen case `cli-output-script` added; 60->61 cases, lexical proxy exact 54.
 Frozen trigger case `cli-output-tui` added for the TUI/OpenTUI branch.
+
+Refreshed 2026-12-22: the Interactive TUIs section moved to the new `tui` skill.
+Description 173B, body 3111B; cost 121.025, score 8.263. The frozen case
+`cli-output-tui` ("build a TUI for X") now expects `tui`, because the user
+reassigned that job, not to make an edit pass.

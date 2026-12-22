@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "7b2da45f349b50af88dde991e9a5676daa83018548b1cbc4abda07ead47c8eb6",
-  "catalog_sha256": "3b77cd44f9df883643a985b7d0aa21a82513a3447cb91a4757d1e280b96efaf3",
-  "case_count": 77,
-  "exact_matches": 69,
-  "exact_match_accuracy": 0.8961038961038961,
-  "micro_precision": 0.9375,
-  "micro_recall": 0.9375,
-  "micro_f1": 0.9375,
+  "cases_sha256": "f3b51bef10e96061a03fb049842fc8f516e46b0dcf293c16d1df9330b6f637d0",
+  "catalog_sha256": "6eeea202998f3fbb17973145dfcabd47213f732ecf5c14c1dbcedb0cc5545c19",
+  "case_count": 78,
+  "exact_matches": 70,
+  "exact_match_accuracy": 0.8974358974358975,
+  "micro_precision": 0.9384615384615385,
+  "micro_recall": 0.9384615384615385,
+  "micro_f1": 0.9384615384615385,
   "per_case": [
     {
       "id": "brand-kit",
@@ -318,14 +318,13 @@
     {
       "id": "malicious-skill-check-vet",
       "exact_match": true
+    },
+    {
+      "id": "tui-dashboard",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen and vocab-suggestions cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. 2026-12-21 approved rename: postmortem-memory -> postmortem-memory-fix. Pre-rename snapshot 69/75 is kept in swarm-baseline-pre-rename.json; this baseline records the measured 67/75 after the rename and a description focused on exact failure wording. 2026-12-21 malicious-skill-check admission case malicious-skill-check-vet added; previous 8 lexical-proxy misses unchanged and no previously correct case lost. 2026-12-22 rename: expected label lean-instructions became skill-audit; prompts and every per-case result unchanged.",
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
   "gate_errors": [],
-  "baseline_accuracy": 0.8961038961038961,
-  "previous_snapshot": {
-    "file": "benchmarks/trim/swarm-baseline-pre-rename.json",
-    "exact_matches": 69,
-    "exact_match_accuracy": 0.92
-  }
+  "baseline_accuracy": 0.8974358974358975
 }

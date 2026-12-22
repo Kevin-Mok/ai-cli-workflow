@@ -1,6 +1,6 @@
 ---
 name: cli-output
-description: Use when asked to build, create, change or review any script, CLI or TUI that prints human-facing output, to apply emoji hierarchy, aligned labels and actionable errors; prefer OpenTUI for TUIs.
+description: Use when asked to build, create, change or review any script or CLI that prints human-facing terminal output, to apply emoji hierarchy, aligned labels and actionable errors.
 ---
 
 # CLI Output
@@ -35,17 +35,7 @@ Apply it by default; do not ship flat plain-text dumps from a new tool.
   or reliable percentage) on stderr.
 - Test `--help`, default, `--plain`, piped stdout and `--json` before claiming done.
 
-## Interactive TUIs
-
-- New full-screen or interactive terminal UI: use OpenTUI
-  (`@opentui/core` + `@opentui/react`, Bun; https://github.com/anomalyco/opentui,
-  docs https://opentui.com/docs). Keep another toolkit only when the project
-  already uses one or its language rules OpenTUI out.
-- Keep a non-interactive path: the same data through subcommands with
-  `--json`/`--plain`; open the TUI only when stdout is a TTY.
-- Verify headless: `tmux new -d -s t -x 120 -y 40 '<cmd>'`, `tmux send-keys`,
-  `tmux capture-pane -pt t`, assert the expected text; drive it from a fake
-  data source, not live services.
+Full-screen or interactive terminal UIs belong to the [`tui`](../tui/SKILL.md) skill.
 
 ## Example: `ai-pace` before and after
 

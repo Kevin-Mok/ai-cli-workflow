@@ -249,6 +249,30 @@
       "checks": "public"
     },
     {
+      "date": "2026-12-22",
+      "name": "tui",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 175,
+      "body_bytes": 4887,
+      "description_tokens": 43.75,
+      "body_tokens": 1221.75,
+      "weighted_cost": 165.925,
+      "score": 6.026819,
+      "evidence": "2026-12-22 explicit request for a skill used whenever a TUI is made.",
+      "distinct": "Owns full-screen terminal UIs: tested OpenTUI starter, runtime traps and tmux checks. cli-output keeps scrolling output and hands its TUI section over.",
+      "case_ids": [
+        "cli-output-tui",
+        "tui-dashboard"
+      ],
+      "precedents": [
+        "existing:cli-output",
+        "existing:reusable-script"
+      ],
+      "checks": "public"
+    },
+    {
       "date": "2026-12-21",
       "name": "vocab-suggestions",
       "verdict": "PASS",
