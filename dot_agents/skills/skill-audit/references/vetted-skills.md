@@ -81,7 +81,6 @@ were not individually ranked and do not create extra rows here.
 | existing:vocab-suggestions | 4 | 2 | 229 | 6072 | 209 | 4.78 | Specialist vocabulary named before plan approval | 2026-12-21 vocab-suggestions request | none |
 | existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
-| existing:cto-jarvis | 2 | 2 | 204 | 4000 | 151 | 3.97 | Small explicit oversight workflow | L1; task coordination | none |
 | existing:metaprompt-run | 4 | 1 | 223 | 8276 | 262 | 3.43 | Adds execution to prompt authoring | L9/X81; prompt-and-run workflow | none |
 | existing:commit-session | 5 | 2 | 435 | 10040 | 359 | 3.34 | Unique session-scoped commits | L54/F31/X149; shared-repo parallel work | none |
 | existing:personal-context | 4 | 2 | 353 | 8714 | 306 | 3.27 | Unique private-context retrieval role | L32/X7; cross-project decisions | none |
@@ -124,6 +123,7 @@ KEEP until the approved replacement actually lands.
 
 | ID / name | Value | Uniq | Desc chars | Body B | Cost tok | Score | Why | Evidence | Survivor |
 | existing:paper-shaders | 1 | 1 | 69 | 3340 | 100 | 2.98 | Unused GPU-effects specialization | L0 in 60d; UI effects | existing:impeccable |
+| existing:cto-jarvis | 0 | 0 | 204 | 4000 | 151 | 0.00 | Stale Codex-only fleet overseer; unused; Discord bridge does not use it | L1 in 60d, none since; skill deleted 2026-12-22 | none |
 | existing:trickle-ui | 1 | 1 | 111 | 3313 | 110 | 2.71 | Unused UI specialization | L0 in 60d; frontend | existing:impeccable |
 | existing:no-comments | 1 | 2 | 240 | 4153 | 163 | 2.44 | No observed need for style mode | L0 in 60d; comment style | none |
 | existing:pstack | 1 | 1 | 117 | 3858 | 125 | 2.39 | Low-value unused workflow | L0 in 60d; role not detailed | none |

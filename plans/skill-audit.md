@@ -29,7 +29,7 @@ itself 17 KB per load, mostly history.
 ## Left alone
 
 - `transcribe` and `pdf`: culled in October, but used since. Live-only.
-- `cto-jarvis`: unused and says never to suggest `claude`, but approved as KEEP.
+- `cto-jarvis`: deleted 2026-12-22 (unused, stale, not used by the Discord bridge).
 - `superpowers`: retired in the repo, still loaded by OpenCode.
 - `no-mistakes`: Firstmate depends on its CLI.
 
