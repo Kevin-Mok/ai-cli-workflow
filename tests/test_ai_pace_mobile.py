@@ -169,7 +169,7 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         self.assertIn("Best for", bare)
         self.assertIn("Surplus", bare)
         self.assertIn("On pace", bare)
-        self.assertIn("0.55%/h", bare)
+        self.assertRegex(bare, r"\d{1,3}\.\d%/h")
         self.assertRegex(bare, r"\d{1,3}\.\d%/d")
         self.assertLessEqual(self.widest(text), full - 1)
 
