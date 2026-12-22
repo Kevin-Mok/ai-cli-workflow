@@ -59,6 +59,7 @@ were not individually ranked and do not create extra rows here.
 | existing:metaprompt | 5 | 1 | 224 | 4947 | 179 | 6.12 | Distinct prompt-authoring job | L37; heavy explicit use across repos | none |
 | existing:feedback-memory | 4 | 2 | 339 | 3501 | 172 | 5.80 | Preferences differ from bug lessons | L32/F28; durable preference capture | none |
 | existing:tailscale-preview | 4 | 2 | 322 | 5384 | 215 | 4.65 | Owns phone/LAN preview | 2026-12-21 card preview | none |
+| existing:malicious-skill-check | 4 | 2 | 210 | 4204 | 158 | 6.35 | Owns hostile-skill triage | 2026-12-21 LeaderboardCoup protection; 18 scanner tests | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
 | existing:readme-recruiter-sync | 4 | 2 | 237 | 5461 | 195 | 5.11 | Effective; narrow broad trigger | L110/F109; public READMEs; overfires observed | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
@@ -588,6 +589,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when the user invokes $metaprompt-run, /metaprompt-run, or Metaprompt & Run, or explicitly requests prompt optimization followed by execution of the resulting task immediately in a new conversation with fresh context.",
       "description_sha256": "8faefb02ea232c78a629dccf8d7838d761ed0e8e2fa738765627efba244381a3",
       "job": "Improve a prompt then execute the resulting task in fresh context.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:malicious-skill-check": {
+      "candidate": "existing:malicious-skill-check",
+      "description": "Use before installing any third-party agent skill, or when asked to vet, audit or rescan installed skills for malicious content; static read-only triage returns PASS, REVIEW or DENY with file and line evidence.",
+      "description_sha256": "fb39c272ca954f849b0905b9986e16075f3970aa903a7c7b7c55abc7641f4796",
+      "job": "Vet third-party agent skills before install and rescan installed skill trees for malicious content.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

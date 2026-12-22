@@ -2460,3 +2460,10 @@ Do not use real credentials for this check.
 - Action: In a project with its own runner (this card's `node scripts/serve-static.mjs`), run `preview --runner "node scripts/serve-static.mjs"`, then press ctrl-c or close the terminal.
   Expected: The helper sets `HOST`/`PORT` itself, prints the free port and tailnet URL, verifies readiness, and the runner's process is gone after ctrl-c, SIGTERM or SIGHUP (no listener left on the port).
   Expected: The dev plan passes `--host 0.0.0.0` (or `-H 0.0.0.0`) and the free port; `--tailscale-serve` registers `https://<host>.<tailnet>.ts.net` and `tailscale serve reset` removes it. Bad input (`preview --port 99999`, missing directory) exits 2 without starting anything.
+
+## Vet a third-party skill before install
+
+- **Action** — Run `python3 ~/linux-config/dot_agents/skills/malicious-skill-check/scripts/scan.py --details <skill-dir>` on a skill you have downloaded but not installed.
+- **Expected** — One line names the verdict and target, then each finding shows `rule`, `path:line` and the matched string. Exit status is `0` for PASS, `1` for REVIEW and `2` for DENY; nothing in the skill directory is executed or modified.
+- **Action** — Run `python3 .../scan.py --json ~/.agents/skills ~/.claude/skills ~/.codex/skills | jq -r '.verdict'`.
+- **Expected** — The worst verdict across the three trees prints on one line, and `.targets[]` lists each tree with its own verdict and finding count.

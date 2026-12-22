@@ -270,6 +270,30 @@
         "existing:metaprompt"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-21",
+      "name": "malicious-skill-check",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 210,
+      "body_bytes": 4204,
+      "description_tokens": 52.5,
+      "body_tokens": 1051.0,
+      "weighted_cost": 157.6,
+      "score": 6.34518,
+      "evidence": "2026-12-21 request to vet third-party skills before install and rescan installed trees; JFrog LeaderboardCoup names 9,100+ malicious skills.",
+      "distinct": "Owns hostile-skill triage of skill trees; no survivor scans for droppers, C2, self-rewrite or concealment.",
+      "case_ids": [
+        "malicious-skill-check-vet"
+      ],
+      "precedents": [
+        "existing:ai-workflow-doctor",
+        "pr-33:skill-eval"
+      ],
+      "privacy_scope": "Public sources; sanitized aggregates only.",
+      "checks": "public"
     }
   ],
   "retired": [

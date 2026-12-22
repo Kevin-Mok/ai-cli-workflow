@@ -26,7 +26,7 @@ optimize openai-docs onboard normalize minimalist-ui metaprompt-alxve imagegen
 high-end-visual-design harden full-output-enforcement extract distill design-system
 design delight critique colorize clarify brand bolder banner-design audit arrange
 animate adapt 21st-registry 21st-design-sync 21st-cli-use 21st-ai cli-output web-handoff discord-output reusable-script plan plan-metaprompt img-gen gh-prior-repos discord-msg work-done handoff-sa user-doc recap
-vocab-suggestions tailscale-preview'''.split())
+vocab-suggestions tailscale-preview malicious-skill-check'''.split())
 PROPOSED = {
     'pr-12:grok-cli-handoff', 'pr-16:caveman', 'pr-25:canvas-ui',
     'pr-33:skill-eval', 'pr-34:anthropic-frontend-design',
@@ -64,9 +64,9 @@ class VettedSkillsTest(unittest.TestCase):
     def test_every_ranked_candidate_has_one_distinct_public_id(self):
         rows = entries(self.source())
         expected = {f'existing:{name}' for name in EXISTING} | PROPOSED | {'pr-55:file-size-guard'}
-        self.assertEqual(len(EXISTING), 95)
+        self.assertEqual(len(EXISTING), 96)
         self.assertEqual(len(PROPOSED), 13)
-        self.assertEqual(len(rows), 109)
+        self.assertEqual(len(rows), 110)
         self.assertEqual({row['id'] for row in rows}, expected)
         self.assertEqual(len({row['id'] for row in rows}), len(rows))
         self.assertEqual({row['verdict'] for row in rows}, VERDICTS)

@@ -501,6 +501,13 @@
       "expected": [
         "tailscale-preview"
       ]
+    },
+    {
+      "id": "malicious-skill-check-vet",
+      "prompt": "vet this third-party skill before I install it and check for malicious content",
+      "expected": [
+        "malicious-skill-check"
+      ]
     }
   ]
 }
