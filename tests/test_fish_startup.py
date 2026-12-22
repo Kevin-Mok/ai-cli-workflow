@@ -56,5 +56,92 @@ class FishStartupTests(unittest.TestCase):
                     self.assertEqual(result.stdout, expected)
 
 
+class FishLastDirRestoreTests(unittest.TestCase):
+    """Run the real last_dir restore block from config.fish.tmpl."""
+
+    def block(self):
+        source = (REPO / "dot_config/fish/config.fish.tmpl").read_text()
+        return source.split("# last_dir restore [[[ #", 1)[1].split(
+            "# ]]] last_dir restore #", 1
+        )[0]
+
+    def run_fish(self, tmp, cwd, env_extra, interactive=True, last_dir=None):
+        block = self.block()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("KITTY_")}
+        env["HOME"] = str(tmp / "home")
+        env.update(env_extra)
+        command = block + "\nprintf '%s' $PWD"
+        if last_dir is not None:
+            command = f"set -g last_dir {last_dir}\n" + command
+        args = ["fish", "--no-config"]
+        if interactive:
+            args.append("-i")
+        result = subprocess.run(
+            args + ["-c", command], cwd=str(cwd), env=env,
+            text=True, capture_output=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def test_restores_last_dir_for_inherited_kitty_cwd(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            (tmp / "home").mkdir()
+            (tmp / "elsewhere").mkdir()
+            (tmp / "last").mkdir()
+            got = self.run_fish(tmp, tmp / "elsewhere",
+                                {"KITTY_WINDOW_ID": "1"}, last_dir=tmp / "last")
+            self.assertEqual(got, str(tmp / "last"))
+
+    def test_restores_last_dir_in_home_without_kitty(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            (tmp / "home").mkdir()
+            (tmp / "last").mkdir()
+            got = self.run_fish(tmp, tmp / "home", {}, last_dir=tmp / "last")
+            self.assertEqual(got, str(tmp / "last"))
+
+    def test_tmux_cwd_is_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            (tmp / "home").mkdir()
+            (tmp / "elsewhere").mkdir()
+            (tmp / "last").mkdir()
+            got = self.run_fish(tmp, tmp / "elsewhere",
+                                {"KITTY_WINDOW_ID": "1", "TMUX": "/tmp/tmux"},
+                                last_dir=tmp / "last")
+            self.assertEqual(got, str(tmp / "elsewhere"))
+
+    def test_explicit_launch_outside_home_is_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            (tmp / "home").mkdir()
+            (tmp / "elsewhere").mkdir()
+            (tmp / "last").mkdir()
+            got = self.run_fish(tmp, tmp / "elsewhere", {}, last_dir=tmp / "last")
+            self.assertEqual(got, str(tmp / "elsewhere"))
+
+    def test_non_interactive_shell_is_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            (tmp / "home").mkdir()
+            (tmp / "elsewhere").mkdir()
+            (tmp / "last").mkdir()
+            got = self.run_fish(tmp, tmp / "elsewhere",
+                                {"KITTY_WINDOW_ID": "1"},
+                                interactive=False, last_dir=tmp / "last")
+            self.assertEqual(got, str(tmp / "elsewhere"))
+
+    def test_missing_last_dir_is_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            (tmp / "home").mkdir()
+            (tmp / "elsewhere").mkdir()
+            got = self.run_fish(tmp, tmp / "elsewhere",
+                                {"KITTY_WINDOW_ID": "1"},
+                                last_dir=tmp / "gone")
+            self.assertEqual(got, str(tmp / "elsewhere"))
+
+
 if __name__ == "__main__":
     unittest.main()

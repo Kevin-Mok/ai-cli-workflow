@@ -185,10 +185,14 @@ set -x EDITOR nvim
 set -x VISUAL nvim 
 set -U fish_help_browser firefox 
 
-# Restore last_dir only for shells opened in $HOME; a shell launched into a
-# specific directory (tmux -c, treehouse get, firstmate workers) keeps it.
-test "$PWD" = "$HOME"; and test (count $last_dir) -gt 0; and timeout 0.5 test -d "$last_dir"; and builtin cd "$last_dir" && ls > /dev/null
-# builtin cd $last_dir
+# last_dir restore [[[ #
+# Interactive shells restore the universal last_dir when they start in $HOME or
+# inherit a kitty window cwd (kitty new windows and splits reuse the focused
+# window's directory, so a window left in another folder wins over last_dir).
+# Explicit launches keep their own directory: tmux -c, treehouse get, firstmate
+# workers and non-interactive `fish -c`.
+status --is-interactive; and test (count $last_dir) -gt 0; and begin; test "$PWD" = "$HOME"; or begin; set -q KITTY_WINDOW_ID; and not set -q TMUX; end; end; and timeout 0.5 test -d "$last_dir"; and builtin cd "$last_dir" && ls > /dev/null
+# ]]] last_dir restore #
 bind \ce edit_command_buffer
 bind \cr forward-word
 

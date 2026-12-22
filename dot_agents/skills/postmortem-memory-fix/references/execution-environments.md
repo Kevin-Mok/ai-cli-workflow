@@ -675,3 +675,16 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification: The provisioning regression failed with the global export and passed without it. The complete exact-candidate backend test passed in the production v8 image with an exact-history fixture bundle and the override cleared.
 - Limitations: This verifies the focused provisioning and backend regressions. The original comprehensive run used the former environment; the revised comprehensive pipeline has not been rerun.
 - Source: [Local CI overrides the Herdr terminal test fixture](/home/kevin/coding/firstmate/data/local-ci-preflight/docs/postmortem/2026-12-04-local-ci-hc-fixture-overridden.md) (SHA-256 `a36ee41102c74e10101f755e4da7d28296b2fc822c0cce32d4900a604c25c982`).
+
+## local-fish-last-dir-kitty-inherited-cwd
+
+- Status: verified_fix
+- Confidence: confirmed
+- Verification scope: code
+- Symptoms: New kitty fish terminals open in a folder left in another window instead of the shared fish `last_dir`; a valid universal `last_dir` is ignored whenever the focused kitty window is not in `$HOME`.
+- Applicability: Interactive fish startup in kitty where a new window or split inherits the focused window's cwd.
+- Diagnostics: Compare `SETUVAR last_dir` in `~/.config/fish/fish_variables` with the startup restore predicate. Reproduce with `KITTY_WINDOW_ID` set and `TMUX` unset from an inherited cwd; the old home-only predicate keeps that directory.
+- Remedy: Restore `last_dir` for interactive shells whose start directory is `$HOME` or an inherited kitty cwd (`KITTY_WINDOW_ID` without `TMUX`), and execute the shipped predicate from tests instead of duplicating it.
+- Verification: `tests.test_fish_startup` passes for an inherited kitty cwd, `$HOME`, `TMUX`, an explicit launch, a non-interactive shell and a missing `last_dir`; the old predicate failed the inherited case first.
+- Limitations: An explicit `kitty -d` launch is still redirected to `last_dir`, because kitty exposes no variable that distinguishes it from an inherited cwd. tmux panes and other terminal emulators keep their start directory.
+- Source: [Fish last_dir kitty inherited cwd incident](../../../../docs/postmortem/2026-12-21-fish-last-dir-kitty-inherited-cwd.md) (SHA-256 `9c823dd9ff5874188ece996ad7860638456e8f0abf8405c50d4525ad11ac1208`).

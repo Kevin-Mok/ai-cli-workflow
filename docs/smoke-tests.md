@@ -2433,6 +2433,9 @@ Do not use real credentials for this check.
 
 ## Fish startup guard and terminal watchdog
 
+- Action: Focus one Kitty window in `~/Pictures/Backgrounds`, run `cd ~/linux-config` in another fish terminal, then open a new Kitty window and a split with `Control+Shift+N`/`Control+Shift+Enter`.
+  Expected: Both new fish prompts start in `~/linux-config` (`last_dir`), not the focused window's folder; launches that pass an explicit directory (`tmux -c DIR`, `fish -c pwd`) and non-interactive shells stay in their own directory. `python3 -B -m unittest tests.test_fish_startup -v` passes.
+
 - Action: Run `~/scripts/fish-startup-guard --apply --quiet` with the USB drive present, then disconnect it or simulate an autofs mount with a temporary fixture, and inspect `ls -l ~/Android ~/Android.symlink-parked` and `grep last_dir ~/.config/fish/fish_variables`.
   Expected: The guard exits 0, parks home PATH symlinks whose targets under the unavailable autofs mount are unreachable, resets an unreachable universal `last_dir` to home, and restores the symlink once the target is reachable. It never mounts or repairs filesystems.
 - Action: Open a new Kitty terminal normally, then run a temporary stalled shell with `python3 -B -m unittest tests.test_terminal_watchdog tests.test_fish_startup_guard -v`.

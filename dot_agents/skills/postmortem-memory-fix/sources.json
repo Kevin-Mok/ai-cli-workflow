@@ -8646,6 +8646,28 @@
    ],
    "verification": "gpg --list-packets on a store entry printed using the current key as default secret key for signing with no ignored-default warning, and the user then decrypted normally.",
    "verification_scope": "runtime"
+  },
+  {
+   "applicability": "Interactive fish startup in kitty where a new window or split inherits the focused window's cwd, so the universal last_dir restore never runs.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Check SETUVAR last_dir in ~/.config/fish/fish_variables against the startup restore predicate in config.fish.tmpl.",
+    "Reproduce with an inherited cwd and KITTY_WINDOW_ID set but TMUX unset; the old home-only predicate keeps the inherited directory."
+   ],
+   "id": "local-fish-last-dir-kitty-inherited-cwd",
+   "limitations": "An explicit kitty -d launch is still redirected to last_dir because kitty exposes no variable distinguishing it from an inherited cwd. tmux panes and other terminal emulators keep their start directory.",
+   "reference": "references/execution-environments.md#local-fish-last-dir-kitty-inherited-cwd",
+   "remedy": "Gate the last_dir restore on interactive shells with a start directory of $HOME or a KITTY_WINDOW_ID without TMUX, and execute the shipped predicate from tests.",
+   "sources": [
+    "9c823dd9ff5874188ece996ad7860638456e8f0abf8405c50d4525ad11ac1208"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "new kitty fish terminals open in a folder left in another window instead of the shared fish last_dir",
+    "a valid universal last_dir is ignored whenever the focused kitty window is not in $HOME"
+   ],
+   "verification": "tests.test_fish_startup passes for an inherited kitty cwd, $HOME, TMUX, an explicit launch, a non-interactive shell and a missing last_dir; the old predicate failed the inherited case first.",
+   "verification_scope": "code"
   }
  ],
  "reports": [
@@ -17506,14 +17528,25 @@
    ],
    "reviewed_on": "2026-12-21",
    "sha256": "4db295dc1d9a726595bda210245bda585d69d98f8d0cd2d72df65aa2cc3a3b84"
+  },
+  {
+   "sha256": "9c823dd9ff5874188ece996ad7860638456e8f0abf8405c50d4525ad11ac1208",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-fish-last-dir-kitty-inherited-cwd.md"
+   ],
+   "reviewed_on": "2026-12-21",
+   "findings": [
+    "local-fish-last-dir-kitty-inherited-cwd"
+   ],
+   "decision": "New generalized learning: a terminal-inherited cwd is not an intentional launch, so the fish startup restore must treat a kitty-inherited directory like $HOME while preserving tmux -c and non-interactive launches."
   }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",
   "privacy": "Private personal-context directories and filenames excluded before reads; symlinks and dependency/build/git paths pruned.",
   "reviewed_on": "2026-11-01",
-  "source_aliases": 781,
-  "unique_reports": 678
+  "source_aliases": 782,
+  "unique_reports": 679
  },
  "roots": [
   "/home/example/coding",
