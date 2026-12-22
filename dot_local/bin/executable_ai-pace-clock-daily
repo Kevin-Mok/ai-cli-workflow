@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""⏱️  Daily 5h warm-up canary.
+
+Pretends the terminal was just active and that both provider 5h windows have no
+reset time yet, then runs the real `ai-pace-start-clock` starters:
+
+  zai    -> zai-plan-doctor --poke (a 4-token coding-plan request)
+  claude -> claude -p ok --model haiku
+
+The synthetic `ai-pace --json` fixture is only the input; the starters, the
+refresh, and the reset clocks afterwards are real. The outcome goes to the
+usage-alert Discord channel, so a broken starter shows up as a failed or
+missing daily message instead of a quiet 15-minute timer that stopped
+starting clocks weeks ago.
+
+Flags: `--check` (dry logic, never sends a starter), `--dry-run` (send the
+starters but skip the Discord post), `--channel`, `--json`, `--plain`.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+TORONTO = ZoneInfo('America/Toronto')
+DEFAULT_CHANNEL = '1583188691088838729'
+DEFAULT_API_BASE = 'https://discord.com/api/v10'
+DEFAULT_TIMEOUT = 240
+EXPECTED_PROVIDERS = ('zai', 'claude')
+DISPLAY_NAMES = {'zai': 'z.ai', 'claude': 'claude'}
+START_CLOCK = 'ai-pace-start-clock'
+STATE_DIR = Path.home() / '.local/state/ai-pace'
+
+
+class Completed:
+    def __init__(self, returncode, stdout, stderr):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+def run_command(command, timeout):
+    return subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+
+
+def unstarted_pace_state():
+    """The 5h window each provider opens only on its first request."""
+    return {'lanes': [
+        {'provider': provider, 'windows': [
+            {'id': 'five_hour', 'label': '5h', 'remaining_pct': 100.0,
+             'resets_at': None, 'resets_in': None}]}
+        for provider in EXPECTED_PROVIDERS
+    ]}
+
+
+def read_token():
+    token = (os.environ.get('DISCORD_BOT_TOKEN') or '').strip()
+    if token:
+        return token
+    config_dir = Path(os.environ.get('JARVIS_CONFIG_DIR') or Path.home() / '.config/jarvis')
+    try:
+        for line in (config_dir / '.env').read_text().splitlines():
+            line = line.strip()
+            if line.startswith('DISCORD_BOT_TOKEN='):
+                return line.split('=', 1)[1].strip()
+    except OSError:
+        pass
+    return ''
+
+
+def post_discord(channel, token, text, api_base=None):
+    base = (api_base or os.environ.get('DISCORD_API_BASE') or DEFAULT_API_BASE).rstrip('/')
+    body = json.dumps({'content': text, 'allowed_mentions': {'parse': []}}).encode('utf-8')
+    request = urllib.request.Request(
+        f'{base}/channels/{channel}/messages',
+        data=body,
+        headers={
+            'Authorization': f'Bot {token}',
+            'Content-Type': 'application/json',
+            'User-Agent': 'ai-pace-clock-daily/1',
+        },
+        method='POST',
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return int(getattr(response, 'status', 200) or 200)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f'discord post failed: HTTP {error.code}') from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(f'discord post failed: {error.reason}') from error
+
+
+def parse_report(stdout):
+    """The last JSON object the starter script printed."""
+    for line in reversed((stdout or '').strip().splitlines()):
+        line = line.strip()
+        if not line.startswith('{'):
+            continue
+        try:
+            payload = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(payload, dict):
+            return payload
+    return None
+
+
+def outcome_lines(report, check):
+    """One line per expected provider: fired, failed, or skipped."""
+    clocks = report.get('clocks') if isinstance(report.get('clocks'), dict) else {}
+    fired = [item for item in report.get('fired') or []]
+    failed = [str(item) for item in report.get('failed') or []]
+    skipped = [str(item) for item in report.get('skipped') or []]
+    lines = []
+    for provider in EXPECTED_PROVIDERS:
+        name = DISPLAY_NAMES.get(provider, provider)
+        clock = clocks.get(provider)
+        failure = next((item for item in failed if item.startswith(f'{provider}:')), None)
+        skip = next((item for item in skipped if item.startswith(f'{provider} (')), None)
+        if check:
+            lines.append(f'🕵️ {name} would start' + (f' · {skip}' if skip else ''))
+        elif failure:
+            lines.append(f'❌ {name}: {failure.split(":", 1)[1].strip()[:200]}')
+        elif provider in fired:
+            lines.append(f'✅ {name} warmed up · 5h resets {clock}' if clock
+                         else f'✅ {name} warmed up · reset time not visible yet')
+        elif skip:
+            lines.append(f'⏸️ {name} skipped · {skip}')
+        else:
+            lines.append(f'❌ {name} did not start · no outcome reported')
+    return lines
+
+
+def header(check, now_utc):
+    local = now_utc.astimezone(TORONTO)
+    stamp = f'{local.strftime("%a %b %d")} {local.hour % 12 or 12}:{local.minute:02d}{"am" if local.hour < 12 else "pm"}'
+    return ('🕵️ **5h warm-up check** (dry run)' if check else '⏱️ **5h warm-up check**') + f' · {stamp}'
+
+
+def build_message(report, check, now_utc):
+    return '\n'.join([header(check, now_utc)] + outcome_lines(report, check))
+
+
+def run_starter(args, workdir, now_ts):
+    """Exercise the real starter script against a synthetic unstarted state."""
+    fixture = Path(workdir) / 'pace.json'
+    fixture.write_text(json.dumps(unstarted_pace_state()))
+    history = Path(workdir) / 'fish_history'
+    history.write_text('daily canary\n')
+    os.utime(history, (now_ts, now_ts))
+    command = [
+        args.start_clock, '--input', str(fixture), '--history', str(history),
+        '--state', str(Path(workdir) / 'start-clock-state.json'),
+        '--min-gap', '0', '--refresh-from-quota', '--no-notify', '--json',
+        '--timeout', str(args.timeout),
+    ]
+    if args.check:
+        command.append('--check')
+    return run_command(command, args.timeout + 60)
+
+
+def save_result(path, payload):
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix('.tmp')
+    temporary.write_text(json.dumps(payload, indent=1, sort_keys=True) + '\n')
+    os.chmod(temporary, 0o600)
+    temporary.replace(target)
+
+
+def build_parser(plain):
+    parser = argparse.ArgumentParser(
+        prog='ai-pace-clock-daily',
+        description=('Daily canary that pretends the terminal is active and both 5h windows are unstarted, '
+                     'then proves the real starters work and reports to Discord.' if plain else
+                     '⏱️  Daily canary that pretends the terminal is active and both 5h windows are unstarted, '
+                     'then proves the real starters work and reports to Discord.'),
+        epilog='Exit status: 0 all expected clocks started, 1 a starter failed, 2 Discord or usage error.')
+    parser.add_argument('--check', action='store_true',
+                        help='Run the detection and planning only; send no starter and no Discord post.')
+    parser.add_argument('--dry-run', action='store_true', help='Send the real starters but skip the Discord post.')
+    parser.add_argument('--channel', default=DEFAULT_CHANNEL, metavar='ID',
+                        help=f'Discord channel id (default {DEFAULT_CHANNEL}).')
+    parser.add_argument('--start-clock', default=shutil.which(START_CLOCK) or START_CLOCK, metavar='PATH',
+                        help='Starter script to exercise (default: ai-pace-start-clock on PATH).')
+    parser.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT, metavar='SECONDS',
+                        help=f'Seconds per starter command (default {DEFAULT_TIMEOUT}).')
+    parser.add_argument('--result', default=str(STATE_DIR / 'daily-check.json'), metavar='PATH',
+                        help='Where to write the last run result (default ~/.local/state/ai-pace/daily-check.json).')
+    parser.add_argument('--json', action='store_true', help='Print one JSON object instead of lines.')
+    parser.add_argument('--plain', action='store_true', help='ASCII output without emoji.')
+    return parser
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    plain = '--plain' in argv or os.environ.get('CLI_PLAIN') == '1'
+    args = build_parser(plain).parse_args(argv)
+    plain = plain or args.plain
+    now_ts = time.time()
+    now_utc = datetime.fromtimestamp(now_ts, timezone.utc)
+
+    with tempfile.TemporaryDirectory(prefix='ai-pace-clock-daily-') as workdir:
+        try:
+            process = run_starter(args, workdir, now_ts)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f'❌ ai-pace-clock-daily: cannot run {args.start_clock}: {error}', file=sys.stderr)
+            return 2
+
+    report = parse_report(process.stdout)
+    if report is None:
+        detail = (process.stderr or process.stdout or '').strip().splitlines()
+        report = {'fired': [], 'failed': [f'zai: {(detail[-1] if detail else "no output")[:200]}']}
+
+    fired = report.get('fired') or []
+    status = 'failed' if process.returncode != 0 else 'ok'
+    if not args.check:
+        missing = [item for item in EXPECTED_PROVIDERS if item not in fired]
+        if missing and status == 'ok':
+            status = 'failed'
+            report.setdefault('failed', []).append(f'{missing[0]}: starter reported no clock')
+    if args.check:
+        status = 'ok' if (report.get('candidates') or []) else 'failed'
+
+    message = build_message(report, args.check, now_utc)
+    result = {
+        'at': now_utc.isoformat(),
+        'check': bool(args.check),
+        'channel': args.channel,
+        'fired': fired,
+        'status': status,
+        'message': message,
+        'report': report,
+        'posted': False,
+    }
+
+    if args.check or args.dry_run:
+        if args.check:
+            result['reason'] = 'check only'
+    else:
+        token = read_token()
+        if not token:
+            print('❌ ai-pace-clock-daily: missing Discord bot token; '
+                  'put DISCORD_BOT_TOKEN in ~/.config/jarvis/.env', file=sys.stderr)
+            return 2
+        try:
+            post_discord(args.channel, token, message)
+        except RuntimeError as error:
+            print(f'❌ ai-pace-clock-daily: {error}', file=sys.stderr)
+            return 2
+        result['posted'] = True
+
+    try:
+        save_result(args.result, result)
+    except OSError as error:
+        print(f'⚠️  ai-pace-clock-daily: cannot save {args.result}: {error}', file=sys.stderr)
+
+    if args.json:
+        print(json.dumps(result, sort_keys=True))
+    else:
+        print(message if not plain else message.replace('⏱️', 'ERR').replace('🕵️', 'CHK')
+              .replace('✅', 'OK').replace('❌', 'FAIL').replace('⏸️', 'SKIP').replace('⚠️', 'WARN'))
+        if result['posted']:
+            print('📨 posted to Discord')
+        elif not args.check:
+            print('🙈 dry run · Discord post skipped')
+    return 0 if status == 'ok' else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

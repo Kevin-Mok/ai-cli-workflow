@@ -1,0 +1,11 @@
+[Unit]
+Description=Prove the 5h warm-up starters every morning and report to Discord
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=ai-pace-clock-daily.service
+
+[Install]
+WantedBy=timers.target

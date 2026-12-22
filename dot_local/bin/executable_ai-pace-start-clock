@@ -253,7 +253,7 @@ def main(argv=None):
     now_ts = time.time()
     now_utc = datetime.fromtimestamp(now_ts, timezone.utc)
     report = {'active': False, 'candidates': [], 'fired': [], 'skipped': [], 'failed': [],
-              'notifications': [], 'reason': None}
+              'notifications': [], 'clocks': {}, 'reason': None}
 
     active = terminal_active(Path(args.history), args.active_within, now_ts)
     report['active'] = active
@@ -337,6 +337,7 @@ def main(argv=None):
         name = DISPLAY_NAMES.get(provider, provider)
         body = (f'{name} 5h started · resets {clock}' if clock
                 else f'{name} 5h started · reset time not visible yet')
+        report['clocks'][provider] = clock
         if not args.no_notify and notify_user('ai-pace clock started', body):
             report['notifications'].append(body)
         print(paint(f'⏱️  {body}', GREEN, color))

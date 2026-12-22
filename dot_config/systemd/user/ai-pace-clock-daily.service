@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily 5h warm-up canary that proves the starters still work
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ai-pace-clock-daily
+Environment="PATH=%h/.local/bin:%h/.opencode/bin:/usr/local/bin:%h/.local/share/fnm/node-versions/v22.15.0/installation/bin:/usr/bin:/bin"
+UMask=0077
+TimeoutStartSec=900
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ai-pace-clock-daily

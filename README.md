@@ -1216,6 +1216,15 @@ this.
   at most once per 30 minutes, and `ai-pace-start-clock --check` shows what would
   start without sending anything. Windows whose clock is synthesized from the
   cycle length (Codex, OpenCode Go) are never probed.
+  `ai-pace-clock-daily` is the morning canary: the 09:00
+  `ai-pace-clock-daily.timer` pretends fish history changed a minute ago and
+  that both 5h windows still report no reset time, then runs the real starters,
+  re-reads the real clocks, and posts a `5h warm-up check` line to the
+  `#usage-alert` Discord channel (id `1583188691088838729`) for each provider.
+  It posts the failure too, so a broken starter surfaces as a red line rather
+  than silent 15-minute ticks; `--check` proves the detection and plans without
+  sending a starter or a Discord message, and `--dry-run` sends the starters but
+  withholds the post.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The

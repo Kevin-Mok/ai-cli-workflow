@@ -204,6 +204,17 @@ class MainTest(StartClockTest):
         self.assertEqual(code, 0)
         self.assertEqual(calls, [])
 
+    def test_json_report_carries_the_formatted_clock_per_provider(self):
+        refreshed = pace_state(zai_reset='2026-12-23T01:29:29Z', zai_left=99.0)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code, calls = self.run_main(
+                self.base_argv(json=True),
+                runner=lambda command, timeout: (self.write_pace(refreshed), _proc(0, '', ''))[1])
+        payload = json.loads(out.getvalue().strip().splitlines()[-1])
+        self.assertEqual(code, 0)
+        self.assertEqual(payload['clocks'], {'zai': '8:29pm'})
+
     def test_failed_starter_reports_nonzero_without_notification(self):
         messages = []
         code, calls = self.run_main(
