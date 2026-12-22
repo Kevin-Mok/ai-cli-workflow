@@ -102,3 +102,5 @@
 2026-12-21 - In ai-pace human-facing output, show `ds-1214-free`/`ds-1214-eco` as `1214-free`/`1214-eco`, and `gemini-helium-low` as `helium thinking low`; keep exact model IDs in machine/config/command values.
 
 2026-12-21 - In ai-pace human-facing output, show the agy lane Best-for as `Helium` (not `Helium worker`) and `gemini-helium-low` as `low` (supersedes `helium thinking low`).
+
+2026-12-22 - Commit/push status line at top and bottom of every reply must carry a local ISO-8601 timestamp with offset before the short hash, e.g. `2026-12-22T15:42:11-05:00 b18a175 · origin/main · pushed`.
