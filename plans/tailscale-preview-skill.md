@@ -77,6 +77,40 @@ Out of scope:
 - `scripts/sync-vetted-skills --check` has no new error for this skill.
 - `fish -c 'functions -q preview'` true after `refresh-config`.
 
+## Eval and follow-up
+
+Two realistic prompts (`serve-static-phone`, `crowded-port-preview`) ×
+with/without skill, run as four fresh agents against a fixture site whose runner
+defaults to `127.0.0.1:3000`, with `3000` and `8080` already held. Graded on
+four assertions (wildcard bind, tailnet URL not on `3000`, tailnet `200` with the
+body, no listener left).
+
+| Config | Pass rate | Recorded tool calls | Approach |
+| --- | --- | --- | --- |
+| with skill | 4/4, 4/4 | 4, 3 | helper `--runner`, no port work |
+| without skill | 4/4, 4/4 | 9, 11 | read the script, scan ports, hand-set `HOST`/`PORT` |
+
+The first pass of this eval (before `--runner` existed) showed both with-skill
+runs hand-assembling `HOST=0.0.0.0 PORT=<free>`, which is what prompted
+`--runner "<command>"` (sets `HOST`/`PORT`, verifies, supervises the child) and
+SIGTERM/SIGHUP handling so a closed terminal does not leak the server. The rerun
+shows the helper used in both cases. Both reruns also hit a real defect the
+assertions missed: `--json` stdout was polluted by the supervised child's
+`listening on ...` line. Fixed by sending child stdout to stderr under `--json`,
+with regression test `test_json_mode_keeps_the_runner_chatter_out_of_stdout`.
+
+Benchmark notes record the honest read: all four assertions are
+non-discriminating here (a static page over a tailnet is easy); the delta is
+process and command count, not outcome. A fixture with a hard-coded port would
+discriminate better in iteration 2. Artifacts:
+`tailscale-preview-workspace/iteration-1/` (`benchmark.json`, `benchmark.md`,
+`review.html`); workspace is git-ignored.
+
+Verified live: `--runner "node scripts/serve-static.mjs"` → `local:200`,
+`tailnet:200`; SIGTERM leaves no listener. Applied live and re-checked through
+fish: `preview --runner "node scripts/serve-static.mjs" --dry-run` prints the
+runner plan, free port 8081 and the tailnet URL.
+
 ## Risks and rollback
 
 - Ports 8080+ may be taken; script scans for a free port and fails loudly if
@@ -108,7 +142,10 @@ Implementation evidence (2026-12-21):
 - Smoke found one real bug: with stdout piped the ready banner was block-
   buffered, so no URL appeared for the server's lifetime. Reproducer added in
   `tests/test_tailscale_preview.py` (RED, empty first line), fixed by flushing
-  user-facing lines (`emit()`), test GREEN; 3/3 preview tests pass.
+  user-facing lines (`emit()`), test GREEN.
+- `--runner` and signal handling also have tests: dry-run runner plan, and
+  SIGTERM leaves no listener on a `--port`-pinned run (both GREEN). Suite now
+  `tests/test_tailscale_preview.py` 5/5 OK, no leaked servers.
 - `test_trigger_eval.py` 19/19 OK. `test_skill_admissions.py` fails only on
   pre-existing `plan` / `handoff-sa` / `img-gen` drift; `test_vetted_skills.py`
   fails only on pre-existing `coordinated-plan` / `openai-docs` / ponytail /

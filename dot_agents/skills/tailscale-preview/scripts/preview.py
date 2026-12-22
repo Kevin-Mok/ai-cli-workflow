@@ -24,6 +24,8 @@ import json
 import os
 import shutil
 import socket
+import shlex
+import signal
 import subprocess
 import sys
 import threading
@@ -210,6 +212,24 @@ def serve_https(port: int) -> tuple[str | None, str]:
     return (f'https://{dns}' if dns else None), result.stdout.strip()
 
 
+def clean_exit_on_signals() -> None:
+    """Turn SIGTERM/SIGHUP into SystemExit so finally blocks stop the app child."""
+    def handler(signum, frame):
+        raise SystemExit(0)
+    for name in ('SIGTERM', 'SIGHUP'):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), handler)
+
+
+def runner_command(spec: str, port: int, host: str) -> tuple[list[str], dict]:
+    parts = shlex.split(spec)
+    if not parts:
+        raise ValueError('runner command is empty')
+    env = os.environ.copy()
+    env.update({'HOST': host, 'PORT': str(port), 'BROWSER': 'none'})
+    return parts, env
+
+
 def parse_port(value: str) -> int:
     try:
         port = int(value)
@@ -225,7 +245,8 @@ def main(argv: list[str] | None = None) -> int:
         description='Serve a local web app to a phone over Tailscale.',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog='Examples:\n  preview.py --dry-run\n  preview.py --port 9000\n'
-               '  preview.py --tailscale-serve\n  preview.py --mode static --dir out')
+               '  preview.py --tailscale-serve\n  preview.py --mode static --dir out\n'
+               '  preview.py --runner "node scripts/serve-static.mjs"')
     parser.add_argument('--port', type=parse_port, default=int(os.environ.get('PREVIEW_PORT', 0)),
                         help='port to use (default: first free from PREVIEW_START_PORT or 8080)')
     parser.add_argument('--host', default=os.environ.get('PREVIEW_HOST', DEFAULT_HOST),
@@ -234,7 +255,11 @@ def main(argv: list[str] | None = None) -> int:
                         default=int(os.environ.get('PREVIEW_START_PORT', DEFAULT_START_PORT)),
                         help=f'first port to try when --port is unset (default: {DEFAULT_START_PORT})')
     parser.add_argument('--dir', type=Path, default=Path.cwd(), help='project directory (default: cwd)')
-    parser.add_argument('--mode', choices=['auto', 'static', 'dev', 'http', 'docker'], default='auto')
+    parser.add_argument('--mode', choices=['auto', 'static', 'dev', 'http', 'docker', 'runner'],
+                        default='auto')
+    parser.add_argument('--runner',
+                        help='command that starts the app, e.g. "node scripts/serve-static.mjs"; '
+                             'HOST and PORT are set for it')
     parser.add_argument('--tailscale-serve', action='store_true',
                         help='also proxy over tailnet HTTPS with tailscale serve')
     parser.add_argument('--dry-run', action='store_true', help='print the plan without starting anything')
@@ -243,6 +268,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--plain', action='store_true', help='ASCII output without decoration')
     args = parser.parse_args(argv)
 
+    clean_exit_on_signals()
+
     root = args.dir.expanduser().resolve()
     if not root.is_dir():
         print(f'preview: --dir is not a directory: {root}', file=sys.stderr)
@@ -250,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
 
     detected = detect(root)
     mode = args.mode if args.mode != 'auto' else detected['mode']
+    if args.runner:
+        mode = 'runner'
     if mode == 'dev' and detected['mode'] != 'dev':
         info = dev_info(root)
         detected = {'mode': 'dev', 'dir': '.', **info}
@@ -280,7 +309,17 @@ def main(argv: list[str] | None = None) -> int:
     local_url = f'http://127.0.0.1:{port}'
     phone_url = f'http://{tailnet}:{port}' if tailnet else None
 
-    if mode in ('dev', 'static', 'http'):
+    if mode == 'runner':
+        if not args.runner:
+            print('preview: --mode runner needs --runner "<command>"', file=sys.stderr)
+            return 2
+        try:
+            command, env = runner_command(args.runner, port, args.host)
+        except ValueError as error:
+            print(f'preview: {error}', file=sys.stderr)
+            return 2
+        detected = {'mode': 'runner', 'dir': '.', 'why': f'custom runner: {args.runner}'}
+    elif mode in ('dev', 'static', 'http'):
         if mode == 'static':
             command = ['static', str(directory)]
             env = {}
@@ -329,7 +368,10 @@ def main(argv: list[str] | None = None) -> int:
         if mode == 'static':
             server = serve_static(directory, args.host, port, args.quiet)
         else:
-            process = subprocess.Popen(command, cwd=root, env=env)
+            # --json keeps stdout machine-readable; the app's own logs move to stderr.
+            process = subprocess.Popen(
+                command, cwd=root, env=env,
+                stdout=subprocess.DEVNULL if args.json else None)
         ready = wait_ready(port)
         https_url, serve_output = (None, '')
         if args.tailscale_serve:

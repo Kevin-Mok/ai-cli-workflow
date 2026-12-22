@@ -20,8 +20,8 @@ Tailscale URL — do not stop at the laptop-only URL.
    ```
 
    With the fish shortcut, `preview` in the project directory is the same call.
-   Flags: `--port`, `--dir`, `--mode auto|static|dev|http|docker`, `--dry-run`,
-   `--tailscale-serve`, `--json`, `--quiet`.
+   Flags: `--port`, `--dir`, `--mode auto|static|dev|http|docker|runner`,
+   `--runner "<command>"`, `--dry-run`, `--tailscale-serve`, `--json`, `--quiet`.
 
 2. Confirm the phone path, not just localhost. The helper reports `ready` only
    after `127.0.0.1` answers; then prove the tailnet address answers too:
@@ -53,6 +53,7 @@ Tailscale URL — do not stop at the laptop-only URL.
 | Vite / Astro dev | `pnpm run dev -- --host 0.0.0.0 --port PORT` |
 | Any built `dist/` or root `index.html` | static serve of that directory |
 | No app marker | `python3 -m http.server PORT --bind 0.0.0.0` |
+| Own runner (`serve.mjs`, `scripts/dev.py`) | `--runner "<command>"`: it sets `HOST`/`PORT` and supervises the child |
 | Docker | prints the `-p 0.0.0.0:PORT:CONTAINER_PORT` mapping to apply |
 
 The package manager is detected from the lockfile. For an unknown `dev` script
@@ -60,9 +61,17 @@ the helper passes `HOST`/`PORT` env vars and warns: verify the app really binds
 the wildcard address, and fall back to the framework's own host flag.
 
 If a project already has its own runner (for example this card's
-`HOST=0.0.0.0 PORT=8080 node scripts/serve-static.mjs`), either call it with the
-host and port environment variables or use `preview.py --dry-run` first to see
-the equivalent command.
+`node scripts/serve-static.mjs`), do not hand-assemble the flags — hand the
+command to the helper and let it pick the port, set `HOST`/`PORT`, verify, and
+clean up:
+
+```bash
+python3 ~/linux-config/dot_agents/skills/tailscale-preview/scripts/preview.py \
+  --runner "node scripts/serve-static.mjs"
+```
+
+The helper stops the child on Ctrl-C, SIGTERM and SIGHUP, so a closed terminal
+does not leave the server running.
 
 ## Troubleshooting
 

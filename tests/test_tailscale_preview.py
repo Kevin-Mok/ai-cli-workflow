@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import selectors
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -51,6 +54,93 @@ class PreviewScriptTest(unittest.TestCase):
                 process.communicate(timeout=30)
         self.assertTrue(line.startswith('Preview ready'), f'no early banner, got {line!r}')
 
+
+    def test_runner_mode_uses_host_port_env_and_replaces_a_fixed_runner(self):
+        run = subprocess.run(
+            [sys.executable, str(SCRIPT), '--dry-run', '--plain',
+             '--runner', 'node scripts/serve-static.mjs', '--start-port', '8093'],
+            capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn('mode     runner', run.stdout)
+        self.assertIn('bind     0.0.0.0:8093', run.stdout)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_json_mode_keeps_the_runner_chatter_out_of_stdout(self):
+        # `--json` must be machine readable even when the supervised app prints.
+        site = 'console.log("child chatter");\n' \
+               'const http = require("node:http");\n' \
+               'http.createServer((req, res) => res.end("ok"))\n' \
+               '  .listen(Number(process.env.PORT), process.env.HOST);\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'serve.js').write_text(site)
+            with socket.socket() as spare:
+                spare.bind(('127.0.0.1', 0))
+                port = spare.getsockname()[1]
+            process = subprocess.Popen(
+                [sys.executable, str(SCRIPT), '--runner', 'node serve.js',
+                 '--dir', str(root), '--port', str(port), '--json', '--quiet'],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            try:
+                with selectors.DefaultSelector() as selector:
+                    selector.register(process.stdout, selectors.EVENT_READ)
+                    raw = b''
+                    while b'"ready"' not in raw:
+                        if not selector.select(timeout=30):
+                            break
+                        chunk = process.stdout.read1(65536)
+                        if not chunk:
+                            break
+                        raw += chunk
+            finally:
+                process.terminate()
+                output, _ = process.communicate(timeout=30)
+            raw += output
+        payload = json.loads(raw.decode())
+        self.assertTrue(payload['ready'])
+        self.assertIn('phone_url', payload)
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_sigterm_stops_the_runner_child(self):
+        site = 'import { createServer } from "node:http";\n' \
+               'import { readFile } from "node:fs/promises";\n' \
+               'const host = process.env.HOST || "127.0.0.1";\n' \
+               'const port = Number(process.env.PORT || 3000);\n' \
+               'createServer(async (req, res) => { res.writeHead(200); ' \
+               'res.end(await readFile(new URL("./index.html", import.meta.url))); })' \
+               '.listen(port, host);\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'index.html').write_text('<h1>hi</h1>\n')
+            (root / 'serve.mjs').write_text(site)
+            with socket.socket() as spare:
+                spare.bind(('127.0.0.1', 0))
+                port = spare.getsockname()[1]
+            process = subprocess.Popen(
+                [sys.executable, str(SCRIPT), '--runner', 'node serve.mjs',
+                 '--dir', str(root), '--port', str(port), '--quiet'],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            banner = b''
+            try:
+                with selectors.DefaultSelector() as selector:
+                    selector.register(process.stdout, selectors.EVENT_READ)
+                    while str(port).encode() not in banner:
+                        if not selector.select(timeout=30):
+                            break
+                        chunk = process.stdout.read1(65536)
+                        if not chunk:
+                            break
+                        banner += chunk
+                self.assertIn(str(port).encode(), banner,
+                              f'runner never announced its port: {banner!r}')
+            finally:
+                process.terminate()
+                process.communicate(timeout=30)
+            self.assertEqual(process.returncode, 0)
+        with socket.socket() as probe:
+            probe.settimeout(1)
+            self.assertNotEqual(probe.connect_ex(('127.0.0.1', port)), 0,
+                                'child server still listening after SIGTERM')
 
 if __name__ == '__main__':
     unittest.main()
