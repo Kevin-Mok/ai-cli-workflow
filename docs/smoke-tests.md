@@ -2461,6 +2461,11 @@ Do not use real credentials for this check.
 - Action: With `agy login --status` signed in, run `quota-axi --provider agy --full --json`, `ai-pace --once --plain --details`, and `python3 -B -m unittest tests.test_ai_pace_agy -v`.
   Expected: The JSON includes an `agy` lane with the provider's normalized windows (`gemini_*`, `claude_gpt_*`, or `model:*`) and `low` (exact `gemini-helium-low`) as `Use now`; editor/planning/vision/overflow roles stay unchanged. Early `projectionConfidence: "early"` windows still get a numeric pace damped by an elapsed-time floor (one day for multi-day windows), so 30% used in the first hour shows about `2.1x fast` and `Throttle` while a nearly unused weekly window shows no throttle or `ease off` warning. When `agy` is unavailable, the lane is hidden with no fake rows or `THROTTLE agy` warning.
 
+## ai-pace-rs build and benchmark
+
+- Action: From the repository root, run `scripts/executable_ai-pace-rs-build`, then `scripts/executable_ai-pace-rs-bench --runs 3`, and `scripts/executable_ai-pace-rs-bench --runs 1 --json --plain`.
+  Expected: The build installs `~/.local/bin/ai-pace-rs` and exits 0. The benchmark prints the load average first (with a warning above 6), runs the A1/A2/A4/P1 hyperfine pairs and the A3/A4F watch probes, runs `cargo test --release`, and exits 0 only when A1 <= 60 ms, A2 <= 600 ms, A3 first frame <= 100 ms with >= 4 frames and a snapshot in 5 s, A4 <= 50 ms, A4F >= 3 frames in 3 s, and A5 green; otherwise it names the failing budget and exits 1. `--json` prints one object with `ok`, per-check timings, frame counters and verdicts. The run deletes only `~/.cache/ai-pace-rs/quota-snapshot.json` and `usage-cache.json`, never Python state.
+
 ## Fish startup guard and terminal watchdog
 
 - Action: Focus one Kitty window in `~/Pictures/Backgrounds`, run `cd ~/linux-config` in another fish terminal, then open a new Kitty window and a split with `Control+Shift+N`/`Control+Shift+Enter`. Then inside tmux, with a pane in another directory, press `M-w`, `M-Enter`, and prefix `v`.

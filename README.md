@@ -1192,7 +1192,11 @@ this.
   the new frame finishes loading. During every refresh the previous frame stays
   visible until its replacement is ready, then swaps in without flashing the
   parent terminal. Edits and deployments apply on the next refresh without
-  restarting the dashboard. Lane pace and throttle status
+  restarting the dashboard. A side-by-side Rust port lives in `ai-pace-rs/`:
+  `scripts/executable_ai-pace-rs-build` builds and installs `ai-pace-rs`, and
+  `scripts/executable_ai-pace-rs-bench` times it against this dashboard and
+  gates on the acceptance budgets ([notes](docs/ai-pace-rs.md)).
+  Lane pace and throttle status
   follow the worst burn across all visible windows (5h/7d/30d), and OpenCode Go
   keeps the worse of live quota burn and local 1214 spend rather than letting
   one estimate hide the other.
