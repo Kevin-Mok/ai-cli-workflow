@@ -28,11 +28,30 @@ def output(args, kind, message, details=None):
         print(details, file=sys.stderr, flush=True)
 
 
+MONITOR_REFRESH_SECONDS = 30.
+
+
 def monitors():
     p = subprocess.run(['xrandr', '--listmonitors'], capture_output=True, text=True, timeout=5)
     if p.returncode:
         raise ValueError('Cannot read X11 monitors; launch from the desktop session.')
     return parse_monitors(p.stdout)
+
+
+class MonitorCache:
+    """Reuse X11 geometry; each xrandr probe costs about 220ms of serialized X server time."""
+
+    def __init__(self, refresh=MONITOR_REFRESH_SECONDS):
+        self.refresh = refresh
+        self._value = None
+        self._expires = 0.
+
+    def current(self, now):
+        if self._value is None or now >= self._expires:
+            value = monitors()
+            self._value, self._expires = value, now + self.refresh
+            return value
+        return self._value
 
 
 def scan(args):
@@ -160,6 +179,7 @@ def daemon(args):
         lock.flush()
         clock = IdleClock()
         motion = ScreenMotion()
+        geometry_cache = MonitorCache()
         stop = threading.Event()
         for sig in (signal.SIGINT, signal.SIGTERM):
             signal.signal(sig, lambda *_: stop.set())
@@ -184,7 +204,7 @@ def daemon(args):
                         retry_after = 0
                     if idle < IDLE_SECONDS:
                         blanked = False
-                    geometry = monitors()
+                    geometry = geometry_cache.current(now)
                     middle = geometry[1]
                     if child and child.poll() is not None:
                         if child.returncode:

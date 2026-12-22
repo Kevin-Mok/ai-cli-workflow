@@ -8825,6 +8825,30 @@
    "sources": [
     "7ec703e0bcb7716bfa806a689493f5be610e7d6273b51ad8f1f63e7989ad6b08"
    ]
+  },
+  {
+   "id": "local-xrandr-poll-storm-starves-desktop",
+   "reference": "references/operational-drift.md#local-xrandr-poll-storm-starves-desktop",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "A desktop application takes about a minute to open while the whole machine feels sluggish.",
+    "journalctl --user shows roughly 2000 or more NVIDIA output-probe lines per minute while each xrandr probe takes about 220ms."
+   ],
+   "applicability": "X11 desktops with NVIDIA drivers where a user daemon polls xrandr --listmonitors at 1Hz or faster.",
+   "diagnostics": [
+    "Count NVIDIA probe lines over a 60s journalctl window, stop candidate polling services, and recount over a fresh 60s window.",
+    "Time repeated xrandr --listmonitors calls; about 220ms each means the caller serializes X server work.",
+    "Compare a scripted app launch before and after the poller stops.",
+    "Inspect the daemon loop for an unconditional geometry read each short tick."
+   ],
+   "remedy": "Cache monitor geometry with a 30s TTL and refresh only on expiry or failure; drive event watchers from desktop events with a long idle fallback instead of a short polling tick.",
+   "verification": "The idle daemon went from 2 probes/second to 1 per 30s; NVIDIA probe logging fell from about 2240/min to 112/min at service restart, Xorg sampled 0% CPU, load average fell from 17-21 to 9.5-12.4, and a Spotify relaunch painted in 1678ms.",
+   "limitations": "A layout change made inside the 30s cache window is noticed only after the cache expires. Verified with one NVIDIA X11 desktop.",
+   "sources": [
+    "01ed9bc7b492837f9a4622b804230b942439621a86c653a14bf393d4acb5cf2c"
+   ]
   }
  ],
  "reports": [
@@ -17767,6 +17791,17 @@
    ],
    "reviewed_on": "2026-12-22",
    "sha256": "7ec703e0bcb7716bfa806a689493f5be610e7d6273b51ad8f1f63e7989ad6b08"
+  },
+  {
+   "sha256": "01ed9bc7b492837f9a4622b804230b942439621a86c653a14bf393d4acb5cf2c",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-22-spotify-slow-launch-cpu-starvation.md"
+   ],
+   "findings": [
+    "local-xrandr-poll-storm-starves-desktop"
+   ],
+   "reviewed_on": "2026-12-22",
+   "decision": "Generalized the incident as an X11 polling-cost finding: repeated xrandr probes starve the display server, so daemons must cache geometry and prefer event-driven watches."
   }
  ],
  "review": {

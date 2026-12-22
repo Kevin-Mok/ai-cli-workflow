@@ -802,3 +802,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: `tests/test_ranger_scope.py` failed with `2 != 5` before the fix and passes after it; the live script exits 7 for a PNG.
 - Limitations: Verified by running the script directly, not by eye inside ranger.
 - Source: [ranger scope syntax error](../../../../docs/postmortem/2026-12-22-ranger-scope-syntax-error.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-xrandr-poll-storm-starves-desktop
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: A desktop application takes about a minute to open while the whole machine feels sluggish; `journalctl --user` shows roughly 2000 or more NVIDIA output-probe lines per minute.
+- Applicability: X11 desktops with NVIDIA drivers where a user daemon polls `xrandr --listmonitors` at 1Hz or faster.
+- Diagnostic checks: Time repeated `xrandr --listmonitors` calls (about 220ms each on this desktop means the caller serializes X server work); count NVIDIA probe lines in a 60s journal window, stop the candidate polling service, and recount over a fresh 60s window; compare a scripted app launch before and after; inspect the daemon loop for an unconditional geometry read on every short tick.
+- Remedy: Cache monitor geometry with a 30s TTL and refresh only on expiry or failure, and drive event watchers from desktop events with a long idle fallback instead of a short polling tick.
+- Verification evidence: The idle daemon went from 2 probes/second to 1 per 30s; NVIDIA probe logging fell from about 2240/min to 112/min at service restart, Xorg sampled 0% CPU, load average fell from 17–21 to 9.5–12.4, and a Spotify relaunch painted in 1678ms (down from about 12.7s to library content under the earlier load).
+- Limitations: A layout change made inside the 30s cache window is noticed only after the cache expires; verified with one NVIDIA X11 desktop.
+- Source: [Spotify slow launch from CPU starvation](../../../../docs/postmortem/2026-12-22-spotify-slow-launch-cpu-starvation.md); reviewed hash and aliases in [sources.json](../sources.json).

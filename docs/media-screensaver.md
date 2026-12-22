@@ -4,7 +4,7 @@ Show a media conveyor across the existing X11/i3 desktop without changing displa
 
 ## Requirements and installation
 
-Use an X11 desktop with exactly three horizontally arranged outputs and XInput2.1 support. Automatic activation requires a middle output at least 3840×2160. The launcher reads live `xrandr --listmonitors` geometry, including vertical offsets; it never calls the display-layout script or disables an output. The older `dual-monitor-slideshow` entrypoint remains unchanged and retains its older behavior.
+Use an X11 desktop with exactly three horizontally arranged outputs and XInput2.1 support. Automatic activation requires a middle output at least 3840×2160. The launcher reads live `xrandr --listmonitors` geometry, including vertical offsets, and the idle daemon reuses that reading for 30 seconds (each probe costs about 220 ms of serialized X server time on the NVIDIA desktop); it never calls the display-layout script or disables an output. The older `dual-monitor-slideshow` entrypoint remains unchanged and retains its older behavior.
 
 Required Ubuntu packages: `python3`, `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-3.0`, `gir1.2-gstreamer-1.0`, `gstreamer1.0-gtk3`, `gstreamer1.0-plugins-good`, `gstreamer1.0-plugins-bad`, `gstreamer1.0-libav`, `python3-xlib`, `python3-pil`, `libxi6`, `libxss1`, `x11-xserver-utils`, and ImageMagick with HEIC reading support. The synthetic demo additionally uses `ffmpeg`. Package installation requires sudo; the screensaver installer and runtime do not.
 

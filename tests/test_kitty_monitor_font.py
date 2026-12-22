@@ -152,3 +152,61 @@ class Watcher(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WatchCadenceTests(unittest.TestCase):
+    """Idle watch must reconcile once per long timeout, never in a 2s hot loop."""
+
+    def test_idle_watch_uses_long_timeout_and_reconciles_per_tick(self):
+        import struct
+
+        payload = json.dumps({"success": True}).encode()
+        ack = struct.pack("=6sII", b"i3-ipc", len(payload), 2) + payload
+
+        class FakeSocket:
+            def __init__(self):
+                self.frames = [ack]
+                self.sent = None
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return False
+            def settimeout(self, *_):
+                pass
+            def connect(self, path):
+                self.path = path
+            def sendall(self, data):
+                self.sent = data
+            def recv(self, count):
+                data, self.frames = self.frames[0][:count], [self.frames[0][count:]]
+                return data
+
+        class Done(Exception):
+            pass
+
+        timeouts, reconciles = [], []
+
+        def fake_select(read, write, error, timeout):
+            timeouts.append(timeout)
+            if len(timeouts) > 3:
+                raise Done
+            return ([], [], [])
+
+        sink = FakeSocket()
+        with patch.object(watcher, "socket") as sockets, \
+             patch.object(watcher, "run", return_value="/tmp/i3.sock"), \
+             patch.object(watcher, "reconcile",
+                          side_effect=lambda *a: reconciles.append(1) or {"windows": [], "unavailable_sockets": 0}), \
+             patch.object(watcher, "select") as selector, \
+             patch.object(watcher.time, "monotonic", side_effect=iter(range(0, 600, 61))):
+            sockets.socket.return_value = sink
+            selector.select.side_effect = fake_select
+            try:
+                watcher.watch("kitty", "adapter", lambda text: None)
+            except Done:
+                pass
+            except BaseException:
+                raise
+        self.assertTrue(reconciles, "watch must reconcile at least once")
+        self.assertEqual(len(reconciles), len(timeouts) - 1)
+        self.assertTrue(all(t >= 30 for t in timeouts), timeouts)
