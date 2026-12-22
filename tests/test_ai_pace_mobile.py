@@ -149,13 +149,17 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         self.assertIn("Lane", compact)
         self.assertIn("Best for", compact)
         self.assertIn("tok/24h", compact)
-        self.assertNotIn("Status", compact)
+        self.assertIn("5h burn", compact)
+        self.assertIn("Day rate", compact)
+        # Status keeps its words; only the column gaps tighten.
+        self.assertIn("Status", compact)
+        self.assertIn("Surplus", compact)
         self.assertLessEqual(self.widest(compact), full - 1)
         # Only under the compact table width do phone cards take over.
         self.assertIn("Quota \u00b7", self.mod["render"](
             self.state, plain=True, width=self.widest(compact) - 1))
 
-    def test_color_table_fits_a_narrow_zoom_with_status_glyphs(self):
+    def test_color_table_fits_a_narrow_zoom_with_status_words(self):
         wide = self.mod["render"](self.state, plain=False, color=True, width=140)
         full = self.widest(wide)
         text = self.mod["render"](self.state, plain=False, color=True,
@@ -163,9 +167,10 @@ class AiPaceMobileRenderTest(unittest.TestCase):
         bare = self.ansi.sub("", text)
         self.assertIn("Lane", bare)
         self.assertIn("Best for", bare)
-        self.assertNotIn("Surplus", bare)
-        self.assertNotIn("On pace", bare)
-        self.assertIn("\U0001f4b0", text)
+        self.assertIn("Surplus", bare)
+        self.assertIn("On pace", bare)
+        self.assertIn("0.55%/h", bare)
+        self.assertRegex(bare, r"\d{1,3}\.\d%/d")
         self.assertLessEqual(self.widest(text), full - 1)
 
 

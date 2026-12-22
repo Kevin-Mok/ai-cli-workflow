@@ -625,8 +625,10 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
                    if not isinstance(r, tuple) and r["lane"] is claude)
         self.assertEqual(len(row["pace"]), len(row["left"]))
         self.assertEqual(row["pace"][0], "push 3.8x")
-        self.assertEqual(row["pace"][1],
-                         "push 2.9x \u00b7 \U0001f525 18.0%/d \u00b7 0.75%/h")
+        self.assertEqual(row["pace"][1], "push 2.9x")
+        # Hourly and daily allowance live in their own wide-table columns.
+        self.assertEqual(row["hour"], ["", "0.75%/h"])
+        self.assertEqual(row["day"], ["", "18.0%/d"])
         output = mod["render"](state, plain=True)
         self.assertIn("push 3.8x", output)
         self.assertIn("push 2.9x", output)
@@ -1675,8 +1677,9 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
                    and r["lane"]["provider"] == "opendesign")
         self.assertEqual(row["left"], ["7d 95%"])
         self.assertEqual(row["resets"], ["6d 21h"])
-        self.assertEqual(row["pace"],
-                         ["push 21x \u00b7 \U0001f525 13.6%/d \u00b7 0.57%/h"])
+        self.assertEqual(row["pace"], ["push 21x"])
+        self.assertEqual(row["hour"], ["0.57%/h"])
+        self.assertEqual(row["day"], ["13.6%/d"])
         self.assertAlmostEqual(row["left_min"], 95.405405, places=4)
         plain = mod["render"](state, plain=True).splitlines()
         start = next(i for i, line in enumerate(plain)

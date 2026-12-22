@@ -17,13 +17,15 @@ those widths instead: shrink the column gaps and drop the status words.
 
 ## Decisions
 
-- Compact mode uses one space between columns and keeps only the status glyph
-  in colour output; plain and `NO_COLOR` output drop the `Status` column
-  because a bare `!` repeats and carries no meaning.
+- Compact mode uses one space between columns and keeps the `Status` words
+  (`Use first`, `Surplus`, `On pace`, `Throttle`) in plain and colour output;
+  the separate `5h burn` and `Day rate` columns added later widen the compact
+  table to 104 columns.
 - Order stays full table, compact table, phone cards. `--wide` still forces the
   full table and `--mobile` still forces cards.
 - Measured on the live state: full table 93 columns, compact colour 84, compact
-  plain 77, cards below that.
+  plain 77, cards below that. After the rate columns (2026-12-22): full 112,
+  compact 104 in both modes.
 
 ## Checks
 
