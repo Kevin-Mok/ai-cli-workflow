@@ -454,3 +454,14 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification: Four focused and 14 audit tests passed. The live hook accepts moved public fixtures and denies a private path rule. One residual attribution fixture still fails closed.
 - Limits: Unknown credentials, human-style addresses, and unrelated IPs remain subject to detection.
 - Source: [2026-12-04-privacy-scanner-context-false-positives.md](/home/kevin/linux-config/docs/postmortem/2026-12-04-privacy-scanner-context-false-positives.md) (SHA-256 `8deb5d26cf9b`).
+
+## local-gitea-lfs-https-credential
+
+- Status: verified_fix; confidence: confirmed; scope: runtime.
+- Symptoms: `git push` to a self-hosted Gitea repo prompts `Username for 'https://git.kevin-mok.com':` even though `origin` is an SSH remote; account password is rejected.
+- Applicability: SSH git remote whose Git LFS endpoint resolves to HTTPS basic auth, no host-scoped persistent credential helper, and a usable API token available outside the credential store.
+- Diagnostics: Compare `git remote -v` with `git lfs env` (Endpoint/auth). Run `git credential fill` for the host and inspect `git config --list --show-origin` for `credential.*.helper`. Test the token against `/api/v1/user` and an LFS batch POST with `-u user:token`. Expect `lfs.url=ssh://...` to be ignored by Git LFS 3.4.1 when it still reports an HTTPS endpoint.
+- Remedy: Add a host-scoped `store` helper after the empty `helper =` reset in git config, seed one `https://user:token@host` line in `~/.git-credentials` (mode 600), and keep a verified seeding script for token rotation. Do not rely on the 1-hour credential cache for LFS pushes.
+- Verification: Seeding script verified the token against the API and wrote one credential line; `git push --dry-run` with `GIT_TERMINAL_PROMPT=0` uploaded the LFS object with no prompt; the real push moved `main` and a follow-up silent dry run printed `Everything up-to-date`.
+- Limits: The token is plaintext in `~/.git-credentials` and duplicated from `~/.config/tea/config.yml`; rotation needs a script rerun. HTTPS basic auth remains required because the SSH LFS path did not work. A preserved `~/.gitconfig` target means the chezmoi template is only the repo record.
+- Source: [2026-12-21-gitea-lfs-git-credential-prompt.md](/home/kevin/linux-config/docs/postmortem/2026-12-21-gitea-lfs-git-credential-prompt.md) (SHA-256 `cd727c7c21ec`).
