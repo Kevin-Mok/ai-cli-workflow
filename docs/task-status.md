@@ -7,7 +7,7 @@ This document records delivery milestones and verification for completed reposit
 - Complete: `CapService.handleMessage` kicks the sticky dashboard after every non-bot message in the monitored channel, counted or not, so the summary reposts below chat text that does not count.
 - Scope: `cap.ts`, its regression test, `contract.md`, the new postmortem, and the postmortem ledger. Pre-existing dirty aliases, `dot_config/opencode/opencode.json`, untracked `docs/command-code.md`, and stray `os`/`subprocess`/`sys` files stay excluded.
 - Verification: RED `bun test cap.test.ts -t "not counted"` showed one `send` instead of two; GREEN `cap.test.ts` 37 pass and full `bun test` 293 pass, 1 skip, 0 fail; live copy applied with scoped `chezmoi apply` and `jarvis-bridge.service` restarted active.
-- Remaining: live Discord confirmation needs one plain chat message from the tweet-source account in `#twitter`.
+- Live: after the restart, a channel read showed the summary as the newest message below the 10:27 chat text and the 10:29 unfurl; startup reconcile caused that repost, so a later uncounted message still exercises the new kick.
 - Rollback: restore the counted-only `dashboard.kick()` gate in `cap.ts`, drop the test, and apply live.
 
 ## aip cutoff warning — fix(ai-pace): remove Opus cutoff warning

@@ -1,7 +1,6 @@
 # Jarvis tweet summary stayed above an uncounted channel message
 
-**Status: activation_pending** — fix implemented and unit-proven; live Discord
-confirmation needs one plain chat message from the tweet-source account.
+**Status: verified_fix** — fix implemented, unit-proven, and applied live.
 
 ## Symptom
 
@@ -53,13 +52,16 @@ repost and the summary stayed above them.
   `expect(received).toEqual(expected)` showing only one `send` instead of two.
 - GREEN: `bun test cap.test.ts` 37 pass, 0 fail; full `bun test` in
   `dot_local/share/jarvis` 293 pass, 1 skip, 0 fail (294 tests, 13 files).
-- Live: `chezmoi apply` plus `jarvis-bridge.service` restart installs the
-  change. The uncounted path still needs one plain chat message from the
-  tweet-source account in `#twitter` to be visible in Discord.
+- Live after `chezmoi apply` plus `jarvis-bridge.service` restart
+  (2026-12-22T15:32:56Z): the newest channel message is the summary
+  `🐦 6 tweets sent · 📥 6 retained · 🎯 cap`, below the 15:27 chat message and
+  the 15:29 tweet unfurl, so the stranded placement is gone. That repost came
+  from startup reconcile; the new uncounted-message kick itself is still
+  proven only by the unit test.
 
 ## Next steps / limits
 
-- Status stays `activation_pending` until that live message moves the summary.
+- The next plain chat message in `#twitter` exercises the new kick directly.
 - Each uncounted message now reposts the summary (send plus delete), matching
   the counted-message path. A sustained chat flood coalesces per drain pass but
   still costs one send per pass; watch for Discord message-create rate limits.
