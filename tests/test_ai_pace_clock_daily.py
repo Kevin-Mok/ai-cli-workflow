@@ -199,6 +199,25 @@ class ModeTest(DailyCanaryTest):
         self.assertEqual(code, 2)
         self.assertEqual(self.posts, [])
 
+    def test_sample_posts_an_example_and_runs_no_starter(self):
+        def forbidden(command, timeout):
+            raise AssertionError('sample mode must not run a starter')
+
+        code = self.run_main(self.base_argv(sample=True), starter=forbidden)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.posts), 1)
+        text = self.posts[0][2]
+        self.assertIn('5h warm-up check (example)', text)
+        self.assertIn('✅ z.ai warmed up · 5h resets 8:29pm', text)
+        self.assertIn('✅ claude warmed up · 5h resets 9:05pm', text)
+        self.assertEqual(self.report()['status'], 'sample')
+        self.assertTrue(self.report()['posted'])
+
+    def test_sample_with_dry_run_posts_nothing(self):
+        code = self.run_main(self.base_argv(sample=True, dry_run=True))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.posts, [])
+
     def test_json_flag_prints_one_object(self):
         code = self.run_main(self.base_argv(json=True), starter=FakeStarter({'fired': ['zai', 'claude']}))
         self.assertEqual(code, 0)

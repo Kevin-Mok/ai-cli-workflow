@@ -18,6 +18,9 @@ starter cannot hide behind a quiet 15-minute timer.
   `~/.local/state/ai-pace/daily-check.json` recorded `status: ok, posted: true`.
 - A failure is posted too (`❌ claude: <detail>`), so the absence of a green
   daily line is itself the alarm.
+- `--sample` posts the example message (`🧪 **5h warm-up check (example)**` with
+  the canned `8:29pm` / `9:05pm` clocks) and runs no starter, so the format can
+  be checked without spending a probe.
 
 ## Current Context And Scope
 

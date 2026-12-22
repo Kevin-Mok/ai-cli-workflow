@@ -1223,8 +1223,9 @@ this.
   `#usage-alert` Discord channel (id `1583188691088838729`) for each provider.
   It posts the failure too, so a broken starter surfaces as a red line rather
   than silent 15-minute ticks; `--check` proves the detection and plans without
-  sending a starter or a Discord message, and `--dry-run` sends the starters but
-  withholds the post.
+  sending a starter or a Discord message, `--dry-run` sends the starters but
+  withholds the post, and `--sample` posts an `🧪 ... (example)` message and
+  runs no starter.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The

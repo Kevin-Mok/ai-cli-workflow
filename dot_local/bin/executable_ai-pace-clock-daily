@@ -14,7 +14,8 @@ missing daily message instead of a quiet 15-minute timer that stopped
 starting clocks weeks ago.
 
 Flags: `--check` (dry logic, never sends a starter), `--dry-run` (send the
-starters but skip the Discord post), `--channel`, `--json`, `--plain`.
+starters but skip the Discord post), `--sample` (post an example message and
+run no starter), `--channel`, `--json`, `--plain`.
 """
 import argparse
 import json
@@ -35,6 +36,8 @@ DEFAULT_CHANNEL = '1583188691088838729'
 DEFAULT_API_BASE = 'https://discord.com/api/v10'
 DEFAULT_TIMEOUT = 240
 EXPECTED_PROVIDERS = ('zai', 'claude')
+# What a healthy run looks like, for `--sample` posts that demonstrate the format.
+SAMPLE_REPORT = {'fired': ['zai', 'claude'], 'clocks': {'zai': '8:29pm', 'claude': '9:05pm'}}
 DISPLAY_NAMES = {'zai': 'z.ai', 'claude': 'claude'}
 START_CLOCK = 'ai-pace-start-clock'
 STATE_DIR = Path.home() / '.local/state/ai-pace'
@@ -139,14 +142,20 @@ def outcome_lines(report, check):
     return lines
 
 
-def header(check, now_utc):
+def header(check, now_utc, sample=False):
     local = now_utc.astimezone(TORONTO)
     stamp = f'{local.strftime("%a %b %d")} {local.hour % 12 or 12}:{local.minute:02d}{"am" if local.hour < 12 else "pm"}'
-    return ('🕵️ **5h warm-up check** (dry run)' if check else '⏱️ **5h warm-up check**') + f' · {stamp}'
+    if check:
+        title = '🕵️ **5h warm-up check** (dry run)'
+    elif sample:
+        title = '🧪 **5h warm-up check (example)**'
+    else:
+        title = '⏱️ **5h warm-up check**'
+    return f'{title} · {stamp}'
 
 
-def build_message(report, check, now_utc):
-    return '\n'.join([header(check, now_utc)] + outcome_lines(report, check))
+def build_message(report, check, now_utc, sample=False):
+    return '\n'.join([header(check, now_utc, sample)] + outcome_lines(report, check))
 
 
 def run_starter(args, workdir, now_ts):
@@ -187,6 +196,8 @@ def build_parser(plain):
     parser.add_argument('--check', action='store_true',
                         help='Run the detection and planning only; send no starter and no Discord post.')
     parser.add_argument('--dry-run', action='store_true', help='Send the real starters but skip the Discord post.')
+    parser.add_argument('--sample', action='store_true',
+                        help='Post an example message instead of running any starter.')
     parser.add_argument('--channel', default=DEFAULT_CHANNEL, metavar='ID',
                         help=f'Discord channel id (default {DEFAULT_CHANNEL}).')
     parser.add_argument('--start-clock', default=shutil.which(START_CLOCK) or START_CLOCK, metavar='PATH',
@@ -208,32 +219,37 @@ def main(argv=None):
     now_ts = time.time()
     now_utc = datetime.fromtimestamp(now_ts, timezone.utc)
 
-    with tempfile.TemporaryDirectory(prefix='ai-pace-clock-daily-') as workdir:
-        try:
-            process = run_starter(args, workdir, now_ts)
-        except (OSError, subprocess.SubprocessError) as error:
-            print(f'❌ ai-pace-clock-daily: cannot run {args.start_clock}: {error}', file=sys.stderr)
-            return 2
+    if args.sample:
+        report = dict(SAMPLE_REPORT)
+        status = 'sample'
+    else:
+        with tempfile.TemporaryDirectory(prefix='ai-pace-clock-daily-') as workdir:
+            try:
+                process = run_starter(args, workdir, now_ts)
+            except (OSError, subprocess.SubprocessError) as error:
+                print(f'❌ ai-pace-clock-daily: cannot run {args.start_clock}: {error}', file=sys.stderr)
+                return 2
 
-    report = parse_report(process.stdout)
-    if report is None:
-        detail = (process.stderr or process.stdout or '').strip().splitlines()
-        report = {'fired': [], 'failed': [f'zai: {(detail[-1] if detail else "no output")[:200]}']}
+        report = parse_report(process.stdout)
+        if report is None:
+            detail = (process.stderr or process.stdout or '').strip().splitlines()
+            report = {'fired': [], 'failed': [f'zai: {(detail[-1] if detail else "no output")[:200]}']}
+        status = 'failed' if process.returncode != 0 else 'ok'
 
     fired = report.get('fired') or []
-    status = 'failed' if process.returncode != 0 else 'ok'
-    if not args.check:
+    if not args.check and status == 'ok':
         missing = [item for item in EXPECTED_PROVIDERS if item not in fired]
-        if missing and status == 'ok':
+        if missing:
             status = 'failed'
             report.setdefault('failed', []).append(f'{missing[0]}: starter reported no clock')
     if args.check:
         status = 'ok' if (report.get('candidates') or []) else 'failed'
 
-    message = build_message(report, args.check, now_utc)
+    message = build_message(report, args.check, now_utc, args.sample)
     result = {
         'at': now_utc.isoformat(),
         'check': bool(args.check),
+        'sample': bool(args.sample),
         'channel': args.channel,
         'fired': fired,
         'status': status,
@@ -272,7 +288,7 @@ def main(argv=None):
             print('📨 posted to Discord')
         elif not args.check:
             print('🙈 dry run · Discord post skipped')
-    return 0 if status == 'ok' else 1
+    return 0 if status in ('ok', 'sample') else 1
 
 
 if __name__ == '__main__':
