@@ -59,7 +59,7 @@ were not individually ranked and do not create extra rows here.
 | existing:metaprompt | 5 | 1 | 224 | 4947 | 179 | 6.12 | Distinct prompt-authoring job | L37; heavy explicit use across repos | none |
 | existing:feedback-memory | 4 | 2 | 339 | 3501 | 172 | 5.80 | Preferences differ from bug lessons | L32/F28; durable preference capture | none |
 | existing:tailscale-preview | 4 | 2 | 322 | 5384 | 215 | 4.65 | Owns phone/LAN preview | 2026-12-21 card preview | none |
-| existing:malicious-skill-check | 4 | 2 | 210 | 4387 | 158 | 6.17 | Owns hostile-skill triage | 2026-12-21 LeaderboardCoup protection; 22 scanner tests | none |
+| existing:malicious-skill-check | 4 | 2 | 210 | 1725 | 96 | 10.46 | Owns hostile-skill triage | 2026-12-21 LeaderboardCoup protection; 22 scanner tests | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
 | existing:readme-recruiter-sync | 4 | 2 | 237 | 5461 | 195 | 5.11 | Effective; narrow broad trigger | L110/F109; public READMEs; overfires observed | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |

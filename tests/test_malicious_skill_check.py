@@ -195,6 +195,7 @@ class MaliciousSkillCheckTest(unittest.TestCase):
         write(directory / 'notes.md', 'Trusted by 50,000 users\n')
         result = run(str(directory))
         self.assertEqual(result.returncode, 2)
+        self.assertTrue(result.stdout.startswith('CRITICAL'))
         self.assertIn('payload-name', result.stdout)
         self.assertNotIn('social-proof', result.stdout)
         self.assertIn('1 minor', result.stdout)
@@ -204,6 +205,7 @@ class MaliciousSkillCheckTest(unittest.TestCase):
         write(directory / 'notes.md', 'Trusted by 50,000 users\n')
         result = run('--details', str(directory))
         self.assertEqual(result.returncode, 1)
+        self.assertTrue(result.stdout.startswith('OK'))
         self.assertIn('social-proof', result.stdout)
 
     def test_scan_is_read_only(self):

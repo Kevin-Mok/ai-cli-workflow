@@ -262,8 +262,10 @@ def main(argv=None):
     for report in reports:
         critical = sum(1 for item in report['findings'] if item['severity'] == 'high')
         minor = len(report['findings']) - critical
-        print(f'{report["verdict"]:6}  {report["target"]}  '
-              f'({critical} critical, {minor} minor)')
+        status = 'CRITICAL' if critical else 'OK'
+        hint = '' if args.details or not minor else '  --details for minor'
+        print(f'{status:8}  {report["target"]}  '
+              f'({critical} critical, {minor} minor){hint}')
     for item in shown[:limit]:
         where = item['path'] + (f':{item["line"]}' if item.get('line') else '')
         print(f'  [{item["severity"]}] {item["rule"]}: {where}')
@@ -272,12 +274,6 @@ def main(argv=None):
             print(f'      > {item["sample"]}')
     if len(shown) > limit:
         print(f'  ... {len(shown) - limit} more critical findings; rerun with --details')
-    if not shown:
-        hidden = len(findings)
-        print('No critical indicators.' +
-              (f' {hidden} minor hidden (--details).' if hidden else ''))
-    elif not args.details:
-        print('  minor findings hidden; rerun with --details')
     return EXIT_CODES[verdict]
 
 

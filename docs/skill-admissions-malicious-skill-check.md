@@ -5,9 +5,9 @@ installation and blocks injection of malicious skill content, aimed at the JFrog
 "LeaderboardCoup" campaign (public report, 21 Dec 2026: 3,778 skills on 33
 `surge.sh` sites, 5,327 skills in 448 `-kit` repositories, one shared dropper).
 
-Costs measured from source: description 210 B (52.5 tokens), body 4,204 B
-(1,051.0 tokens at the repository's body_bytes/4 accounting), weighted cost
-162.2, value 4, uniqueness 2, score 6.166. Description bytes move the always
+Costs measured from source: description 210 B (52.5 tokens), body 1,725 B
+(431.3 tokens at the repository's body_bytes/4 accounting), weighted cost
+95.6, value 4, uniqueness 2, score 10.458. Description bytes move the always
 loaded total by +210 B.
 
 Closest precedents: `existing:ai-workflow-doctor` audits instruction/skill

@@ -2470,7 +2470,7 @@ Do not use real credentials for this check.
 
 ## Vet a third-party skill before install
 
-- **Action** — Run `python3 ~/linux-config/dot_agents/skills/malicious-skill-check/scripts/scan.py --details <skill-dir>` on a skill you have downloaded but not installed.
-- **Expected** — One line names the verdict and target, then each finding shows `rule`, `path:line` and the matched string. Exit status is `0` for PASS, `1` for REVIEW and `2` for DENY; nothing in the skill directory is executed or modified.
+- **Action** — Run `python3 ~/linux-config/dot_agents/skills/malicious-skill-check/scripts/scan.py <skill-dir>` on a skill you have downloaded but not installed.
+- **Expected** — One line starts with `OK` or `CRITICAL`, names the target and counts critical and minor findings. `--details` adds each minor finding with `rule`, `path:line` and the matched string. Exit status is `0` for OK, `1` for minor only and `2` for CRITICAL; nothing in the skill directory is executed or modified.
 - **Action** — Run `python3 .../scan.py --json ~/.agents/skills ~/.claude/skills ~/.codex/skills | jq -r '.verdict'`.
 - **Expected** — The worst verdict across the three trees prints on one line, and `.targets[]` lists each tree with its own verdict and finding count.
