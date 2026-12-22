@@ -488,8 +488,10 @@ bindsym Mod4+$mod+F7 workspace $ws7; exec $term -e mosh --ssh='ssh -p 399' examp
 bindsym $mod+Shift+F7 workspace $ws7; exec chromium https://txstreet.com/v/eth
 # Windows+A: open the ai-pace dashboard zoomed on workspace 7. The larger
 # font is a per-window override, so it ends when the dashboard terminal closes.
+# The launcher starts the monitor font watcher first so the override is always
+# scaled to the display instead of rendering at its raw 27pt baseline.
 # bindsym Mod4+a workspace $ws7; exec android-file-transfer
-bindsym Mod4+a workspace $ws7; exec $term -o font_size=27 -e ai-pace
+bindsym Mod4+a workspace $ws7; exec $scripts_path/ai-pace-zoom
 # bindsym Mod4+v workspace $ws7; exec VBoxManage startvm "369-a1"
 
 set $ws8 "8:<span size='1' letter_spacing='18432'> </span>8<span size='1' letter_spacing='10240'> </span>📚<span size='1' letter_spacing='49152'> </span>"

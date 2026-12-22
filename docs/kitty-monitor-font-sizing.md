@@ -49,6 +49,12 @@ DISPLAY/XAUTHORITY/I3SOCK and restarts `kitty-monitor-font.service` on login/rel
 It runs `~/scripts/kitty-monitor-font watch` with minute-by-minute heartbeats.
 No new dependency or Kitty configuration reload is needed.
 
+Per-window launch overrides only render correctly while the watcher is running.
+`~/scripts/ai-pace-zoom` (Windows+A) therefore starts
+`kitty-monitor-font.service` before it execs
+`kitty -o font_size=27 -e ai-pace`; a stopped or crashed watcher is healed
+first, so the dashboard cannot open at its raw 27pt baseline.
+
 Working directory: `/home/kevin/linux-config`; no sudo. Read-only live metrics:
 
 python3 scripts/executable_kitty-monitor-font status

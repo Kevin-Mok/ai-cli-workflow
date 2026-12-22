@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Open the ai-pace dashboard in a terminal sized for the tools workspace.
+#
+# The 27pt override is a 1.0-ratio baseline: only kitty-monitor-font scales it
+# to the display the window lands on. The override therefore must never render
+# raw, so ensure the watcher is active before handing off to Kitty. An explicit
+# start covers a watcher that was stopped by hand or crashed, which is how one
+# Windows+A press once opened a 27pt dashboard that never got scaled.
+set -u
+
+usage() {
+  cat <<'EOF'
+usage: ai-pace-zoom
+
+Open the ai-pace dashboard in Kitty at font_size 27, starting
+kitty-monitor-font.service first so the size is scaled to the active display.
+Takes no arguments. Bound to Windows+A in the i3 config.
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "") ;;
+  *) printf 'error: unknown argument: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+esac
+
+if ! start_watcher=$(systemctl --user start kitty-monitor-font.service 2>&1); then
+  printf '⚠️  kitty-monitor-font.service did not start (%s); the dashboard may open at its raw 27pt baseline\n' \
+    "${start_watcher:-no output}" >&2
+fi
+
+exec kitty -o font_size=27 -e ai-pace

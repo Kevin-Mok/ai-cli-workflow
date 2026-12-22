@@ -701,3 +701,16 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification: Deployed-layout scenario was RED then GREEN; installer suite 7 scenarios and watchdog suite 10 scenarios pass; live deployed installer status and dry-run resolved its sibling watchdog.
 - Limitations: Filename mapping is layout-specific; source-layout success does not prove deployed helper discovery.
 - Source: [Ethernet watchdog installed path incident](../../../../docs/postmortem/2026-12-22-ethernet-watchdog-installed-path.md) (SHA-256 `753691b9af00ca0d2f38a05769eb9b7f539ed3589a6fa8fdfb34b54d5261eb81`).
+
+## local-kitty-launch-override-requires-watcher
+
+- Status: verified_fix
+- Confidence: confirmed
+- Verification scope: runtime
+- Symptoms: A per-window `kitty -o font_size=<baseline>` launch renders at its raw baseline size when the monitor font watcher is not running, while every other terminal keeps its scaled size.
+- Applicability: Kitty launch bindings that pass an unscaled 1.0-ratio font override and rely on a per-output scaling service to shrink it.
+- Diagnostics: Check the watcher unit state (`systemctl --user is-active`) and its journal for a deliberate `Stopping`/`Stopped` pair, which `Restart=on-failure` cannot recover. Compare `~/scripts/kitty-monitor-font status --plain` baseline/target for the new window with the binding's override.
+- Remedy: Start the scaling service from the launch wrapper (`systemctl --user start kitty-monitor-font.service`, idempotent, failure reported but non-fatal) before `exec kitty -o font_size=27 -e ai-pace`. Keep the override at the 1.0-ratio baseline; launching at the already-scaled size would be captured as a new baseline and shrunk again.
+- Verification: With the unit stopped, the wrapper returned it to `active` and the new window reported `current == target` for its output; binding/launcher tests and the watcher suite pass; `i3 -C`, reload and `get_config` confirm the deployed binding.
+- Limitations: The process that stopped the unit in the original incident was not identified. A failed `systemctl --user start` still opens the raw window, and only a later watcher start heals it.
+- Source: [ai-pace zoom raw font incident](../../../../docs/postmortem/2026-12-22-ai-pace-zoom-raw-font-baseline.md) (SHA-256 `7ec703e0bcb7716bfa806a689493f5be610e7d6273b51ad8f1f63e7989ad6b08`).

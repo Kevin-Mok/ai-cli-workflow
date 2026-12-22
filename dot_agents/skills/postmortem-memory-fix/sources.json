@@ -8804,6 +8804,27 @@
    ],
    "verification": "tests/test_ranger_scope.py failed with 2 != 5 before the fix and passes after it.",
    "verification_scope": "runtime"
+  },
+  {
+   "id": "local-kitty-launch-override-requires-watcher",
+   "reference": "references/execution-environments.md#local-kitty-launch-override-requires-watcher",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "A per-window kitty font override renders at its raw baseline size when the monitor font watcher is not running, while every other terminal keeps its scaled size."
+   ],
+   "applicability": "Kitty launch bindings that pass an unscaled 1.0-ratio font override and rely on a per-output scaling service to shrink it.",
+   "diagnostics": [
+    "Check the watcher unit state and its journal for a deliberate Stopping/Stopped pair, which Restart=on-failure cannot recover.",
+    "Compare the watcher status baseline/target for the new window with the binding's override."
+   ],
+   "remedy": "Start the scaling service from the launch wrapper before exec kitty with the 1.0-ratio override; keep the override at the unscaled baseline so the watcher captures it correctly.",
+   "verification": "With the unit stopped, the wrapper returned it to active and the new window reported current == target for its output; binding and launcher tests plus the watcher suite pass; i3 -C, reload and get_config confirm the deployed binding.",
+   "limitations": "The process that stopped the unit in the original incident was not identified. A failed start still opens the raw window, and only a later watcher start heals it.",
+   "sources": [
+    "7ec703e0bcb7716bfa806a689493f5be610e7d6273b51ad8f1f63e7989ad6b08"
+   ]
   }
  ],
  "reports": [
@@ -17736,6 +17757,16 @@
    ],
    "reviewed_on": "2026-12-22",
    "sha256": "3d4609c0c0053bed6bb60100ef37a977d9b678a00ba7cc44cf7145a32af81632"
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-22-ai-pace-zoom-raw-font-baseline.md"
+   ],
+   "findings": [
+    "local-kitty-launch-override-requires-watcher"
+   ],
+   "reviewed_on": "2026-12-22",
+   "sha256": "7ec703e0bcb7716bfa806a689493f5be610e7d6273b51ad8f1f63e7989ad6b08"
   }
  ],
  "review": {
