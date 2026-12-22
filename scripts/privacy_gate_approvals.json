@@ -716,6 +716,14 @@
         "ip_address"
       ],
       "reason": "Reviewed private-repo Next.js dev origin: LAN address for local phone preview, not a public address."
-    }
+    },
+  {
+    "path_ref": "0934fb74cef6",
+    "content_sha256": "436ac48dadcb9aa49f982eaa7589eb8ebfe1dd360214c11f112d8f836270c486",
+    "categories": [
+      "ip_address"
+    ],
+    "reason": "Reviewed public anycast resolver defaults used for ICMP reachability probes; no host or private address. Exact bytes only; any edit requires fresh review."
+  }
   ]
 }
