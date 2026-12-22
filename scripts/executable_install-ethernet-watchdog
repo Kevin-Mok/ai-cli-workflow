@@ -90,8 +90,15 @@ if ! [[ "$interval" =~ ^[1-9][0-9]*$ ]]; then
   fail "--interval must be a positive integer number of seconds"
 fi
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-watchdog="${repo_root}/scripts/executable_ethernet-watchdog"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${script_dir}/.." && pwd)"
+# Chezmoi deploys executable_ethernet-watchdog as scripts/ethernet-watchdog,
+# so the deployed sibling name must win over the source-layout name.
+if [[ -x "${script_dir}/ethernet-watchdog" ]]; then
+  watchdog="${script_dir}/ethernet-watchdog"
+else
+  watchdog="${repo_root}/scripts/executable_ethernet-watchdog"
+fi
 timeout_bin="$(command -v timeout || true)"
 
 require_root() {

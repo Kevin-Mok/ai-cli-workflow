@@ -8715,6 +8715,29 @@
   ],
   "verification": "10 mocked watchdog scenarios and 6 mocked installer scenarios passed; shellcheck -S warning clean; live read-only --status, --diagnose and --check passed on a healthy wired link. Mocked suites do not prove the live repair path.",
   "verification_scope": "code"
+ },
+ {
+  "applicability": "Chezmoi-deployed executables whose applied target drops the executable_ prefix while a wrapper derives a sibling helper path.",
+  "confidence": "confirmed",
+  "diagnostics": [
+   "Run the deployed command from its applied directory, not only from the repository source layout.",
+   "Compare the BASH_SOURCE directory with the actual chezmoi target and assert the derived helper path."
+  ],
+  "id": "local-deployed-helper-sibling-name",
+  "limitations": "Filename mapping is layout-specific; source-layout success does not prove deployed helper discovery.",
+  "reference": "references/execution-environments.md#local-deployed-helper-sibling-name",
+  "remedy": "Resolve the deployed sibling name first, then fall back to the source-layout path; cover both layouts in tests.",
+  "sources": [
+   "753691b9af00ca0d2f38a05769eb9b7f539ed3589a6fa8fdfb34b54d5261eb81"
+  ],
+  "status": "verified_fix",
+  "symptoms": [
+   "deployed installer reports missing helper at a source-only path while the repository copy passes",
+   "static source checks pass before the installed target is exercised"
+  ],
+  "topic": "execution-environments",
+  "verification": "Deployed-layout scenario was RED then GREEN; installer suite 7 scenarios and watchdog suite 10 scenarios pass; live deployed installer status and dry-run resolved its sibling watchdog.",
+  "verification_scope": "runtime"
  }
  ],
  "reports": [
@@ -17606,6 +17629,16 @@
   ],
   "reviewed_on": "2026-12-21",
   "sha256": "e17f1768e222795eff96cfa64e1bb11656b02987125e01580b672be954e68a35"
+ },
+ {
+  "aliases": [
+   "/home/kevin/linux-config/docs/postmortem/2026-12-22-ethernet-watchdog-installed-path.md"
+  ],
+  "findings": [
+   "local-deployed-helper-sibling-name"
+  ],
+  "reviewed_on": "2026-12-22",
+  "sha256": "753691b9af00ca0d2f38a05769eb9b7f539ed3589a6fa8fdfb34b54d5261eb81"
  }
  ],
  "review": {

@@ -100,4 +100,18 @@ expect_status 0
 [[ ! -e "${ETHERNET_WATCHDOG_INSTALL_DIR}/ethernet-watchdog.timer" ]] || fail "timer unit still present"
 grep -Fq "systemctl disable --now ethernet-watchdog.timer" "$MOCK_LOG" || fail "timer not disabled: $(cat "$MOCK_LOG")"
 
-printf 'ethernet watchdog installer test passed (6 scenarios)\n'
+# 7. Deployed sibling layout resolves the live watchdog, not a source-only name.
+deployed="${workdir}/deployed"
+mkdir -p "$deployed"
+cp "$installer" "${deployed}/install-ethernet-watchdog"
+cp "$watchdog" "${deployed}/ethernet-watchdog"
+chmod +x "${deployed}/install-ethernet-watchdog" "${deployed}/ethernet-watchdog"
+set +e
+DEPLOYED_OUTPUT="$("${deployed}/install-ethernet-watchdog" --dry-run 2>&1)"
+DEPLOYED_STATUS=$?
+set -e
+[[ "$DEPLOYED_STATUS" == 0 ]] || fail "deployed installer failed: ${DEPLOYED_OUTPUT}"
+grep -Fq "ExecStart=" <<<"$DEPLOYED_OUTPUT" || fail "deployed dry run missed ExecStart"
+grep -Fq "${deployed}/ethernet-watchdog" <<<"$DEPLOYED_OUTPUT" || fail "deployed dry run did not use the sibling watchdog: ${DEPLOYED_OUTPUT}"
+
+printf 'ethernet watchdog installer test passed (7 scenarios)\n'

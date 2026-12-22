@@ -688,3 +688,16 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification: `tests.test_fish_startup` passes for an inherited kitty cwd, `$HOME`, plain `TMUX`, `TMUX` with `FISH_RESTORE_LAST_DIR`, an explicit launch, a non-interactive shell, a missing `last_dir` and the three tmux bindings exporting the marker; live probes send tmux splits and windows to `last_dir` while `tmux -c` stays put.
 - Limitations: An explicit `kitty -d` launch is still redirected to `last_dir`, because kitty exposes no variable that distinguishes it from an inherited cwd. tmux panes created outside the marker bindings or with `tmux -c`, and other terminal emulators, keep their start directory.
 - Source: [Fish last_dir kitty inherited cwd incident](../../../../docs/postmortem/2026-12-21-fish-last-dir-kitty-inherited-cwd.md) (SHA-256 `5146ec5caabcbb04cc3f4b688af7607b049d9942960e202392f4a230ec59e92b`).
+
+## local-deployed-helper-sibling-name
+
+- Status: verified_fix
+- Confidence: confirmed
+- Verification scope: runtime
+- Symptoms: deployed installer reports missing helper at a source-only path while the repository copy passes; static source checks pass before the installed target is exercised.
+- Applicability: Chezmoi-deployed executables whose applied target drops the `executable_` prefix while a wrapper derives a sibling helper path.
+- Diagnostics: Run the deployed command from its applied directory, not only from the repository source layout. Compare the `BASH_SOURCE` directory with the actual chezmoi target and assert the derived helper path.
+- Remedy: Resolve the deployed sibling name first, then fall back to the source-layout path; cover both layouts in tests.
+- Verification: Deployed-layout scenario was RED then GREEN; installer suite 7 scenarios and watchdog suite 10 scenarios pass; live deployed installer status and dry-run resolved its sibling watchdog.
+- Limitations: Filename mapping is layout-specific; source-layout success does not prove deployed helper discovery.
+- Source: [Ethernet watchdog installed path incident](../../../../docs/postmortem/2026-12-22-ethernet-watchdog-installed-path.md) (SHA-256 `753691b9af00ca0d2f38a05769eb9b7f539ed3589a6fa8fdfb34b54d5261eb81`).
