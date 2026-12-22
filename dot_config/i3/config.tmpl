@@ -486,10 +486,10 @@ workspace $ws7 output $secondary
 bindsym $mod+F7 workspace $ws7; exec $term
 bindsym Mod4+$mod+F7 workspace $ws7; exec $term -e mosh --ssh='ssh -p 399' example-user@192.0.2.10 tmux a
 bindsym $mod+Shift+F7 workspace $ws7; exec chromium https://txstreet.com/v/eth
-# Windows+A: open the ai-pace dashboard zoomed on the tools workspace. The larger
+# Windows+A: open the ai-pace dashboard zoomed on workspace 7. The larger
 # font is a per-window override, so it ends when the dashboard terminal closes.
 # bindsym Mod4+a workspace $ws7; exec android-file-transfer
-bindsym Mod4+a workspace $ws4; exec $term -o font_size=27 -e ai-pace
+bindsym Mod4+a workspace $ws7; exec $term -o font_size=27 -e ai-pace
 # bindsym Mod4+v workspace $ws7; exec VBoxManage startvm "369-a1"
 
 set $ws8 "8:<span size='1' letter_spacing='18432'> </span>8<span size='1' letter_spacing='10240'> </span>📚<span size='1' letter_spacing='49152'> </span>"
