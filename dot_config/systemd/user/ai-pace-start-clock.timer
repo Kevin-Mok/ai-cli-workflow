@@ -1,0 +1,11 @@
+[Unit]
+Description=Check every 15 minutes for 5h AI clocks that need starting
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=60
+Persistent=true
+Unit=ai-pace-start-clock.service
+
+[Install]
+WantedBy=timers.target
