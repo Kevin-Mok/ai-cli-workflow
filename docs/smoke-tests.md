@@ -961,6 +961,13 @@ checks use invented temporary data; real notes are never repository fixtures.
   enabled and Wi-Fi stays available. An IPv6-only wired restore also keeps Wi-Fi
   connected if it still provides the IPv4 route.
 
+## Ethernet Internet watchdog
+
+- **Action** — Run `/home/kevin/linux-config/scripts/executable_ethernet-watchdog --diagnose`, then install with `sudo /home/kevin/linux-config/scripts/executable_install-ethernet-watchdog` and run `sudo /home/kevin/linux-config/scripts/executable_install-ethernet-watchdog --status`.
+- **Expected** — The diagnosis shows the wired connection, gateway, public ICMP and DNS state, and installed state. The status output shows `ethernet-watchdog.timer: active` and the next timer elapsed time. Healthy ticks add no journal entries.
+- **Action** — During a real dropout, leave the machine alone and check `journalctl -u ethernet-watchdog.service -n 20 --no-pager` plus `/var/lib/ethernet-watchdog/state`, then confirm `curl -fsS https://example.com` succeeds.
+- **Expected** — The journal shows a repair attempt 1 and a recovery line, state shows `failures=0` and a `recovered-step1` result, and Internet plus Tailscale return without running `restart-ethernet` by hand.
+
 ## Fish Helpers
 
 - Action: During Fortnite Infinite Season 1, run `fn-progress`, `fn-progress 75`, and `fn-progress 120` in Fish. In an interactive shell, `fn` expands to `fn-progress`.

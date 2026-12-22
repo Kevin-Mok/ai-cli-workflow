@@ -60,5 +60,6 @@ Load only matching sections of
 [API contracts and fixtures](references/api-contracts-fixtures.md),
 [state and security](references/state-security.md),
 [external access and deployment](references/external-access-deployment.md),
-[artifact verification](references/artifact-verification.md), or
+[artifact verification](references/artifact-verification.md),
+[network connectivity](references/network-connectivity.md), or
 [operational drift](references/operational-drift.md).

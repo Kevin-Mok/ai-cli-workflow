@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# Install, inspect or remove the root systemd timer that runs the Ethernet
+# Internet watchdog every 30 seconds.
+
+set -euo pipefail
+
+plain="${CLI_PLAIN:-0}"
+install_dir="${ETHERNET_WATCHDOG_INSTALL_DIR:-/etc/systemd/system}"
+service_name="ethernet-watchdog.service"
+timer_name="ethernet-watchdog.timer"
+connection="${ETHERNET_WATCHDOG_CONNECTION:-netplan-enp42s0}"
+interval="${ETHERNET_WATCHDOG_TIMER_INTERVAL:-30}"
+dry_run=0
+action=install
+
+emoji() {
+  [[ "$plain" == 1 ]] || printf '%s ' "$1"
+}
+
+section() {
+  printf '\n'
+  emoji '🔧'
+  printf '== %s ==\n' "$1"
+}
+
+note() {
+  emoji 'ℹ️'
+  printf '%s\n' "$1"
+}
+
+warn() {
+  printf '%sWARN: %s\n' "$(emoji '⚠️')" "$1"
+}
+
+fail() {
+  printf '%sFAIL: %s\n' "$(emoji '❌')" "$1" >&2
+  exit 1
+}
+
+usage() {
+  emoji '📖'
+  cat <<'EOF'
+Usage: executable_install-ethernet-watchdog [--install | --uninstall | --status] [--dry-run] [--connection NAME] [--interval SECONDS] [--plain]
+
+What this does:
+  - Writes /etc/systemd/system/ethernet-watchdog.service and .timer
+  - Runs the watchdog as root every 30 seconds and at boot
+  - Requires sudo once; the timer then needs no password
+
+Options:
+  --install              Install or rewrite the units and enable the timer (default)
+  --uninstall            Stop and remove the timer and service, keep the state file
+  --status               Show timer state, watchdog status and the last journal lines
+  --dry-run              Print the units instead of writing them
+  --connection NAME      Wired NetworkManager profile (default netplan-enp42s0)
+  --interval SECONDS     Timer period (default 30)
+  --plain                ASCII output without emojis
+  -h, --help             Show this help text
+
+This script re-execs itself with sudo when you are not already root.
+State lives in /var/lib/ethernet-watchdog/state; logs go to the journal under
+SyslogIdentifier ethernet-watchdog.
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --install) action=install ;;
+    --uninstall) action=uninstall ;;
+    --status) action=status ;;
+    --dry-run) dry_run=1 ;;
+    --plain) plain=1 ;;
+    --connection)
+      [ "$#" -ge 2 ] || { fail "--connection needs a value"; }
+      connection="$2"
+      shift
+      ;;
+    --interval)
+      [ "$#" -ge 2 ] || { fail "--interval needs a value"; }
+      interval="$2"
+      shift
+      ;;
+    -h|--help) usage; exit 0 ;;
+    *) fail "unknown argument: $1" ;;
+  esac
+  shift
+done
+
+if ! [[ "$interval" =~ ^[1-9][0-9]*$ ]]; then
+  fail "--interval must be a positive integer number of seconds"
+fi
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+watchdog="${repo_root}/scripts/executable_ethernet-watchdog"
+timeout_bin="$(command -v timeout || true)"
+
+require_root() {
+  [[ "$(id -u)" -eq 0 ]] && return 0
+  [[ "${ETHERNET_WATCHDOG_ALLOW_NONROOT:-0}" == 1 ]] && return 0
+  if ! command -v sudo >/dev/null 2>&1; then
+    fail "this script needs root and sudo is not available"
+  fi
+  exec sudo "$0" "$@"
+}
+
+# --dry-run only prints units, so it never needs root or writes anything.
+if [[ "$action" != "status" && "$dry_run" != 1 ]]; then
+  require_root "$@"
+fi
+
+[ -x "$watchdog" ] || fail "missing executable watchdog script: $watchdog"
+[ -x "$timeout_bin" ] || warn "timeout not found; the service will run without a hard timeout"
+
+render_service() {
+  printf '[Unit]\n'
+  printf 'Description=Restart wired Ethernet when Internet is unreachable\n'
+  printf 'After=network.target NetworkManager.service\n'
+  printf 'StartLimitIntervalSec=0\n'
+  printf '\n'
+  printf '[Service]\n'
+  printf 'Type=oneshot\n'
+  if [ -x "$timeout_bin" ]; then
+    printf 'ExecStart=%s 150 %s\n' "$timeout_bin" "$watchdog"
+  else
+    printf 'ExecStart=%s\n' "$watchdog"
+  fi
+  printf 'Environment=ETHERNET_WATCHDOG_CONNECTION=%s\n' "$connection"
+  printf 'Environment=ETHERNET_WATCHDOG_VERIFY_TIMEOUT=20\n'
+  printf 'Environment=ETHERNET_WATCHDOG_MIN_INTERVAL=60\n'
+  printf 'Environment=ETHERNET_WATCHDOG_BACKOFF_SECONDS=600\n'
+  printf 'User=root\n'
+  printf 'Nice=5\n'
+  printf 'SyslogIdentifier=ethernet-watchdog\n'
+  printf 'TimeoutStartSec=180\n'
+}
+
+render_timer() {
+  printf '[Unit]\n'
+  printf 'Description=Probe Internet and repair wired Ethernet every %s seconds\n' "$interval"
+  printf '\n'
+  printf '[Timer]\n'
+  printf 'OnBootSec=60s\n'
+  printf 'OnUnitActiveSec=%ss\n' "$interval"
+  printf 'AccuracySec=5s\n'
+  printf 'RandomizedDelaySec=0\n'
+  printf 'Unit=%s\n' "$service_name"
+  printf '\n'
+  printf '[Install]\n'
+  printf 'WantedBy=timers.target\n'
+}
+
+unit_status() {
+  systemctl is-active "$timer_name" 2>/dev/null || true
+}
+
+show_status() {
+  section "Timer"
+  printf '  %s: %s\n' "$timer_name" "$(unit_status)"
+  systemctl list-timers --all "$timer_name" --no-pager 2>/dev/null || true
+
+  section "Last watchdog run"
+  "$watchdog" --status --plain 2>/dev/null || true
+
+  section "Recent journal"
+  journalctl -u "$service_name" -n 12 --no-pager 2>/dev/null || note "No journal entries yet"
+}
+
+if [[ "$action" == "status" ]]; then
+  show_status
+  exit 0
+fi
+
+if [[ "$action" == "uninstall" ]]; then
+  section "Removing watchdog units"
+  systemctl disable --now "$timer_name" 2>/dev/null || true
+  rm -f "${install_dir}/${timer_name}" "${install_dir}/${service_name}"
+  systemctl daemon-reload 2>/dev/null || true
+  systemctl reset-failed "$service_name" 2>/dev/null || true
+  note "Units removed. State kept in /var/lib/ethernet-watchdog/state."
+  exit 0
+fi
+
+service_unit="$(render_service)"
+timer_unit="$(render_timer)"
+
+if [[ "$dry_run" == 1 ]]; then
+  section "${service_name}"
+  printf '%s\n' "$service_unit"
+  section "${timer_name}"
+  printf '%s\n' "$timer_unit"
+  exit 0
+fi
+
+section "Installing watchdog units"
+printf '%s\n' "$service_unit" >"${install_dir}/${service_name}"
+printf '%s\n' "$timer_unit" >"${install_dir}/${timer_name}"
+chmod 0644 "${install_dir}/${service_name}" "${install_dir}/${timer_name}"
+
+systemctl daemon-reload
+systemctl enable --now "$timer_name"
+
+section "Verification"
+printf '  timer: %s\n' "$(unit_status)"
+systemctl list-timers --all "$timer_name" --no-pager 2>/dev/null || true
+note "Watchdog probes every ${interval}s. Log: journalctl -u ${service_name} -f"
+note "Uninstall: sudo $0 --uninstall"

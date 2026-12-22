@@ -1,0 +1,424 @@
+#!/usr/bin/env bash
+# Ethernet Internet watchdog: detect total Internet loss, apply the verified
+# wired-connection restart, escalate when that fails, and back off instead of
+# looping. Runs one pass per invocation so a systemd timer can drive it.
+
+set -uo pipefail
+
+connection="${ETHERNET_WATCHDOG_CONNECTION:-netplan-enp42s0}"
+targets="${ETHERNET_WATCHDOG_TARGETS:-8.8.8.8 1.1.1.1}"
+dns_name="${ETHERNET_WATCHDOG_DNS_NAME:-www.google.com}"
+state_dir="${ETHERNET_WATCHDOG_STATE_DIR:-/var/lib/ethernet-watchdog}"
+verify_timeout="${ETHERNET_WATCHDOG_VERIFY_TIMEOUT:-20}"
+max_attempts="${ETHERNET_WATCHDOG_MAX_ATTEMPTS:-3}"
+min_interval="${ETHERNET_WATCHDOG_MIN_INTERVAL:-60}"
+backoff_seconds="${ETHERNET_WATCHDOG_BACKOFF_SECONDS:-600}"
+nic_up_interval="${ETHERNET_WATCHDOG_NIC_UP_INTERVAL:-1800}"
+allow_nonroot="${ETHERNET_WATCHDOG_ALLOW_NONROOT:-0}"
+
+plain="${CLI_PLAIN:-0}"
+verbose=0
+mode=repair
+
+# Reject non-numeric overrides so a bad environment cannot create a loop.
+for name in verify_timeout max_attempts min_interval backoff_seconds nic_up_interval; do
+  value="${!name}"
+  if ! [[ "$value" =~ ^[0-9]+$ ]]; then
+    printf 'invalid numeric setting for %s: %s\n' "$name" "$value" >&2
+    exit 2
+  fi
+done
+
+emoji() {
+  [[ "$plain" == 1 ]] || printf '%s ' "$1"
+}
+
+usage() {
+  emoji '📖'
+  cat <<'EOF'
+Usage: executable_ethernet-watchdog [--check | --status | --diagnose] [--verbose] [--plain]
+
+One pass per invocation (designed for a systemd timer):
+  1. Probe public ICMP targets and DNS resolution.
+  2. Healthy pass: stay silent, run no network command, reset failure state.
+  3. Total outage (ICMP and DNS both fail): reconnect the wired profile with
+     nmcli down/up, then escalate to device disconnect/connect and a
+     NetworkManager restart on later ticks, then back off.
+  4. DNS-only failure: flush caches and restart systemd-resolved instead of the NIC.
+  5. Wired profile inactive while Internet works: reconnect without bouncing.
+
+Modes:
+  --check      Report status only; never change the network.
+  --status     Print machine-readable key=value state; never change the network.
+  --diagnose   Print a human diagnosis; never change the network.
+  --verbose    Also log healthy passes.
+  --plain      ASCII output without emojis.
+  -h, --help   Show this text.
+
+Environment overrides: ETHERNET_WATCHDOG_CONNECTION, ETHERNET_WATCHDOG_TARGETS,
+ETHERNET_WATCHDOG_DNS_NAME, ETHERNET_WATCHDOG_GATEWAY,
+ETHERNET_WATCHDOG_STATE_DIR, ETHERNET_WATCHDOG_VERIFY_TIMEOUT,
+ETHERNET_WATCHDOG_MAX_ATTEMPTS, ETHERNET_WATCHDOG_MIN_INTERVAL,
+ETHERNET_WATCHDOG_BACKOFF_SECONDS, ETHERNET_WATCHDOG_NIC_UP_INTERVAL,
+ETHERNET_WATCHDOG_ALLOW_NONROOT.
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --check) mode=check ;;
+    --status) mode=status ;;
+    --diagnose) mode=diagnose ;;
+    --verbose) verbose=1 ;;
+    --plain) plain=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) emoji '❌'; printf 'unknown argument: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+log() {
+  printf '%s %s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$(emoji '🔧')" "$*"
+}
+
+log_verbose() {
+  [[ "$verbose" == 1 ]] || return 0
+  log "$*"
+}
+
+fail_message() {
+  emoji '❌'; printf '%s\n' "$*" >&2
+}
+
+original_args=("$@")
+
+require_root() {
+  [[ "$(id -u)" -eq 0 ]] && return 0
+  [[ "$allow_nonroot" == 1 ]] && return 0
+  if command -v sudo >/dev/null 2>&1; then
+    if sudo -n true 2>/dev/null; then
+      exec sudo -n "$0" "${original_args[@]}"
+    fi
+    # An interactive terminal can still elevate by typing a password; a timer
+    # or captured run has no tty and must never block on a prompt.
+    if [ -t 0 ]; then
+      exec sudo "$0" "${original_args[@]}"
+    fi
+  fi
+  fail_message "changing the network needs root; this run has no usable sudo."
+  printf 'Run it manually:\n  sudo %s\n' "$0" >&2
+  exit 2
+}
+
+probe_icmp() {
+  local target
+  for target in $targets; do
+    if ping -c 1 -W 2 "$target" >/dev/null 2>&1; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+probe_dns() {
+  getent hosts "$dns_name" >/dev/null 2>&1
+}
+
+discover_device() {
+  if [[ -n "${ETHERNET_WATCHDOG_DEVICE:-}" ]]; then
+    printf '%s\n' "$ETHERNET_WATCHDOG_DEVICE"
+    return 0
+  fi
+  nmcli -g GENERAL.DEVICES connection show "$connection" 2>/dev/null | head -n1
+}
+
+discover_gateway() {
+  local device
+  if [[ -n "${ETHERNET_WATCHDOG_GATEWAY:-}" ]]; then
+    printf '%s\n' "$ETHERNET_WATCHDOG_GATEWAY"
+    return 0
+  fi
+  device="$(discover_device)"
+  if [[ -n "$device" ]]; then
+    ip route show default dev "$device" 2>/dev/null |
+      awk '/via/ {for (i = 1; i < NF; i++) if ($i == "via") {print $(i + 1); exit}}'
+    return 0
+  fi
+  ip route show default 2>/dev/null |
+    awk '/via/ {for (i = 1; i < NF; i++) if ($i == "via") {print $(i + 1); exit}}'
+}
+
+nic_active() {
+  nmcli -t -f NAME connection show --active 2>/dev/null |
+    grep -Fxq -- "$connection"
+}
+
+# State is small, line-oriented and validated on each load so a corrupt file
+# cannot invent a cooldown or an attempt count.
+state_failures=0
+state_last_result=none
+state_last_attempt=0
+state_backoff_until=0
+state_last_nic_up=0
+state_last_dns_attempt=0
+
+load_state() {
+  local key value
+  [ -r "$state_dir/state" ] || return 0
+  while IFS='=' read -r key value; do
+    case "$key" in
+      failures|last_attempt|backoff_until|last_nic_up|last_dns_attempt)
+        [[ "$value" =~ ^[0-9]+$ ]] || continue
+        case "$key" in
+          failures) state_failures="$value" ;;
+          last_attempt) state_last_attempt="$value" ;;
+          backoff_until) state_backoff_until="$value" ;;
+          last_nic_up) state_last_nic_up="$value" ;;
+          last_dns_attempt) state_last_dns_attempt="$value" ;;
+        esac
+        ;;
+      last_result)
+        state_last_result="$value"
+        ;;
+    esac
+  done <"$state_dir/state"
+}
+
+save_state() {
+  local tmp="${state_dir}/state.tmp"
+  {
+    printf 'failures=%s\n' "$state_failures"
+    printf 'last_result=%s\n' "$state_last_result"
+    printf 'last_attempt=%s\n' "$state_last_attempt"
+    printf 'backoff_until=%s\n' "$state_backoff_until"
+    printf 'last_nic_up=%s\n' "$state_last_nic_up"
+    printf 'last_dns_attempt=%s\n' "$state_last_dns_attempt"
+  } >"$tmp" && mv -f "$tmp" "${state_dir}/state"
+}
+
+reset_state() {
+  state_failures=0
+  state_backoff_until=0
+  state_last_result="$1"
+}
+
+wait_for_recovery() {
+  local deadline=$(( $(date +%s) + verify_timeout ))
+  while :; do
+    if probe_icmp || probe_dns; then
+      return 0
+    fi
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      return 1
+    fi
+    sleep 1
+  done
+}
+
+diagnose() {
+  local gateway
+  gateway="$(discover_gateway)"
+  emoji '📊'
+  printf 'Diagnosis\n'
+  printf '  connection:   %s\n' "$connection"
+  printf '  wired active: %s\n' "$(nic_active && printf yes || printf no)"
+  printf '  gateway:      %s\n' "${gateway:-<none>}"
+  printf '  internet ICMP: %s\n' "$(probe_icmp && printf reachable || printf unreachable)"
+  printf '  DNS (%s): %s\n' "$dns_name" "$(probe_dns && printf working || printf failing)"
+  printf '  failures:     %s\n' "$state_failures"
+  printf '  last result:  %s\n' "$state_last_result"
+  if [ "$state_backoff_until" -gt 0 ]; then
+    printf '  backoff until: %s\n' "$(date -d "@$state_backoff_until" '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || printf '%s' "$state_backoff_until")"
+  fi
+}
+
+print_status() {
+  printf 'connection=%s\n' "$connection"
+  printf 'nic_active=%s\n' "$(nic_active && printf 1 || printf 0)"
+  printf 'icmp=%s\n' "$(probe_icmp && printf 1 || printf 0)"
+  printf 'dns=%s\n' "$(probe_dns && printf 1 || printf 0)"
+  printf 'failures=%s\n' "$state_failures"
+  printf 'last_result=%s\n' "$state_last_result"
+  printf 'backoff_until=%s\n' "$state_backoff_until"
+}
+
+repair_dns() {
+  local now
+  now="$(date +%s)"
+  state_last_dns_attempt="$now"
+  log "DNS resolution failed while public ICMP works; repairing the resolver (not the NIC)."
+  if command -v resolvectl >/dev/null 2>&1; then
+    resolvectl flush-caches >/dev/null 2>&1 || true
+    sleep 1
+    probe_dns && { reset_state "recovered-dns-cache"; save_state; log "DNS resolution restored after cache flush."; return 0; }
+  fi
+  if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files systemd-resolved.service >/dev/null 2>&1; then
+    log "Cache flush did not restore DNS; restarting systemd-resolved."
+    systemctl restart systemd-resolved >/dev/null 2>&1 || true
+    if wait_for_recovery; then
+      reset_state "recovered-dns-resolved"
+      save_state
+      log "Internet reachable again after the resolver restart."
+      return 0
+    fi
+  fi
+  state_last_result="dns-still-broken"
+  save_state
+  emoji '⚠️'
+  printf 'DNS is still failing; resolver repair escalated no further on this tick.\n' >&2
+  return 1
+}
+
+repair_outage() {
+  local now step
+  now="$(date +%s)"
+  step=$(( state_failures + 1 ))
+  [ "$step" -le "$max_attempts" ] || step="$max_attempts"
+
+  log "Internet unreachable (public ICMP and DNS both fail); repair attempt ${step}/${max_attempts}."
+  case "$step" in
+    1)
+      log "Restarting wired connection ${connection} (the verified restart-ethernet sequence)."
+      nmcli connection down "$connection" >/dev/null 2>&1 || log "nmcli connection down failed; continuing."
+      nmcli connection up "$connection" >/dev/null 2>&1 || log "nmcli connection up failed; continuing."
+      ;;
+    2)
+      log "Connection restart did not recover; reconnecting the device ${connection}."
+      nmcli device disconnect "$connection" >/dev/null 2>&1 || log "nmcli device disconnect failed; continuing."
+      sleep 2
+      nmcli connection up "$connection" >/dev/null 2>&1 || log "nmcli connection up failed; continuing."
+      ;;
+    *)
+      log "Device reconnect did not recover; restarting NetworkManager."
+      systemctl restart NetworkManager >/dev/null 2>&1 || log "NetworkManager restart failed; continuing."
+      sleep 3
+      nmcli connection up "$connection" >/dev/null 2>&1 || log "nmcli connection up failed; continuing."
+      ;;
+  esac
+
+  state_failures="$step"
+  state_last_attempt="$now"
+  state_last_result="still-down-step${step}"
+  save_state
+
+  if wait_for_recovery; then
+    reset_state "recovered-step${step}"
+    save_state
+    log "Internet reachable again after repair attempt ${step}."
+    return 0
+  fi
+
+  if [ "$step" -ge "$max_attempts" ]; then
+    state_backoff_until=$(( now + backoff_seconds ))
+    save_state
+    emoji '⚠️'
+    printf 'Internet still down after %s repair attempts; backing off %s seconds. Diagnose next with journalctl -u NetworkManager, ip route and nmcli device status.\n' \
+      "$max_attempts" "$backoff_seconds" >&2
+    diagnose >&2
+  fi
+  return 1
+}
+
+main() {
+  if [[ "$mode" == "repair" ]]; then
+    require_root
+    command -v nmcli >/dev/null 2>&1 || { fail_message "nmcli is not installed."; exit 2; }
+    if ! mkdir -p "$state_dir" 2>/dev/null; then
+      fail_message "cannot create state directory: $state_dir"
+      exit 2
+    fi
+    exec 9>"$state_dir/lock" || { fail_message "cannot create lock file in $state_dir"; exit 2; }
+    if ! flock -n 9; then
+      log_verbose "Another watchdog pass holds the lock; skipping this tick."
+      exit 0
+    fi
+  fi
+
+  load_state
+
+  local icmp_up=0 dns_up=0 now
+  probe_icmp && icmp_up=1
+  probe_dns && dns_up=1
+  now="$(date +%s)"
+
+  if [[ "$mode" == "status" ]]; then
+    print_status
+    if [ "$icmp_up" -eq 0 ]; then exit 1; fi
+    exit 0
+  fi
+  if [[ "$mode" == "diagnose" ]]; then
+    diagnose
+    exit 0
+  fi
+
+  if [ "$icmp_up" -eq 1 ] && [ "$dns_up" -eq 1 ]; then
+    if ! nic_active && [ "$now" -ge $(( state_last_nic_up + nic_up_interval )) ]; then
+      if [[ "$mode" == "check" ]]; then
+        log_verbose "Wired profile ${connection} is inactive while Internet works."
+        exit 1
+      fi
+      log "Wired profile ${connection} is inactive while Internet works; activating it without a bounce."
+      if nmcli connection up "$connection" >/dev/null 2>&1; then
+        state_last_nic_up="$now"
+        state_last_result="wired-reactivated"
+        save_state
+        log "Wired profile ${connection} active again."
+      else
+        log "Could not activate ${connection}; leaving the working fallback route alone."
+        state_last_nic_up="$now"
+        save_state
+      fi
+    fi
+    if [ "$state_failures" -ne 0 ] || [ "$state_backoff_until" -ne 0 ]; then
+      reset_state "healthy"
+      save_state
+    fi
+    log_verbose "Internet reachable (ICMP and DNS)."
+    exit 0
+  fi
+
+  if [ "$icmp_up" -eq 0 ] && [ "$dns_up" -eq 1 ]; then
+    # Public ICMP can be filtered upstream; working DNS is stronger evidence
+    # than a missing ping reply, so never bounce the link on ICMP alone.
+    if [ "$state_failures" -ne 0 ] || [ "$state_backoff_until" -ne 0 ]; then
+      reset_state "degraded-icmp"
+      save_state
+    fi
+    log_verbose "Public ICMP is blocked but DNS resolves; treating Internet as reachable."
+    exit 0
+  fi
+
+  if [ "$icmp_up" -eq 1 ] && [ "$dns_up" -eq 0 ]; then
+    if [[ "$mode" == "check" ]]; then
+      emoji '⚠️'
+      printf 'DNS resolution is failing while public ICMP works.\n'
+      exit 1
+    fi
+    if [ "$now" -lt $(( state_last_dns_attempt + min_interval )) ]; then
+      log_verbose "Resolver repair throttled by the minimum interval."
+      exit 1
+    fi
+    repair_dns && exit 0
+    exit 1
+  fi
+
+  # Total outage.
+  if [[ "$mode" == "check" ]]; then
+    emoji '❌'
+    printf 'Internet unreachable: public ICMP and DNS both fail.\n'
+    exit 1
+  fi
+  if [ "$state_backoff_until" -gt "$now" ]; then
+    log_verbose "Outage persists; waiting out the backoff until $(date -d "@$state_backoff_until" '+%H:%M:%S' 2>/dev/null || printf '%s' "$state_backoff_until")."
+    exit 1
+  fi
+  if [ "$state_last_attempt" -gt 0 ] && [ "$now" -lt $(( state_last_attempt + min_interval )) ]; then
+    log_verbose "Repair throttled by the minimum interval."
+    exit 1
+  fi
+
+  repair_outage && exit 0
+  exit 1
+}
+
+main "$@"
