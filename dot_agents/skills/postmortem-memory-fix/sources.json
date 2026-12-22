@@ -8648,25 +8648,27 @@
    "verification_scope": "runtime"
   },
   {
-   "applicability": "Interactive fish startup in kitty where a new window or split inherits the focused window's cwd, so the universal last_dir restore never runs.",
+   "applicability": "Interactive fish startup in kitty or tmux where a new window or split inherits the focused pane's cwd, so the universal last_dir restore never runs.",
    "confidence": "confirmed",
    "diagnostics": [
     "Check SETUVAR last_dir in ~/.config/fish/fish_variables against the startup restore predicate in config.fish.tmpl.",
-    "Reproduce with an inherited cwd and KITTY_WINDOW_ID set but TMUX unset; the old home-only predicate keeps the inherited directory."
+    "Reproduce with an inherited cwd and KITTY_WINDOW_ID set but TMUX unset; the old home-only predicate keeps the inherited directory.",
+    "Inside tmux, create a window or split from a pane in another directory; without the FISH_RESTORE_LAST_DIR marker the new shell keeps the inherited pane directory."
    ],
    "id": "local-fish-last-dir-kitty-inherited-cwd",
-   "limitations": "An explicit kitty -d launch is still redirected to last_dir because kitty exposes no variable distinguishing it from an inherited cwd. tmux panes and other terminal emulators keep their start directory.",
+   "limitations": "An explicit kitty -d launch is still redirected to last_dir because kitty exposes no variable distinguishing it from an inherited cwd. tmux panes created outside the M-w, M-Enter and v bindings or with tmux -c keep their start directory, and other terminal emulators keep the home-or-explicit behavior.",
    "reference": "references/execution-environments.md#local-fish-last-dir-kitty-inherited-cwd",
-   "remedy": "Gate the last_dir restore on interactive shells with a start directory of $HOME or a KITTY_WINDOW_ID without TMUX, and execute the shipped predicate from tests.",
+   "remedy": "Gate the last_dir restore on interactive shells with a start directory of $HOME, a KITTY_WINDOW_ID without TMUX, or an exported FISH_RESTORE_LAST_DIR, make the tmux M-w/M-Enter/v bindings export that marker, and execute the shipped predicate from tests.",
    "sources": [
-    "9c823dd9ff5874188ece996ad7860638456e8f0abf8405c50d4525ad11ac1208"
+    "5146ec5caabcbb04cc3f4b688af7607b049d9942960e202392f4a230ec59e92b"
    ],
    "status": "verified_fix",
    "symptoms": [
     "new kitty fish terminals open in a folder left in another window instead of the shared fish last_dir",
-    "a valid universal last_dir is ignored whenever the focused kitty window is not in $HOME"
+    "a valid universal last_dir is ignored whenever the focused kitty window is not in $HOME",
+    "new tmux windows and splits created inside a session keep the focused pane's directory instead of restoring last_dir"
    ],
-   "verification": "tests.test_fish_startup passes for an inherited kitty cwd, $HOME, TMUX, an explicit launch, a non-interactive shell and a missing last_dir; the old predicate failed the inherited case first.",
+   "verification": "tests.test_fish_startup passes for an inherited kitty cwd, $HOME, plain TMUX, TMUX with FISH_RESTORE_LAST_DIR, an explicit launch, a non-interactive shell, a missing last_dir and the three tmux bindings exporting the marker; live probes land tmux splits and windows on last_dir while tmux -c stays put.",
    "verification_scope": "code"
   }
  ],
@@ -17530,7 +17532,7 @@
    "sha256": "4db295dc1d9a726595bda210245bda585d69d98f8d0cd2d72df65aa2cc3a3b84"
   },
   {
-   "sha256": "9c823dd9ff5874188ece996ad7860638456e8f0abf8405c50d4525ad11ac1208",
+   "sha256": "5146ec5caabcbb04cc3f4b688af7607b049d9942960e202392f4a230ec59e92b",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-21-fish-last-dir-kitty-inherited-cwd.md"
    ],

@@ -39,29 +39,45 @@ kitty window cwd is not intentional, so a focused window left in
 ## Remediation
 
 - The restore block now runs for interactive shells when the start directory is
-  `$HOME` or when `KITTY_WINDOW_ID` is set and `TMUX` is not, keeping explicit
-  `tmux -c` and non-interactive `fish -c` launches in their own directory.
+  `$HOME`, when `KITTY_WINDOW_ID` is set and `TMUX` is not, or when a tmux
+  binding exported `FISH_RESTORE_LAST_DIR`, keeping explicit `tmux -c` and
+  non-interactive `fish -c` launches in their own directory.
+- `dot_tmux.conf` now starts new windows and splits with
+  `-e FISH_RESTORE_LAST_DIR=1` (`M-w`, `M-Enter`, `v`), so tmux-created shells
+  also restore `last_dir`. New tmux panes inherit the focused pane's directory,
+  so inside tmux the old predicate kept that directory forever.
 - The block is marked `# last_dir restore [[[ #` ... `# ]]] last_dir restore #`
   so tests execute the real shipped predicate.
-- Applied live with `refresh-config`.
+- The fish config and `~/.tmux.conf` are preserved migration targets that
+  chezmoi does not deploy, so both live files were patched directly and
+  `tmux source-file ~/.tmux.conf` reloaded the bindings.
 
 ## Verification
 
-- `python3 -B -m unittest tests.test_fish_startup -v` passes, including new
-  cases for an inherited kitty cwd, `$HOME` without kitty, `TMUX`, an explicit
-  launch outside `$HOME`, a non-interactive shell and a missing `last_dir`.
+- `python3 -B -m pytest tests/test_fish_startup.py -q` passes (9 tests, 11
+  subtests), covering an inherited kitty cwd, `$HOME` without kitty, plain
+  `TMUX`, `TMUX` with `FISH_RESTORE_LAST_DIR`, an explicit launch outside
+  `$HOME`, a non-interactive shell, a missing `last_dir`, and the three
+  `dot_tmux.conf` bindings exporting the marker.
 - The same cases were run with the old predicate first; the inherited kitty
   case stayed in `~/Pictures/Backgrounds` (RED) and now lands on `last_dir`.
 - Live check after patching `~/.config/fish/config.fish`: an interactive fish
   started in `~/Pictures/Backgrounds` with `KITTY_WINDOW_ID` set printed the
   current universal `last_dir`, `fish -n` on the live config passed, and a
   plain `fish -c true` exited 0.
+- Live tmux check after `tmux source-file ~/.tmux.conf` and the fish patch: a
+  probe session created with `-c /home/kevin/.password-store` kept that
+  directory, while `tmux split-window -h -e FISH_RESTORE_LAST_DIR=1` and
+  `tmux new-window -d -e FISH_RESTORE_LAST_DIR=1` both landed in
+  `last_dir` (`/home/kevin/coding/b-christmas-card-26`). `tmux list-keys`
+  shows the three bindings carrying the marker.
 
 ## Remaining limits
 
 - An explicit `kitty -d DIRECTORY` launch is still redirected to `last_dir`,
   because kitty exposes no variable that distinguishes it from an inherited cwd.
   Explicit launches through `tmux -c` or non-interactive shells are preserved.
-- tmux panes inside a kitty window keep the pane start directory, by design.
+- tmux panes created outside the `M-w`, `M-Enter` and `v` bindings, or with
+  `tmux -c DIRECTORY`, keep their start directory by design.
 - Other terminal emulators without `KITTY_WINDOW_ID` keep the home-or-explicit
   behavior.

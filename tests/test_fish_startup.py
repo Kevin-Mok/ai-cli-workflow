@@ -112,6 +112,29 @@ class FishLastDirRestoreTests(unittest.TestCase):
                                 last_dir=tmp / "last")
             self.assertEqual(got, str(tmp / "elsewhere"))
 
+    def test_tmux_binding_restores_last_dir_inside_tmux(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            (tmp / "home").mkdir()
+            (tmp / "elsewhere").mkdir()
+            (tmp / "last").mkdir()
+            got = self.run_fish(tmp, tmp / "elsewhere",
+                                {"KITTY_WINDOW_ID": "1", "TMUX": "/tmp/tmux",
+                                 "FISH_RESTORE_LAST_DIR": "1"},
+                                last_dir=tmp / "last")
+            self.assertEqual(got, str(tmp / "last"))
+
+    def test_tmux_bindings_export_the_restore_marker(self):
+        conf = (REPO / "dot_tmux.conf").read_text()
+        for binding in ("M-w new-window", "M-Enter split-window -h",
+                        "v split-window -v"):
+            with self.subTest(binding=binding):
+                lines = [line for line in conf.splitlines()
+                         if binding in line]
+                self.assertTrue(lines, binding)
+                for line in lines:
+                    self.assertIn("FISH_RESTORE_LAST_DIR=1", line)
+
     def test_explicit_launch_outside_home_is_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
             tmp = Path(directory)
