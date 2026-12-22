@@ -8847,7 +8847,7 @@
    "verification": "The idle daemon went from 2 probes/second to 1 per 30s; NVIDIA probe logging fell from about 2240/min to 112/min at service restart, Xorg sampled 0% CPU, load average fell from 17-21 to 9.5-12.4, and a Spotify relaunch painted in 1678ms.",
    "limitations": "A layout change made inside the 30s cache window is noticed only after the cache expires. Verified with one NVIDIA X11 desktop.",
    "sources": [
-    "01ed9bc7b492837f9a4622b804230b942439621a86c653a14bf393d4acb5cf2c"
+    "e25552005dce78186cca39252e5bcd633c0e151ed274a01d3ddd2ccd96e179da"
    ]
   }
  ],
@@ -17793,7 +17793,7 @@
    "sha256": "7ec703e0bcb7716bfa806a689493f5be610e7d6273b51ad8f1f63e7989ad6b08"
   },
   {
-   "sha256": "01ed9bc7b492837f9a4622b804230b942439621a86c653a14bf393d4acb5cf2c",
+   "sha256": "e25552005dce78186cca39252e5bcd633c0e151ed274a01d3ddd2ccd96e179da",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-22-spotify-slow-launch-cpu-starvation.md"
    ],

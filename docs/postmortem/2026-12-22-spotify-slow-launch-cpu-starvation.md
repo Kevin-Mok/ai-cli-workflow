@@ -67,7 +67,31 @@ behind an oversubscribed CPU and X server.
   fails when the watch interval drops back to 2s.
 - Live services restarted; NVIDIA probe log fell from ~2240/min to 112/min (startup
   edge only), Xorg sampled at 0% CPU, load average fell from 17–21 to ~9.5–12.4.
-- Relaunch under the lower load: main window `IsViewable` in 1678ms.
+- Relaunch under the lower load: main window `IsViewable` in 1086–1678ms across runs.
+- After `./scripts/executable_media-screensaver install` and a `daemon-reload`, the
+  installed `~/scripts/media_screensaver/main.py` matches the repo and both units are
+  `active`; a fresh 60s journal window held 112 NVIDIA lines (two probes, the 30s cache).
+
+## Lookup record
+
+- Queries: `app slow to start high load average`, `CPU starvation desktop sluggish`,
+  `media-screensaver xrandr monitor geometry`, `stale playwright chrome cluster CPU`.
+- Matches: `local-snap-cache-cleanup-path` (Spotify snap caches), `local-screensaver-fullscreen-motion`
+  (idle policy), `local-playwright-explicit-sandboxed-channel`. None covered slow X11 startup
+  under a fast `xrandr` poller.
+- Applicability: rejected as non-applicable; the snap cache was only 200M and network and
+  window creation were already fast, so the recorded remedies did not apply. Diagnostic
+  evidence used instead: probe-line rate per 60s journal window, per-call `xrandr` timing,
+  and before/after launch timing.
+- The ledger search was recorded here when reviewed after remediation; no applicable finding
+  existed, so a fresh reproducer was built as the skill requires.
+
+## Permanent fix
+
+- `fix-list` / `fix-search "xrandr poll storm slow app launch"` returned no entry for this
+  class. None was registered: the durable repair is tracked source plus regression tests
+  (`MonitorCache`, `WatchCadenceTests`) applied by `./scripts/executable_media-screensaver install`,
+  which is already the normal install path, so a separate one-shot repair script would add no coverage.
 
 ## Remaining limits
 
