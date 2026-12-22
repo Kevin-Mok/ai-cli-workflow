@@ -3,7 +3,7 @@
 // all trigger cleanup without overriding individual close commands.
 import { Plugin } from "@opencode/plugin/tui"
 import { createEffect } from "solid-js"
-import { removeSessionTerminals, removedSessionIDs } from "./cleanup"
+import { closedLastTab, removeSessionTerminals, removedSessionIDs } from "./cleanup"
 
 export default Plugin.define({
   id: "session-terminal-cleanup.cli",
@@ -11,6 +11,7 @@ export default Plugin.define({
     const log = (message: string) => console.error("session-terminal-cleanup:", message)
     let known = new Set<string>()
     let seeded = false
+    let exiting = false
 
     createEffect(() => {
       if (!context.ui.tabs.enabled()) {
@@ -26,12 +27,23 @@ export default Plugin.define({
         return
       }
 
-      for (const sessionID of removedSessionIDs(known, current)) {
-        void removeSessionTerminals(context.client, sessionID, log).catch((error) =>
-          log(`cleanup crashed for ${sessionID}: ${String(error)}`)
-        )
-      }
+      const closed = removedSessionIDs(known, current)
+      const lastTab = closedLastTab(known, current)
       known = current
+
+      if (closed.length > 0) {
+        void Promise.all(
+          closed.map((sessionID) =>
+            removeSessionTerminals(context.client, sessionID, log).catch((error) => {
+              log(`cleanup crashed for ${sessionID}: ${String(error)}`)
+            })
+          )
+        ).then(() => {
+          if (!lastTab || exiting) return
+          exiting = true
+          context.keymap.dispatch("app.exit")
+        })
+      }
     })
   },
 })

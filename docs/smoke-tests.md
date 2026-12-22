@@ -2406,8 +2406,12 @@ Do not use real credentials for this check.
 
 ## OpenCode tmux-style tab keys
 
-- Action: Run `chezmoi apply ~/.config/opencode/cli.json`, restart OpenCode directly in Kitty (not inside tmux), then press `Alt+W`, `Alt+P`, `Alt+N`, `Alt+A`, `Ctrl+Space` `,` and `Alt+Q`. Open one more tab and press `Ctrl+Space` `x`.
+- Action: Run `chezmoi apply ~/.config/opencode/cli.json ~/.config/opencode/plugins/session-terminal-cleanup/`, restart OpenCode directly in Kitty (not inside tmux), then press `Alt+W`, `Alt+P`, `Alt+N`, `Alt+A`, `Ctrl+Space` `,` and `Alt+Q`. Open one more tab and press `Ctrl+Space` `x`.
   Expected: In order: a new session tab opens, previous tab, next tab, rename dialog (both rename keys), tab closes (both close keys).
+- Action: Open two session tabs in OpenCode running inside tmux, then press `Alt+Q` twice.
+  Expected: The first press closes one tab and kills its persistent terminals; the second press closes the last tab, OpenCode exits, and the tmux window closes. `Alt+P` is not captured by i3.
+- Action: In tmux with two windows, press `Alt+P`, then `Alt+Shift+P`.
+  Expected: `Alt+P` selects the previous tmux window; `Alt+Shift+P` runs the i3 kitty opacity reset instead of reaching tmux.
 
 ## Jarvis Discord bridge operator CLI
 

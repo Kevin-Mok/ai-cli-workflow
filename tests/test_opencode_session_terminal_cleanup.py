@@ -38,6 +38,20 @@ const result = c.removedSessionIDs(new Set(["a", "b"]), ["b", "c"]);
 """)
         self.assertEqual(result, ["a"])
 
+    def test_closed_last_tab_only_when_tabs_become_empty(self):
+        result = run_js("""
+const result = {
+  last: c.closedLastTab(new Set(["a"]), []),
+  stillOpen: c.closedLastTab(new Set(["a", "b"]), ["b"]),
+  alreadyEmpty: c.closedLastTab(new Set(), []),
+  openedFromEmpty: c.closedLastTab(new Set(), ["a"]),
+};
+""")
+        self.assertEqual(
+            result,
+            {"last": True, "stillOpen": False, "alreadyEmpty": False, "openedFromEmpty": False},
+        )
+
     def test_remove_session_terminals_removes_every_terminal_for_session(self):
         result = run_js("""
 const listed = [];

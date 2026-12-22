@@ -19,6 +19,10 @@ export function removedSessionIDs(
   return [...previous].filter((sessionID) => !next.has(sessionID))
 }
 
+export function closedLastTab(previous: ReadonlySet<string>, current: Iterable<string>): boolean {
+  return previous.size > 0 && [...current].length === 0
+}
+
 export async function removeSessionTerminals(
   client: PersistentPtyClient,
   sessionID: string,
