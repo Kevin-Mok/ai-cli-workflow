@@ -8782,7 +8782,29 @@
   ],
   "verification": "Wrapper tests pass; with nginx on 3000, static and dev auto-selected 3001 and 3002 and returned HTTP 200; a copy without out/ and without next exited 3 with build/install hints; --strict-port exited 3 on the busy port.",
   "verification_scope": "runtime"
- }
+ },
+  {
+   "applicability": "ranger with use_preview_script and a customised scope.sh.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Run bash -n ~/.config/ranger/scope.sh.",
+    "Run scope.sh FILE 80 40 /dev/null True on an image and expect exit 7; exit 2 can mean a syntax error, not a plain-text preview."
+   ],
+   "id": "ranger-preview-script-syntax",
+   "limitations": "Verified by running the script directly with ranger 1.9.3 installed, not by eye inside ranger.",
+   "reference": "references/operational-drift.md#ranger-preview-script-syntax",
+   "remedy": "Run bash -n on the script, add the missing case terminators, replace uninstalled preview tools with installed ones, and keep a test that asserts the script exit code for one text file and one image.",
+   "sources": [
+    "3d4609c0c0053bed6bb60100ef37a977d9b678a00ba7cc44cf7145a32af81632"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "ranger shows no image previews or highlighted code and prints no error",
+    "scope.sh: syntax error near unexpected token `)'"
+   ],
+   "verification": "tests/test_ranger_scope.py failed with 2 != 5 before the fix and passes after it.",
+   "verification_scope": "runtime"
+  }
  ],
  "reports": [
   {
@@ -17704,7 +17726,17 @@
   ],
   "reviewed_on": "2026-12-22",
   "sha256": "5f0e31034a66f774557f5cb84081734f32af2101c77f836cf4ed4dbce2000962"
- }
+ },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-22-ranger-scope-syntax-error.md"
+   ],
+   "findings": [
+    "ranger-preview-script-syntax"
+   ],
+   "reviewed_on": "2026-12-22",
+   "sha256": "3d4609c0c0053bed6bb60100ef37a977d9b678a00ba7cc44cf7145a32af81632"
+  }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",

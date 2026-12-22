@@ -791,3 +791,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: With nginx holding 3000, `pnpm start` used 3001 and `pnpm dev` used 3002, both returning HTTP 200; the wrapper test suite passed 6 tests including auto-port serve and `ENOPORT`; boot copies without `out/` or `next` exited 3 with build/install hints; `--strict-port` exited 3 on the busy port.
 - Limitations: Verified in one Next.js 16 project on Linux. The Windows PowerShell delivery server still binds a fixed port. A port can be claimed between the probe and the real listen.
 - Source: [Local server port conflict](../../../../docs/postmortem/2026-12-22-local-server-port-conflict.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## ranger-preview-script-syntax
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: ranger shows no image previews or highlighted code and prints no error; running `scope.sh` reports `syntax error near unexpected token`.
+- Applicability: ranger with `use_preview_script` and a customised `scope.sh`.
+- Diagnostic checks: Run `bash -n ~/.config/ranger/scope.sh`. Run `scope.sh FILE 80 40 /dev/null True` on an image and expect exit 7. Exit 2 can mean a syntax error, because ranger treats it as a plain-text preview.
+- Remedy: Add the missing case terminators, replace uninstalled preview tools with installed ones, and keep a test that asserts the exit code for a text file and an image.
+- Verification evidence: `tests/test_ranger_scope.py` failed with `2 != 5` before the fix and passes after it; the live script exits 7 for a PNG.
+- Limitations: Verified by running the script directly, not by eye inside ranger.
+- Source: [ranger scope syntax error](../../../../docs/postmortem/2026-12-22-ranger-scope-syntax-error.md); reviewed hash and aliases in [sources.json](../sources.json).
