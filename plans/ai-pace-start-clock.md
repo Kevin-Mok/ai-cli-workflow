@@ -58,7 +58,7 @@ active.
 - [x] GREEN focused tests plus `py_compile` and `git diff --check`.
 - [x] Update README and smoke tests; run `refresh-config`; enable and start the
       timer; verify live behaviour.
-- [ ] Commit and push eligible task files.
+- [x] Commit and push eligible task files.
 
 ## Risks, Edge Cases, Rollback
 
@@ -101,6 +101,9 @@ active.
 - Baseline probe: `zai-plan-doctor --plain` -> `glm-5.4 answers on the
   coding-plan endpoint (HTTP 200)`; `zai-quota --json` moved from
   `resetsAt: null` to `2026-12-23T01:29:29.129Z`, 99% left.
+- Shipped as `1906ee7b` on `origin/main`; `git rev-list --left-right --count
+  HEAD...origin/main` reported `0 0` afterwards, and the live copies still
+  matched the sources with `cmp -s`.
 
 ## Review Notes
 
