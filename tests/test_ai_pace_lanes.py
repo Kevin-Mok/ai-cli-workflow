@@ -338,6 +338,35 @@ class AiPaceCodexAndOrderTest(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertIn("Throttle", output)
 
+    def test_lane_windows_order_by_burn_depth(self):
+        now = self.now
+        quota = {"providers": [{"provider": "opencode-go", "windows": [
+            {"id": "rolling", "percentRemaining": 100,
+             "resetsAt": datetime.fromtimestamp(
+                 now + 5 * 3600, timezone.utc).isoformat(),
+             "pace": {"burnMultiple": 0.0}},
+            {"id": "weekly", "percentRemaining": 73,
+             "resetsAt": datetime.fromtimestamp(
+                 now + 5 * 86400, timezone.utc).isoformat(),
+             "pace": {"burnMultiple": 0.99}},
+            {"id": "monthly", "percentRemaining": 18,
+             "resetsAt": datetime.fromtimestamp(
+                 now + 20 * 86400, timezone.utc).isoformat(),
+             "pace": {"burnMultiple": 2.51}},
+        ]}]}
+        state = self.mod["build"](now, self.local, quota)
+        lane = next(item for item in state["lanes"]
+                    if item["provider"] == "opencode-go")
+        self.assertEqual(lane["status"], "THROTTLE")
+        # Deepest burn first: the 30d window bites, the fresh 5h window last.
+        self.assertEqual([m["label"] for m in self.mod["window_budget"](lane)],
+                         ["30d", "7d", "5h"])
+        table = next(block for block in self.mod["render"](state, plain=True).split("\n\n")
+                     if any(line.startswith("  oc ") for line in block.splitlines()))
+        oc_block = table.split("  oc ", 1)[1]
+        positions = [oc_block.index(label) for label in ("30d", "7d", "5h")]
+        self.assertEqual(positions, sorted(positions))
+
     def test_use_now_column_shows_bare_models_without_flags(self):
         state = self.mod["build"](self.now, self.local, throttled_quota(self.now))
         table = next(block for block in self.mod["render"](state, plain=True).split("\n\n")

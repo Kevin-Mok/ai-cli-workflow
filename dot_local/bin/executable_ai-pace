@@ -1493,11 +1493,22 @@ def lane_use_now(lane, state):
 
 
 def window_budget(lane):
-    """All limit windows of a lane: session windows first, rest by remaining pct."""
+    """All limit windows of a lane: session windows first, rest by remaining pct.
+
+    Throttled lanes instead read top-down from the window that bites hardest
+    (`30d` at 2.5x) to the one with the most headroom (`5h` at 0x), so the
+    deepest burn sits last where the reader's eye ends.
+    """
     wins = [m for m in lane["windows"] if m.get("status") != "INFO"]
     if not wins:
         return []
-    wins.sort(key=lambda m: (m["id"] not in SESSION_IDS, m["remaining_pct"]))
+    if lane.get("status") == "THROTTLE":
+        wins.sort(key=lambda m: (m.get("burn_multiple") is None,
+                                 -(m.get("burn_multiple") or 0.0),
+                                 m["id"] not in SESSION_IDS,
+                                 m["remaining_pct"]))
+    else:
+        wins.sort(key=lambda m: (m["id"] not in SESSION_IDS, m["remaining_pct"]))
     return wins
 
 
