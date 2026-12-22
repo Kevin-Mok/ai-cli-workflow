@@ -557,6 +557,9 @@ Before daily commits, `python3 scripts/executable_privacy-gate check` scans the
 entire exact index candidate, including unchanged files and names, rather than
 the worktree or added patch lines. Git commits invoke the installed gate
 automatically. It checks again after a preserved hook modifies the index.
+The pre-push hook skips its scan only when `gh` or `tea` confirms the target
+repository is private; public, unknown or failed lookups are scanned. The
+pre-commit check is unchanged.
 A refusal leaves the gate's HEAD/index inputs unchanged; repair the private data
 locally, stage the safe replacement or removal, and retry. Existing hooks retain
 their own side effects and output. The three commit skills require the same check;

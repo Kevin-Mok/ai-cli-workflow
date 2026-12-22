@@ -1,5 +1,22 @@
 import { type RefObject } from "react";
+import { IMAGE_PREFIX } from "../../../consts.ts";
 import { type RefData, type WebsocketContext } from "../websocket-provider/context";
+
+/**
+ * Raw HTML `<img src>` tags are not touched by pantsdown, so preview them
+ * through the local image route relative to the current file's directory.
+ * Markdown image syntax is already rewritten by pantsdown, hence the early
+ * return for already-prefixed sources.
+ */
+export function resolveImageSrc(src: string, currentDir: string) {
+   if (src === "") return src;
+   if (/^(?:https?|data|blob|file|npm|mailto):/i.test(src)) return src;
+   if (src.startsWith(IMAGE_PREFIX)) return src;
+
+   const relativePath = src.startsWith("/") ? src.slice(1) : currentDir + src;
+
+   return IMAGE_PREFIX + relativePath;
+}
 
 function replaceIfVideo(a: HTMLAnchorElement, refObject: RefObject<RefData>) {
    const memoized = refObject.current.urlMasks.get(a.innerText);
@@ -57,14 +74,23 @@ export function postProcessHrefs({
    tempElement,
    refObject,
    single_file,
+   currentDir = "",
 }: {
    wsRequest: WebsocketContext["wsRequest"];
    tempElement: HTMLElement;
    refObject: RefObject<RefData>;
    single_file: boolean | undefined;
+   currentDir?: string;
 }) {
    const base = window.location.origin;
    const url = window.location.href;
+
+   // raw HTML <img> tags bypass pantsdown's image rewriting
+   tempElement.querySelectorAll("img").forEach((element) => {
+      const src = element.getAttribute("src");
+
+      if (src) element.setAttribute("src", resolveImageSrc(src, currentDir));
+   });
 
    // override relative links to trigger wsRequest
    tempElement.querySelectorAll("a").forEach((element) => {

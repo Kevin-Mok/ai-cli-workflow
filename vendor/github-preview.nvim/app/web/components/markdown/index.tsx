@@ -91,6 +91,7 @@ export const Markdown = ({ className }: { className: string }) => {
                tempElement,
                refObject,
                single_file,
+               currentDir: path,
             });
 
             myMermaid.renderMemoized(tempElement);

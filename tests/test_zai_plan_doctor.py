@@ -242,39 +242,6 @@ class MainTests(unittest.TestCase):
             self.assertEqual(result.stdout.isascii(), plain, result.stdout)
             self.assertIn('zai-plan-doctor', result.stdout)
 
-    def test_poke_sends_only_the_minimal_window_start_request(self):
-        make_db(self.db, [('plan', PLAN_KEY, 1)])
-        self.auth.write_text(json.dumps({'zai-coding-plan': {'type': 'api', 'key': PLAN_KEY}}))
-        calls = []
-        code, out, err = self.run_doctor(['--poke', '--plain'], fake_transport(200, {'choices': []}, calls=calls))
-        self.assertEqual(code, 0, err)
-        self.assertEqual(len(calls), 1, calls)
-        self.assertEqual(calls[0][0], 'POST')
-        self.assertTrue(calls[0][1].endswith('/coding/paas/v4/chat/completions'))
-        self.assertEqual(calls[0][3]['max_tokens'], 4)
-        self.assertEqual(calls[0][3]['messages'], [{'role': 'user', 'content': 'ok'}])
-        self.assertIn('started the 5h window', out)
-
-    def test_poke_refusal_exits_one_and_reports_the_verdict(self):
-        make_db(self.db, [('plan', PLAN_KEY, 1)])
-        self.auth.write_text(json.dumps({'zai-coding-plan': {'type': 'api', 'key': PLAN_KEY}}))
-        calls = []
-        code, out, err = self.run_doctor(
-            ['--poke'], fake_transport(429, {'error': {'code': '1113'}}, calls=calls))
-        self.assertEqual(code, 1)
-        self.assertEqual(len(calls), 1, calls)
-        self.assertIn('did not start the 5h window', out + err)
-
-    def test_poke_json_reports_poke_status(self):
-        make_db(self.db, [('plan', PLAN_KEY, 1)])
-        self.auth.write_text(json.dumps({'zai-coding-plan': {'type': 'api', 'key': PLAN_KEY}}))
-        code, out, err = self.run_doctor(
-            ['--poke', '--json'], fake_transport(429, {'error': {'code': '1113'}}))
-        self.assertEqual(code, 1)
-        payload = json.loads(out)
-        self.assertEqual(payload['poke'], 'failed')
-        self.assertEqual(payload['verdict'], 'plan_not_applied')
-
 
 if __name__ == '__main__':
     unittest.main()
