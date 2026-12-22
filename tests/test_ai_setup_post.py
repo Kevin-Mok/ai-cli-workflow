@@ -84,12 +84,39 @@ class CliTests(unittest.TestCase):
         return subprocess.run([str(SCRIPT), *args], capture_output=True, text=True)
 
     def test_help_exits_zero(self):
-        self.assertEqual(self.run_script("--help").returncode, 0)
+        proc = self.run_script("--help")
+        self.assertEqual(proc.returncode, 0)
+        # The installed name is what users type; the stored file name must not
+        # leak into usage or examples.
+        self.assertTrue(proc.stdout.startswith("usage: ai-setup-post"))
+        self.assertNotIn("executable_ai-setup-post", proc.stdout)
 
     def test_missing_file_exits_two(self):
         proc = self.run_script("--from-file", "/nonexistent/nope.json")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("cannot read", proc.stderr)
+        self.assertIn("/nonexistent/nope.json", proc.stderr)
+
+    def test_malformed_file_exits_two(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            fh.write("{not json")
+        proc = self.run_script("--from-file", fh.name)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn(fh.name, proc.stderr)
+
+    def test_plain_output_is_glyph_free(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump(FIXTURE, fh)
+        proc = self.run_script("--from-file", fh.name, "--plain")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(proc.stdout.isascii(), proc.stdout)
+
+    def test_json_output_parses(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump(FIXTURE, fh)
+        proc = self.run_script("--from-file", fh.name, "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("lanes", json.loads(proc.stdout))
 
     def test_from_file_renders_post(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:

@@ -17,6 +17,10 @@ entrypoint, logging and module conventions instead of adding a second CLI layer.
   chezmoi sources `executable_<name>` and run `refresh-config` (`rf`) after
   adding or renaming one. A stored fish command maps through the `fish-alias`
   skill, not a random script path.
+- Name the CLI for the command users type, not the stored file:
+  `executable_ai-setup-post` installs as `ai-setup-post`, so `prog=`, header
+  examples and the `--help` epilog all say `ai-setup-post`. Help that prints an
+  untypeable name is a defect.
 - Start with a header comment stating purpose and usage examples.
 - Implement `-h`/`--help` (usage, arguments, defaults, examples) and exit `0`.
 - Parse arguments safely: quote expansions (`"$@"`, `"$var"`), never `eval`,
@@ -27,11 +31,14 @@ entrypoint, logging and module conventions instead of adding a second CLI layer.
 - Make reruns safe: support `--dry-run` for mutations, require confirmation for
   destructive actions (or `--yes` where appropriate), clean temp files with a
   trap/`finally`, and keep operations idempotent where practical.
-- Exit codes: `0` success, `2` usage/validation error, non-zero for runtime
-  failure. Write errors to stderr; keep stdout machine-clean.
+- Exit codes: `0` success, `2` usage or invalid input (missing, unreadable or
+  malformed argument files included), `3` runtime failure, `130` interrupt.
+  Never `1` for bad input, never `0` on a failure path, errors on stderr.
 - Add `--json`, `--quiet` and `--plain` where the script prints human-facing
-  output. Progress goes to stderr. Defer visual formatting (emoji hierarchy,
-  aligned labels, `NO_COLOR`, `--details`) to the `cli-output` skill.
+  output, and assert each in a test: `--plain` has no emoji glyphs, `--json`
+  parses. An unasserted hand-written marker swap is how `--plain` leaks emoji.
+  Progress goes to stderr. Visual formatting (emoji hierarchy, aligned labels,
+  `NO_COLOR`, `--details`) belongs to the `cli-output` skill.
 - Check required external commands with `command -v` (or language equivalent)
   before use and print an install hint when missing.
 
@@ -49,6 +56,14 @@ inventing arguments. Repeating one-off work is the reason the script exists.
 - Name it `executable_<kebab-name>` under `scripts/`; run the smoke test and add
   `tests/test_<name>.py` when the script encodes logic.
 - Run `refresh-config`, then report the `git diff --stat` table.
+
+## When not to write a script
+
+- One-off command: run it and keep the transcript. A script earns its install
+  step, test and help screen only when the work repeats.
+- Alias-only shortcut: the `fish-alias` skill; a one-command wrapper adds a
+  second name and a second exit path to test.
+- Pure test fixture: keep it under `tests/` as data the test owns.
 
 ## Language notes
 
@@ -77,3 +92,21 @@ inventing arguments. Repeating one-off work is the reason the script exists.
   or a subprocess fixture over manual-only checks.
 - Document usage in the script header and the relevant README/doc, and update
   any caller or install step. Do not leave an orphaned one-off script behind.
+- If a defect still escapes, record it with the `postmortem-memory-fix` skill.
+  Do not grow this skill with prose for a one-off failure.
+
+## Before you claim done
+
+Work every item; each is one command or one observable result, and the result is
+reported, not assumed.
+
+- [ ] `--help` exits `0` and its usage line uses the name the user types.
+- [ ] An unknown flag exits `2` naming the flag.
+- [ ] A missing or malformed input file exits `2` naming the path.
+- [ ] `--plain` output is glyph-free and `--json` output parses.
+- [ ] The real task ran once on real input, and the documented output shape
+  appeared.
+- [ ] `tests/test_<name>.py` passes, or the smoke transcript is pasted in the
+  report.
+- [ ] `refresh-config` ran for a new or renamed `executable_<name>`, and the
+  `git diff --stat` table is posted.

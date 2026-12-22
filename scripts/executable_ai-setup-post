@@ -4,9 +4,9 @@
 Usage:
   ai-setup-post                 # read live `ai-pace --json`
   ai-setup-post --from-file f   # read a saved ai-pace JSON dump
-  executable_ai-setup-post --plan go       # Go instead of Go Plus headroom
-  executable_ai-setup-post --plain         # ASCII labels, no emoji
-  executable_ai-setup-post --json          # dump the numbers used, not the post
+  ai-setup-post --plan go       # Go instead of Go Plus headroom
+  ai-setup-post --plain         # ASCII labels, no emoji
+  ai-setup-post --json          # dump the numbers used, not the post
 
 Exit codes: 0 ok, 2 bad usage or missing input, 3 unreadable/invalid ai-pace data.
 """
@@ -167,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="ai-setup-post",
         description="Render a setup-showoff post from ai-pace quota data.",
-        epilog="examples:\n  executable_ai-setup-post\n  ai-setup-post --from-file /tmp/aip.json --plain",
+        epilog="examples:\n  ai-setup-post\n  ai-setup-post --from-file /tmp/aip.json --plain",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--from-file", metavar="PATH", help="ai-pace JSON dump instead of live data")
