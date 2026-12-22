@@ -51,3 +51,6 @@ CLAUDE.md
 /prompts/**/*.zip
 dot_local/share/jarvis/node_modules/
 vendor/github-preview.nvim/node_modules/
+
+# Rust build output for the ai-pace-rs crate.
+/ai-pace-rs/target/
