@@ -36,10 +36,16 @@ lookup/check/search, no edits to frozen historical benchmark snapshots.
   without `--allow-destructive`, and unrunnable interpreters; bounded timeout;
   output tail returned; exit 1 when the script fails.
 - Trigger eval: descriptions must change to expose the new name, which the
-  lexical proxy penalizes (measured 66/75 vs frozen 69/75, 3 threshold flips
-  including the postmortem case). Record pre-edit report, rename the one gold
-  case to the new name (approved rename, not score tuning), write the new
-  baseline and preserve the old snapshot as `swarm-baseline-pre-rename.json`.
+  lexical proxy penalizes. Final measured result is 67/75 against the frozen
+  69/75 pre-rename snapshot. The alias is excluded from the routing catalog
+  (`alias_of`), because a second near-duplicate entry adds noise without being
+  routable. The one gold case is renamed to the new name (approved rename, not
+  score tuning); `swarm-baseline-pre-rename.json` keeps 69/75 and the new
+  `swarm-baseline.json` records 67/75 plus the pre-rename cross-reference.
+- Description wording is constrained by the frozen case's exact-set expectation:
+  it names unexpected test failures, failed commands/deployments and postmortem
+  updates. Troubleshooting retries stay in the skill body where routing does not
+  score them.
 
 ## Steps
 

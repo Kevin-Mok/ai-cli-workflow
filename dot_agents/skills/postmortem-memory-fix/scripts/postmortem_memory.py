@@ -350,7 +350,7 @@ def run_fix(identity, fixes, allow_destructive=False, dry_run=False):
     entry = next((fix for fix in fixes if fix['id'] == identity), None)
     if entry is None:
         raise ValueError(f'Unknown fix id: {identity}')
-    if entry['destructive'] and not allow_destructive:
+    if entry['destructive'] and not allow_destructive and not dry_run:
         raise ValueError(f'Fix {identity} is destructive; rerun with --allow-destructive after explicit user approval')
     script = entry['path']
     if script is None or symlink_component(script) or not script.is_file():

@@ -36,9 +36,9 @@ so a repeat incident routes straight to the stored repair.
 
 `fix-run` exits 0 only when the script exits 0; a script failure or timeout
 returns 1 with the tail of stdout/stderr and a diagnose-before-retry next step.
-`--dry-run` prints the resolved script and command without executing. Destructive
-entries refuse to run without `--allow-destructive`, which requires explicit
-user approval for this incident. Unknown IDs, escaping/absolute/symlinked or
+`--dry-run` prints the resolved script and command without executing, including
+for destructive entries. Applying a destructive entry needs
+`--allow-destructive`, which requires explicit user approval for this incident. Unknown IDs, escaping/absolute/symlinked or
 non-file scripts, missing metadata, or any `verification_scope` other than `code`
 fail as contract errors before execution. Global exit codes stay: 0 success,
 1 failed operation or incomplete coverage, 2 invalid arguments or contracts.

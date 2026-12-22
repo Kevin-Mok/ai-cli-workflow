@@ -36,6 +36,17 @@ class TriggerEvalTest(unittest.TestCase):
             skill.write_text(skill.read_text().replace('SECRET BODY TOKEN', 'different body'))
             self.assertEqual(self.module['load_catalog'](root), {'example': 'Render diagrams from text.'})
 
+    def test_catalog_excludes_alias_skills(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            primary = root / 'dot_agents/skills/example/SKILL.md'
+            primary.parent.mkdir(parents=True)
+            primary.write_text('---\nname: example\ndescription: >-\n  Render diagrams.\n---\nBody\n')
+            alias = root / 'dot_agents/skills/old-example/SKILL.md'
+            alias.parent.mkdir(parents=True)
+            alias.write_text('---\nname: old-example\nalias_of: example\ndescription: >-\n  Legacy alias for example.\n---\nBody\n')
+            self.assertEqual(self.module['load_catalog'](root), {'example': 'Render diagrams.'})
+
     def test_active_keep_list_labels_are_valid_and_cases_unchanged(self):
         cases_path, baseline_path = self.active_paths()
         active = self.module['load_cases'](cases_path)
@@ -44,7 +55,9 @@ class TriggerEvalTest(unittest.TestCase):
         self.assertTrue(all(set(case['expected']) <= catalog.keys() for case in active))
         frozen = json.loads(baseline_path.read_text())
         self.assertEqual(frozen['case_count'], 75)
-        self.assertEqual(frozen['exact_matches'], 69)
+        self.assertEqual(frozen['exact_matches'], 67)
+        pre_rename = json.loads((ROOT / 'benchmarks/trim/swarm-baseline-pre-rename.json').read_text())
+        self.assertEqual(pre_rename['exact_matches'], 69)
         self.assertNotIn('ai-ux-deslop', {name for case in active for name in case['expected']})
         self.assertIn('hallmark', {name for case in active for name in case['expected']})
         self.assertEqual(len(original), 46)

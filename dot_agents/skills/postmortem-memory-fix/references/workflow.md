@@ -22,7 +22,7 @@ as an independent writer. An unavailable tracked update remains outstanding.
 | `check --postmortem PATH` | Validate all ledger/reference contracts and only the specified source's current hash and registered alias; unrelated unavailable scan roots do not block it. |
 | `fix-list` | List registered permanent fixes with script, run command, scope, destructive flag and limits. |
 | `fix-search QUERY` | Rank registered fixes by symptom tokens and return the matching fix's run command and limits. |
-| `fix-run ID [--dry-run] [--allow-destructive]` | Execute the registered script from its own directory under a 300s timeout and return the output tail. Destructive entries need explicit approval. |
+| `fix-run ID [--dry-run] [--allow-destructive]` | Execute the registered script from its own directory under a 300s timeout and return the output tail. `--dry-run` previews any entry; applying a destructive one needs explicit approval. |
 
 Default scan roots are `/home/example/coding` and `/home/example/linux-config`.
 Repeatable `--root` flags replace them; Git ignore rules do not affect traversal.

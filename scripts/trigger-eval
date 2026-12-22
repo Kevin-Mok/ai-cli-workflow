@@ -44,6 +44,8 @@ def load_catalog(root):
             continue
         text = path.read_text()
         header = text.split('---', 2)[1] if text.startswith('---\n') else ''
+        if re.search(r'^alias_of:', header, re.M):
+            continue
         match = re.search(r'^name:\s*([^\n]+)', header, re.M)
         if not match:
             raise ValueError(f'{path}: missing skill name')

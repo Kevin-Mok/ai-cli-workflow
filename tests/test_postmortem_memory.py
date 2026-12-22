@@ -339,6 +339,15 @@ class FixRegistryTest(MemoryTest):
         self.assertEqual(data['dry_run'], True)
         self.assertIn('sandbox-repair', data['run_command'])
 
+    def test_fix_run_dry_run_previews_a_destructive_fix_without_approval(self):
+        marker = self.base / 'marker'
+        self.script.write_text(f'#!/usr/bin/env bash\ntouch {marker}\n')
+        self.write_fixes(self.entry(destructive=True))
+        data = self.cli('fix-run', 'sandbox-repair', '--dry-run')
+        self.assertFalse(marker.exists())
+        self.assertEqual(data['destructive'], True)
+        self.assertIsNone(data['returncode'])
+
     def test_fix_run_executes_script_and_reports_failure(self):
         marker = self.base / 'marker'
         self.script.write_text(f'#!/usr/bin/env bash\necho fixture-fix-ran\ntouch {marker}\n')

@@ -28,7 +28,7 @@ postmortem skill.
 4. Run the targeted read-only check:
 
    ```bash
-   python3 /home/example/linux-config/dot_agents/skills/postmortem-memory/scripts/postmortem_memory.py check --postmortem /absolute/path/to/report.md
+   python3 /home/example/linux-config/dot_agents/skills/postmortem-memory-fix/scripts/postmortem_memory.py check --postmortem /absolute/path/to/report.md
    ```
 
 5. **Required learning record:** report/hash, finding IDs or no-new-learning
