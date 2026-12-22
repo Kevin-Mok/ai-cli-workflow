@@ -63,8 +63,9 @@ notification delivery.
       `fix-search`.
 - [x] Refresh configuration for the new tracked files, then commit and push.
 - [x] Fix the deployed installer sibling-path failure and add its 7th scenario.
-- [ ] Install the root timer once with `sudo` (needs the user's password) and
-      observe a real dropout recovering; until then activation is pending.
+- [x] Install the root timer once with `sudo`; it is enabled and active.
+- [ ] Observe a real dropout recovering without a manual restart; until then
+      activation is pending.
 
 ## Risks and mitigation
 

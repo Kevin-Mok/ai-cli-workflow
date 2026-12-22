@@ -8705,7 +8705,7 @@
   "reference": "references/network-connectivity.md#local-ethernet-internet-dropout",
   "remedy": "Run the stored executable_fix-ethernet-internet-dropout.sh (delegates to scripts/executable_ethernet-watchdog) or install the root timer with sudo scripts/executable_install-ethernet-watchdog. Total outage means public ICMP and DNS both fail: apply the verified down/up sequence, escalate to device reconnect then a NetworkManager restart on later ticks, back off 10 minutes after the ladder, repair DNS-only failures through the resolver, and never bounce the NIC on ICMP failure alone.",
   "sources": [
-   "e17f1768e222795eff96cfa64e1bb11656b02987125e01580b672be954e68a35"
+   "cd87adaf167df6d40e541dc54f0d1e98a7ba0cbd6da8813fba2e10a9757fc154"
   ],
   "status": "activation_pending",
   "symptoms": [
@@ -17628,7 +17628,7 @@
    "local-ethernet-internet-dropout"
   ],
   "reviewed_on": "2026-12-21",
-  "sha256": "e17f1768e222795eff96cfa64e1bb11656b02987125e01580b672be954e68a35"
+  "sha256": "cd87adaf167df6d40e541dc54f0d1e98a7ba0cbd6da8813fba2e10a9757fc154"
  },
  {
   "aliases": [

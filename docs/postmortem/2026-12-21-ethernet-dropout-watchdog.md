@@ -76,12 +76,14 @@ Code evidence (2026-12-21):
   `dns=1`; `--diagnose` resolved the default gateway through
   `nmcli -g GENERAL.DEVICES`; `--check` exited 0.
 
-Activation is still pending: the root systemd timer is not installed, because
-this session has no non-interactive sudo, and a real dropout has not yet been
-observed recovering without a manual restart. Live runtime behavior therefore
-remains unproven until the installer runs and a real outage is observed. The
-test mocks `ping`, `ip`, `nmcli`, `getent`, `resolvectl`, `systemctl` and
-`journalctl`, so none of them prove the live repair path.
+The root timer was installed on 2026-12-22 after the operator supplied the sudo
+password. `ethernet-watchdog.timer` is enabled and active, and the oneshot
+service completes a healthy no-op tick every 30 seconds. Activation stays
+`activation_pending`: a real dropout has not yet been observed recovering
+without a manual restart, so live repair behavior remains unproven. The tests
+mock `ping`, `ip`, `nmcli`, `getent`, `resolvectl`, `systemctl` and
+`journalctl`; they prove the command ladder and escalation logic, not the
+physical link or the ISP.
 
 ## Follow-up
 
