@@ -7,7 +7,7 @@ installation and blocks injection of malicious skill content, aimed at the JFrog
 
 Costs measured from source: description 210 B (52.5 tokens), body 4,204 B
 (1,051.0 tokens at the repository's body_bytes/4 accounting), weighted cost
-157.6, value 4, uniqueness 2, score 6.345. Description bytes move the always
+162.2, value 4, uniqueness 2, score 6.166. Description bytes move the always
 loaded total by +210 B.
 
 Closest precedents: `existing:ai-workflow-doctor` audits instruction/skill
@@ -20,7 +20,7 @@ No substitute exists in the catalog, so uniqueness is 2 rather than a merge.
 Bundled scanner `scripts/scan.py` is deterministic and read-only: it never
 imports, executes or writes scanned content, and skips its own skill directory
 because that directory holds the indicator table. Verdicts are PASS/REVIEW/DENY
-with exit codes 0/1/2 and usage error 3. 20 tests in
+with exit codes 0/1/2 and usage error 3. 22 tests in
 `tests/test_malicious_skill_check.py` cover dropper paths, payload names,
 remote-shell pipes, Ethereum C2, self-rewrite, concealment, fake badges, encoded
 blobs, hash padding, unknown `-kit` repositories, symlink escape, the

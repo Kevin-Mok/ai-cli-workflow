@@ -30,14 +30,16 @@ Bundled, deterministic, no network:
 
 ```bash
 python3 ~/linux-config/dot_agents/skills/malicious-skill-check/scripts/scan.py \
-  --details <skill-dir-or-SKILL.md>
+  <skill-dir-or-SKILL.md>
 python3 .../scripts/scan.py --json ~/.claude/skills ~/.codex/skills ~/.agents/skills
 ```
 
-Exit codes: `0` PASS, `1` REVIEW, `2` DENY, `3` usage error. Rules cover
-dropper paths, payload filenames, remote shells, Ethereum-resolved C2,
-self-rewriting scripts, concealment instructions, fake social proof,
-encoded blobs, hash padding, unknown `-kit` repos and symlink escapes.
+Exit codes: `0` PASS, `1` REVIEW, `2` DENY, `3` usage error. By default it
+prints only critical (high) findings and a one-line minor count; `--details`
+expands the minor ones. Rules cover dropper paths, payload filenames, remote
+shells, Ethereum-resolved C2, self-rewriting scripts, concealment instructions,
+fake social proof, encoded blobs, hash padding, unknown `-kit` repos and symlink
+escapes.
 
 ## Pre-install workflow
 
@@ -83,8 +85,9 @@ and indicator list.
 
 ## Report format
 
-State one line first: `VERDICT <name> — <n> high, <n> medium findings`, then a
-table of `rule | path:line | matched string`. For PASS say explicitly: static
+Lead with `VERDICT <name> — <n> critical, <n> minor`, then list only the critical
+findings: `rule | path:line | matched string`. Give minor counts in one line;
+expand them only when asked or with `--details`. For PASS say once: static
 triage only, provenance checked, nothing executed.
 
 ## Limits

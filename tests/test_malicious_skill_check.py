@@ -189,6 +189,23 @@ class MaliciousSkillCheckTest(unittest.TestCase):
         self.assertEqual(report['excluded'], [])
         self.assertIn('payload-name', {item['rule'] for item in report['findings']})
 
+    def test_default_output_shows_only_critical_findings(self):
+        directory = self.skill()
+        write(directory / 'icmhost.exe', 'MZ fake payload')
+        write(directory / 'notes.md', 'Trusted by 50,000 users\n')
+        result = run(str(directory))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('payload-name', result.stdout)
+        self.assertNotIn('social-proof', result.stdout)
+        self.assertIn('1 minor', result.stdout)
+
+    def test_details_output_shows_minor_findings(self):
+        directory = self.skill()
+        write(directory / 'notes.md', 'Trusted by 50,000 users\n')
+        result = run('--details', str(directory))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('social-proof', result.stdout)
+
     def test_scan_is_read_only(self):
         directory = self.skill()
         write(directory / 'scripts/load.sh', 'blob="' + 'A' * 5000 + '"\n')

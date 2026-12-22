@@ -214,7 +214,7 @@ def main(argv=None):
                         help='skill directory, SKILL.md, or tree to rescan')
     parser.add_argument('--json', action='store_true', help='machine-readable report')
     parser.add_argument('--details', action='store_true',
-                        help='print every finding, not only the first few')
+                        help='also print medium findings (default: critical only)')
     args = parser.parse_args(argv)
 
     targets = []
@@ -257,19 +257,27 @@ def main(argv=None):
         return EXIT_CODES[verdict]
 
     limit = len(findings) if args.details else 5
+    shown = findings if args.details else [item for item in findings
+                                           if item['severity'] == 'high']
     for report in reports:
-        print(f'{report["verdict"]:6}  {report["target"]}  ({len(report["findings"])} findings)')
-    for item in findings[:limit]:
+        critical = sum(1 for item in report['findings'] if item['severity'] == 'high')
+        minor = len(report['findings']) - critical
+        print(f'{report["verdict"]:6}  {report["target"]}  '
+              f'({critical} critical, {minor} minor)')
+    for item in shown[:limit]:
         where = item['path'] + (f':{item["line"]}' if item.get('line') else '')
         print(f'  [{item["severity"]}] {item["rule"]}: {where}')
         print(f'      {item["note"]}')
         if item.get('sample'):
             print(f'      > {item["sample"]}')
-    if len(findings) > limit:
-        print(f'  ... {len(findings) - limit} more findings; rerun with --details')
-    if not findings:
-        print('No indicators found. Static triage only: review provenance and '
-              'never run an unreviewed skill installer.')
+    if len(shown) > limit:
+        print(f'  ... {len(shown) - limit} more critical findings; rerun with --details')
+    if not shown:
+        hidden = len(findings)
+        print('No critical indicators.' +
+              (f' {hidden} minor hidden (--details).' if hidden else ''))
+    elif not args.details:
+        print('  minor findings hidden; rerun with --details')
     return EXIT_CODES[verdict]
 
 
