@@ -96,11 +96,14 @@ handle_extension() {
             jq --color-output '.' "${FILE_PATH}" && exit 5
             python -m json.tool -- "${FILE_PATH}" && exit 5
             
+            ;;
         js)
-            bat "${FILE_PATH}" && exit 5
+            bat --color=always --style=plain --paging=never -- "${FILE_PATH}" && exit 5
             
+            ;;
         txt)
-            bat "${FILE_PATH}" && exit 5
+            bat --color=always --style=plain --paging=never -- "${FILE_PATH}" && exit 5
+            ;;
     esac
 }
 
@@ -199,8 +202,7 @@ handle_mime() {
 			fi
 			# local pygmentize_format='terminal'
 			# local highlight_format='ansi'
-            highlight --replace-tabs="${HIGHLIGHT_TABWIDTH}" --out-format="${highlight_format}" \
-                --style="${HIGHLIGHT_STYLE}" --force -- "${FILE_PATH}" && exit 5
+            bat --color=always --style=plain --paging=never -- "${FILE_PATH}" && exit 5
             # pygmentize -f "${pygmentize_format}" -O "style=${PYGMENTIZE_STYLE}" -- "${FILE_PATH}" && exit 5
             exit 2;;
 

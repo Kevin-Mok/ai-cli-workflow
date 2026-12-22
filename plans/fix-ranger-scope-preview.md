@@ -28,5 +28,5 @@ Rollback: revert the commit and run `chezmoi apply ~/.config/ranger/scope.sh`.
 
 ## Progress and evidence
 
-- [ ] S0 done-check passes
+- [x] S0 done-check passes
 - [ ] Live file applied and postmortem recorded
