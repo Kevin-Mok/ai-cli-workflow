@@ -175,6 +175,7 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
   commit's local 24-hour time, how long ago that was in whole minutes computed
   fresh at reply time, short hash, upstream, and pushed or not pushed (or
   `no commit`), e.g. `13:31 (4m ago) · b18a175 · origin/main · pushed`.
+  Top AND bottom, both required; a status line at the top alone is a violation.
 - Do not amend, squash, reset, force-push, or rewrite published history unless
   explicitly asked.
 
