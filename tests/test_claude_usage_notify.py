@@ -376,7 +376,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(self.run_cli(data), 0)
         first = out.getvalue()
-        self.assertIn("📊 **Z.ai usage** · baseline", first)
+        self.assertIn("📊 **Z.ai usage** · baseline · push 1.4x", first)
         self.assertIn("🟩 **Session** · 43% used · resets Dec 19 23:03 EST", first)
         self.assertIn("🟨 **Week** · 62% used · resets Dec 20 16:00 EST", first)
         self.assertNotIn("Quota & routing", first)
@@ -387,7 +387,7 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             self.assertEqual(self.run_cli(data), 0)
         second = out.getvalue()
         self.assertTrue(second.startswith(
-            "📊 **Z.ai usage** · update\n"
+            "📊 **Z.ai usage** · update · push 1.4x\n"
             "🟨 **Week · 72% used · hit 70% · 62% → 72% (+10%) · resets Dec 20 16:00 EST**\n"
             "🟩 **Session** · 43% used · resets Dec 19 23:03 EST"
         ), repr(second[:180]))
@@ -490,6 +490,113 @@ class ClaudeUsageNotifyTest(unittest.TestCase):
             self.mod.post_discord("chan", "tok", "x" * 2500)
         self.assertEqual(len(sent), 2)
         self.assertTrue(all(body["allowed_mentions"] == {"parse": []} for body in sent))
+
+    def fake_discord(self, ids=None, edit_status=None):
+        """Record Discord calls; POST returns the next fake id, PATCH edits."""
+        calls = []
+        queue = list(ids or ["fresh-1"])
+
+        class Response:
+            status = 200
+
+            def __init__(self, payload):
+                self.payload = payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(self.payload).encode("utf-8")
+
+        def fake_urlopen(req, timeout):
+            body = json.loads(req.data.decode("utf-8"))
+            calls.append({"method": req.get_method(), "url": req.full_url, "body": body})
+            if req.get_method() == "PATCH":
+                if edit_status is not None:
+                    raise self.mod.urllib.error.HTTPError(
+                        req.full_url, edit_status, "edit failed", None, None
+                    )
+                return Response({"id": req.full_url.rsplit("/", 1)[-1]})
+            return Response({"id": queue.pop(0)})
+
+        return calls, fake_urlopen
+
+    def test_post_discord_edits_sticky_message(self):
+        calls, fake_urlopen = self.fake_discord()
+        with mock.patch.object(self.mod.urllib.request, "urlopen", fake_urlopen):
+            ids = self.mod.post_discord("chan", "tok", "hello", message_id="sticky-1")
+        self.assertEqual(ids, ["sticky-1"])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["method"], "PATCH")
+        self.assertTrue(calls[0]["url"].endswith("/channels/chan/messages/sticky-1"))
+        self.assertEqual(calls[0]["body"], {"content": "hello", "allowed_mentions": {"parse": []}})
+
+    def test_post_discord_reposts_when_sticky_message_is_gone(self):
+        calls, fake_urlopen = self.fake_discord(ids=["replacement-1"], edit_status=404)
+        with mock.patch.object(self.mod.urllib.request, "urlopen", fake_urlopen):
+            ids = self.mod.post_discord("chan", "tok", "hello", message_id="sticky-1")
+        self.assertEqual(ids, ["replacement-1"])
+        self.assertEqual([call["method"] for call in calls], ["PATCH", "POST"])
+        self.assertTrue(calls[1]["url"].endswith("/channels/chan/messages"))
+
+    def test_multi_chunk_message_is_not_sticky(self):
+        calls, fake_urlopen = self.fake_discord(ids=["one", "two"])
+        with mock.patch.object(self.mod.urllib.request, "urlopen", fake_urlopen):
+            ids = self.mod.post_discord("chan", "tok", "x" * 2500, message_id="sticky-1")
+        self.assertEqual(ids, ["one", "two"])
+        self.assertEqual([call["method"] for call in calls], ["POST", "POST"])
+
+    def test_compose_message_header_includes_push_rate(self):
+        windows = {"five_hour": {"used": 2, "resetsAt": "2026-12-22T06:25:00+00:00"}}
+        message = self.mod.compose_message(
+            windows, [("five_hour", None, "initial")], "codex", pace="push 10x"
+        )
+        self.assertEqual(
+            message,
+            "📊 **Codex usage** · baseline · push 10x\n"
+            "🟩 **Session** · 2% used · resets Dec 22 01:25 EST",
+        )
+
+    def test_pace_text_comes_from_ai_pace_lane(self):
+        state = pace_state()
+        self.assertEqual(self.mod.provider_pace(state, "claude"), "push 10x")
+        self.assertEqual(self.mod.provider_pace(state, "zai"), "push 1.4x")
+        self.assertIsNone(self.mod.provider_pace(state, "codex"))
+        self.assertIsNone(self.mod.provider_pace(None, "claude"))
+
+    def test_live_push_edits_stored_message_on_second_run(self):
+        config = os.path.join(self.tmp.name, "notify.json")
+        with open(config, "w", encoding="utf-8") as f:
+            json.dump({"channelId": "chan"}, f)
+        calls, fake_urlopen = self.fake_discord(ids=["fresh-1"], edit_status=None)
+        with mock.patch.object(self.mod, "CONFIG_FILE", config), \
+                mock.patch.dict(os.environ, {"DISCORD_BOT_TOKEN": "tok"}), \
+                mock.patch.object(self.mod.urllib.request, "urlopen", fake_urlopen):
+            with open(self.fixture, "w", encoding="utf-8") as f:
+                json.dump(payload(57, 47), f)
+            self.assertEqual(self.mod.main([
+                "--quota-json", self.fixture, "--state-file", self.state
+            ]), 0)
+            state = json.load(open(self.state, encoding="utf-8"))
+            self.assertEqual(
+                state["providers"]["claude"]["discord"],
+                {"channel_id": "chan", "message_id": "fresh-1"},
+            )
+            self.assertEqual([call["method"] for call in calls], ["POST"])
+
+            calls.clear()
+            with open(self.fixture, "w", encoding="utf-8") as f:
+                json.dump(payload(57, 28), f)
+            self.assertEqual(self.mod.main([
+                "--quota-json", self.fixture, "--state-file", self.state
+            ]), 0)
+        self.assertEqual([call["method"] for call in calls], ["PATCH"])
+        self.assertTrue(calls[0]["url"].endswith("/messages/fresh-1"))
+        state = json.load(open(self.state, encoding="utf-8"))
+        self.assertEqual(state["providers"]["claude"]["discord"]["message_id"], "fresh-1")
 
 
 if __name__ == "__main__":

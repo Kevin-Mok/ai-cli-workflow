@@ -21,6 +21,7 @@ Runtime: Bun 1.3+, `discord.js` ^14 (only dependency). Tests: `bun test`.
 | `~/.config/jarvis/users.json` | 0600 | `jarvis users add` | `{"users":{"<userId>":{"name","notes"}},"reminder_ping_users":["<userId>"]}`; private identity file, never committed |
 | `~/.local/state/jarvis/sessions.json` | 0600 | bridge | `{"<sessionKey>": {"harness","model","effort","workdir","session_id","personality","personality_version"?}}`; keys are channel/thread ids or per-task `msg:<channelId>:<messageId>` chains |
 | `~/.local/state/jarvis/message-sessions.json` | 0600 | bridge | `{"<discordMessageId>": "<sessionKey>"}` mapping user and bot messages to their task session for reply-based follow-ups |
+| `~/.local/state/jarvis/claude-usage-notify.json` | 0600 | `claude-usage-notify` | `{"providers": {"<provider>": {"windows": {"<windowId>": {"bucket","resetsAt","used","label"}}, "discord"?: {"channel_id","message_id"}}}}`; `discord` makes each provider one sticky Discord message edited in place |
 | `~/.local/state/jarvis/approvals.json` | 0600 | bridge | `{"<id>": {"chat","prompt","created","used"}}` |
 | `~/.local/state/jarvis/reminders.json` | 0600 | bridge | `{"<id>": {"chat","text","dueAt","created","target"?}}` (`target` is optional user id; absent defaults to owner) |
 | `~/.local/state/jarvis/home/` | dir | launcher | neutral default workdir with a tiny `AGENTS.md` + `CLAUDE.md` |

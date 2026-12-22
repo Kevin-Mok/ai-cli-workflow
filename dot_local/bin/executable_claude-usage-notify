@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -155,6 +156,16 @@ def lane_pace_text(burn):
     if burn <= 1.25:
         return "on pace %.1fx · hold" % burn
     return ("%.1fx fast" % burn if burn < 10 else "%.0fx fast" % burn) + " · ease off"
+
+
+def provider_pace(state, provider):
+    """ai-pace pace advice for the lane matching a quota provider."""
+    if not isinstance(state, dict):
+        return None
+    for lane in state.get("lanes") or []:
+        if isinstance(lane, dict) and lane.get("provider") == provider:
+            return lane_pace_text(lane_burn(lane))
+    return None
 
 
 def budget_windows(lane):
@@ -339,7 +350,7 @@ def status_label(changes):
     return "update"
 
 
-def compose_message(windows, changes, provider="claude", use_now=None):
+def compose_message(windows, changes, provider="claude", use_now=None, pace=None):
     reasons = {wid: reason for wid, _window, reason in changes}
 
     def priority(wid):
@@ -352,6 +363,8 @@ def compose_message(windows, changes, provider="claude", use_now=None):
 
     ordered = sorted(windows.items(), key=lambda item: priority(item[0]))
     lines = [f"📊 **{provider_label(provider)} usage** · {status_label(changes)}"]
+    if pace:
+        lines[0] += f" · {pace}"
     for wid, w in ordered:
         raw_label = w.get("label") or WINDOWS.get(wid, wid)
         label = str(raw_label).replace("_", " ").capitalize()
@@ -455,22 +468,60 @@ def privacy_filter(text):
     return proc.stdout
 
 
-def post_discord(channel_id, token, text):
-    for chunk in split_message(text):
+def response_message_id(response):
+    try:
+        body = json.loads(response.read())
+    except Exception:
+        return None
+    if not isinstance(body, dict):
+        return None
+    mid = body.get("id")
+    return str(mid) if mid else None
+
+
+def post_discord(channel_id, token, text, message_id=None):
+    """Post or edit usage chunks; return the Discord message ids created.
+
+    A single-chunk message with a stored ``message_id`` is edited in place so
+    each provider keeps one sticky message. Multi-chunk blocks always post
+    fresh, and a vanished (404) sticky message falls back to a fresh post.
+    """
+    ids = []
+    chunks = split_message(text)
+    headers = {
+        "Authorization": f"Bot {token}",
+        "Content-Type": "application/json",
+        "User-Agent": "jarvis-claude-usage-notify/1",
+    }
+    for index, chunk in enumerate(chunks):
         body = json.dumps({"content": chunk, "allowed_mentions": {"parse": []}}).encode("utf-8")
+        if index == 0 and message_id and len(chunks) == 1:
+            req = urllib.request.Request(
+                f"https://discord.com/api/v10/channels/{channel_id}/messages/{message_id}",
+                data=body,
+                headers=headers,
+                method="PATCH",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30) as response:
+                    if response.status >= 300:
+                        raise RuntimeError(f"discord edit failed: HTTP {response.status}")
+                    ids.append(response_message_id(response) or str(message_id))
+                continue
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    raise RuntimeError(f"discord edit failed: HTTP {exc.code}") from exc
         req = urllib.request.Request(
             f"https://discord.com/api/v10/channels/{channel_id}/messages",
             data=body,
-            headers={
-                "Authorization": f"Bot {token}",
-                "Content-Type": "application/json",
-                "User-Agent": "jarvis-claude-usage-notify/1",
-            },
+            headers=headers,
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=30) as response:
             if response.status >= 300:
                 raise RuntimeError(f"discord post failed: HTTP {response.status}")
+            ids.append(response_message_id(response))
+    return ids
 
 
 def fetch_quota(fixture, max_age):
@@ -518,6 +569,7 @@ def main(argv=None):
     messages = []
     use_now = None
     use_now_loaded = False
+    pace_state = None
     for name in provider_names:
         provider = extract_provider(payload, name)
         if not is_fresh(provider):
@@ -531,18 +583,24 @@ def main(argv=None):
                 new_providers[name] = providers_state[name]
             continue
         old = providers_state.get(name) if isinstance(providers_state.get(name), dict) else {}
+        old_discord = old.get("discord") if isinstance(old.get("discord"), dict) else None
         new_state, changes = plan_update(old, windows)
         new_providers[name] = new_state
+        if old_discord:
+            new_state["discord"] = dict(old_discord)
         if changes:
             if not use_now_loaded:
                 pace_state = fetch_pace_state()
                 use_now = render_use_now(pace_state) if pace_state else None
                 use_now_loaded = True
             message = privacy_filter(
-                compose_message(windows, changes, name, use_now=use_now)
+                compose_message(
+                    windows, changes, name, use_now=use_now,
+                    pace=provider_pace(pace_state, name),
+                )
             ).strip()
             if message:
-                messages.append(message)
+                messages.append({"provider": name, "text": message, "sticky": old_discord})
 
     merged = {"providers": new_providers}
     if not messages:
@@ -551,16 +609,26 @@ def main(argv=None):
         return 0
 
     if args.dry_run:
-        for message in messages:
-            print(message)
+        for item in messages:
+            print(item["text"])
     else:
         channel_id = args.channel or config.get("channelId")
         token = read_token()
         if not channel_id or not token:
             print("usage-notify: missing channelId config or bot token", file=sys.stderr)
             return 1
-        for message in messages:
-            post_discord(channel_id, token, message)
+        channel_id = str(channel_id)
+        for item in messages:
+            sticky = item["sticky"] or {}
+            message_id = None
+            if str(sticky.get("channel_id")) == channel_id:
+                message_id = sticky.get("message_id")
+            ids = post_discord(channel_id, token, item["text"], message_id=message_id)
+            record = new_providers[item["provider"]]
+            if len(ids) == 1 and ids[0]:
+                record["discord"] = {"channel_id": channel_id, "message_id": ids[0]}
+            else:
+                record.pop("discord", None)
     write_json(args.state_file, merged)
     return 0
 

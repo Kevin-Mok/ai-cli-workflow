@@ -658,6 +658,12 @@ window with prior usage, and every 10% used crossing (10, 20, ..., 100) across
 every quota window, including session, week, month, rolling, and long windows.
 The window that crossed the 10% boundary is shown first with its full row
 bolded with the crossed step and the jump (`hit 70% · 62% → 72% (+10%)`).
+Each provider keeps one sticky Discord message: the first push posts it, later
+pushes edit the same message through the stored `discord.message_id`, and a
+deleted (404) message becomes a fresh post with the new ID. The header carries
+ai-pace's push rate for that provider's lane
+(`📊 **Codex usage** · baseline · push 10x`, omitted when the lane is missing);
+blocks longer than 2000 characters post as fresh chunks and drop the sticky ID.
 Notifications include only the
 provider usage rows (changed/current windows) plus one `👉 **Use now:**` line
 naming the next lane/model to push from `ai-pace --once --json` (expiring
@@ -668,7 +674,8 @@ wins, the line reads `ds-1214-free · OpenCode Free (24h open · push)`. Failed
 `ai-pace` lookups omit the line. Idle windows whose `resetsAt` is missing, and bare
 resets from 0% used, update state silently instead of alerting. Stale quota readings are skipped
 without changing state; last-seen buckets live per provider in
-`~/.local/state/jarvis/claude-usage-notify.json`. Legacy Claude-only state is
+`~/.local/state/jarvis/claude-usage-notify.json`, alongside an optional
+`discord: {"channel_id", "message_id"}` sticky record. Legacy Claude-only state is
 migrated automatically.
 
 ## Privacy filter
