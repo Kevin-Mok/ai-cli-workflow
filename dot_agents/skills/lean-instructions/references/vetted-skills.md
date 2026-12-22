@@ -58,7 +58,7 @@ were not individually ranked and do not create extra rows here.
 | existing:morning | 2 | 2 | 258 | 1328 | 97 | 6.14 | Small explicit start-of-day workflow | L1; pairs with overnight workflow | none |
 | existing:metaprompt | 5 | 1 | 224 | 4947 | 179 | 6.12 | Distinct prompt-authoring job | L37; heavy explicit use across repos | none |
 | existing:feedback-memory | 4 | 2 | 339 | 3501 | 172 | 5.80 | Preferences differ from bug lessons | L32/F28; durable preference capture | none |
-| existing:tailscale-preview | 4 | 2 | 303 | 4233 | 182 | 5.51 | Owns phone/LAN preview | 2026-12-21 card preview | none |
+| existing:tailscale-preview | 4 | 2 | 303 | 4443 | 187 | 5.35 | Owns phone/LAN preview | 2026-12-21 card preview | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
 | existing:readme-recruiter-sync | 4 | 2 | 237 | 5461 | 195 | 5.11 | Effective; narrow broad trigger | L110/F109; public READMEs; overfires observed | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |

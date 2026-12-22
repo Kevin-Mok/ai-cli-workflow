@@ -86,6 +86,9 @@ does not leave the server running.
   serve the built output statically instead.
 - **Static export stale** — rebuild first (`pnpm build`); the helper serves what
   is on disk, it does not compile.
+- **`--json` is hard to parse through fish** — this fish prints terminal-palette
+  escapes on stdout; read the JSON with `python3 preview.py ... --json` directly
+  (or strip everything before the first `{`).
 - **Phone on mobile data** — Tailscale must be connected on the phone and the
   tailnet ACL must allow the device; raw tailnet IPs work without `serve`.
 

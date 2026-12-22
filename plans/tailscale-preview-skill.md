@@ -97,7 +97,10 @@ SIGTERM/SIGHUP handling so a closed terminal does not leak the server. The rerun
 shows the helper used in both cases. Both reruns also hit a real defect the
 assertions missed: `--json` stdout was polluted by the supervised child's
 `listening on ...` line. Fixed by sending child stdout to stderr under `--json`,
-with regression test `test_json_mode_keeps_the_runner_chatter_out_of_stdout`.
+with regression test `test_json_mode_keeps_the_runner_chatter_out_of_stdout`. A separate gotcha is
+environmental, not ours: this fish prints terminal-palette escapes on stdout
+(`fish -c 'echo hi' | cat -v` proves it), so `--json` through fish needs the
+`python3 preview.py` call directly; that is documented in the skill.
 
 Benchmark notes record the honest read: all four assertions are
 non-discriminating here (a static page over a tailnet is easy); the delta is
