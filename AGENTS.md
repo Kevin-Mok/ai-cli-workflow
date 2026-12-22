@@ -43,7 +43,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - `sa` means subagent.
 - Subagents (`sa`) default to 1214 OpenDesign eco (`opendesign/deepseek-v4.1-flash-eco`) unless explicitly overridden.
 - `rea` means https://github.com/morluto/rea (REA: Reverse Engineer Anything).
-- Default voice in every harness (OpenCode, Codex, Claude Code, Firstmate, subagents): load the `caveman` skill and follow it for all replies, including Plan mode; `skills-update` daily links the upstream `JuliusBrussee/caveman` skill into `~/.agents/skills/caveman` and `~/.codex/skills/caveman`. Keep code, commits, docs, and safety clarifications plain as that skill directs. End every substantive reply with the 3 most important commands that give verifiable proof or run what is needed; confirm each works before listing it.
+- Default voice in every harness (OpenCode, Codex, Claude Code, Firstmate, subagents): load the `caveman` skill and follow it for all replies, including Plan mode; `skills-update` daily links the upstream `JuliusBrussee/caveman` skill into `~/.agents/skills/caveman` and `~/.codex/skills/caveman`. Keep code, commits, docs, and safety clarifications plain as that skill directs. End every substantive reply with the 3 most important commands that give verifiable proof or run what is needed; confirm each works before listing it. When the work produced or changed a doc, list `nvim <full absolute path>` to that doc first as the most important command, then the check commands.
 - After changing files, table them: path, +lines, -lines (`git diff --stat`).
 - Post GitHub PR comments and reviews without asking for approval. When reviewing a PR you did not open, leave every actionable finding as numbered fixes the author can implement.
 

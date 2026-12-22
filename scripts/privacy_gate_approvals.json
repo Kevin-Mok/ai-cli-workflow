@@ -788,6 +788,16 @@
       "email"
     ],
     "reason": "Binary GIF/WebP compression bytes coincidentally match an email-shaped string; not a real address or personal data. Any byte edit requires review."
+  },
+  {
+    "path_ref": "12e7ad6f8561",
+    "content_sha256": "1c47864be2203bc120a508dcc4701dcf07a2ae18ac646d56ef603e6f58b724a0",
+    "categories": [
+      "credential",
+      "email",
+      "ip_address"
+    ],
+    "reason": "Reviewed synthetic privacy/redaction fixtures or environment lookups; no live credential. Any byte edit requires review."
   }
   ]
 }

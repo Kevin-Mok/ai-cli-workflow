@@ -163,6 +163,18 @@ def literal_categories(content: bytes, location: str, rules):
     }
 
 
+# Binary blobs (GIF/PNG media, compiled output) contain random byte runs that
+# satisfy the short text patterns. Only literal rules stay authoritative there.
+BINARY_TEXT_CATEGORIES = frozenset({"email", "ip_address"})
+
+
+def blob_categories(content: bytes, location_type: str = "blob") -> set[str]:
+    categories = scanner.scan_content(content, location_type)
+    if scanner.is_binary_content(content):
+        categories -= BINARY_TEXT_CATEGORIES
+    return categories
+
+
 def value_records(content: bytes, path: str, categories, literals, source: str):
     """Disclose only explicitly requested, detected values as escaped JSON records."""
     patterns = {
@@ -227,7 +239,7 @@ def check(repo: Path, *, tree: str | None = None, rules_path: Path | None = None
             categories.add("sensitive_path")
         # git cat-file reads index object IDs, never worktree bytes or patch lines.
         content = git(repo, "cat-file", "blob", oid)
-        categories.update(scanner.scan_content(content, "blob"))
+        categories.update(blob_categories(content))
         approved = approvals.get((reference(encoded_path), hashlib.sha256(content).hexdigest()), ())
         categories.difference_update(approved)
         categories.discard("home_path")
@@ -238,7 +250,7 @@ def check(repo: Path, *, tree: str | None = None, rules_path: Path | None = None
             categories.add("sensitive_path")
         payload = lfs_payload(repo, content)
         if payload is not content:
-            categories.update(scanner.scan_content(payload, "blob") - {"home_path"})
+            categories.update(blob_categories(payload) - {"home_path"})
             categories.update(literal_categories(payload, "blob", rules["literals"]))
         if matches is not None:
             source = "tree" if tree else "index"

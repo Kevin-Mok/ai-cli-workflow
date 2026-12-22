@@ -82,6 +82,14 @@ class PrivacyContextTests(unittest.TestCase):
         token = b'ghp_' + b'aB7C9dE2' * 5
         self.assertIn('provider_token', gate.scanner.scan_content(code + token, 'blob'))
 
+    def test_binary_media_bytes_are_not_contact_or_address_findings(self):
+        media = b'GIF89a\x00' + b'build-bot' + b'@company.internal' + b'\x00' + b'10.14' + b'.12.34'
+        self.assertEqual(gate.scanner.scan_content(media, 'blob'), {'email', 'ip_address'})
+        self.assertEqual(gate.blob_categories(media), set())
+        # The same bytes in a text blob still flag, so real leaks stay caught.
+        text = b'build-bot' + b'@company.internal\nhost=10.14' + b'.12.34\n'
+        self.assertEqual(gate.blob_categories(text), {'email', 'ip_address'})
+
 
 if __name__ == '__main__':
     unittest.main()
