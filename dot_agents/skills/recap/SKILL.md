@@ -1,6 +1,6 @@
 ---
 name: recap
-description: Use when asked for a `recap`, "status", "where are we", or "summarize this conversation": a read-only whole-conversation recap with status, recent work, overarching work, open loops and proof commands. Not GitHub commit summaries (`work-done`), resume briefs (`context-handoff`) or next tasks (`next-tasks`).
+description: Use for `recap`, "status", "where are we" or "summarize this conversation": read-only recap of this conversation with open loops and proof commands. Not commit summaries (`work-done`) or resume briefs (`context-handoff`).
 ---
 
 # Recap

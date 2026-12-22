@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Measure what each installed skill costs and how often it is used, and archive the ones you cull.
+
+  skill-audit                      cost, use and flags for every skill Claude or Codex can load
+  skill-audit archive NAME...      preview moving live skills to ~/.local/share/skill-archive
+  skill-audit restore NAME...      preview moving archived skills back
+Add --apply to archive or restore to make the change. Nothing is ever deleted.
+"""
+
+import argparse
+from collections import Counter
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+
+REPO = Path(os.environ.get('LINUX_CONFIG_SOURCE', Path.home() / 'linux-config'))
+HOME = Path.home()
+LIVE = HOME / '.agents/skills'
+ARCHIVE = HOME / '.local/share/skill-archive'
+LARGE_BODY_TOKENS, LARGE_LISTING_TOKENS = 2000, 75
+
+
+def parse(text):
+    """Reuse trim-benchmark's frontmatter parser so both tools count the same bytes."""
+    helper = Path(__file__).resolve().with_name('trim-benchmark')
+    return runpy.run_path(str(helper))['description_and_body'](text)
+
+
+def cull_verdicts(repo):
+    verdicts = {}
+    for path in repo.glob('dot_agents/skills/*/references/vetted-skills.md'):
+        verdict = None
+        for line in path.read_text().splitlines():
+            if re.match(r'^#{2,3} (KEEP|CULL|ADD|REJECT|MERGED-INTO)$', line):
+                verdict = line.split()[-1]
+            match = re.match(r'\| existing:([\w-]+) \|', line)
+            if match:
+                verdicts[match.group(1)] = verdict
+    return verdicts
+
+
+def skill_paths(repo):
+    for path in sorted(LIVE.glob('*/SKILL.md')):
+        owner = 'repo' if (repo / 'dot_agents/skills' / path.parent.name / 'SKILL.md').is_file() else 'live-only'
+        yield path.parent.name, owner, path
+    for path in sorted(LIVE.glob('*/*/SKILL.md')):  # packs: Codex and OpenCode load these, Claude does not
+        yield f'{path.parent.parent.name}:{path.parent.name}', 'live-only', path
+    shared = {path.parent.resolve() for path in LIVE.glob('*/SKILL.md')}
+    for harness in ('claude', 'codex'):
+        for path in sorted((HOME / f'.{harness}/skills').glob('*/SKILL.md')):
+            if path.parent.resolve() not in shared:
+                yield path.parent.name, f'{harness}-only', path
+    try:
+        installed = json.loads((HOME / '.claude/plugins/installed_plugins.json').read_text())['plugins']
+        enabled = json.loads((HOME / '.claude/settings.json').read_text()).get('enabledPlugins', {})
+    except FileNotFoundError:
+        return
+    for plugin, installs in sorted(installed.items()):
+        if not enabled.get(plugin):
+            continue
+        name = plugin.split('@')[0]
+        for path in sorted((Path(installs[0]['installPath']) / 'skills').rglob('SKILL.md')):
+            yield f'{name}:{path.parent.name}', 'plugin', path
+
+
+def usage(days, notice):
+    """Count uses per skill: one per Claude or OpenCode call, one per Codex session that opened it."""
+    uses, last, cutoff = Counter(), {}, time.time() - days * 86400
+    oldest = {}
+
+    def add(name, day):
+        uses[name] += 1
+        last[name] = max(last.get(name, ''), day)
+
+    def recent(base):
+        for path in base.rglob('*.jsonl') if base.is_dir() else ():
+            modified = path.stat().st_mtime
+            if modified >= cutoff:
+                yield path, datetime.date.fromtimestamp(modified).isoformat()
+
+    for path, day in recent(HOME / '.claude/projects'):
+        oldest['claude'] = min(oldest.get('claude', day), day)
+        for line in path.open(errors='replace'):
+            if '"Skill"' not in line and '<command-name>' not in line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            content = (row.get('message') or {}).get('content') or []
+            blocks = [{'type': 'text', 'text': content}] if isinstance(content, str) else content
+            for block in blocks:
+                if not isinstance(block, dict):
+                    continue
+                stamp = (row.get('timestamp') or day)[:10]
+                if block.get('type') == 'tool_use' and block.get('name') == 'Skill':
+                    add(str(block.get('input', {}).get('skill')), stamp)
+                elif row.get('type') == 'user' and isinstance(block.get('text'), str):
+                    for name in re.findall(r'<command-name>/?([^<]+)</command-name>', block['text']):
+                        add(name, stamp)
+    notice('Claude history read; reading Codex')
+    for path, day in recent(HOME / '.codex/sessions'):
+        oldest['codex'] = min(oldest.get('codex', day), day)
+        opened = set()
+        for line in path.open(errors='replace'):
+            if 'SKILL.md' in line and 'call"' in line:
+                opened |= set(re.findall(r'skills/([\w.-]+)/SKILL\.md', line))
+        if len(opened) <= 8:  # more than 8 in one session is a catalog audit, not use
+            for name in opened:
+                add(name, day)
+    database = HOME / '.local/share/opencode/opencode.db'
+    if database.is_file():
+        notice('Codex history read; reading OpenCode')
+        connection = sqlite3.connect(f'file:{database}?mode=ro', uri=True)
+        try:
+            query = "select data, time_created from session_part where time_created >= ? and data like '%\"skill\"%'"
+            for data, created in connection.execute(query, (cutoff * 1000,)):
+                day = datetime.date.fromtimestamp(created / 1000).isoformat()
+                oldest['opencode'] = min(oldest.get('opencode', day), day)
+                for name in re.findall(r'"(?:tool|name)":"skill".{0,400}?"(?:name|id)":"([\w:.-]+)"', data, re.S):
+                    add(name, day)
+        except sqlite3.Error as error:
+            print(f'skill-audit: OpenCode history skipped: {error}', file=sys.stderr)
+        finally:
+            connection.close()
+    return uses, last, oldest
+
+
+def audit(repo, days, notice):
+    uses, last, oldest = usage(days, notice)
+    verdicts, rows = cull_verdicts(repo), []
+    for name, owner, path in skill_paths(repo):
+        text = path.read_text(errors='replace')
+        flags = []
+        try:
+            description, body = parse(text)
+        except ValueError as error:
+            description, body = '', text
+            flags.append(f'invalid:{error}')
+        header = text.split('---', 2)[1] if text.startswith('---') else ''
+        hidden = bool(re.search(r'^disable-model-invocation:\s*true', header, re.M))
+        listed = 0 if hidden else len((name + description).encode()) / 4
+        loaded = len(body.encode()) / 4
+        # A bare name may be a call to the plugin's copy or to the local one; count it for both.
+        names = {name, name.split(':')[-1]}
+        count = sum(uses[key] for key in names)
+        if not count:
+            flags.append('no-use')
+        if owner == 'live-only' and verdicts.get(name) in ('CULL', 'MERGED-INTO'):
+            flags.append('culled-but-live')
+        if loaded > LARGE_BODY_TOKENS:
+            flags.append('large-body')
+        if listed > LARGE_LISTING_TOKENS:
+            flags.append('large-listing')
+        prose = re.sub(r'```.*?```', '', body, flags=re.S)
+        for link in sorted(set(re.findall(r'\]\(((?:\.\./|references/|scripts/|assets/)[^)#\s]+)', prose))):
+            if not (path.parent / link).exists():
+                flags.append(f'broken-link:{link}')
+        rows.append({'name': name, 'owner': owner, 'listed_tokens': listed, 'load_tokens': loaded,
+                     'uses': count, 'last_used': max((last.get(key, '') for key in names)) or None,
+                     'flags': flags})
+    rows.sort(key=lambda row: (row['uses'], -row['listed_tokens']))
+    return {'days': days, 'history_starts': oldest, 'skills': rows,
+            'listed_tokens': sum(row['listed_tokens'] for row in rows)}
+
+
+def find_moves(action, names, repo):
+    """Resolve every move before making any, so one bad name changes nothing."""
+    moves = []
+    for name in dict.fromkeys(names):
+        if not re.fullmatch(r'[\w][\w.-]*', name):
+            raise ValueError(f'{name!r} is not a skill name')
+        live = LIVE / name
+        if action == 'archive':
+            if not live.exists() and not live.is_symlink():
+                raise ValueError(f'{name}: not in {LIVE}')
+            if (repo / 'dot_agents/skills' / name / 'SKILL.md').is_file():
+                raise ValueError(f'{name}: tracked in {repo}; git rm it there first or it comes back on apply')
+            target = ARCHIVE / datetime.date.today().isoformat() / name
+            if target.exists() or target.is_symlink():
+                raise ValueError(f'{name}: already archived today at {target}')
+            moves.append((live, target))
+        else:
+            copies = sorted(ARCHIVE.glob(f'*/{name}'))
+            if not copies:
+                raise ValueError(f'{name}: no archived copy in {ARCHIVE}')
+            if live.exists() or live.is_symlink():
+                raise ValueError(f'{name}: a live skill already exists at {live}')
+            moves.append((copies[-1], live))
+    return moves
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('action', nargs='?', choices=('audit', 'archive', 'restore'), default='audit')
+    parser.add_argument('names', nargs='*')
+    parser.add_argument('--apply', action='store_true', help='make the archive or restore change')
+    parser.add_argument('--days', type=int, default=60, help='history window for use counts (default 60)')
+    parser.add_argument('--repo', type=Path, default=REPO)
+    parser.add_argument('--json', action='store_true')
+    parser.add_argument('--plain', action='store_true', help='ASCII output')
+    args = parser.parse_args()
+    plain = args.plain or os.environ.get('CLI_PLAIN') == '1'
+
+    def icon(symbol):
+        return '' if plain else symbol + ' '
+
+    if (args.action == 'audit') == bool(args.names):
+        parser.error('archive and restore need skill names; audit takes none')
+    if args.action == 'audit':
+        report = audit(args.repo, args.days,
+                       lambda text: print(icon('⏳') + text, file=sys.stderr))
+        if args.json:
+            print(json.dumps(report, indent=2))
+            return 0
+        print(f'{icon("📚")}{len(report["skills"])} skills, about {report["listed_tokens"]:.0f} tokens of listing')
+        print('History starts: ' + (', '.join(f'{key} {day}' for key, day in report['history_starts'].items()) or 'none found'))
+        print(f'{"USES":>4} {"LAST":10} {"LIST":>5} {"LOAD":>6} {"OWNER":11} NAME  FLAGS')
+        for row in report['skills']:
+            print(f'{row["uses"]:4} {row["last_used"] or "-":10} {row["listed_tokens"]:5.0f} {row["load_tokens"]:6.0f} '
+                  f'{row["owner"]:11} {row["name"]}  {" ".join(row["flags"])}')
+        return 0
+    try:
+        moves = find_moves(args.action, args.names, args.repo)
+    except ValueError as error:
+        print(f'{icon("❌")}skill-audit: {error}; nothing changed', file=sys.stderr)
+        return 2
+    for source, target in moves:
+        if args.apply:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(source, target)
+        print(f'{icon("📦") if args.apply else ""}{"moved" if args.apply else "would move"} {source} -> {target}')
+    if not args.apply:
+        print('Preview only; add --apply to move')
+        return 0
+    linker = HOME / 'scripts/link-claude-skills'
+    if linker.is_file():
+        return subprocess.run([str(linker)]).returncode
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

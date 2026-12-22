@@ -905,13 +905,18 @@ separate recurring context estimates from body/output savings. Budgets reject
 loaded-total growth, configured per-file limit breaches and lost skill paths;
 pinned imported bodies are preserved; trigger descriptions may be trimmed
 with frozen routing evidence. Apply
-[`lean-instructions`](dot_agents/skills/lean-instructions/SKILL.md) when adding
+[`skill-audit`](dot_agents/skills/skill-audit/SKILL.md) when adding
 to AGENTS.md or adding/editing a skill; each pass records its techniques there.
+
+Run `~/scripts/skill-audit` to list what each Claude and Codex skill costs and how
+often it was used. `skill-audit archive NAME... --apply` moves unwanted live skills
+to `~/.local/share/skill-archive`; `restore` moves them back. Without `--apply`
+both only preview.
 
 Run `./scripts/sync-vetted-skills --check --plain` with Python 3.11+ after adding
 or removing a skill. It compares local sources, configured external/plugin exports and
 detectable installed/built-in skills with the on-demand
-[vetted reference](dot_agents/skills/lean-instructions/references/vetted-skills.md).
+[vetted reference](dot_agents/skills/skill-audit/references/vetted-skills.md).
 The mandatory [admission gate](docs/skill-admissions.md) records scored PASS/DENY
 verdicts before new skills or standing rules. Each local skill needs PASS;
 the explicitly retained, denied AI UX checklist is the documented overnight

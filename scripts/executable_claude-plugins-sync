@@ -5,7 +5,8 @@
 # skills-update.timer; safe to run by hand.
 set -uo pipefail
 # Retired by the design-skill cull (docs/design-skills.md), so not listed here:
-# superpowers, ui-ux-pro-max, scroll-world, 21st-*.
+# superpowers, ui-ux-pro-max, scroll-world, 21st-*. Disabled for no recorded use
+# (skill-audit, 2026-12-22): sentry-skills, emil, higgsfield.
 
 # marketplace-name  github-repo
 marketplaces=(
@@ -13,13 +14,10 @@ marketplaces=(
   "hallmark             nutlope/hallmark"
   "impeccable           pbakaus/impeccable"
   "last30days-skill     mvanhorn/last30days-skill"
-  "sentry-skills        getsentry/skills"
   "cursor-plugins       cursor/plugins"
-  "emilkowalski         emilkowalski/skills"
   "mattpocock           mattpocock/skills"
   "ponytail             DietrichGebert/ponytail"
   "googlechrome         GoogleChrome/modern-web-guidance"
-  "higgsfield           higgsfield-ai/skills"
   "caveman              JuliusBrussee/caveman"
   "thedotmack           thedotmack/claude-mem"
 )
@@ -32,14 +30,11 @@ plugins=(
   hallmark@hallmark
   impeccable@impeccable
   last30days@last30days-skill
-  sentry-skills@sentry-skills
   pstack@cursor-plugins
-  emil@emilkowalski
   # Codex plugins with a Claude build
   mattpocock-skills@mattpocock
   ponytail@ponytail
   modern-web-guidance@googlechrome
-  higgsfield@higgsfield
   caveman@caveman
   claude-mem@thedotmack
 )

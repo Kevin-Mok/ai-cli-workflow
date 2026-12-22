@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REFERENCE = 'dot_agents/skills/lean-instructions/references/vetted-skills.md'
+REFERENCE = 'dot_agents/skills/skill-audit/references/vetted-skills.md'
 FRONTMATTER = runpy.run_path(str(ROOT / 'scripts/trim-benchmark'))['description_and_body']
 
 

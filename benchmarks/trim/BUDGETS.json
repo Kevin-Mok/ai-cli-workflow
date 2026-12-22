@@ -22,7 +22,7 @@
     "dot_agents/skills/grok-cli-handoff/SKILL.md",
     "dot_agents/skills/impeccable/SKILL.md",
     "dot_agents/skills/last30days/SKILL.md",
-    "dot_agents/skills/lean-instructions/SKILL.md",
+    "dot_agents/skills/skill-audit/SKILL.md",
     "dot_agents/skills/metaprompt-run/SKILL.md",
     "dot_agents/skills/metaprompt/SKILL.md",
     "dot_agents/skills/morning/SKILL.md",

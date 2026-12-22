@@ -367,8 +367,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:brand-system-designer": {
       "candidate": "existing:brand-system-designer",
-      "description": "Use this skill when the user wants logo design, brand identity, visual direction, color palette selection, typography pairing, SVG logo concepts, favicon creation, Open Graph assets, or a lightweight brand guide for a product, app, website, startup, or repo. Do not use this skill for general UI implementation unless the task is specifically about brand identity or visual language.",
-      "description_sha256": "62053598dcf13f707849300c232f06155924a9e29af455b78ea9c25fb57a99e3",
+      "description": "Use for logo design, brand identity, color palette, typography pairing, SVG logo, favicon, Open Graph assets or a brand guide for a product or repo. Not for general UI implementation.",
+      "description_sha256": "3bb6fec8b3f7094a31be0ae5e3b429804aa61796ecd1210f8db66c32ff1462a6",
       "job": "Design brand identity, logo, typography, favicon and social assets.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
@@ -565,10 +565,10 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:lean-instructions": {
-      "candidate": "repo:lean-instructions",
-      "description": "Use when adding to AGENTS.md or adding, editing, or removing a skill.",
-      "description_sha256": "279279ad84c279de6a7b8498dd7942fe051fcc6074dfdfb30c947e4043b8845b",
+    "repo:skill-audit": {
+      "candidate": "repo:skill-audit",
+      "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
+      "description_sha256": "d536265bd0463cd0eb04a9b0d2e438fd1effb119382b61240e1c8c569249fee4",
       "job": "Measure, admit, trim and remove instructions and skills.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
@@ -717,8 +717,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:recap": {
       "candidate": "existing:recap",
-      "description": "Use when asked for a `recap`, \"status\", \"where are we\", or \"summarize this conversation\": a read-only whole-conversation recap with status, recent work, overarching work, open loops and proof commands. Not GitHub commit summaries (`work-done`), resume briefs (`context-handoff`) or next tasks (`next-tasks`).",
-      "description_sha256": "dd73147c026a5efb56f82b52fbcfdab5c6ada3879274fd8c81de2a57406f193d",
+      "description": "Use for `recap`, \"status\", \"where are we\" or \"summarize this conversation\": read-only recap of this conversation with open loops and proof commands. Not commit summaries (`work-done`) or resume briefs (`context-handoff`).",
+      "description_sha256": "40bb1614d17ac2fd2cd1c7ce2a975ea1db217ac668a16b523db65299f49b21a1",
       "job": "Summarize the running conversation read-only: status now, most recent work, overarching work, open loops and verified proof commands.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
@@ -777,8 +777,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:tailscale-preview": {
       "candidate": "existing:tailscale-preview",
-      "description": "Use whenever a local web app, dev server or static build is ready to preview on a phone, tablet or laptop over Tailscale, including on mobile data, or when asked to serve a site on the phone, make it reachable, or view it from mobile. Binds 0.0.0.0 on a free port, prints and verifies the tailnet URL, and can proxy HTTPS.",
-      "description_sha256": "85ddf1f8c068cd47220c41152c4ea10386f62db2fa62fe4e5e3f7e7c0b4672eb",
+      "description": "Use whenever a local web app, dev server or static build is ready to preview on a phone, tablet or laptop over Tailscale or mobile data, or to serve a site on the phone. Prints and verifies the tailnet URL.",
+      "description_sha256": "d85352bd9f7aa22e4b19f3c1dd7264171aac1ff8865426886999158dac25ae3c",
       "job": "Serve local web apps to phones over Tailscale with a free port, wildcard bind and verified tailnet URL.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
@@ -1742,8 +1742,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "job": "Review a code change for correctness, risk, performance and unnecessary code.",
       "verdict": "UNSCORED"
     },
-    "repo:lean-instructions": {
-      "description": "Use when adding to AGENTS.md or adding, editing, or removing a skill.",
+    "repo:skill-audit": {
+      "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
       "description_basis": "detected public skill frontmatter",
       "job": "Measure, admit, trim and remove instructions and skills.",
       "verdict": "UNSCORED"
@@ -1802,10 +1802,10 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use for Grok Bot or remote assistant delegation to local Codex or Claude Code, cross-host CLI transfers, or delegated STOP.",
       "description_basis": "detected public skill frontmatter"
     },
-    "installed:agents:lean-instructions": {
+    "installed:agents:skill-audit": {
       "verdict": "UNSCORED",
       "job": "Source mirror.",
-      "description": "Use when adding to AGENTS.md or adding, editing, or removing a skill.",
+      "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
       "description_basis": "detected public skill frontmatter"
     },
     "installed:agents:shadcn": {

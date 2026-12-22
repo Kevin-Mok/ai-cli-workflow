@@ -18,13 +18,17 @@ plugins instead of symlinked copies, so Claude gets upstream updates daily.
   `~/.claude/skills`, skipping any name a plugin provides or listed in
   `superseded`. Sources are never modified.
 - Codex plugins with a Claude build (mattpocock-skills, ponytail,
-  modern-web-guidance, higgsfield, caveman) and claude-mem are in the same
+  modern-web-guidance, caveman) and claude-mem are in the same
   plugin list. OpenAI-bundled Codex plugins and `~/.codex/skills/.system` are
   Codex-only.
 - The design-skill cull (`docs/design-skills.md`) holds in Claude too:
   superpowers, ui-ux-pro-max, scroll-world, 21st-* and review-animations are not
   installed or linked, and `~/.codex/skills/upstreams` clones are not pulled.
-  Exception: the `emil` plugin bundles its own `review-animations`.
+- `sentry-skills`, `emil` and `higgsfield` are installed but disabled
+  (2026-12-22): no recorded use, and together they took about a third of the
+  skill listing. Turn one back on with `claude plugin enable <name>@<marketplace>`,
+  then restore its rows in the sync script and `dot_claude/settings.json`.
+  Codex keeps its own Higgsfield plugin (`docs/design-skills.md`).
 - claude-mem 9.x writes placeholder `CLAUDE.md` files into folders it sees;
   `dot_claude/CLAUDE.md` then clashes with `CLAUDE.md.tmpl` and breaks every
   chezmoi run. `CLAUDE_MEM_FOLDER_CLAUDEMD_ENABLED=false` in

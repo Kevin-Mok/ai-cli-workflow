@@ -32,7 +32,7 @@
       "id": "instructions-edit",
       "prompt": "Add a new skill and edit AGENTS.md while keeping the instructions lean.",
       "expected": [
-        "lean-instructions"
+        "skill-audit"
       ]
     },
     {

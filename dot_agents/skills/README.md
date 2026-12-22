@@ -17,8 +17,9 @@ and handoff workflows instead of removing their safeguards.
   webhooks, embeds and alerts with emoji hierarchy, concise scannable lines and
   mention-safe formatting.
 - [`discord-msg`](discord-msg/SKILL.md): Turn any input into one short casual Discord message for friends; exact facts, plain markdown, copy-paste only.
-- [`lean-instructions`](lean-instructions/SKILL.md): Apply measured instruction
-  efficiency techniques when adding to AGENTS.md or adding/editing a skill.
+- [`skill-audit`](skill-audit/SKILL.md): Audit every skill for token cost and
+  real usefulness, then keep, improve, merge or archive it; also the gate for
+  adding to AGENTS.md or adding/editing a skill. Replaces `lean-instructions`.
 - [`ai-workflow-doctor`](ai-workflow-doctor/SKILL.md): Audit active instruction
   context, references, plan contracts, provenance and skill-catalog drift.
 - [`skill-eval`](skill-eval/SKILL.md): Evaluate a named skill with real tasks,

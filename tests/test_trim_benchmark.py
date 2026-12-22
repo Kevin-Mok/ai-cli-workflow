@@ -136,12 +136,12 @@ class TrimBenchmarkTest(unittest.TestCase):
         self.assertLessEqual(budget['loaded_bytes'], prior['loaded_bytes'])
 
     def test_lean_skill_is_discoverable_and_bounded(self):
-        path = ROOT / 'dot_agents/skills/lean-instructions/SKILL.md'
+        path = ROOT / 'dot_agents/skills/skill-audit/SKILL.md'
         description, body = self.module['description_and_body'](path.read_text())
         self.assertLessEqual(len(description.encode()), 120)
         self.assertLessEqual(len(body.splitlines()), 300)
         canonical = (ROOT / 'dot_codex/AGENTS.md').read_text()
-        self.assertEqual(sum('lean-instructions' in line for line in canonical.splitlines()), 1)
+        self.assertEqual(sum('skill-audit' in line for line in canonical.splitlines()), 1)
 
 
 class ComparisonDocumentTest(unittest.TestCase):

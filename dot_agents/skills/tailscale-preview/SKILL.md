@@ -1,6 +1,6 @@
 ---
 name: tailscale-preview
-description: Use whenever a local web app, dev server or static build is ready to preview on a phone, tablet or laptop over Tailscale, including on mobile data, or when asked to serve a site on the phone, make it reachable, or view it from mobile. Binds 0.0.0.0 on a free port, prints and verifies the tailnet URL, and can proxy HTTPS.
+description: Use whenever a local web app, dev server or static build is ready to preview on a phone, tablet or laptop over Tailscale or mobile data, or to serve a site on the phone. Prints and verifies the tailnet URL.
 ---
 
 # Tailscale Preview

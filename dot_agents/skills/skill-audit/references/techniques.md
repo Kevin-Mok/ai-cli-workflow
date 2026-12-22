@@ -1,44 +1,9 @@
----
-name: lean-instructions
-description: Use when adding to AGENTS.md or adding, editing, or removing a skill.
----
+# Technique log
 
-# Lean Instructions
-
-Before AGENTS or skill edits, apply this gate and the techniques below; compare
-`scripts/trim-benchmark` results. Preserve safety, triggers and provenance.
-Keep each technique's five fields here, descriptions short and body≤300lines.
-Commit ledger, technique, PROGRESS, COMPARISON and plan together; stop if commit
-is blocked. Estimates are not billing; projections are not measured savings.
-
-## Mandatory admission gate
-
-1. **Duplicate search first:** search names/descriptions/jobs in
-   [vetted skills](references/vetted-skills.md). Live overlap gets DENY with
-   `duplicate of <skill>` or a merge recommendation. Compare/cite2–3 closest IDs;
-   re-admission needs new evidence addressing the cull reason.
-2. Score **value0–5** from repo/session evidence, **uniqueness0–2** against
-   survivors (0=duplicate,2=uncovered); sanitize evidence and explain no substitute.
-   Measure UTF-8 description/body bytes: each full token cost=bytes/4.
-   **Weighted cost=description bytes/4+body bytes/40** assumes **unmeasured10% loading**.
-   **Score=(2×value+uniqueness)/(weighted cost/100)**. Rule text pays description cost.
-3. Usually require **value≥2,uniqueness≥1,score≥1**, trigger-first wording, current
-   `BUDGETS.json`, frozen candidate cases, routing nonregression and source
-   privacy/scope clearance. Freeze new cases before scoring; retain original
-   corpora and previous accepted floors. `scripts/trigger-eval --check` uses
-   intake46 covering current locals; lexical routing is not model accuracy.
-4. Record dated PASS/DENY in `docs/skill-admissions.md` **before adding**: scores,
-   both full token costs, weighted cost, evidence, precedents, no-substitute reason.
-   PASS cites cases and size/privacy checks; DENY gives reason/change condition.
-   Label supplied costs estimates; proposal approval does not clear source/privacy.
-5. Add only on PASS; refresh admission costs on edits. Run `python3 -m unittest
-   discover -s tests -p test_skill_admissions.py` and `scripts/sync-vetted-skills --check`.
-   Add/remove updates calibration in the same commit. Preserve cull/merge date,
-   real SHA (explicit pending until committed), reason/evidence/survivor.
-   Distinguish configured sources from still-installed host copies.
-
-`last30days` has explicit user KEEP below cutoff; this gate/log/router are
-user-required. Disclose actual costs; keep scores honest and exceptions named.
+Read this before a trimming pass on AGENTS.md or a large skill. It records what
+worked, what it saved and how it went wrong, one section per past pass. Entries
+were written when the skill was called `lean-instructions`. Add a section only
+for a technique not already here, with the same five fields.
 
 ## Admit evidence before spending context — admission pass
 

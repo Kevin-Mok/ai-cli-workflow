@@ -4,7 +4,7 @@
     "docs/smoke-tests.md": 171179,
     "benchmarks/trim/PROGRESS.md": 44840,
     "plans/skills-efficiency.md": 36417,
-    "dot_agents/skills/lean-instructions/references/vetted-skills.md": 114123,
+    "dot_agents/skills/skill-audit/references/vetted-skills.md": 114123,
     "scripts/executable_ai-workflow-doctor": 32301,
     "tests/test_ai_workflow_doctor.py": 34976,
     "dot_agents/skills/postmortem-memory-fix/references/api-contracts-fixtures.md": 90347,

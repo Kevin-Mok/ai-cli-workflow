@@ -94,7 +94,7 @@
     "command": "bash ~/.claude/statusline-command.sh"
   },
   "enabledPlugins": {
-    "claude-mem@thedotmack": true,
+    "claude-mem@thedotmack": false,
     "typescript-lsp@claude-plugins-official": true,
     "explanatory-output-style@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true,
@@ -104,13 +104,13 @@
     "hallmark@hallmark": true,
     "impeccable@impeccable": true,
     "last30days@last30days-skill": true,
-    "sentry-skills@sentry-skills": true,
+    "sentry-skills@sentry-skills": false,
     "pstack@cursor-plugins": true,
-    "emil@emilkowalski": true,
+    "emil@emilkowalski": false,
     "mattpocock-skills@mattpocock": true,
     "ponytail@ponytail": true,
     "modern-web-guidance@googlechrome": true,
-    "higgsfield@higgsfield": true,
+    "higgsfield@higgsfield": false,
     "caveman@caveman": true
   },
   "extraKnownMarketplaces": {

@@ -116,7 +116,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 
 ## Documentation And Repo Surfaces
 
-Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Add it only on PASS, and record the verdict. Adding or removing a skill updates `vetted-skills.md` in the same commit.
+Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it only on PASS, and record the verdict. Adding or removing a skill updates `vetted-skills.md` in the same commit.
 - Documentation is part of the implementation. Update behavior, setup, usage,
   test instructions, known risks, and relevant plans in the same change.
 - When asked to create a prompt, write it to a concise kebab-case Markdown file

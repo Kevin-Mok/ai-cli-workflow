@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MAIN_BASE = '8662fa3c30da549fbdb20b8477c80e015e7d5236'
 BENCHMARK = runpy.run_path(str(ROOT / 'scripts/trim-benchmark'))
 TRIGGER = runpy.run_path(str(ROOT / 'scripts/trigger-eval'))
-RULE = 'Before adding a skill or an AGENTS.md rule, run the `lean-instructions` gate. Add it only on PASS, and record the verdict. Adding or removing a skill updates `vetted-skills.md` in the same commit.'
+RULE = 'Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it only on PASS, and record the verdict. Adding or removing a skill updates `vetted-skills.md` in the same commit.'
 
 
 def admission_errors(entries, root=ROOT):
@@ -25,7 +25,7 @@ def admission_errors(entries, root=ROOT):
     selection = TRIGGER['default_selection'](root)
     cases = {case['id']: case for case in TRIGGER['load_cases'](selection['cases'])}
     budgets = json.loads((root / 'benchmarks/trim/BUDGETS.json').read_text())
-    reference = root / 'dot_agents/skills/lean-instructions/references/vetted-skills.md'
+    reference = root / 'dot_agents/skills/skill-audit/references/vetted-skills.md'
     precedent_ids = set(re.findall(r'(?:existing|pr-\d+):[a-z0-9-]+', reference.read_text())) if reference.is_file() else set()
     names = set()
     reviewed = set()
@@ -79,7 +79,7 @@ def admission_errors(entries, root=ROOT):
         cutoff = entry['value'] >= 2 and entry['uniqueness'] >= 1 and score >= 1
         if not cutoff and not (name == 'last30days' and entry.get('exception') == 'explicit user-approved KEEP below cutoff'):
             errors.append(f'{name}: below admission cutoff without approved exception')
-        expected_label = name if entry.get('kind') == 'skill' else 'lean-instructions'
+        expected_label = name if entry.get('kind') == 'skill' else 'skill-audit'
         if not entry.get('case_ids') or any(case_id not in cases or expected_label not in cases[case_id]['expected'] for case_id in entry['case_ids']):
             errors.append(f'{name}: missing candidate trigger case')
         if entry.get('trigger_first') is not True or entry.get('size_budget') != 'PASS':
@@ -175,7 +175,7 @@ class SkillAdmissionsTest(unittest.TestCase):
             self.assertTrue(entries[name]['would_change'])
         self.assertLess(entries['last30days']['score'], 1)
         self.assertEqual(entries['last30days']['exception'], 'explicit user-approved KEEP below cutoff')
-        self.assertEqual(entries['lean-instructions']['exception'], 'explicitly user-required gate and technique log')
+        self.assertEqual(entries['skill-audit']['exception'], 'explicitly user-required gate and technique log')
 
     def test_numeric_cutoff_cannot_be_replaced_with_a_high_ratio(self):
         entries = self.ledger()
@@ -185,10 +185,10 @@ class SkillAdmissionsTest(unittest.TestCase):
 
     def test_router_rule_and_lean_size(self):
         source = (ROOT / 'dot_codex/AGENTS.md').read_text()
-        self.assertEqual(source.count('lean-instructions'), 1)
+        self.assertEqual(source.count('skill-audit'), 1)
         self.assertIn(RULE, source.splitlines())
         self.assertEqual(next(entry for entry in self.ledger() if entry['name'] == 'lean-admission-rule')['verdict'], 'PASS')
-        lean = (ROOT / 'dot_agents/skills/lean-instructions/SKILL.md').read_text()
+        lean = (ROOT / 'dot_agents/skills/skill-audit/SKILL.md').read_text()
         description, body = BENCHMARK['description_and_body'](lean)
         self.assertLessEqual(len(description.encode()), 120)
         self.assertLessEqual(len(body.splitlines()), 300)

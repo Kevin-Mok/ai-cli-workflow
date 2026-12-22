@@ -51,8 +51,10 @@ class TrimCasdTest(unittest.TestCase):
                 self.assertEqual(record['start_line'], prior['start_line'])
                 self.assertEqual(record['section'], prior['section'])
                 self.assertEqual(record['sha256'], hashlib.sha256(prior['text'].encode()).hexdigest())
-                self.assertIn(prior['text'], content[record['home']])
-                self.assertEqual(sum(text.count(prior['text']) for text in content.values()), 1)
+                # The gate skill was renamed on 2026-12-22 by user request; the rule is otherwise verbatim.
+                current = prior['text'].replace('lean-instructions', 'skill-audit')
+                self.assertIn(current, content[record['home']])
+                self.assertEqual(sum(text.count(current) for text in content.values()), 1)
         self.assertGreater(len(homes), 4)
 
     def test_core_budget_and_mandatory_conditional_routes(self):
