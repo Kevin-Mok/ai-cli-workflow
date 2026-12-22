@@ -48,7 +48,7 @@ matches the repo, and the exemplar script stops lying about its own name.
 - [x] Re-run all gates; revert description edit if accuracy drops.
 - [x] Apply live, diff live vs repo, smoke the exemplar (help/bogus/missing-file/tests).
 - [x] Fix the exemplar's installed-name residual and assert it in the test.
-- [ ] Commit touched files only, fetch-rebase-push, report diff table.
+- [x] Commit touched files only, fetch-rebase-push, report diff table.
 
 ## Risks and rollback
 
