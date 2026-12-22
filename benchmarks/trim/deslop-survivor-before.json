@@ -2,8 +2,8 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "b344659d397f25f39a41008753ba14dcc04aa0f96f0e0aa21dd60d338e2c6f90",
-  "catalog_sha256": "270c165f4178d857326f047269ac16a7559303feea3892aecbdb36e42f2a4982",
+  "cases_sha256": "bb95a84e6b73b17302ef8504cebecfa78f2a26e4de0396734d18521905ab4317",
+  "catalog_sha256": "434288e7c2b3383862e68f89e54e12904f966befae8da60ab306af4305fe4fe3",
   "case_count": 51,
   "exact_matches": 46,
   "exact_match_accuracy": 0.9019607843137255,
@@ -216,6 +216,6 @@
       "exact_match": true
     }
   ],
-  "scope": "Before approved ai-ux-deslop consolidation; unchanged 51 survivor cases from overnight54; three retired-skill cases excluded, not relabelled. Frozen with all 29 skills present.",
+  "scope": "Frozen 51 survivors from overnight54; three retired-skill cases excluded, not relabelled. 2026-12-21 approved rename changes the expected postmortem name to postmortem-memory-fix. Frozen with all skills present.",
   "base_commit": "978696a"
 }

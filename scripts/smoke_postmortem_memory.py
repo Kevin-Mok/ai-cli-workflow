@@ -15,7 +15,7 @@ def _cli_message(text, icon):
     return ('' if plain else icon + ' ') + text
 
 REPO = Path(__file__).resolve().parents[1]
-SKILL = REPO / 'dot_agents/skills/postmortem-memory'
+SKILL = REPO / 'dot_agents/skills/postmortem-memory-fix'
 HELPER = SKILL / 'scripts/postmortem_memory.py'
 
 

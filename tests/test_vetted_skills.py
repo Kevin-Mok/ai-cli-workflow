@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / 'dot_agents/skills/lean-instructions/references/vetted-skills.md'
-EXISTING = set('''smoke-test-capture ai-workflow-doctor postmortem-memory
+EXISTING = set('''smoke-test-capture ai-workflow-doctor postmortem-memory-fix postmortem-memory
 context-handoff playwright morning metaprompt feedback-memory night
 readme-recruiter-sync second-brain-session commit-dirty fish-alias commit-plan-push
 cto-jarvis metaprompt-run commit-session personal-context next-tasks
@@ -64,9 +64,9 @@ class VettedSkillsTest(unittest.TestCase):
     def test_every_ranked_candidate_has_one_distinct_public_id(self):
         rows = entries(self.source())
         expected = {f'existing:{name}' for name in EXISTING} | PROPOSED | {'pr-55:file-size-guard'}
-        self.assertEqual(len(EXISTING), 93)
+        self.assertEqual(len(EXISTING), 94)
         self.assertEqual(len(PROPOSED), 13)
-        self.assertEqual(len(rows), 107)
+        self.assertEqual(len(rows), 108)
         self.assertEqual({row['id'] for row in rows}, expected)
         self.assertEqual(len({row['id'] for row in rows}), len(rows))
         self.assertEqual({row['verdict'] for row in rows}, VERDICTS)

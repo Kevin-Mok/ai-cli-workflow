@@ -168,7 +168,7 @@ engineering behavior:
   observed behavior instead of guesswork.
 - Living postmortems for unexpected task failures so the observed evidence,
   investigation, resolution, and verification remain reviewable in one record.
-  Shared [postmortem memory](dot_agents/skills/postmortem-memory/SKILL.md)
+  Shared [postmortem memory](dot_agents/skills/postmortem-memory-fix/SKILL.md)
   retrieves prior remedies before retries and keeps reviewed learning aligned
   with new or changed reports.
 - Explicit verification before done so completion is demonstrated with
@@ -307,11 +307,14 @@ for the managed install and its boundaries.
 
 Representative highlights:
 
-- [`postmortem-memory`](dot_agents/skills/postmortem-memory/SKILL.md) searches
-  reviewed incident solutions before remediation and updates shared knowledge as
-  postmortems change. Its [read-only helper contract](dot_agents/skills/postmortem-memory/references/workflow.md)
+- [`postmortem-memory-fix`](dot_agents/skills/postmortem-memory-fix/SKILL.md)
+  (old alias: `postmortem-memory`) searches reviewed incident solutions before
+  remediation, runs a registered permanent fix for a known incident class, and
+  updates shared knowledge as postmortems change. Its
+  [helper contract](dot_agents/skills/postmortem-memory-fix/references/workflow.md)
   documents `scan` with repeatable `--root`, `search QUERY`, and full or targeted
-  `check --postmortem PATH`, plus fixture `--knowledge` overrides. Exact copied
+  `check --postmortem PATH`, `fix-list`, `fix-search QUERY` and gated `fix-run ID`,
+  plus fixture `--knowledge` overrides. Exact copied
   content retains source aliases; verified fixes, workarounds, unresolved causes
   and changes awaiting live activation stay distinguishable.
 - [`ai-workflow-doctor`](dot_agents/skills/ai-workflow-doctor/SKILL.md)

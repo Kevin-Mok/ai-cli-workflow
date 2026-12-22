@@ -1,8 +1,9 @@
 # Retrieval and learning workflow
 
-Use the helper to discover reports, retrieve reviewed guidance and check coverage.
-Codex reads and distills the evidence, then edits tracked knowledge directly; the
-helper never writes files or executes repairs. Keep updates in the incident's task.
+Use the helper to discover reports, retrieve reviewed guidance, check coverage and
+run a registered permanent fix. Codex reads and distills the evidence, then edits
+tracked knowledge directly; the helper never writes files. `fix-run` executes only
+an already reviewed script. Keep updates in the incident's task.
 
 ## Commands and locations
 
@@ -19,6 +20,9 @@ as an independent writer. An unavailable tracked update remains outstanding.
 | `search QUERY` | Ranked token/phrase retrieval across symptoms and guidance; return reference section, status, confidence, applicability, remedy, scope, limits and source aliases. A miss includes the next diagnostic step. |
 | `check [--root DIRECTORY ...]` | Validate ledger shape, reference files/anchors, statuses/evidence scopes, reciprocal finding/source links and coverage in selected roots. |
 | `check --postmortem PATH` | Validate all ledger/reference contracts and only the specified source's current hash and registered alias; unrelated unavailable scan roots do not block it. |
+| `fix-list` | List registered permanent fixes with script, run command, scope, destructive flag and limits. |
+| `fix-search QUERY` | Rank registered fixes by symptom tokens and return the matching fix's run command and limits. |
+| `fix-run ID [--dry-run] [--allow-destructive]` | Execute the registered script from its own directory under a 300s timeout and return the output tail. Destructive entries need explicit approval. |
 
 Default scan roots are `/home/example/coding` and `/home/example/linux-config`.
 Repeatable `--root` flags replace them; Git ignore rules do not affect traversal.
@@ -28,8 +32,9 @@ selected roots, while search can retrieve distilled evidence without originals.
 Targeted checks do not prove whole-corpus coverage.
 
 Output is JSON. Exit 0 means the requested operation succeeded (including search
-misses); 1 means unreadable/missing sources or incomplete coverage; 2 means invalid
-arguments, ledger or reference contracts. Commands require a valid reviewed ledger;
+misses); 1 means unreadable/missing sources, incomplete coverage or a failed fix
+script; 2 means invalid arguments, ledger, reference or fix-registry contracts.
+Commands require a valid reviewed ledger;
 invalid knowledge fails visibly before coverage can be claimed. `scan` reports
 new/changed coverage without failing simply because it needs review; `check` fails
 until that review is recorded. Read complete errors rather than trusting counts.

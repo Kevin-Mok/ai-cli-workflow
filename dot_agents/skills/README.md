@@ -25,8 +25,8 @@ and handoff workflows instead of removing their safeguards.
   human-calibrated binary grading and blind comparisons.
 - [`feedback-memory`](feedback-memory/SKILL.md): Append durable cross-task user
   preferences to the canonical feedback log.
-- [`postmortem-memory`](postmortem-memory/SKILL.md): Retrieve reviewed incident
-  remedies before troubleshooting and keep their evidence and learning current.
+- [`postmortem-memory-fix`](postmortem-memory-fix/SKILL.md): Retrieve reviewed
+  incident remedies, run a registered permanent fix, and keep evidence current.
 - [`personal-context`](personal-context/SKILL.md): Retrieve relevant personal and
   source-backed project briefs. Private records stay outside tracked artifacts.
 - [`second-brain-session`](second-brain-session/SKILL.md): Retrieve established

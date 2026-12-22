@@ -2,6 +2,26 @@
 
 Use these reviewed findings to compare a failure with prior evidence. Check applicability and diagnostics before choosing a remedy; keep its verification scope and limits explicit.
 
+## local-gpg-agent-pinentry-stuck
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: `pass show`/`pass edit` prints a `gpg:` line then hangs forever with no pinentry prompt; `gpg -d` reports `public key decryption failed: Timeout`.
+- Applicability: GnuPG 2.4 gpg-agent serving one pinentry at a time, with a `pinentry-curses`/`pinentry-tty` child left behind after its parent pass/gpg process was killed or its terminal closed.
+- Diagnostic checks: Run `pgrep -a pinentry` and `ps -eo pid,ppid,etime,tty,args | grep -E 'gpg -d|pinentry'`. An orphan has tty `?`, a long elapsed time, gpg-agent as parent, and usually sits beside a hung `gpg -d`.
+- Remedy: Kill the orphan pinentry and its hung gpg/pass tree, then `gpgconf --kill gpg-agent`; the agent restarts on demand. Stored repair: `executable_fix-gpg-agent-pinentry-stuck.sh`.
+- Verification evidence: `pgrep -a pinentry` clean, `gpg-connect-agent 'KEYINFO --list'` answered, and the user confirmed the next `pass edit` prompted and opened.
+- Limitations: Verified on GnuPG 2.4.4 with pinentry-curses in a GNOME session. Does not cover GUI pinentry hangs, other agent lock owners, or pinentries spawned before a systemd agent restart. `pinentry-curses` still hangs indefinitely when invoked without a tty.
+
+## local-gpg-default-key-expired
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: Every gpg or pass command prints `gpg: Warning: not using '<KEYID>' as default key: Key expired` followed by `gpg: all values passed to '--default-key' ignored`.
+- Applicability: `~/.gnupg/gpg.conf` sets `default-key` to a secret key past its expiry date while a valid pass key exists.
+- Diagnostic checks: Compare `gpg -K --keyid-format LONG` expiry state with the `default-key` line and with the `.gpg-id` recipients.
+- Remedy: Back up `~/.gnupg/gpg.conf`, then repoint `default-key` at the current valid pass key or delete the line.
+- Verification evidence: `gpg --list-packets <entry>.gpg` printed `using "<current key>" as default secret key for signing` with no ignored-default warning; the user then decrypted normally.
+- Limitations: This machine-local config is not chezmoi-managed, so a reinstall or restore can reintroduce an expired key. The warning is cosmetic for decryption; it never caused the separate pinentry hang.
+
 ## local-q11-base-layer-modifiers
 
 - Status: **verified_fix**. Confidence: **confirmed** for the stored assignments. Verification scope: **runtime** VIA readback.

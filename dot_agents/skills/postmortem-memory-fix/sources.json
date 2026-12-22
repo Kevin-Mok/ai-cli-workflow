@@ -8604,6 +8604,48 @@
    "sources": [
     "cd727c7c21ecccaaa4ec1f2bc2f1710db6b8c0e2972d1eaf8fb5140807e530de"
    ]
+  },
+{
+   "applicability": "GnuPG 2.4 gpg-agent serving one pinentry at a time, with a pinentry-curses or pinentry-tty child orphaned after its parent pass/gpg process was killed or lost its terminal.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Run pgrep -a pinentry and ps -eo pid,ppid,etime,tty,args for gpg -d and pinentry; an orphan has tty ?, long elapsed time, gpg-agent as parent and usually a hung gpg -d beside it.",
+    "Confirm a fresh agent answers gpg-connect-agent KEYINFO --list after gpgconf --kill gpg-agent."
+   ],
+   "id": "local-gpg-agent-pinentry-stuck",
+   "limitations": "Verified on GnuPG 2.4.4 with pinentry-curses in a GNOME session. Does not cover GUI pinentry hangs, other agent lock owners, or pinentries spawned before a systemd agent restart. pinentry-curses still hangs indefinitely without a tty.",
+   "reference": "references/operational-drift.md#local-gpg-agent-pinentry-stuck",
+   "remedy": "Kill the orphan pinentry and its hung gpg/pass tree, then run gpgconf --kill gpg-agent; the agent restarts on demand. The stored script executable_fix-gpg-agent-pinentry-stuck.sh detects tty-less curses/tty pinentry older than the safety age and restarts the agent.",
+   "sources": [
+    "4db295dc1d9a726595bda210245bda585d69d98f8d0cd2d72df65aa2cc3a3b84"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "pass show or pass edit prints a gpg line then hangs forever with no pinentry prompt",
+    "gpg -d reports public key decryption failed: Timeout while gpg-agent is running"
+   ],
+   "verification": "After killing the stale tree and restarting the agent, pgrep -a pinentry was clean, gpg-connect-agent KEYINFO --list answered, and the user confirmed the next pass edit prompted for the passphrase and opened.",
+   "verification_scope": "runtime"
+  },
+{
+   "applicability": "gpg.conf sets default-key to a secret key past its expiry while a valid pass key exists in the keyring.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Compare gpg -K --keyid-format LONG expiry state with the default-key line in gpg.conf and with the .gpg-id recipients."
+   ],
+   "id": "local-gpg-default-key-expired",
+   "limitations": "Machine-local gpg.conf is not chezmoi-managed, so a reinstall or restore can reintroduce an expired key. The warning is cosmetic for decryption and did not cause the separate pinentry hang.",
+   "reference": "references/operational-drift.md#local-gpg-default-key-expired",
+   "remedy": "Back up ~/.gnupg/gpg.conf, then repoint default-key at the current valid pass key or delete the line.",
+   "sources": [
+    "4db295dc1d9a726595bda210245bda585d69d98f8d0cd2d72df65aa2cc3a3b84"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "gpg prints Warning: not using '<KEYID>' as default key: Key expired followed by all values passed to '--default-key' ignored"
+   ],
+   "verification": "gpg --list-packets on a store entry printed using the current key as default secret key for signing with no ignored-default warning, and the user then decrypted normally.",
+   "verification_scope": "runtime"
   }
  ],
  "reports": [
@@ -17453,6 +17495,17 @@
    "findings": [
     "local-gitea-lfs-https-credential"
    ]
+  },
+{
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-gpg-agent-pinentry-stuck.md"
+   ],
+   "findings": [
+    "local-gpg-agent-pinentry-stuck",
+    "local-gpg-default-key-expired"
+   ],
+   "reviewed_on": "2026-12-21",
+   "sha256": "4db295dc1d9a726595bda210245bda585d69d98f8d0cd2d72df65aa2cc3a3b84"
   }
  ],
  "review": {

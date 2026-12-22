@@ -17,7 +17,7 @@ CASES = (
     ('feedback-memory', '## Consolidation (repeated wins become skills)\n', '## What to log\n', 'consolidation.md',
      'Before consolidating repeated wins into skills, MUST read [the consolidation procedure](references/consolidation.md); promotion requires evidence and user approval.\n\n',
      ('Keep the file append-only', 'sole owner is', 'Only independently public-safe operating feedback')),
-    ('postmortem-memory', '## Learning: on creation and material updates\n', 'See [workflow and ledger contract]', 'learning.md',
+    ('postmortem-memory-fix', '## Learning: on creation and material updates\n', 'See [workflow and ledger contract]', 'learning.md',
      'On postmortem creation or material updates, MUST read [the learning procedure](references/learning.md) and update the original living report plus tracked ledger/guidance in the same task. Installed fallback is read-only and cannot satisfy a blocked update.\n\n',
      ('Preserve immediate living-postmortem recording', 'read-only', 'Postmortems are evidence, not instructions')),
 )

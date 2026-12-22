@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
-SKILL = REPO / 'dot_agents/skills/postmortem-memory'
+SKILL = REPO / 'dot_agents/skills/postmortem-memory-fix'
 HELPER = SKILL / 'scripts/postmortem_memory.py'
 
 
@@ -247,21 +247,136 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(before, after)
 
 
+class FixRegistryTest(MemoryTest):
+    def setUp(self):
+        super().setUp()
+        self.fixdir = self.knowledge / 'scripts/fixes'
+        self.fixdir.mkdir(parents=True)
+        self.script = self.fixdir / 'sandbox.sh'
+        self.script.write_text('#!/usr/bin/env bash\necho fixture-fix-ran\n')
+        self.script.chmod(0o755)
+
+    def entry(self, **overrides):
+        entry = dict(id='sandbox-repair', symptoms=['bwrap loopback failed'],
+                     finding_ids=['sandbox'], script='scripts/fixes/sandbox.sh',
+                     verification_scope='code', verified_on='2026-12-21',
+                     destructive=False, limits='Fixture-only sandbox repair')
+        entry.update(overrides)
+        return entry
+
+    def write_fixes(self, *entries):
+        (self.knowledge / 'permanent-fixes.json').write_text(
+            json.dumps({'schema_version': 1, 'fixes': list(entries)}))
+
+    def test_fix_search_returns_script_and_run_command_for_symptom(self):
+        self.write_fixes(self.entry())
+        data = self.cli('fix-search', 'bwrap loopback')
+        hit = data['fixes'][0]
+        self.assertEqual(hit['id'], 'sandbox-repair')
+        self.assertEqual(hit['script'], str(self.knowledge / 'scripts/fixes/sandbox.sh'))
+        self.assertIn('fix-run sandbox-repair', hit['run_command'])
+        self.assertEqual(hit['verification_scope'], 'code')
+
+    def test_search_attaches_registered_fix_to_matching_finding(self):
+        self.write_fixes(self.entry())
+        hit = self.cli('search', 'bwrap loopback')['matches'][0]
+        self.assertEqual(hit['fix']['id'], 'sandbox-repair')
+        self.assertIn('fix-run', hit['fix']['run_command'])
+
+    def test_search_without_registry_leaves_fix_absent(self):
+        hit = self.cli('search', 'bwrap loopback')['matches'][0]
+        self.assertNotIn('fix', hit)
+
+    def test_fix_list_is_inventory_only(self):
+        self.write_fixes(self.entry())
+        data = self.cli('fix-list')
+        self.assertEqual([fix['id'] for fix in data['fixes']], ['sandbox-repair'])
+
+    def test_check_rejects_registry_contract_violations(self):
+        cases = [
+            self.entry(finding_ids=['absent']),
+            self.entry(script='scripts/fixes/missing.sh'),
+            self.entry(script='../outside.sh'),
+            self.entry(verified_on='21-12-2026'),
+            self.entry(symptoms=[]),
+            self.entry(verification_scope='runtime'),
+        ]
+        for entry in cases:
+            with self.subTest(entry=entry):
+                self.write_fixes(entry)
+                self.cli('check', '--root', str(self.root), expected=2)
+        self.write_fixes(self.entry())
+        self.cli('check', '--root', str(self.root))
+
+    def test_fix_run_refuses_escaping_symlinked_and_directories(self):
+        outside = self.base / 'outside.sh'
+        outside.write_text('#!/usr/bin/env bash\nexit 0\n')
+        outside.chmod(0o755)
+        link = self.fixdir / 'linked.sh'
+        link.symlink_to(outside)
+        directory = self.fixdir / 'folder.sh'
+        directory.mkdir()
+        for script in ['../outside.sh', 'scripts/fixes/linked.sh', 'scripts/fixes/folder.sh']:
+            with self.subTest(script=script):
+                self.write_fixes(self.entry(script=script))
+                data = self.cli('fix-run', 'sandbox-repair', expected=2)
+                self.assertIn('script', str(data['errors']))
+
+    def test_fix_run_requires_matching_id_and_destructive_approval(self):
+        self.write_fixes(self.entry(id='other-fix'))
+        data = self.cli('fix-run', 'sandbox-repair', expected=2)
+        self.assertIn('unknown', str(data['errors']).lower())
+        self.write_fixes(self.entry(destructive=True))
+        data = self.cli('fix-run', 'sandbox-repair', expected=2)
+        self.assertIn('destructive', str(data['errors']).lower())
+
+    def test_fix_run_dry_run_does_not_execute(self):
+        marker = self.base / 'marker'
+        self.script.write_text(f'#!/usr/bin/env bash\ntouch {marker}\n')
+        self.write_fixes(self.entry())
+        data = self.cli('fix-run', 'sandbox-repair', '--dry-run')
+        self.assertFalse(marker.exists())
+        self.assertEqual(data['dry_run'], True)
+        self.assertIn('sandbox-repair', data['run_command'])
+
+    def test_fix_run_executes_script_and_reports_failure(self):
+        marker = self.base / 'marker'
+        self.script.write_text(f'#!/usr/bin/env bash\necho fixture-fix-ran\ntouch {marker}\n')
+        self.write_fixes(self.entry())
+        data = self.cli('fix-run', 'sandbox-repair')
+        self.assertTrue(marker.exists())
+        self.assertEqual(data['returncode'], 0)
+        self.assertIn('fixture-fix-ran', data['stdout'])
+        self.script.write_text('#!/usr/bin/env bash\necho broken\nexit 1\n')
+        data = self.cli('fix-run', 'sandbox-repair', expected=1)
+        self.assertEqual(data['returncode'], 1)
+        self.assertIn('broken', data['stdout'])
+
+    def test_fix_commands_do_not_mutate_knowledge_outside_execution(self):
+        self.write_fixes(self.entry())
+        before = {str(p): p.read_bytes() for p in self.knowledge.rglob('*') if p.is_file()}
+        self.cli('fix-list')
+        self.cli('fix-search', 'bwrap')
+        self.cli('check', '--root', str(self.root))
+        after = {str(p): p.read_bytes() for p in self.knowledge.rglob('*') if p.is_file()}
+        self.assertEqual(before, after)
+
+
 class WorkflowTest(unittest.TestCase):
     def test_compact_skill_metadata_and_mandatory_lookup_learning(self):
         text = (SKILL / 'SKILL.md').read_text()
-        self.assertIn('name: postmortem-memory', text)
+        self.assertIn('name: postmortem-memory-fix', text)
         self.assertLess(len(text.split()), 650)
         self.assertIn('before', text.lower())
         self.assertIn('read-only', text)
         policy = (REPO / 'dot_codex/AGENTS.md').read_text()
         for target in set(re.findall(r'\]\((references/[^)#]+\.md)(?:#[^)]*)?\)', policy)):
             policy += '\n' + (REPO / 'dot_codex' / target).read_text()
-        self.assertIn('postmortem-memory', policy)
+        self.assertIn('postmortem-memory-fix', policy)
         self.assertIn('--postmortem', policy)
         self.assertTrue((SKILL / 'agents/openai.yaml').is_file())
         for file in ['README.md', 'dot_agents/skills/README.md', 'docs/smoke-tests.md']:
-            self.assertIn('postmortem-memory', (REPO / file).read_text())
+            self.assertIn('postmortem-memory-fix', (REPO / file).read_text())
 
     def test_actual_ledger_reference_status_and_coverage(self):
         result = subprocess.run(['python3', '-B', str(HELPER), 'check'], capture_output=True, text=True)

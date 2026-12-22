@@ -61,7 +61,7 @@
       "prompt": "Record this durable workflow preference in feedback.log and document the unexpected test failure in a postmortem.",
       "expected": [
         "feedback-memory",
-        "postmortem-memory"
+        "postmortem-memory-fix"
       ]
     },
     {

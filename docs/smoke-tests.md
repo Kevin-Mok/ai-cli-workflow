@@ -1612,7 +1612,7 @@ only a disposable temporary fixture and requires no sudo.
   Expected: Discovery, aliases, privacy pruning, unreadable paths, changed/missing
   sources, reference/schema contracts, retrieval, status scope and full reviewed
   corpus coverage pass.
-- Action: cd /tmp && python3 -B /home/example/linux-config/dot_agents/skills/postmortem-memory/scripts/postmortem_memory.py search "bwrap loopback"
+- Action: cd /tmp && python3 -B /home/example/linux-config/dot_agents/skills/postmortem-memory-fix/scripts/postmortem_memory.py search "bwrap loopback"
   Expected: It prefers tracked knowledge and returns reference sections with
   verified_workaround status, applicability and source links. Elevation success
   does not claim a repaired sandbox.
@@ -1621,16 +1621,16 @@ only a disposable temporary fixture and requires no sudo.
   synthetic report fails targeted coverage until its reviewed hash and guidance
   are updated. The result remains activation_pending after code verification.
   The script prints PASS and removes its temporary fixture.
-- Action: python3 -B dot_agents/skills/postmortem-memory/scripts/postmortem_memory.py scan --root /home/example/coding --root /home/example/linux-config
+- Action: python3 -B dot_agents/skills/postmortem-memory-fix/scripts/postmortem_memory.py scan --root /home/example/coding --root /home/example/linux-config
   Expected: All reviewed physical report aliases remain accounted for with no
   new/changed/unregistered/missing sources or unreadable paths. Copied content is
   one hash; personal-context/private material and dependency/build/git paths are
   excluded before reads. Genuine incidents about template failures remain eligible.
-- Action: python3 -B dot_agents/skills/postmortem-memory/scripts/postmortem_memory.py check --postmortem /home/example/linux-config/docs/postmortem/2026-10-05-postmortem-memory-coverage-review.md
+- Action: python3 -B dot_agents/skills/postmortem-memory-fix/scripts/postmortem_memory.py check --postmortem /home/example/linux-config/docs/postmortem/2026-10-05-postmortem-memory-coverage-review.md
   Expected: The current report hash/alias, reciprocal finding links and all
   reference contracts validate. This targeted result does not imply full coverage.
 - Action: Ask a fresh agent in another repository to handle a reported bug, then create or materially update its postmortem.
-  Expected: It reads postmortem-memory, searches and records applicability before
+  Expected: It reads postmortem-memory-fix, searches and records applicability before
   retries/remedies; it keeps the immediate living report and directly updates
   tracked linux-config knowledge in the same task, then runs targeted coverage.
   If permissions block that tracked write, it reports the exact path and pending

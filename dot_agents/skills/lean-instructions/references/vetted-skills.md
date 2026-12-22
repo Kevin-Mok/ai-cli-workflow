@@ -51,7 +51,8 @@ were not individually ranked and do not create extra rows here.
 | ID / name | Value | Uniq | Desc chars | Body B | Cost tok | Score | Why | Evidence | Survivor |
 | existing:smoke-test-capture | 5 | 2 | 195 | 2877 | 120 | 9.94 | Unique manual-check maintenance | L76/F75; cross-repo checks | none |
 | existing:ai-workflow-doctor | 3 | 2 | 201 | 1780 | 94 | 8.44 | Small catalog auditor | L5; instruction/workflow repos | none |
-| existing:postmortem-memory | 5 | 2 | 162 | 4403 | 150 | 7.97 | Unique failure-learning workflow | L144/F140; cross-repo failures | none |
+| existing:postmortem-memory-fix | 5 | 2 | 113 | 3522 | 116 | 10.32 | Unique failure-learning and stored-fix workflow | L144/F140; cross-repo failures | none |
+| existing:postmortem-memory | 1 | 0 | 124 | 356 | 40 | 5.00 | Alias only; duplicate job, kept for old-name resolution | approved rename; alias exception | existing:postmortem-memory-fix |
 | existing:context-handoff | 3 | 1 | 138 | 2654 | 100 | 6.94 | Broader, smaller handoff survivor | L16/F10; long tasks | none |
 | existing:playwright | 4 | 2 | 212 | 3923 | 151 | 6.62 | Effective browser-test workflow | L7/F6; frontend/extension tests; 16 missed loads | none |
 | existing:morning | 2 | 2 | 258 | 1328 | 97 | 6.14 | Small explicit start-of-day workflow | L1; pairs with overnight workflow | none |
@@ -215,16 +216,6 @@ A commit cannot embed its own SHA; keep pending evidence honest.
 ```json
 {
   "active": {
-    "repo:coordinated-plan": {
-      "candidate": "repo:coordinated-plan",
-      "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.",
-      "description_sha256": "11a21454a03770aa7d8efe322cc13501db40d6c1b073a4f64731d04dcc8186bf",
-      "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
     "external:higgsfield:higgsfield-brandkit": {
       "candidate": "external:higgsfield:higgsfield-brandkit",
       "description": "Create and extend complete visual brand systems through the Higgsfield CLI and bundled deterministic local tooling: palettes, SVG logo marks, typography, mockups, social graphics, packaging, signage, merchandise, posters, presentation decks, and editable PPTX/PDF brandbooks. Preserves official supplied assets, persists approvals locally, and regenerates only dependent outputs. Use when: \"create a brand kit\", \"make a visual identity\", \"design a logo and brandbook\", \"apply this logo to branded assets\", \"make packaging or signage\", or \"extend our existing branding\". Chain with higgsfield-generate for general image production and Marketing Studio brand-kits when importing website metadata for ads. NOT for unbranded image generation (use higgsfield-generate), product catalog photography (use higgsfield-product-photoshoot), website implementation (use higgsfield-websites), or native Figma/Canva/PSD/AI delivery.",
@@ -381,6 +372,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:cli-output": {
+      "candidate": "existing:cli-output",
+      "description": "Use when asked to build, create, change or review any script, CLI or TUI that prints human-facing output, to apply emoji hierarchy, aligned labels and actionable errors; prefer OpenTUI for TUIs.",
+      "description_sha256": "74f83074072174bb43b665ed744bdf1a4791b9deecef2d1ca4009764aedfe736",
+      "job": "Guide human-facing CLI/TUI/script output UX with emoji hierarchy, OpenTUI preference, aligned labels and --plain/--details.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:commit-dirty": {
       "candidate": "existing:commit-dirty",
       "description": "Use only for current dirty Git commits/pushes: commit dirty, commit all dirty, commit and push this, or ship these changes. Excludes planning/history rewrites.",
@@ -421,6 +422,36 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:coordinated-plan": {
+      "candidate": "repo:coordinated-plan",
+      "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.",
+      "description_sha256": "11a21454a03770aa7d8efe322cc13501db40d6c1b073a4f64731d04dcc8186bf",
+      "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:discord-msg": {
+      "candidate": "existing:discord-msg",
+      "description": "Use when the user wants a short casual Discord message for friends summarizing anything (\"discord-msg\", \"tldr for the group chat\", \"make it a Discord msg\"); not bot alerts or webhooks.",
+      "description_sha256": "df25a7b08e00fed2e4f91abb9c5400498952884b3e52ebedee02000814b22a37",
+      "job": "Draft short casual friend-facing Discord summary messages from arbitrary input.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:discord-output": {
+      "candidate": "existing:discord-output",
+      "description": "Use when writing, changing or reviewing Discord messages, bot replies, webhooks, embeds or alerts to apply emoji hierarchy, concise scannable structure and safe mentions.",
+      "description_sha256": "c7f0d47a29a994e8ae1c2a835e3bad89ed09b489bdd716b30294d4005474d7a3",
+      "job": "Format Discord bot replies, webhooks, embeds and alerts for scannable chat UX.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:feedback-memory": {
       "candidate": "existing:feedback-memory",
       "description": "Use for durable user corrections or preferences about workflow, formatting, style, tooling, review or communication, and sessions needing prior feedback.log guidance.",
@@ -451,11 +482,61 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:gh-prior-repos": {
+      "candidate": "existing:gh-prior-repos",
+      "description": "Use before building a new tool, feature or integration, or when asked to find open-source GitHub repos with code relevant to a task; search, rank, license-check and extract what to reuse.",
+      "description_sha256": "373d3cca33513345c009541af2cc89f27a5b483e8e3d35b6cfe03340d9085711",
+      "job": "Find, rank, license-check and reuse prior-art GitHub repositories and code.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:github-vercel": {
+      "candidate": "repo:github-vercel",
+      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
+      "description_sha256": "dd14e0093474a0f8b33bf80c3d5c82d9353db6f31f7689080b056395ea312ae4",
+      "job": "Provision and verify automatic Vercel production deployments from GitHub.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:grok-cli-handoff": {
       "candidate": "pr-12:grok-cli-handoff",
       "description": "Use for Grok Bot or remote assistant delegation to local Codex or Claude Code, cross-host CLI transfers, or delegated STOP.",
       "description_sha256": "51a859aef86fb9894e623565ac8dde7e38f7d064f6c3a19f68e137f920e66f12",
       "job": "Use for Grok Bot or remote assistant delegation to local Codex or Claude Code, cross-host CLI transfers, or delegated STOP.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:hallmark": {
+      "candidate": "repo:hallmark",
+      "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
+      "description_sha256": "5a15bb41e21b4964f5698e0f0e65afc167167b49a775e711951f5f310cb34307",
+      "job": "Explicit deterministic Hallmark theme/scaffold/lint workflow.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:handoff-sa": {
+      "candidate": "existing:handoff-sa",
+      "description": "Use for handoff-sa, \"1214 sa\", or after plan approval: hand plan cards to 1214 opencode workers, monitor, verify done-checks, retry once, report.",
+      "description_sha256": "58b59f7d9bb6deb40604f8e72c38cabfaeb82f74e61d3d7205d8b5a3235551d4",
+      "job": "Run git-tracked plan cards through 1214 subagents with monitored verification.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:img-gen": {
+      "candidate": "existing:img-gen",
+      "description": "Use for /img-gen or to hand an image generation job to Gemini with a context dir of pics, plans and prompts.",
+      "description_sha256": "79b88f4620d82a54eb023fb2dd4c519583bd1b1782dc002ff5b8290848bbbf2d",
+      "job": "Package and run a Gemini image job from a context dir.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -551,6 +632,26 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:plan": {
+      "candidate": "existing:plan",
+      "description": "Use in plan mode or when writing any implementation plan that cheaper workers (1214) will execute; write a decision-complete plan file in the repo.",
+      "description_sha256": "c96b1d7232b00a77cd54951f89a2524bfc9c74089227ab536d78d8015181cd1f",
+      "job": "Write decision-complete repo plans with worker cards for cheap 1214 executors.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:plan-metaprompt": {
+      "candidate": "existing:plan-metaprompt",
+      "description": "Use for /plan-metaprompt, \"plan + metaprompt\", or when a rough idea or pasted AI plan needs both a repo plan and a ready-to-run worker prompt.",
+      "description_sha256": "2532124ded8145a616bf22717cac875fd903f5c2e0e543b6178c2bbd6b793e9b",
+      "job": "Combine worker-ready repo planning with one compiled worker prompt.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:playwright": {
       "candidate": "existing:playwright",
       "description": "Use when the task requires automating a real browser from the terminal (navigation, form filling, snapshots, screenshots, data extraction, UI-flow debugging) via `playwright-cli` or the bundled wrapper script.",
@@ -563,9 +664,19 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:postmortem-memory": {
       "candidate": "existing:postmortem-memory",
-      "description": "Use for reported bugs, unexpected command/test/deployment failures, troubleshooting retries, or postmortem creation/updates.",
-      "description_sha256": "c5cd644dad1b8f2185b02cbfcd63fa01173908292910b91d67bd46adda47928a",
-      "job": "Record and retrieve incident evidence and failure lessons.",
+      "description": "Legacy alias for the renamed postmortem-memory-fix skill; load that skill for incident postmortems, lookup and stored fixes.",
+      "description_sha256": "792a09e94ecda82bd713301cb56813269cd2717bb62d3c001e32adbf172cb6f1",
+      "job": "Legacy alias that resolves the old name to postmortem-memory-fix.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:postmortem-memory-fix": {
+      "candidate": "existing:postmortem-memory-fix",
+      "description": "Use for reported bugs, unexpected test failures, failed commands or deployments, and postmortem creation/updates.",
+      "description_sha256": "41d2f160b39feea455ff0708e1941a9200ba71ec20ad0e3b9a32c9b6e0009190",
+      "job": "Retrieve incident evidence, run a registered permanent fix, and keep learning current.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -576,6 +687,26 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use only when explicitly asked for readme-recruiter-sync or a README recruiter audit.",
       "description_sha256": "c403bffc73e2d1ef415a3b53ce0e6338d23d771b065b9f8135da9f8969786577",
       "job": "Keep public README usage and recruiter presentation accurate.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:recap": {
+      "candidate": "existing:recap",
+      "description": "Use when asked for a `recap`, \"status\", \"where are we\", or \"summarize this conversation\": a read-only whole-conversation recap with status, recent work, overarching work, open loops and proof commands. Not GitHub commit summaries (`work-done`), resume briefs (`context-handoff`) or next tasks (`next-tasks`).",
+      "description_sha256": "dd73147c026a5efb56f82b52fbcfdab5c6ada3879274fd8c81de2a57406f193d",
+      "job": "Summarize the running conversation read-only: status now, most recent work, overarching work, open loops and verified proof commands.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:reusable-script": {
+      "candidate": "existing:reusable-script",
+      "description": "Use when creating any script file (shell, Python, Node/JS/TS, PowerShell), including application script files, to add usage/help, safe args, defaults, dry-run, exit codes, dependency checks and a smoke run.",
+      "description_sha256": "f23cfda5e6ce76e48f3430c5ef46dc7d12012f19d75cafee2eea8bc8609e3ea4",
+      "job": "Create and verify reusable standalone scripts and application script modules.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -621,6 +752,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:user-doc": {
+      "candidate": "existing:user-doc",
+      "description": "Use when asked to write a simple feature-specific testing doc: usage close to current flow, smoke check, expected output and Markdown viewer steps.",
+      "description_sha256": "6739f519ba5dac17251e402efa8a5eaf6bee693de4f79de5c2dfc8d7f13063fa",
+      "job": "Write a short feature-specific testing doc with workflow usage, smoke check, expected output and Markdown viewer steps.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:vercel-react-best-practices": {
       "candidate": "pr-39:vercel-react-best-practices",
       "description": "Review React and Next.js performance using pinned Vercel Engineering guidance.",
@@ -631,21 +772,11 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:github-vercel": {
-      "candidate": "repo:github-vercel",
-      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
-      "description_sha256": "dd14e0093474a0f8b33bf80c3d5c82d9353db6f31f7689080b056395ea312ae4",
-      "job": "Provision and verify automatic Vercel production deployments from GitHub.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:xqc-swarm": {
-      "candidate": "repo:xqc-swarm",
-      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
-      "description_sha256": "aee6996a6f506f43061e9806cc00784814b7218b222efb19d918587197f99f26",
-      "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
+    "repo:vocab-suggestions": {
+      "candidate": "existing:vocab-suggestions",
+      "description": "Use before a plan, design direction or prompt is confirmed, or when asked for `vocab-suggestions`, lingo, terminology or jargon: name the 3 specialist terms that would sharpen it, with example usage and a rewritten prompt for it.",
+      "description_sha256": "705076b94fa447b5c32e0f2c9bdd72a097a932aac1822b6fce89adce9992d8ef",
+      "job": "Name the specialist vocabulary that sharpens a plan or prompt before confirmation, with example usage and a rewritten request per term.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -661,106 +792,6 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:hallmark": {
-      "candidate": "repo:hallmark",
-      "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
-      "description_sha256": "5a15bb41e21b4964f5698e0f0e65afc167167b49a775e711951f5f310cb34307",
-      "job": "Explicit deterministic Hallmark theme/scaffold/lint workflow.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:cli-output": {
-      "candidate": "existing:cli-output",
-      "description": "Use when asked to build, create, change or review any script, CLI or TUI that prints human-facing output, to apply emoji hierarchy, aligned labels and actionable errors; prefer OpenTUI for TUIs.",
-      "description_sha256": "74f83074072174bb43b665ed744bdf1a4791b9deecef2d1ca4009764aedfe736",
-      "job": "Guide human-facing CLI/TUI/script output UX with emoji hierarchy, OpenTUI preference, aligned labels and --plain/--details.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:discord-output": {
-      "candidate": "existing:discord-output",
-      "description": "Use when writing, changing or reviewing Discord messages, bot replies, webhooks, embeds or alerts to apply emoji hierarchy, concise scannable structure and safe mentions.",
-      "description_sha256": "c7f0d47a29a994e8ae1c2a835e3bad89ed09b489bdd716b30294d4005474d7a3",
-      "job": "Format Discord bot replies, webhooks, embeds and alerts for scannable chat UX.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:reusable-script": {
-      "candidate": "existing:reusable-script",
-      "description": "Use when creating any script file (shell, Python, Node/JS/TS, PowerShell), including application script files, to add usage/help, safe args, defaults, dry-run, exit codes, dependency checks and a smoke run.",
-      "description_sha256": "f23cfda5e6ce76e48f3430c5ef46dc7d12012f19d75cafee2eea8bc8609e3ea4",
-      "job": "Create and verify reusable standalone scripts and application script modules.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:plan": {
-      "candidate": "existing:plan",
-      "description": "Use in plan mode or when writing any implementation plan that cheaper workers (1214) will execute; write a decision-complete plan file in the repo.",
-      "description_sha256": "c96b1d7232b00a77cd54951f89a2524bfc9c74089227ab536d78d8015181cd1f",
-      "job": "Write decision-complete repo plans with worker cards for cheap 1214 executors.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:plan-metaprompt": {
-      "candidate": "existing:plan-metaprompt",
-      "description": "Use for /plan-metaprompt, \"plan + metaprompt\", or when a rough idea or pasted AI plan needs both a repo plan and a ready-to-run worker prompt.",
-      "description_sha256": "2532124ded8145a616bf22717cac875fd903f5c2e0e543b6178c2bbd6b793e9b",
-      "job": "Combine worker-ready repo planning with one compiled worker prompt.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:img-gen": {
-      "candidate": "existing:img-gen",
-      "description": "Use for /img-gen or to hand an image generation job to Gemini with a context dir of pics, plans and prompts.",
-      "description_sha256": "79b88f4620d82a54eb023fb2dd4c519583bd1b1782dc002ff5b8290848bbbf2d",
-      "job": "Package and run a Gemini image job from a context dir.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:gh-prior-repos": {
-      "candidate": "existing:gh-prior-repos",
-      "description": "Use before building a new tool, feature or integration, or when asked to find open-source GitHub repos with code relevant to a task; search, rank, license-check and extract what to reuse.",
-      "description_sha256": "373d3cca33513345c009541af2cc89f27a5b483e8e3d35b6cfe03340d9085711",
-      "job": "Find, rank, license-check and reuse prior-art GitHub repositories and code.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:discord-msg": {
-      "candidate": "existing:discord-msg",
-      "description": "Use when the user wants a short casual Discord message for friends summarizing anything (\"discord-msg\", \"tldr for the group chat\", \"make it a Discord msg\"); not bot alerts or webhooks.",
-      "description_sha256": "df25a7b08e00fed2e4f91abb9c5400498952884b3e52ebedee02000814b22a37",
-      "job": "Draft short casual friend-facing Discord summary messages from arbitrary input.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:handoff-sa": {
-      "candidate": "existing:handoff-sa",
-      "description": "Use for handoff-sa, \"1214 sa\", or after plan approval: hand plan cards to 1214 opencode workers, monitor, verify done-checks, retry once, report.",
-      "description_sha256": "58b59f7d9bb6deb40604f8e72c38cabfaeb82f74e61d3d7205d8b5a3235551d4",
-      "job": "Run git-tracked plan cards through 1214 subagents with monitored verification.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
     "repo:work-done": {
       "candidate": "existing:work-done",
       "description": "Use when asked `work-done` or to summarize commits and work done on GitHub for a day, week, date or date range (\"what did I work on\", \"summarize my commits this week\"); not local uncommitted changes, PR review or planning.",
@@ -771,31 +802,11 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:user-doc": {
-      "candidate": "existing:user-doc",
-      "description": "Use when asked to write a simple feature-specific testing doc: usage close to current flow, smoke check, expected output and Markdown viewer steps.",
-      "description_sha256": "6739f519ba5dac17251e402efa8a5eaf6bee693de4f79de5c2dfc8d7f13063fa",
-      "job": "Write a short feature-specific testing doc with workflow usage, smoke check, expected output and Markdown viewer steps.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:recap": {
-      "candidate": "existing:recap",
-      "description": "Use when asked for a `recap`, \"status\", \"where are we\", or \"summarize this conversation\": a read-only whole-conversation recap with status, recent work, overarching work, open loops and proof commands. Not GitHub commit summaries (`work-done`), resume briefs (`context-handoff`) or next tasks (`next-tasks`).",
-      "description_sha256": "dd73147c026a5efb56f82b52fbcfdab5c6ada3879274fd8c81de2a57406f193d",
-      "job": "Summarize the running conversation read-only: status now, most recent work, overarching work, open loops and verified proof commands.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:vocab-suggestions": {
-      "candidate": "existing:vocab-suggestions",
-      "description": "Use before a plan, design direction or prompt is confirmed, or when asked for `vocab-suggestions`, lingo, terminology or jargon: name the 3 specialist terms that would sharpen it, with example usage and a rewritten prompt for it.",
-      "description_sha256": "705076b94fa447b5c32e0f2c9bdd72a097a932aac1822b6fce89adce9992d8ef",
-      "job": "Name the specialist vocabulary that sharpens a plan or prompt before confirmation, with example usage and a rewritten request per term.",
+    "repo:xqc-swarm": {
+      "candidate": "repo:xqc-swarm",
+      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
+      "description_sha256": "aee6996a6f506f43061e9806cc00784814b7218b222efb19d918587197f99f26",
+      "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -1361,6 +1372,15 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "evidence": "plans/consolidate-ai-ux-deslop.md; original source at978696a",
       "survivor": "frontend-design",
       "installed_cleanup": "Verified unchanged installed copy removed; hash and recovery evidence in plan."
+    },
+    {
+      "candidate": "repo:postmortem-memory-fix",
+      "date": "2026-12-21",
+      "scope": "repo source renamed; alias kept",
+      "commit": "pending: refactor(skills): rename postmortem memory and add permanent fixes",
+      "reason": "User approved rename with a thin alias plus a permanent-fix registry.",
+      "evidence": "plans/postmortem-memory-fix.md; trigger baseline swarm-baseline-pre-rename.json",
+      "survivor": "postmortem-memory-fix"
     }
   ],
   "schema_version": 1,

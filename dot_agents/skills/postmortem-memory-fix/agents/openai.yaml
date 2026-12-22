@@ -1,0 +1,4 @@
+interface:
+  display_name: "Postmortem Memory And Permanent Fixes"
+  short_description: "Find prior incident remedies, run a stored fix, keep learning current"
+  default_prompt: "Use $postmortem-memory-fix (alias $postmortem-memory) to search relevant incident findings before remediation. If a registered permanent fix matches this symptom class, run it with the helper, verify the outcome, and record applicability and evidence. Update the tracked linux-config ledger and guidance when the postmortem changes, and verify with the targeted coverage check."

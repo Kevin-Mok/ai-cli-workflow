@@ -1,0 +1,20 @@
+{
+ "fixes": [
+  {
+   "destructive": true,
+   "finding_ids": [
+    "local-gpg-agent-pinentry-stuck"
+   ],
+   "id": "local-gpg-agent-pinentry-stuck",
+   "limits": "Only clears tty-less pinentry-curses/pinentry-tty processes and restarts the user gpg-agent; skips GUI pinentry, other lock owners and systemd-managed agent differences.",
+   "script": "scripts/executable_fix-gpg-agent-pinentry-stuck.sh",
+   "symptoms": [
+    "pass edit hangs with no pinentry prompt",
+    "gpg -d decryption failed Timeout with gpg-agent running"
+   ],
+   "verification_scope": "code",
+   "verified_on": "2026-12-21"
+  }
+ ],
+ "schema_version": 1
+}

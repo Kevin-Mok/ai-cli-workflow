@@ -27,7 +27,7 @@ existing plan and continuation workflow. This skill installs no services.
    and Git. A hostname/path/reference is enough; credentials are never needed.
 3. On the receiving host, read its applicable AGENTS/CLAUDE instructions, the
    envelope, linked plan/progress, and relevant existing `tasks/lessons.md` or
-   postmortem-memory findings. Reuse those owners rather than creating a new
+   postmortem-memory-fix findings. Reuse those owners rather than creating a new
    knowledge tree. Inspect dirty state and confirm the absolute repo root, branch
    and HEAD locally. Remote test claims remain unverified until fresh local
    checks establish the tested commit, command, time, result and exit status.
