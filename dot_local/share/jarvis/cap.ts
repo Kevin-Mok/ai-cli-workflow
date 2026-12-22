@@ -477,16 +477,16 @@ export class CapService {
           String(controller.channel.id)
           ? String(message.reference.messageId ?? message.reference.message_id ?? "")
           : null;
-      const changed = await controller.tracker.process(
+      await controller.tracker.process(
         String(message.id),
         authorId,
         authorName,
         createdAt,
         { replyTo, content: String(message.content ?? "") },
       );
-      if (changed) {
-        controller.dashboard.kick();
-      }
+      // Every new channel message pushes the summary up, counted or not: the
+      // tweet source's chat text and reset-suppressed messages still sit below it.
+      controller.dashboard.kick();
     } catch (error) {
       this.log(
         `cap: database update failed in channel ${controller.channel?.id}; stopping this guild's tracking`,

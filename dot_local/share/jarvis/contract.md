@@ -142,8 +142,12 @@ A sticky `📊 Daily tweet summary` dashboard is sent and edited in the monitore
 channel, with one row per personally capped user and a reader jump button when
 `/tweet_reader` and `/tweet_source` are configured. Its sticky refresh is
 coalesced and non-blocking: `messageCreate` notes activity and returns, and
-`kick()`/`request()` drive at most one drain pass at a time. A pass sends the
-newest copy below the new message before deleting the old copies, then re-renders
+`kick()`/`request()` drive at most one drain pass at a time. Every non-bot
+message in the monitored channel kicks the dashboard, counted or not, so chat
+text that is not a tweet post (including the tweet source's own replies) still
+lands above the summary; this moves the summary and does not change counts. A
+pass sends the newest copy below the new message before deleting the old
+copies, then re-renders
 once and edits the new copy with the newest counts when it already sits below
 every counted message; messages that arrive after the send trigger one more
 repost. Failures to delete or edit an old copy are logged and retried on the

@@ -1199,6 +1199,55 @@ describe("twitter-cap service", () => {
     }
   });
 
+  test("moves the sticky summary below a channel message that is not counted", async () => {
+    const dir = tmpDir("cap-service-uncounted-bottom-");
+    try {
+      const { channel, actor } = fakeChannel();
+      const { cap } = setupService(dir, channel);
+      await cap.configureChannel(GUILD, channel, actor);
+      const events: string[] = [];
+      const rawSend = channel.send;
+      channel.send = async (payload: any) => {
+        events.push("send");
+        return rawSend(payload);
+      };
+      const caps = new Set(["twitter-cap"]) as any;
+      await cap.handleMessage(
+        fakeMessage(
+          "1000000000000000300",
+          TARGET_ID,
+          "Tester",
+          "hello",
+          dateOnly("2026-12-20T16:00:00Z"),
+        ),
+        caps,
+      );
+      const controller = cap.controllers.get(GUILD)!;
+      await controller.dashboard.idle();
+      expect(events).toEqual(["send"]);
+      // The tweet source's chat text has no tweet link, so it is not counted.
+      // It still lands below the summary, so the summary has to move to the bottom.
+      await cap.handleMessage(
+        fakeMessage(
+          "1000000000000000301",
+          PISTOL_ID,
+          "Big B",
+          "😭😭😭",
+          dateOnly("2026-12-20T16:00:01Z"),
+        ),
+        caps,
+      );
+      await controller.dashboard.idle();
+      expect(events).toEqual(["send", "send"]);
+      const statuses = controller.store.statusIds();
+      expect(statuses).toHaveLength(1);
+      expect(statuses[0]![0]).toBe(String(controller.dashboard.batchIds[0]![0]));
+      cap.stop();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("ignores reply activity outside the tracked channel", async () => {
     const dir = tmpDir("cap-service-reply-other-");
     try {

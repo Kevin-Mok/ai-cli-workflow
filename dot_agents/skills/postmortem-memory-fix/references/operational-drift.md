@@ -769,3 +769,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: On 2026-12-21 at 20:08:53–54 UTC two OpenCode sessions received HTTP 401 `invalid_api_key`; the same service and key then returned HTTP 200 on direct API tests including 16 concurrent calls, and fresh plain `opencode run` printed `GO-CHECK-218` and `GO-CHECK-219` with exit `0`.
 - Limitations: The brief upstream 401 cause is unproven; the workaround does not prevent recurrence or automatically recover a session left in failed state; no provider incident correlation was available.
 - Source: [OpenDesign transient invalid_api_key](../../../../docs/postmortem/2026-12-21-opendesign-transient-invalid-api-key.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-jarvis-sticky-bottom-uncounted-message
+
+- Status: **activation_pending**; root-cause confidence: **confirmed**; verification scope: **code**.
+- Symptoms: The `📊 Daily tweet summary` dashboard sits above a newer plain chat message in `#twitter` (for example the tweet source's emoji reply) and shows Discord's `(edited)` marker instead of being reposted at the bottom, with counts still correct.
+- Applicability: Jarvis twitter-cap sticky dashboard after any message in the monitored channel that `tracker.process` does not count: the tweet source's non-tweet text, a reset-suppressed message, or an already-seen id.
+- Diagnostic checks: Check whether `cap.handleMessage` gates `dashboard.kick()` on the `tracker.process` return value; check `countsMessage()` and `JARVIS_CAP_PISTOL_ID` so the tweet source's plain text is expected to be uncounted; an `(edited)` tag on the summary means the activity-based repost path never ran.
+- Remedy: Kick the dashboard after every non-bot message in the monitored channel, counted or not, so the summary reposts below it; keep counts unchanged. Test: `moves the sticky summary below a channel message that is not counted`.
+- Verification evidence: RED `bun test cap.test.ts -t "not counted"` showed one `send` instead of two; GREEN `cap.test.ts` 37 pass and full `bun test` 293 pass, 1 skip, 0 fail (294 tests, 13 files) in `dot_local/share/jarvis`; applied live with scoped `chezmoi apply` plus `jarvis-bridge.service` restart (active, no `cap:` errors). No `tsc` gate exists in that directory.
+- Limitations: Live Discord confirmation needs one plain chat message from the tweet-source account in the monitored channel. Every uncounted message now costs a summary send plus delete per drain pass; sustained chat traffic coalesces per pass but still risks message-create rate limits.
+- Source: [Jarvis summary above an uncounted message](../../../../docs/postmortem/2026-12-22-jarvis-summary-uncounted-message.md); reviewed hash and aliases in [sources.json](../sources.json).
