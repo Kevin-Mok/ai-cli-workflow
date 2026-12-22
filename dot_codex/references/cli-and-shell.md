@@ -41,3 +41,17 @@ the preserved rules below before acting; active user/developer instructions gove
 - When a user must run commands manually, create a reusable script instead of a
   chat-only command list. State when it requires `sudo` and provide the exact
   invocation.
+- Web app servers: `serve-web` (from `dot_local/bin/executable_serve-web`) is the
+  one command that starts any local web project on a free port. It serves
+  `out/`, `dist/`, `build/`, `public/` or the project root, or runs the
+  `package.json` `dev` script with the chosen port and host, scanning upward
+  from 3000 (or `--port` / `PORT` / `SERVE_WEB_PORT`) for 50 ports and printing
+  the URL it actually used. New web apps run `serve-web --init` once so the
+  committed `scripts/serve.mjs` backs `pnpm dev` and `pnpm start`; `--dry-run`
+  shows the plan, `--strict-port` fails instead of scanning, `--host 0.0.0.0`
+  opens the LAN case, and exit codes are 2 for usage and 3 for runtime failure.
+  `--init` never overwrites another project's `scripts/serve.mjs` or its
+  existing `dev`/`start` scripts without `--force`, and it preserves the
+  file's JSON indentation. Do not fix a busy port by changing a project's
+  scripts by hand. The `tailscale-preview` skill stays the phone/Tailscale
+  preview path and binds `0.0.0.0`; `serve-web` owns project start and adoption.

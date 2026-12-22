@@ -2459,6 +2459,15 @@ Do not use real credentials for this check.
 - Action: Run `cd ~/linux-config/dot_local/share/jarvis && bun test cap.test.ts`; then run `bun cap-migrate.ts --from ~/coding/twitter-cap-bot --to /tmp/jarvis-cap-migrate-check --json` and inspect the destination.
   Expected: Tests pass; migration reports each legacy guild as migrated/skipped/invalid, writes `config.json` plus `data.sqlite3` under the destination, leaves the legacy `guild_data` unchanged, and neither config contains a bot token.
 
+## Start a local web app on a free port
+
+- **Action** — In a web-app directory that already has `out/index.html` (or a `dev` script), run `serve-web --dry-run` and then `serve-web`. With port 3000 busy, the run prints the free port it chose and the URL.
+- **Expected** — The plan names the detected mode (`static` or `dev`), the directory, the port and the URL; the live run serves the app on that port (`curl -s -o /dev/null -w "%{http_code}\n" <url>` returns the app's real status) and stops releasing the port. `serve-web --strict-port` exits 3 with `Port <n> ... already in use` instead of scanning.
+- **Action** — In a new web app, run `serve-web --init --dry-run`, then `serve-web --init`, then `serve-web --init` again.
+- **Expected** — The dry run lists the planned wrapper install and `package.json` script changes without creating `scripts/`; the first real run installs `scripts/serve.mjs` and points `dev` and `start` at it while keeping the previous indent; the second run reports `scripts/serve.mjs already installed` and leaves `package.json` byte-identical. A project whose `scripts/serve.mjs` differs is refused unless `--force` is passed.
+- **Action** — In the project, run `pnpm start` with port 3000 occupied, then `pnpm dev`.
+- **Expected** — Both print their chosen port and serve the app; neither exits with `EADDRINUSE`.
+
 ## Phone preview over Tailscale
 
 - Action: In a web-app directory, run `preview --dry-run` then `preview` (`python3 ~/linux-config/dot_agents/skills/tailscale-preview/scripts/preview.py`). Open the printed tailnet URL on a phone connected to the same tailnet.
