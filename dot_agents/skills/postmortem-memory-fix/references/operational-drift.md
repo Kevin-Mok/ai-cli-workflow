@@ -780,3 +780,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: RED `bun test cap.test.ts -t "not counted"` showed one `send` instead of two; GREEN `cap.test.ts` 37 pass and full `bun test` 293 pass, 1 skip, 0 fail (294 tests, 13 files) in `dot_local/share/jarvis`; applied live with scoped `chezmoi apply` plus `jarvis-bridge.service` restart (active, no `cap:` errors); next channel read showed the summary as the newest message below the 15:27 chat text and 15:29 unfurl, though startup reconcile caused that repost. No `tsc` gate exists in that directory.
 - Limitations: The uncounted-message kick itself is unit-proven; the next plain chat message from the tweet source exercises it live. Every uncounted message now costs a summary send plus delete per drain pass; sustained chat traffic coalesces per pass but still risks message-create rate limits.
 - Source: [Jarvis summary above an uncounted message](../../../../docs/postmortem/2026-12-22-jarvis-summary-uncounted-message.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-dev-server-port-auto
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: A local web app exits with `Error: listen EADDRINUSE: address already in use 127.0.0.1:3000`, or `next dev` and a static export server cannot start on their default port although the app and build are healthy.
+- Applicability: Local Node/Next.js web projects whose dev or static server binds a fixed port, default 3000.
+- Diagnostic checks: Compare the listener owner from `ss -ltnp 'sport = :3000'` with the app process, and read `curl -D- http://127.0.0.1:3000/` headers: `Server: nginx` means another service owns the port. Serve the same build on a known free port to separate a port conflict from a broken build or missing export.
+- Remedy: Route both `dev` and `start` through one Node wrapper that probes ports by binding and scans upward from the default, prints the URL it actually used, and exits 3 with actionable messages when `out/index.html` or `node_modules/next` is missing. Keep an opt-in strict mode that fails instead of moving.
+- Verification evidence: With nginx holding 3000, `pnpm start` used 3001 and `pnpm dev` used 3002, both returning HTTP 200; the wrapper test suite passed 6 tests including auto-port serve and `ENOPORT`; boot copies without `out/` or `next` exited 3 with build/install hints; `--strict-port` exited 3 on the busy port.
+- Limitations: Verified in one Next.js 16 project on Linux. The Windows PowerShell delivery server still binds a fixed port. A port can be claimed between the probe and the real listen.
+- Source: [Local server port conflict](../../../../docs/postmortem/2026-12-22-local-server-port-conflict.md); reviewed hash and aliases in [sources.json](../sources.json).

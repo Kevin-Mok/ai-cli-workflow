@@ -8760,6 +8760,28 @@
   ],
   "verification": "RED bun test cap.test.ts -t \"not counted\" showed one send instead of two; GREEN cap.test.ts 37 pass and full bun test 293 pass, 1 skip, 0 fail with 294 tests across 13 files; applied live with scoped chezmoi apply plus jarvis-bridge.service restart (active), then the channel showed the summary as the newest message below the 15:27 chat text and 15:29 unfurl; startup reconcile did that repost and the uncounted kick is unit-proven.",
   "verification_scope": "runtime"
+ },
+ {
+  "applicability": "Local Node/Next.js web projects whose dev or static server binds a fixed port, default 3000.",
+  "confidence": "confirmed",
+  "diagnostics": [
+   "Check the owner with ss -ltnp 'sport = :3000' and read the response headers with curl -D- http://127.0.0.1:3000/, to tell the app from another service such as nginx.",
+   "Serve the same build on a known free port to separate a port conflict from a broken build or missing export."
+  ],
+  "id": "local-dev-server-port-auto",
+  "limitations": "Verified in one Next.js 16 project on Linux. The Windows PowerShell delivery server still binds a fixed port. A port can be claimed between the probe and the real listen.",
+  "reference": "references/operational-drift.md#local-dev-server-port-auto",
+  "remedy": "Route both dev and start through one wrapper that probes ports by binding and scans upward from the default, prints the actual URL, and fails with actionable messages when out/ or node_modules/next is missing. Keep a strict mode that fails instead of moving.",
+  "sources": [
+   "6a6d012f5a0a6486f223de6cec7e4ce05853be41b4a65a5ebc9283b207b12a6e"
+  ],
+  "status": "verified_fix",
+  "symptoms": [
+   "Local web app exits with listen EADDRINUSE: address already in use 127.0.0.1:3000 because another service owns the port.",
+   "next dev or a static export server cannot start on its default port even though the app and build are healthy."
+  ],
+  "verification": "Wrapper tests pass; with nginx on 3000, static and dev auto-selected 3001 and 3002 and returned HTTP 200; a copy without out/ and without next exited 3 with build/install hints; --strict-port exited 3 on the busy port.",
+  "verification_scope": "runtime"
  }
  ],
  "reports": [
@@ -17671,6 +17693,17 @@
   ],
   "reviewed_on": "2026-12-22",
   "sha256": "bcd77491f7cee7d55832d1590f46a5db2e3a7aec3e7ffbf10b1b87effc49e686"
+ },
+ {
+  "aliases": [
+   "/home/kevin/linux-config/docs/postmortem/2026-12-22-local-server-port-conflict.md",
+   "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-22-local-server-port-conflict.md"
+  ],
+  "findings": [
+   "local-dev-server-port-auto"
+  ],
+  "reviewed_on": "2026-12-22",
+  "sha256": "6a6d012f5a0a6486f223de6cec7e4ce05853be41b4a65a5ebc9283b207b12a6e"
  }
  ],
  "review": {
