@@ -1353,6 +1353,21 @@ def lane_pace(lane):
     return max(burns) if burns else None
 
 
+def pct_per_hour(daily_pct):
+    """Hourly equivalent of a %/day allowance, precision scaled to size."""
+    hourly = daily_pct / 24.0
+    if hourly >= 1:
+        return "%.1f" % hourly
+    if hourly >= 0.01:
+        return "%.2f" % hourly
+    return "%.3f" % hourly
+
+
+def allowance_text(daily_pct):
+    """Daily allowance with its hourly equivalent: `0.9%/d \u00b7 0.04%/h`."""
+    return "%.1f%%/d \u00b7 %s%%/h" % (daily_pct, pct_per_hour(daily_pct))
+
+
 def lane_daily_allowance(lane):
     """Remaining %/day budget for the lane's longest window until reset."""
     candidates = [m for m in lane["windows"]
@@ -1470,7 +1485,7 @@ def assemble_rows(state, plain=False, debug=False):
             pace_lines = [pace_line]
             if window["sustain_pct_day"] is not None:
                 pace_lines.append(tagged(
-                    "\U0001f525", "%.1f%%/d" % window["sustain_pct_day"]))
+                    "\U0001f525", allowance_text(window["sustain_pct_day"])))
             rows.append({
                 "lane": lane,
                 "best": [BEST_FOR.get("opendesign", "swarm")],
@@ -1506,18 +1521,18 @@ def assemble_rows(state, plain=False, debug=False):
         daily_allowance = lane_daily_allowance(lane)
         if daily_allowance is not None:
             pace_lines.append(tagged(
-                "\U0001f525", "%.1f%%/d" % daily_allowance))
+                "\U0001f525", allowance_text(daily_allowance)))
         if (lane["provider"] == "opencode-go" and debug
                 and go.get("daily_burn_pct") is not None
                 and go["daily_burn_pct"] > 3.3):
             pace_lines.append("rolling 24h model spend")
-        resets = reset_display(low, state["generated_ts"])
+        resets = [reset_display(m, state["generated_ts"]) for m in budget]
         rows.append({
             "lane": lane,
             "best": best_lines,
             "use": [lane_use_now(lane, state)],
             "left": left_lines,
-            "resets": [resets],
+            "resets": resets,
             "pace": pace_lines,
             "pace_burn": burn, "left_min": low["remaining_pct"],
             "status": lane["status"],
@@ -1729,7 +1744,7 @@ def render_mobile(state, width=44, plain=False, color=True, details=False,
             tokens = ["%s %.0f%%" % (window["label"],
                                      window["remaining_pct"])]
             if window["sustain_pct_day"] is not None:
-                tokens.append("%.1f%%/d" % window["sustain_pct_day"])
+                tokens.append(allowance_text(window["sustain_pct_day"]))
             resets = r["resets"][0] if r["resets"] else ""
             if resets and resets not in ("\u2014", "-"):
                 tokens.append("reset " + asc(resets))
@@ -1741,14 +1756,16 @@ def render_mobile(state, width=44, plain=False, color=True, details=False,
             if resets and resets not in ("\u2014", "-"):
                 tokens.append("reset " + asc(resets))
         else:
-            tokens = ["%s %.0f%%" % (m["label"], m["remaining_pct"])
-                      for m in window_budget(lane)]
+            tokens = []
+            for m in window_budget(lane):
+                token = "%s %.0f%%" % (m["label"], m["remaining_pct"])
+                reset = reset_display(m, state["generated_ts"])
+                if reset and reset not in ("\u2014", "-"):
+                    token += " (%s)" % asc(reset)
+                tokens.append(token)
             daily = lane_daily_allowance(lane)
             if daily is not None:
-                tokens.append("%.1f%%/d" % daily)
-            resets = r["resets"][0] if r["resets"] else ""
-            if resets and resets not in ("\u2014", "-"):
-                tokens.append("reset " + asc(resets))
+                tokens.append(allowance_text(daily))
         for line in wrap_tokens(tokens, width):
             out.append(paint(line, left_style))
 

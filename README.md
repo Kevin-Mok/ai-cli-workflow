@@ -1177,9 +1177,11 @@ this.
   theme-dependent ANSI colors: green means push, surplus, or on pace; yellow
   means hold or low headroom; red means ease off, throttle, or exhausted. It
   paints only foreground text and leaves the terminal background transparent,
-  so kitty's desktop wallpaper and opacity show through like the base shell. In the `Resets` column, non-5h windows show local Toronto clock
-  labels (`6pm`, `6pm tmr`, `Thu 12pm`, `Dec 24 6pm`) while 5h windows stay
-  relative (`in 18m`). `ai-pace --watch 30` selects a different refresh interval.
+  so kitty's desktop wallpaper and opacity show through like the base shell.
+  In the `Resets` column, every `Left` line carries its own reset duration on
+  the same line (`5h 100%` with `47m`, `7d 73%` with `5d 4h`) while the `Left`
+  colour still follows the lowest remaining window. `ai-pace --watch 30`
+  selects a different refresh interval.
   Each watch refresh checks the running script, live `~/.local/bin/ai-pace`,
   and repo source `dot_local/bin/executable_ai-pace`; if one is newer than the
   running copy's startup mtime, it keeps the alternate screen active, re-execs

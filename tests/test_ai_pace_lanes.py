@@ -170,6 +170,13 @@ class AiPaceCursorRemovalTest(unittest.TestCase):
             self.assertIn("30d 59%", go)
             self.assertIn("5h 0m", go)
             self.assertNotIn("in 5h", go)
+            # Each budget window keeps its own reset on the same table line.
+            weekly = next(line for line in block if "7d 100%" in line)
+            self.assertIn("7d 0h", weekly)
+            self.assertNotIn("5h 0m", weekly)
+            monthly = next(line for line in block if "30d 59%" in line)
+            self.assertIn("29d", monthly)
+            self.assertNotIn("5h 0m", monthly)
             self.assertEqual([line for line in output.splitlines() if len(line) > 120], [])
 
 
@@ -220,12 +227,14 @@ class AiPaceResetClockTest(unittest.TestCase):
         table = self.quota_table(self.mod, state)
         claude = next(line for line in table if "claude" in line)
         zai = next(line for line in table if "z.ai" in line)
-        self.assertIn("1d 6h", claude)
-        self.assertNotIn("in 1d 6h", claude)
-        self.assertNotIn("6pm tmr", claude)
-        self.assertIn("30m", zai)
-        self.assertNotIn("in 30m", zai)
-        self.assertNotIn("Thu 12pm", zai)
+        claude_block = table[table.index(claude):table.index(claude) + 2]
+        zai_block = table[table.index(zai):table.index(zai) + 2]
+        self.assertIn("1d 6h", "\n".join(claude_block))
+        self.assertNotIn("in 1d 6h", "\n".join(claude_block))
+        self.assertNotIn("6pm tmr", "\n".join(claude_block))
+        self.assertIn("30m", "\n".join(zai_block))
+        self.assertNotIn("in 30m", "\n".join(zai_block))
+        self.assertNotIn("Thu 12pm", "\n".join(zai_block))
         window = next(w for lane in state["lanes"]
                       if lane["provider"] == "claude"
                       for w in lane["windows"] if w["id"] == "seven_day")
@@ -608,6 +617,9 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(mod["pace_advice"](1.0), "hold")
         self.assertEqual(mod["pace_text"](2.0), "2.0x fast")
         self.assertEqual(mod["pace_advice"](2.0), "ease off")
+        self.assertEqual(mod["allowance_text"](0.9), "0.9%/d \u00b7 0.04%/h")
+        self.assertEqual(mod["allowance_text"](13.6), "13.6%/d \u00b7 0.57%/h")
+        self.assertEqual(mod["allowance_text"](240), "240.0%/d \u00b7 10.0%/h")
         state = mod["build"](self.now, self.local, throttled_quota(self.now))
         output = mod["render"](state, plain=True)
         self.assertIn("push 2.0x", output)
@@ -1635,7 +1647,7 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
                    and r["lane"]["provider"] == "opendesign")
         self.assertEqual(row["left"], ["7d 95%"])
         self.assertEqual(row["resets"], ["6d 21h"])
-        self.assertEqual(row["pace"], ["push 21x", "\U0001f525 13.6%/d"])
+        self.assertEqual(row["pace"], ["push 21x", "\U0001f525 13.6%/d \u00b7 0.57%/h"])
         self.assertAlmostEqual(row["left_min"], 95.405405, places=4)
         plain = mod["render"](state, plain=True).splitlines()
         start = next(i for i, line in enumerate(plain)
