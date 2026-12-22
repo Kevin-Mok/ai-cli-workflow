@@ -176,7 +176,7 @@ class AiPaceAgyLaneTest(unittest.TestCase):
         self.assertEqual(lane["status"], "THROTTLE")
         output = self.mod["render"](state, plain=True)
         self.assertIn("2.1x fast", output)
-        self.assertIn("ease off", output)
+        self.assertNotIn("ease off", output)
         self.assertIn("Throttle", output)
 
     def test_model_scoped_windows_are_exposed(self):

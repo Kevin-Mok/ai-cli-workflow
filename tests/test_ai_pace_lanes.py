@@ -645,6 +645,10 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(mod["pace_advice"](0), "full headroom")
         self.assertEqual(mod["pace_text"](1.0), "on pace 1.0x")
         self.assertEqual(mod["pace_advice"](1.0), "hold")
+        self.assertEqual(mod["window_pace_text"]({"burn_multiple": 1.0}),
+                         "on pace 1.0x")
+        self.assertEqual(mod["window_pace_text"]({"burn_multiple": 2.0}),
+                         "2.0x fast")
         self.assertEqual(mod["pace_text"](2.0), "2.0x fast")
         self.assertEqual(mod["pace_advice"](2.0), "ease off")
         self.assertEqual(mod["allowance_text"](0.9), "0.9%/d \u00b7 0.04%/h")
@@ -654,8 +658,10 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         output = mod["render"](state, plain=True)
         self.assertIn("push 2.0x", output)
         self.assertNotIn("slow 0.5x", output)
-        self.assertIn("2.0x fast \u00b7 ease off", output)
-        self.assertIn("3.5x fast \u00b7 ease off", output)
+        self.assertIn("2.0x fast", output)
+        self.assertIn("3.5x fast", output)
+        self.assertNotIn("\u00b7 ease off", output)
+        self.assertNotIn("\u00b7 hold", output)
         go_lines = [line for line in output.splitlines()
                     if "2.5%/d" in line]
         self.assertEqual(len(go_lines), 1, output)

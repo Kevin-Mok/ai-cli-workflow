@@ -30,18 +30,20 @@ merged them into one `Burn` column that still shows each window's own rate.
 - `Status` prints `STATUS_TEXT` words in the full and compact table and in plain
   output; the status glyph column is gone. The emoji saved three columns, which
   is what makes the words fit at 106 columns.
-- Compact mode keeps one-space gaps: full table 97 columns, compact 90, phone
-  cards below 90. Measured against the live state on 2026-12-22.
+- Compact mode keeps one-space gaps: full table 95 columns, compact 88, phone
+  cards below 88. Measured against the live state on 2026-12-22.
+- `Pace` prints the rate word only (`on pace 1.0x`, `2.5x fast`); the trailing
+  `\u00b7 hold` / `\u00b7 ease off` advice suffix is gone, which narrows `Pace`.
 
 ## Checks
 
 - [x] `python3 -B -m unittest tests.test_ai_pace_lanes tests.test_ai_pace_mobile
       tests.test_ai_pace_agy tests.test_ai_pace_start_clock
       tests.test_i3_ai_pace_binding`: 148 tests, OK.
-- [x] Full render fits any width from 97 columns up with `Surplus`, `On pace`,
-      `Throttle`/`Use first` words and `23.4%/h` on the `5h` lines, `16.1%/d` on
+- [x] Full render fits any width from 95 columns up with `Surplus`, `On pace`,
+      `Throttle`/`Use first` words and `24.2%/h` on the `5h` lines, `16.1%/d` on
       `7d` lines.
-- [x] Under 97 columns it keeps the compact table at 90 columns; below 90 it
+- [x] Under 95 columns it keeps the compact table at 88 columns; below 88 it
       falls to phone cards.
 - [x] Apply the live copy with `chezmoi apply --no-tty ~/.local/bin/ai-pace`;
       live `ai-pace --once` matches the repo.
@@ -49,6 +51,6 @@ merged them into one `Burn` column that still shows each window's own rate.
 ## Risks and rollback
 
 - The single `Burn` column is one column wider than the old `Pace`-only table
-  (90 compact, 97 full), so windows under 90 columns go straight to phone cards.
+  (88 compact, 95 full), so windows under 88 columns go straight to phone cards.
 - Revert the commit and re-apply the live copy to restore the `Pace` allowance
   suffix with no `Burn` column.

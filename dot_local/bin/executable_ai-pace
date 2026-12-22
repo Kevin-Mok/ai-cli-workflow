@@ -1436,13 +1436,12 @@ def pace_advice(burn):
 
 
 def window_pace_text(metric):
-    """Per-window push rate: `push 3.9x`, `full headroom`, or `2.5x fast \u00b7 ease off`."""
+    """Per-window push rate: `push 3.9x`, `full headroom`, or `2.5x fast`."""
     burn = metric["burn_multiple"]
     advice = pace_advice(burn)
     if burn is not None and burn < 0.85:
         return advice
-    line = pace_text(burn)
-    return (line + " \u00b7 " + advice) if advice else line
+    return pace_text(burn)
 
 
 def pace_color(burn):
