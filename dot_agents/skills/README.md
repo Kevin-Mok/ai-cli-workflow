@@ -29,6 +29,8 @@ and handoff workflows instead of removing their safeguards.
   incident remedies, run a registered permanent fix, and keep evidence current.
 - [`postmortem-memory`](postmortem-memory/SKILL.md): Legacy alias that resolves
   the old name to `postmortem-memory-fix`.
+- [`postmortem-fix`](postmortem-fix/SKILL.md): Short alias that resolves to
+  `postmortem-memory-fix`.
 - [`personal-context`](personal-context/SKILL.md): Retrieve relevant personal and
   source-backed project briefs. Private records stay outside tracked artifacts.
 - [`second-brain-session`](second-brain-session/SKILL.md): Retrieve established

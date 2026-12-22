@@ -53,6 +53,7 @@ were not individually ranked and do not create extra rows here.
 | existing:ai-workflow-doctor | 3 | 2 | 201 | 1780 | 94 | 8.44 | Small catalog auditor | L5; instruction/workflow repos | none |
 | existing:postmortem-memory-fix | 5 | 2 | 113 | 3522 | 116 | 10.32 | Unique failure-learning and stored-fix workflow | L144/F140; cross-repo failures | none |
 | existing:postmortem-memory | 1 | 0 | 124 | 356 | 40 | 5.00 | Alias only; duplicate job, kept for old-name resolution | approved rename; alias exception | existing:postmortem-memory-fix |
+| existing:postmortem-fix | 1 | 0 | 109 | 340 | 36 | 5.59 | Alias only; duplicate job, kept for short-name resolution | approved alias; alias exception | existing:postmortem-memory-fix |
 | existing:context-handoff | 3 | 1 | 138 | 2654 | 100 | 6.94 | Broader, smaller handoff survivor | L16/F10; long tasks | none |
 | existing:playwright | 4 | 2 | 212 | 3923 | 151 | 6.62 | Effective browser-test workflow | L7/F6; frontend/extension tests; 16 missed loads | none |
 | existing:morning | 2 | 2 | 258 | 1328 | 97 | 6.14 | Small explicit start-of-day workflow | L1; pairs with overnight workflow | none |
@@ -669,6 +670,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when the task requires automating a real browser from the terminal (navigation, form filling, snapshots, screenshots, data extraction, UI-flow debugging) via `playwright-cli` or the bundled wrapper script.",
       "description_sha256": "a81d91c721c00bfe6e5f2a714848dc3436549ab28f34aac5d54886c42e87e4bc",
       "job": "Automate browser navigation, capture, extraction and UI-flow checks.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:postmortem-fix": {
+      "candidate": "existing:postmortem-fix",
+      "description": "Alias for the postmortem-memory-fix skill; load that skill for incident postmortems, lookup and stored fixes.",
+      "description_sha256": "08ec4eb835210feeb59260c5cf5f9b15efe6c66c369913ee7fd0d9f56da1d30f",
+      "job": "Alias that resolves the short name to postmortem-memory-fix.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -1402,6 +1413,15 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "commit": "pending: refactor(skills): rename postmortem memory and add permanent fixes",
       "reason": "User approved rename with a thin alias plus a permanent-fix registry.",
       "evidence": "plans/postmortem-memory-fix.md; trigger baseline swarm-baseline-pre-rename.json",
+      "survivor": "postmortem-memory-fix"
+    },
+    {
+      "candidate": "repo:postmortem-fix",
+      "date": "2026-12-22",
+      "scope": "repo alias added",
+      "commit": "pending: feat(skills): alias postmortem-fix to postmortem-memory-fix",
+      "reason": "User requested the short postmortem-fix name as an alias of postmortem-memory-fix.",
+      "evidence": "dot_agents/skills/postmortem-fix/SKILL.md; admission gate alias exception",
       "survivor": "postmortem-memory-fix"
     }
   ],

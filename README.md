@@ -308,7 +308,7 @@ for the managed install and its boundaries.
 Representative highlights:
 
 - [`postmortem-memory-fix`](dot_agents/skills/postmortem-memory-fix/SKILL.md)
-  (old alias: `postmortem-memory`) searches reviewed incident solutions before
+  (aliases: `postmortem-fix`, `postmortem-memory`) searches reviewed incident solutions before
   remediation, runs a registered permanent fix for a known incident class, and
   updates shared knowledge as postmortems change. Its
   [helper contract](dot_agents/skills/postmortem-memory-fix/references/workflow.md)
