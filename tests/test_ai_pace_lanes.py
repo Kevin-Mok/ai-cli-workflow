@@ -606,6 +606,34 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(claude["status"], "THROTTLE")
         self.assertEqual(mod["lane_pace"](claude), 3.0)
 
+    def test_pace_rows_show_push_rate_per_window(self):
+        def resets(seconds):
+            return datetime.fromtimestamp(
+                self.now + seconds, timezone.utc).isoformat()
+
+        quota = {"providers": [{"provider": "claude", "windows": [
+            {"id": "five_hour", "percentRemaining": 70,
+             "resetsAt": resets(4 * 3600), "pace": {"burnMultiple": 0.26}},
+            {"id": "seven_day", "percentRemaining": 90,
+             "resetsAt": resets(5 * 86400), "pace": {"burnMultiple": 0.34}},
+        ]}]}
+        mod, state = self.load_with_rows(
+            [], quota=quota, dashboard=True)
+        claude = next(lane for lane in state["lanes"]
+                      if lane["provider"] == "claude")
+        row = next(r for r in mod["assemble_rows"](state)["all_rows"]
+                   if not isinstance(r, tuple) and r["lane"] is claude)
+        self.assertEqual(len(row["pace"]), len(row["left"]))
+        self.assertEqual(row["pace"][0], "push 3.8x")
+        self.assertEqual(row["pace"][1],
+                         "push 2.9x \u00b7 \U0001f525 18.0%/d \u00b7 0.75%/h")
+        output = mod["render"](state, plain=True)
+        self.assertIn("push 3.8x", output)
+        self.assertIn("push 2.9x", output)
+        cards = mod["render_mobile"](state, width=44, plain=True)
+        self.assertIn("push 3.8x", cards)
+        self.assertIn("push 2.9x", cards)
+
     def test_pace_shows_numeric_hammer_headroom(self):
         mod = runpy.run_path(str(SCRIPT))
         self.assertEqual(mod["pace_text"](None), "\u2014")
@@ -1647,7 +1675,8 @@ class AiPaceOpenDesignLaneTest(unittest.TestCase):
                    and r["lane"]["provider"] == "opendesign")
         self.assertEqual(row["left"], ["7d 95%"])
         self.assertEqual(row["resets"], ["6d 21h"])
-        self.assertEqual(row["pace"], ["push 21x", "\U0001f525 13.6%/d \u00b7 0.57%/h"])
+        self.assertEqual(row["pace"],
+                         ["push 21x \u00b7 \U0001f525 13.6%/d \u00b7 0.57%/h"])
         self.assertAlmostEqual(row["left_min"], 95.405405, places=4)
         plain = mod["render"](state, plain=True).splitlines()
         start = next(i for i, line in enumerate(plain)

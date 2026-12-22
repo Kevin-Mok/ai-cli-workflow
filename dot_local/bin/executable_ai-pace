@@ -1368,16 +1368,19 @@ def allowance_text(daily_pct):
     return "%.1f%%/d \u00b7 %s%%/h" % (daily_pct, pct_per_hour(daily_pct))
 
 
+def allowance_window(metrics):
+    """The lane's longest window, whose remaining budget sets the %/day allowance."""
+    candidates = [m for m in metrics
+                  if m["id"] in WINDOW_DAYS and m.get("days_left") is not None
+                  and m["sustain_pct_day"] is not None]
+    return max(candidates, key=lambda w: WINDOW_DAYS[w["id"]]) if candidates else None
+
+
 def lane_daily_allowance(lane):
     """Remaining %/day budget for the lane's longest window until reset."""
-    candidates = [m for m in lane["windows"]
-                  if m["id"] in WINDOW_DAYS and m.get("days_left") is not None]
-    if not candidates:
-        return None
-    m = max(candidates, key=lambda w: WINDOW_DAYS[w["id"]])
-    if m["sustain_pct_day"] is None:
-        return None
-    return m["sustain_pct_day"]
+    window = allowance_window([m for m in lane["windows"]
+                               if m.get("status") != "INFO"])
+    return window["sustain_pct_day"] if window else None
 
 
 def pace_text(burn):
@@ -1402,6 +1405,16 @@ def pace_advice(burn):
     if burn <= 1.25:
         return "hold"
     return "ease off"
+
+
+def window_pace_text(metric):
+    """Per-window push rate: `push 3.9x`, `full headroom`, or `2.5x fast \u00b7 ease off`."""
+    burn = metric["burn_multiple"]
+    advice = pace_advice(burn)
+    if burn is not None and burn < 0.85:
+        return advice
+    line = pace_text(burn)
+    return (line + " \u00b7 " + advice) if advice else line
 
 
 def pace_color(burn):
@@ -1461,7 +1474,7 @@ def window_budget(lane):
     return wins
 
 
-def assemble_rows(state, plain=False, debug=False):
+def assemble_rows(state, plain=False, debug=False, compact=False):
     """Ordered dashboard rows shared by the wide table and mobile cards."""
     go = state["opencode_go"]
 
@@ -1475,17 +1488,11 @@ def assemble_rows(state, plain=False, debug=False):
         if lane["provider"] == "opendesign":
             window = lane["windows"][0]
             burn = window["burn_multiple"]
-            advice = pace_advice(burn)
-            if burn is not None and burn < 0.85:
-                pace_line = advice
-            else:
-                pace_line = pace_text(burn)
-                if advice:
-                    pace_line += " \u00b7 " + advice
-            pace_lines = [pace_line]
+            pace_line = window_pace_text(window)
             if window["sustain_pct_day"] is not None:
-                pace_lines.append(tagged(
-                    "\U0001f525", allowance_text(window["sustain_pct_day"])))
+                pace_line += " \u00b7 " + tagged(
+                    "\U0001f525", allowance_text(window["sustain_pct_day"]))
+            pace_lines = [pace_line]
             rows.append({
                 "lane": lane,
                 "best": [BEST_FOR.get("opendesign", "swarm")],
@@ -1510,18 +1517,12 @@ def assemble_rows(state, plain=False, debug=False):
                        else BEST_FOR.get(lane["provider"], "\u2014"))]
         left_lines = ["%s %.0f%%" % (m["label"], m["remaining_pct"])
                       for m in budget]
-        advice = pace_advice(burn)
-        if burn is not None and burn < 0.85:
-            pace_line = advice
-        else:
-            pace_line = pace_text(burn)
-            if advice:
-                pace_line += " \u00b7 " + advice
-        pace_lines = [pace_line]
-        daily_allowance = lane_daily_allowance(lane)
-        if daily_allowance is not None:
-            pace_lines.append(tagged(
-                "\U0001f525", allowance_text(daily_allowance)))
+        pace_lines = [window_pace_text(m) for m in budget]
+        allowance_metric = allowance_window(budget)
+        if allowance_metric is not None and not compact:
+            idx = budget.index(allowance_metric)
+            pace_lines[idx] += " \u00b7 " + tagged(
+                "\U0001f525", allowance_text(allowance_metric["sustain_pct_day"]))
         if (lane["provider"] == "opencode-go" and debug
                 and go.get("daily_burn_pct") is not None
                 and go["daily_burn_pct"] > 3.3):
@@ -1763,6 +1764,7 @@ def render_mobile(state, width=44, plain=False, color=True, details=False,
                 if reset and reset not in ("\u2014", "-"):
                     token += " (%s)" % asc(reset)
                 tokens.append(token)
+                tokens.append(asc(window_pace_text(m)))
             daily = lane_daily_allowance(lane)
             if daily is not None:
                 tokens.append(allowance_text(daily))
@@ -1851,7 +1853,7 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
     def asc(val):
         return val.replace("\u2014", "-") if plain else val
 
-    asm = assemble_rows(state, plain=plain, debug=debug)
+    asm = assemble_rows(state, plain=plain, debug=debug, compact=compact)
     all_rows = asm["all_rows"]
     pool = asm["pool"]
 
