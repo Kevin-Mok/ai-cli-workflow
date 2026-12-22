@@ -23,6 +23,13 @@ current kitty window opaque while the live dashboard runs.
   themes from recoloring semantic columns.
 - Color scale: green = push / surplus / on pace; yellow = hold / low headroom;
   red = ease off / throttle / exhausted.
+- Numeric `Left`, `Resets`, `Pace` and `Burn` columns each use their own
+  spreadsheet-style per-column heat scale over the values actually printed: the
+  column's highest value is green and its lowest red, through yellow and orange.
+  `Pace` ranks its printed push multiples (so `push 33x` is greenest and
+  `on pace 1.0x` reddest), and `Resets` ranks its printed durations so the
+  soonest reset is red. A column with a single value keeps the semantic
+  threshold colour, and the `Status` column keeps its semantic mapping.
 - TTY color output paints its own dark background. Live watch fills every row to
   terminal width and height. Plain and `NO_COLOR` output stays free of ANSI.
 - When `KITTY_LISTEN_ON`, `KITTY_WINDOW_ID`, and `kitten` are available in a
@@ -35,6 +42,8 @@ current kitty window opaque while the live dashboard runs.
 - [x] Add RED tests for truecolor palette, background painting, plain output,
       and kitty opacity enter/restore.
 - [x] Implement palette, render background, watch fill, kitty opacity helper.
+- [x] Add RED tests for the per-column heat scale, then implement `scale_style`,
+      `style_rgb`, and `cell_pct`, ranking each column by its printed values.
 - [x] Run focused `tests.test_ai_pace_lanes` and broader ai-pace tests.
 - [x] Update README and smoke tests; apply live via chezmoi.
 - [x] Live-check `ai-pace --once --plain`, TTY output, and interactive watch.

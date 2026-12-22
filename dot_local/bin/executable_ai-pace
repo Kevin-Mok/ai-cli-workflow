@@ -141,6 +141,7 @@ STATUS_GLYPH = {"USE NOW (EXPIRING)": "\U0001f7e2", "SURPLUS": "\U0001f4b0",
                 "BUFFER": "\u26a0\ufe0f"}
 # Fixed truecolor palette: never inherit pywal's wallpaper-hued ANSI slots.
 ANSI = {"green": "38;2;57;211;83", "yellow": "38;2;227;179;65",
+        "orange": "38;2;255;150;60",
         "red": "38;2;255;107;107", "cyan": "38;2;88;166;255",
         "dim": "38;2;139;148;158", "bold": "1;38;2;230;237;243"}
 TERMINAL_BASE = "\x1b[38;2;230;237;243m"
@@ -1454,6 +1455,59 @@ def pace_color(burn):
     return "red"
 
 
+SCALE_STOPS = ((0.0, "red"), (0.30, "orange"), (0.55, "yellow"),
+               (1.0, "green"))
+
+
+def style_rgb(style):
+    """Truecolor channels of an ANSI style name or raw SGR fragment."""
+    return tuple(int(part) for part in ANSI.get(style, style).split(";")[-3:])
+
+
+def scale_style(value, low, high, fallback=None):
+    """Column heat scale like a spreadsheet: highest value green, lowest red.
+
+    Returns a raw `38;2;r;g;b` SGR fragment. Degenerate or missing ranges
+    keep `fallback` so single-row tables stay semantically colored.
+    """
+    if value is None or low is None or high is None:
+        return fallback
+    if high <= low:
+        return fallback
+    pos = min(max((value - low) / (high - low), 0.0), 1.0)
+    for (pos0, style0), (pos1, style1) in zip(SCALE_STOPS, SCALE_STOPS[1:]):
+        if pos <= pos1:
+            span = pos1 - pos0
+            frac = 0.0 if span <= 0 else (pos - pos0) / span
+            rgb0, rgb1 = style_rgb(style0), style_rgb(style1)
+            return "38;2;%d;%d;%d" % tuple(
+                round(rgb0[i] + (rgb1[i] - rgb0[i]) * frac) for i in range(3))
+    return ANSI["green"]
+
+
+def cell_pct(text):
+    """First percentage written in a table cell: `5h 42%` -> 42.0."""
+    match = re.search(r"(\d+(?:\.\d+)?)%", text or "")
+    return float(match.group(1)) if match else None
+
+
+def cell_x(text):
+    """First multiple written in a table cell: `push 34x` -> 34.0."""
+    match = re.search(r"(\d+(?:\.\d+)?)\s*x", text or "")
+    return float(match.group(1)) if match else None
+
+
+DURATION_UNITS = {"d": 24.0, "h": 1.0, "m": 1.0 / 60.0}
+
+
+def cell_duration_hours(text):
+    """Reset cell duration in hours: `5d 4h` -> 124.0, `47m` -> 0.78."""
+    parts = re.findall(r"(\d+(?:\.\d+)?)\s*([dhm])", text or "")
+    if not parts:
+        return None
+    return sum(float(num) * DURATION_UNITS[unit] for num, unit in parts)
+
+
 def limiting_window(lane):
     visible = [m for m in lane["windows"] if m.get("status") != "INFO"]
     pool = visible or lane["windows"]
@@ -1704,7 +1758,7 @@ def render_mobile(state, width=44, plain=False, color=True, details=False,
     def paint(text, style):
         if plain or not color or not style:
             return text
-        return "\x1b[%sm%s%s%s" % (ANSI[style], text, TERMINAL_RESET,
+        return "\x1b[%sm%s%s%s" % (ANSI.get(style, style), text, TERMINAL_RESET,
                                    TERMINAL_BASE)
 
     def icon(glyph, fallback):
@@ -1848,7 +1902,7 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
     def paint(text, style):
         if plain or not color or not style:
             return text
-        return "\x1b[%sm%s%s%s" % (ANSI[style], text, TERMINAL_RESET,
+        return "\x1b[%sm%s%s%s" % (ANSI.get(style, style), text, TERMINAL_RESET,
                                    TERMINAL_BASE)
 
     def icon(glyph, fallback):
@@ -1907,6 +1961,25 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
         for row in cells:
             candidates.extend(row[i])
         widths.append(max(dwidth(line) for line in candidates))
+
+    def span(values):
+        return (min(values), max(values)) if values else (None, None)
+
+    value_rows = [r for r in all_rows if not isinstance(r, tuple)]
+    left_lo, left_hi = span([pct for r in value_rows for pct in
+                             (cell_pct(line) for line in r["left"])
+                             if pct is not None])
+    # The Burn column prints %/h and %/d, so rank the numbers the reader sees.
+    burn_lo, burn_hi = span([pct for r in value_rows for pct in
+                             (cell_pct(line) for line in r["rate"])
+                             if pct is not None])
+    pace_lo, pace_hi = span([mult for r in value_rows for mult in
+                             (cell_x(line) for line in r["pace"])
+                             if mult is not None])
+    reset_lo, reset_hi = span([hrs for r in value_rows for hrs in
+                               (cell_duration_hours(line)
+                                for line in r["resets"])
+                               if hrs is not None])
     head_height = max(len(h) for h in heads)
     for line_idx in range(head_height):
         line = "  " + gap.join(
@@ -1933,7 +2006,6 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
         st = r["status"]
         left_style = ("green" if r["left_min"] >= 50 else
                       "yellow" if r["left_min"] >= 20 else "red")
-        pc = pace_color(r["pace_burn"])
         sc = STATUS_COLOR.get(st)
         rate_burns = r.get("rate_burns") or [None]
         row_height = max(len(cell) for cell in specs)
@@ -1945,14 +2017,24 @@ def render_wide(state, plain=False, color=True, details=False, debug=False,
                 style = None
                 if not plain and color and text:
                     if i == 3:
-                        style = left_style
+                        style = scale_style(cell_pct(text), left_lo, left_hi,
+                                            left_style)
+                    elif i == 4:
+                        style = scale_style(cell_duration_hours(text),
+                                            reset_lo, reset_hi)
                     elif i == 5:
-                        style = pc
+                        burn = rate_burns[li] if li < len(rate_burns) else None
+                        if burn is None:
+                            burn = r["pace_burn"]
+                        style = scale_style(cell_x(text), pace_lo, pace_hi,
+                                            pace_color(burn))
                     elif i == 6:
-                        style = pace_color(rate_burns[li]
-                                           if li < len(rate_burns) else None)
+                        burn = rate_burns[li] if li < len(rate_burns) else None
+                        style = scale_style(cell_pct(text), burn_lo, burn_hi,
+                                            pace_color(burn))
                     elif i == 7:
                         style = sc
+
                 if style:
                     line_cells.append(paint(text, style) + " " * pad_len)
                 else:
