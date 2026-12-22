@@ -22,8 +22,7 @@ Status: resolved.
 
 ## Remedy
 
-- `scripts/free-port.mjs`: `isPortFree` and `findFreePort` probe ports by binding, then scan upward (default 50 tries).
-- `scripts/serve.mjs`: one wrapper for both workflows. `static` serves `out/`; `dev` runs `next dev` on the chosen port. Busy ports auto-advance and the actual URL is printed. `--strict-port` fails instead. Missing `out/index.html` and missing `node_modules/next` fail with actionable messages.
+- `scripts/serve.mjs`: one wrapper for both workflows, with `isPortFree` and `findFreePort` inside it. The helper probes ports by binding and scans upward (default 50 tries). `static` serves `out/`; `dev` runs `next dev` on the chosen port. Busy ports auto-advance and the actual URL is printed. `--strict-port` fails instead. Missing `out/index.html` and missing `node_modules/next` fail with actionable messages.
 - `package.json`: `dev` and `start` both use `scripts/serve.mjs`; `test` runs the wrapper tests.
 
 ## Verification
@@ -32,7 +31,7 @@ Status: resolved.
 - `pnpm start` with nginx on 3000 printed `Port 3000 is busy, using 3001.` and served `200` at `http://127.0.0.1:3001/`.
 - `pnpm dev` printed `Port 3000 is busy, using 3002.`; Next reported `Ready`, and the page returned `200`.
 - Boot failures in a copy without `out/` or `node_modules/` exited `3` with `Run "pnpm build"` and `Run "pnpm install"` messages.
-- `--strict-port` on busy 3000 exited `3`; `node scripts/free-port.mjs --port 3000` printed `3001`.
+- `--strict-port` on busy 3000 exited `3`; the port-scan tests passed and `pnpm start` picked 3001.
 
 ## Remaining limits
 

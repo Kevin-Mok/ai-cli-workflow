@@ -8773,7 +8773,7 @@
   "reference": "references/operational-drift.md#local-dev-server-port-auto",
   "remedy": "Route both dev and start through one wrapper that probes ports by binding and scans upward from the default, prints the actual URL, and fails with actionable messages when out/ or node_modules/next is missing. Keep a strict mode that fails instead of moving.",
   "sources": [
-   "6a6d012f5a0a6486f223de6cec7e4ce05853be41b4a65a5ebc9283b207b12a6e"
+   "5f0e31034a66f774557f5cb84081734f32af2101c77f836cf4ed4dbce2000962"
   ],
   "status": "verified_fix",
   "symptoms": [
@@ -17703,7 +17703,7 @@
    "local-dev-server-port-auto"
   ],
   "reviewed_on": "2026-12-22",
-  "sha256": "6a6d012f5a0a6486f223de6cec7e4ce05853be41b4a65a5ebc9283b207b12a6e"
+  "sha256": "5f0e31034a66f774557f5cb84081734f32af2101c77f836cf4ed4dbce2000962"
  }
  ],
  "review": {
