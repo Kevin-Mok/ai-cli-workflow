@@ -171,6 +171,8 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - Standing authorization: the agent may always push uncommitted work (commit
   it first through the scoped, privacy-gated flow) and must always push on
   every commit. Push-on-commit is not optional in this repo.
+- Every completed reply begins and ends with the commit/push status line: short
+  hash, upstream, and pushed or not pushed (or `no commit`).
 - Do not amend, squash, reset, force-push, or rewrite published history unless
   explicitly asked.
 
