@@ -55,4 +55,5 @@ Apply real findings through a new `--retry-note` run, then recheck. Skip when no
 
 ## Report
 
+Refer to each worker by its task name, never a code like `A2`.
 Per card: PASS/FAIL, commit SHA, done-check output, out-of-scope files, log path.

@@ -33,7 +33,8 @@ decisions, exact interfaces and checks; a 1214 worker
 
 ## Card format (one per worker slice)
 
-- **ID, goal**: one observable outcome.
+- **ID, goal**: the ID is a short task name (`preview-loader`), never a code
+  like `A2`; the goal is one observable outcome.
 - **Files**: 1-4 files to create or edit; forbidden files.
 - **Contract**: exact types, signatures, CLI flags, file formats, quoted.
 - **Steps**: ordered; include code for any non-obvious part.
