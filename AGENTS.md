@@ -171,10 +171,10 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - Standing authorization: the agent may always push uncommitted work (commit
   it first through the scoped, privacy-gated flow) and must always push on
   every commit. Push-on-commit is not optional in this repo.
-- Every completed reply begins and ends with the timestamped commit/push status
-  line: local ISO-8601 timestamp with offset, short hash, upstream, and pushed or
-  not pushed (or `no commit`), e.g.
-  `2026-12-22T15:42:11-05:00 b18a175 · origin/main · pushed`.
+- Every completed reply begins and ends with the commit/push status line: the
+  commit's local 24-hour time, how long ago that was in whole minutes computed
+  fresh at reply time, short hash, upstream, and pushed or not pushed (or
+  `no commit`), e.g. `13:31 (4m ago) · b18a175 · origin/main · pushed`.
 - Do not amend, squash, reset, force-push, or rewrite published history unless
   explicitly asked.
 

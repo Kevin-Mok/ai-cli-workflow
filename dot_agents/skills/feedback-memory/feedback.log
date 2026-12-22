@@ -106,3 +106,5 @@
 2026-12-22 - Commit/push status line at top and bottom of every reply must carry a local ISO-8601 timestamp with offset before the short hash, e.g. `2026-12-22T15:42:11-05:00 b18a175 · origin/main · pushed`.
 
 2026-12-22 - Whenever making a TUI, use the `tui` skill and build it with OpenTUI (https://github.com/anomalyco/opentui).
+
+2026-12-22 - Commit/push status line format is the commit's local 24-hour time plus minutes ago (e.g. `13:31 (4m ago) · b18a175 · origin/main · pushed`); drop the ISO-8601 form (supersedes the 2026-12-22 ISO-8601 entry).
