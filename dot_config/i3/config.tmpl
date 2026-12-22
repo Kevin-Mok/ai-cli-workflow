@@ -588,9 +588,10 @@ bindsym $mod+Shift+5 move container to workspace $ws15; workspace $ws15
 bindsym Control+$mod+r exec i3-msg restart
 bindsym $mod+Shift+c reload
 # live-test kitty background opacity in 0.05 steps (reset returns to kitty.conf default)
+# Alt+P is intentionally unbound so it reaches tmux (previous-window).
 bindsym $mod+o exec --no-startup-id /home/kevin/scripts/kitty-opacity up
 bindsym $mod+Shift+o exec --no-startup-id /home/kevin/scripts/kitty-opacity down
-bindsym $mod+p exec --no-startup-id /home/kevin/scripts/kitty-opacity reset
+bindsym $mod+Shift+p exec --no-startup-id /home/kevin/scripts/kitty-opacity reset
 # live-test i3 titlebar font in 1pt (~2px at 135 DPI) steps (reset returns to default 18.5pt)
 bindsym $mod+period exec --no-startup-id /home/kevin/scripts/i3-titlebar-font up
 bindsym $mod+comma exec --no-startup-id /home/kevin/scripts/i3-titlebar-font down
