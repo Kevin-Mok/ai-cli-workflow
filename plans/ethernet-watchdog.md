@@ -61,7 +61,8 @@ notification delivery.
 - [x] Add the reference finding, ledger report/finding, and register the fix.
 - [x] Run the postmortem helper `check --postmortem`, `fix-list` and
       `fix-search`.
-- [ ] Refresh configuration for the new tracked files, then commit and push.
+- [x] Refresh configuration for the new tracked files, then commit and push.
+- [x] Fix the deployed installer sibling-path failure and add its 7th scenario.
 - [ ] Install the root timer once with `sudo` (needs the user's password) and
       observe a real dropout recovering; until then activation is pending.
 
