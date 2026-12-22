@@ -37,7 +37,7 @@ export const Markdown = ({ className }: { className: string }) => {
    const [markdownContainerElement, setMarkdownContainerElement] = useState<HTMLElement>();
    const [offsets, setOffsets] = useState<Offsets>([]);
    const [headings, setHeadings] = useState<TocHeading[]>([]);
-   const [tocCollapsed, setTocCollapsed] = useState(false);
+   const [tocCollapsed, setTocCollapsed] = useState(true);
 
    useEffect(() => {
       pantsdown.setConfig({ renderer: { detailsTagDefaultOpen: details_tags_open } });

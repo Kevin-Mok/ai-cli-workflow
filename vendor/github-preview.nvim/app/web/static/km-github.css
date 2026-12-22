@@ -1,7 +1,7 @@
-/* km: default 200% viewer zoom, matching the reference preview size */
-html { zoom: var(--km-zoom, 2); }
-html body .h-screen { height: calc(100vh / var(--km-zoom, 2)); }
-html body .w-screen { width: calc(100vw / var(--km-zoom, 2)); }
+/* km: default 250% viewer zoom, one browser zoom step above the old 200% */
+html { zoom: var(--km-zoom, 2.5); }
+html body .h-screen { height: calc(100vh / var(--km-zoom, 2.5)); }
+html body .w-screen { width: calc(100vw / var(--km-zoom, 2.5)); }
 
 /* km: values measured from github.com blob preview, dark, 2026-12-20 */
 .dark #markdown-element-id { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"; font-size: 16px; line-height: 24px; color: rgb(240,246,252); max-width: 1012px; }

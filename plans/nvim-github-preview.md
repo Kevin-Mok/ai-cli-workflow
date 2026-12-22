@@ -21,6 +21,7 @@ F8 in a Markdown buffer opens a Chrome app window. The page looks like GitHub's 
 - Vendor by copying files from a clone at the pinned SHA, not `git subtree`: subtree refuses a dirty index, and this repo has protected dirty files. Location: `vendor/github-preview.nvim/`. Deltas are logged in `vendor/github-preview.nvim/KM-CHANGES.md`.
 - vim-plug loads it from the source dir: `Plug '{{ .chezmoi.sourceDir }}/vendor/github-preview.nvim'`.
 - Our setup: `single_file=true`, `theme.name="dark"`, `cursor_line.disable=true`, `scroll.top_offset_pct=50`.
+- Page defaults: 250% zoom (`TARGET_PAGE_ZOOM` and the `--km-zoom` CSS fallback, one browser zoom step above the previous 200%) and the table-of-contents rail collapsed on load.
 - Browser→nvim puts the matched line at the vertical center (`zz`), consistent with pct 50.
 - Style targets = GitHub computed values measured over CDP on 2026-12-20 (table in card S1).
 - Out of scope: GitHub "Code"/"Blame" tabs, explorer sidebar changes, forking `pantsdown`.

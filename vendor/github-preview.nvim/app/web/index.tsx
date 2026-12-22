@@ -6,7 +6,7 @@ const root = document.getElementById("root");
 
 if (!root) throw new Error("root element not found");
 
-const TARGET_PAGE_ZOOM = 2;
+const TARGET_PAGE_ZOOM = 2.5;
 
 // Browser zoom is per-origin and can differ by Chrome profile; normalize only
 // on load so the default matches TARGET_PAGE_ZOOM without cancelling zoom keys.
