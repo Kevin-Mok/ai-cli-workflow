@@ -558,3 +558,10 @@ This document records delivery milestones and verification for completed reposit
 - Manual check: if `invalid_api_key` recurs, record UTC timestamps and run the postmortem diagnostics before rotating the key or restarting the service.
 - Rollback: remove the postmortem, finding section, ledger finding/report entries, and this milestone; reapply the skill files.
 - Delivery: focused commit and push to `origin/main`; pre-existing dirty/untracked work and unrelated ledger entry excluded.
+
+## Eco swarm cap 10 — feat(xqc-swarm): allow 10 eco swarm workers
+
+- Complete: swarm cap is 10 for all-eco workers, 5 otherwise, counted machine-wide; skill-audit PASS in `docs/skill-admissions-xqc-swarm.md`.
+- Verification: skill admission/vetted tests show the same failures before and after; live skill matches source.
+- Unverified: no swarm above 5 has run under the new rule.
+- Rollback: revert the commit and rerun the scoped `chezmoi apply`.
