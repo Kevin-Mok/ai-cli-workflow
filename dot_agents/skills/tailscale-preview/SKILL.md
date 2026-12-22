@@ -1,13 +1,14 @@
 ---
 name: tailscale-preview
-description: Use when a local web app must be opened on a phone, tablet or other device over Tailscale, or when asked to preview/serve a site on the phone, make it reachable, or check it from mobile. Binds a free port to 0.0.0.0, prints the tailnet URL, verifies it answers, and can proxy HTTPS with tailscale serve.
+description: Use whenever a local web app, dev server or static build is ready to preview on a phone, tablet or laptop over Tailscale, including on mobile data, or when asked to serve a site on the phone, make it reachable, or view it from mobile. Binds 0.0.0.0 on a free port, prints and verifies the tailnet URL, and can proxy HTTPS.
 ---
 
 # Tailscale Preview
 
 A preview bound to `127.0.0.1` is invisible to the phone. Whenever a web app is
-run for review, bind the wildcard address, choose a free port, and hand over the
-Tailscale URL — do not stop at the laptop-only URL.
+run for review — locally, on a hotspot, or with the phone on mobile data — bind
+the wildcard address, choose a free port, and hand over the Tailscale URL. Do
+not stop at the laptop-only URL.
 
 ## Procedure
 
@@ -18,6 +19,10 @@ Tailscale URL — do not stop at the laptop-only URL.
    ```bash
    python3 ~/linux-config/dot_agents/skills/tailscale-preview/scripts/preview.py
    ```
+
+   If a server for this app is already running, do not start a second one: check
+   its bind with `ss -ltnp | grep :PORT` and its tailnet status, then hand over
+   the URL.
 
    With the fish shortcut, `preview` in the project directory is the same call.
    Flags: `--port`, `--dir`, `--mode auto|static|dev|http|docker|runner`,
@@ -54,7 +59,7 @@ Tailscale URL — do not stop at the laptop-only URL.
 | Any built `dist/` or root `index.html` | static serve of that directory |
 | No app marker | `python3 -m http.server PORT --bind 0.0.0.0` |
 | Own runner (`serve.mjs`, `scripts/dev.py`) | `--runner "<command>"`: it sets `HOST`/`PORT` and supervises the child |
-| Docker | prints the `-p 0.0.0.0:PORT:CONTAINER_PORT` mapping to apply |
+| Docker (`Dockerfile`/compose, auto-detected) | prints the `-p 0.0.0.0:PORT:CONTAINER_PORT` mapping, port from `EXPOSE` or compose `ports` |
 
 The package manager is detected from the lockfile. For an unknown `dev` script
 the helper passes `HOST`/`PORT` env vars and warns: verify the app really binds
@@ -72,6 +77,19 @@ python3 ~/linux-config/dot_agents/skills/tailscale-preview/scripts/preview.py \
 
 The helper stops the child on Ctrl-C, SIGTERM and SIGHUP, so a closed terminal
 does not leave the server running.
+
+## Mobile data and other networks
+
+The phone does not need the laptop's Wi-Fi network. Tailnet traffic from the
+laptop to the phone rides the tailnet itself (direct when possible, DERP relay
+otherwise), so `http://100.x.y.z:PORT` opens over cellular, hotel Wi-Fi or a
+hotspot — no port forwarding and no router changes. Requirements on the phone
+only: Tailscale installed, logged in to the same tailnet, connected, and allowed
+by ACLs.
+
+Use `--tailscale-serve` when the phone path needs HTTPS (camera, mic, PWA
+install, service worker) or when a restrictive network makes raw ports awkward:
+it prints `https://<host>.<tailnet>.ts.net`.
 
 ## Troubleshooting
 

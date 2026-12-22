@@ -158,3 +158,28 @@ Implementation evidence (2026-12-21):
   `~/.config/fish/functions/preview.fish`; `fish -c 'functions -q preview'`
   → 0. The full refresh still stops on the pre-existing local
   `.config/opencode` drift, unrelated to this change.
+
+## Iteration 2 — always-on triggering, mobile data, docker auto-detect
+
+- Trigger gap found by the user: the skill only fired on explicit "phone" asks.
+  The description now leads with "whenever a local web app, dev server or static
+  build is ready to preview on a phone, tablet or laptop over Tailscale, including
+  on mobile data". Two rejected drafts are recorded here because they broke the
+  lexical proxy: wording with bare `run`/`serve`/`deploy`/`test`/`check` verbs
+  stole `multi-feedback-failure` from `feedback-memory` + `postmortem-memory`
+  (67/76). The accepted 322B description keeps the device/tailnet nouns and
+  restored `trigger-eval --check` to PASS, 68/76 (89.47%).
+- Mobile data is documented instead of engineered: tailnet traffic from laptop to
+  phone rides the tailnet (direct or DERP relay), so `http://100.x:PORT` opens on
+  cellular with no port forwarding; the phone side needs Tailscale connected and
+  an ACL that allows it. `--tailscale-serve` stays the HTTPS option.
+- Found while checking "every future app": a directory whose only marker was a
+  `Dockerfile` fell through to `http` mode and served the directory instead of a
+  container. Added `docker_info()`: auto-detect `Dockerfile`/compose and read the
+  container port from `EXPOSE` or `ports: ["8080:3000"]`; dry-run and live both
+  print `docker run --rm -p 0.0.0.0:<free>:<container> IMAGE` plus the phone URL,
+  and `--mode docker` without such markers exits 2.
+- Evidence: `tests/test_tailscale_preview.py` 8/8 OK (new docker/compose cases,
+  RED first); `preview --dry-run` on a Dockerfile fixture → `mode docker`,
+  `-p 0.0.0.0:8096:3000`; compose `"8080:3000"` → `:3000`; `--mode docker` with
+  no markers → exit 2; card repo still detects `static (out/)`.

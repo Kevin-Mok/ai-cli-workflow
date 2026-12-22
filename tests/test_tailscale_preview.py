@@ -64,6 +64,33 @@ class PreviewScriptTest(unittest.TestCase):
         self.assertIn('mode     runner', run.stdout)
         self.assertIn('bind     0.0.0.0:8093', run.stdout)
 
+    def test_auto_detects_a_dockerfile_and_infers_the_expose_port(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'Dockerfile').write_text(
+                'FROM node:22\nEXPOSE 3000\nCMD ["node", "server.js"]\n')
+            run = subprocess.run(
+                [sys.executable, str(SCRIPT), '--dry-run', '--plain', '--dir', str(root),
+                 '--start-port', '8095'],
+                capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn('mode     docker', run.stdout)
+        self.assertIn('-p 0.0.0.0:8095:3000', run.stdout)
+        self.assertIn('phone    http://', run.stdout)
+
+    def test_compose_ports_give_the_container_port(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'compose.yaml').write_text(
+                'services:\n  web:\n    build: .\n    ports:\n      - "8080:3000"\n')
+            run = subprocess.run(
+                [sys.executable, str(SCRIPT), '--dry-run', '--plain', '--dir', str(root),
+                 '--start-port', '8095'],
+                capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn('mode     docker', run.stdout)
+        self.assertIn(':3000', run.stdout)
+
     @unittest.skipUnless(shutil.which('node'), 'node is not installed')
     def test_json_mode_keeps_the_runner_chatter_out_of_stdout(self):
         # `--json` must be machine readable even when the supervised app prints.

@@ -4,7 +4,7 @@ Explicit user request: in `lc`, always create a Tailscale-deployable web server
 for web apps so a site preview is reachable from the phone browser. Proven
 command from the card repo: `HOST=0.0.0.0 PORT=8080 node scripts/serve-static.mjs`
 returned 200 on `http://<tailnet-ip>:8080` and on localhost. Description 303B,
-body 4443B; value 4, uniqueness 2, cost 186.825, score 5.353. Closest:
+body 5384B; value 4, uniqueness 2, cost 215.1, score 4.649. Closest:
 `existing:smoke-test-capture` (manual verification actions and expected results)
 and `existing:playwright` (local browser-driven app verification); neither owns
 bind host/port selection, Tailscale URL discovery or phone reachability.

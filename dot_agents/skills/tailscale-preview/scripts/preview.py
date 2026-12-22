@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import shlex
@@ -38,6 +39,7 @@ DEFAULT_HOST = '0.0.0.0'
 DEFAULT_START_PORT = 8080
 PORT_SCAN_LIMIT = 100
 READY_TIMEOUT_SECONDS = 20
+COMPOSE_FILES = ('compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml')
 
 
 def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
@@ -125,6 +127,28 @@ def dev_info(root: Path) -> dict:
             'why': f'dev script "{dev_script}" (host flags unknown; HOST/PORT env passed)'}
 
 
+def docker_info(root: Path) -> dict | None:
+    """Infer the container port from a Dockerfile EXPOSE or a compose ports entry."""
+    dockerfile = root / 'Dockerfile'
+    compose = next(((root / name) for name in COMPOSE_FILES if (root / name).is_file()), None)
+    if not dockerfile.is_file() and compose is None:
+        return None
+    container_port = None
+    if dockerfile.is_file():
+        for line in dockerfile.read_text(errors='ignore').splitlines():
+            parts = line.strip().split()
+            if len(parts) >= 2 and parts[0].upper() == 'EXPOSE':
+                token = parts[1].split('/')[0]
+                if token.isdigit():
+                    container_port = int(token)
+                    break
+    if container_port is None and compose is not None:
+        match = re.search(r'(?:^|\s)-\s*"?(\d+):(\d+)"?', compose.read_text(errors='ignore'))
+        if match:
+            container_port = int(match.group(2))
+    return {'container_port': container_port, 'compose': str(compose) if compose else None}
+
+
 def detect(root: Path) -> dict:
     """Return {'mode', 'dir', 'dev_args', 'framework', 'why'}."""
     package = root / 'package.json'
@@ -137,11 +161,17 @@ def detect(root: Path) -> dict:
     if not package.is_file():
         if (root / 'index.html').is_file():
             return {'mode': 'static', 'dir': '.', 'why': 'standalone index.html found'}
+        if docker_info(root):
+            return {'mode': 'docker', 'dir': '.',
+                    'why': 'Dockerfile/compose found; map a host port to the container port'}
         return {'mode': 'http', 'dir': '.', 'why': 'no app marker; serving the directory'}
     info = dev_info(root)
     if info['framework'] == 'none':
         if (root / 'index.html').is_file():
             return {'mode': 'static', 'dir': '.', 'why': 'index.html with no dev script'}
+        if docker_info(root):
+            return {'mode': 'docker', 'dir': '.',
+                    'why': 'Dockerfile/compose found; map a host port to the container port'}
         return {'mode': 'http', 'dir': '.', 'why': info['why']}
     return {'mode': 'dev', 'dir': '.', **info}
 
@@ -284,20 +314,10 @@ def main(argv: list[str] | None = None) -> int:
         detected = {'mode': 'dev', 'dir': '.', **info}
     directory = root / detected['dir'] if mode == 'static' else root
 
-    if mode == 'docker':
-        plan = {'mode': 'docker', 'dir': str(root), 'command':
-                f'docker run --rm -p {args.host}:CONTAINER_PORT:CONTAINER_PORT IMAGE'}
-        tailnet = tailnet_ip()
-        plan['tailnet_ip'] = tailnet
-        print_text = ('Docker mode cannot infer your container port. Map it explicitly, e.g.\n'
-                      '  docker run --rm -p 0.0.0.0:8080:3000 IMAGE\n'
-                      '  docker compose port SERVICE CONTAINER_PORT\n'
-                      'Then open the tailnet URL on the phone.')
-        if args.json:
-            emit(json.dumps(plan, indent=2))
-        else:
-            emit(print_text, *( [f'Tailnet IP: {tailnet}'] if tailnet else []))
-        return 0
+    docker = docker_info(root) if mode == 'docker' else None
+    if mode == 'docker' and docker is None:
+        print('preview: --mode docker needs a Dockerfile or compose file', file=sys.stderr)
+        return 2
 
     port = args.port or pick_port(args.start_port, args.host)
     if not port_free(port, args.host):
@@ -319,6 +339,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f'preview: {error}', file=sys.stderr)
             return 2
         detected = {'mode': 'runner', 'dir': '.', 'why': f'custom runner: {args.runner}'}
+    elif mode == 'docker':
+        target = str(docker['container_port']) if docker['container_port'] else 'CONTAINER_PORT'
+        command = ['docker', 'run', '--rm', '-p', f'{args.host}:{port}:{target}', 'IMAGE']
+        env = {}
     elif mode in ('dev', 'static', 'http'):
         if mode == 'static':
             command = ['static', str(directory)]
@@ -357,6 +381,15 @@ def main(argv: list[str] | None = None) -> int:
     if not tailnet:
         print('preview: warning: no Tailscale IPv4 found; the phone will not reach this server',
               file=sys.stderr)
+    if mode == 'docker':
+        if args.json:
+            emit(json.dumps(plan, indent=2))
+        else:
+            emit('Docker mode: build the image, then map the host port so the tailnet reaches it',
+                 f'  {" ".join(command)}',
+                 *([f'  compose  docker compose up -d ({docker["compose"]})'] if docker['compose'] else []),
+                 *([f'  phone    {phone_url}'] if phone_url else []))
+        return 0
 
     hint = firewall_hint(port)
     if hint:
