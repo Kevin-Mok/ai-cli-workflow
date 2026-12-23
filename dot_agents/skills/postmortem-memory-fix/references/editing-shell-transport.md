@@ -267,3 +267,14 @@ Chrome updater follow-up: a large Bash policy producer returned status 1 on the 
 - Verification evidence: The forwarded --silent form exited1 before strategy calculation. Corrected sealed JSON exited0 with0 holdout runs, and explicit-open JSON exited0 with1 synthetic holdout; plain sealed/open/reject commands also passed.
 - Limitations: Verification used synthetic fixtures and consumed no actual market final test. This repairs option ownership in the command, not an application calculation defect.
 - Source: [2026-10-29-strategy-smoke-arguments.md](/home/kevin/coding/jay-tradingview/docs/postmortem/2026-10-29-strategy-smoke-arguments.md) (SHA-256 `c0d198c85fa2f757b684ef4473aceee8f4984dc1e2de7c0581c5c4e7e8b22f5f`).
+
+## local-fish-abbr-not-callable
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: A freshly deployed fish abbreviation fails as `Command 'chrome' not found` when the user pastes the published command; the same line keeps failing from a prompt opened before the deploy even though the checker passes.
+- Applicability: Any fish shortcut handed to a user as a copy-paste command, especially in a shell older than the deploy.
+- Diagnostic checks: Confirm the abbreviation exists in `~/.config/fish/key_abbr.fish` and expands from typed input in a fresh interactive fish; distinguish typed keys from a bracketed paste, which never expands abbreviations; compare the failing prompt's start time with the deploy time; confirm a callable function with `fish -c 'functions -q NAME; and functions NAME'`.
+- Remedy: Ship an autoloading function in `dot_config/fish/functions/NAME.fish` forwarding `$argv` to the mapped command (or an executable) whenever the mapping is meant to be run literally; keep the abbreviation only for typed expansion. Never describe an abbreviation as a runnable command.
+- Verification evidence: After a scoped `chezmoi apply ~/.config/fish/functions/chrome.fish`, `functions -q chrome` resolved the installed function and `chrome --version` printed `Google Chrome 159.0.8154.112`; `check-fish-abbr chrome google-chrome-stable` stayed PASS for typed expansion.
+- Limitations: The user's original terminal was not retyped in place; autoload behavior was verified from a separate fresh fish process. This covers callability only, not argument quoting or the mapped command's behavior.
+- Source: [2026-12-23-fish-abbr-not-callable-in-user-shell.md](/home/kevin/linux-config/docs/postmortem/2026-12-23-fish-abbr-not-callable-in-user-shell.md) (SHA-256 `90a4f7dc04ac648123b6d672a924cc9ec1f5b42fcb234de1434835b8bfe00b72`).

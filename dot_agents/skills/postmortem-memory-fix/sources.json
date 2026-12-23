@@ -9053,6 +9053,31 @@
    "sources": [
     "a10730d80403eb3f69dff53ae1f203d3e2d91e6ae17373505d3c34620ae39d14"
    ]
+  },
+  {
+   "id": "local-fish-abbr-not-callable",
+   "reference": "references/editing-shell-transport.md#local-fish-abbr-not-callable",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "a just-added fish abbreviation fails as Command not found when the user pastes the command",
+    "a shipped abbr command keeps failing from a prompt opened before the abbreviation was deployed",
+    "the abbreviation checker passes while the pasted command still fails"
+   ],
+   "applicability": "Any fish shortcut an agent hands to a user as a copy-paste command, especially in a shell older than the deploy.",
+   "diagnostics": [
+    "Check abbr --list in a fresh interactive fish and the generated abbr line in ~/.config/fish/key_abbr.fish.",
+    "Distinguish typed input from a bracketed paste; abbreviations never expand pasted text.",
+    "Compare the failing prompt age with the deploy time; abbreviations load only at shell startup.",
+    "Confirm a function resolves at call time with fish -c 'functions -q NAME; and functions NAME'."
+   ],
+   "remedy": "Ship an autoloading function in dot_config/fish/functions/NAME.fish that forwards \"$argv\" to the command, or an executable, whenever the stored mapping is meant to be run literally; keep the abbreviation only for typed expansion.",
+   "verification": "functions -q chrome resolved the installed function from dot_config/fish/functions/chrome.fish after a scoped chezmoi apply, and chrome --version printed Google Chrome 159.0.8154.112; check-fish-abbr stayed PASS for typed expansion.",
+   "limitations": "The user's original terminal was not retyped in place; autoload behavior was verified from a separate fresh fish process. This covers callability, not argument quoting or the mapped command's own behavior.",
+   "sources": [
+    "90a4f7dc04ac648123b6d672a924cc9ec1f5b42fcb234de1434835b8bfe00b72"
+   ]
   }
  ],
  "reports": [
@@ -18121,6 +18146,17 @@
     "local-alc897-front-jack-muted"
    ],
    "decision": "New finding: the saved dual-jack output choice can mute the front headphone switch at every launch. The startup hook now forces both jacks and the helper gained an explicit --output selection mode."
+  },
+  {
+   "sha256": "90a4f7dc04ac648123b6d672a924cc9ec1f5b42fcb234de1434835b8bfe00b72",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-23-fish-abbr-not-callable-in-user-shell.md"
+   ],
+   "reviewed_on": "2026-12-23",
+   "findings": [
+    "local-fish-abbr-not-callable"
+   ],
+   "decision": "New finding: a fish abbreviation is input-expansion only and is absent from shells started before the deploy, so a shipped copy-paste command needs an autoloading function or executable, not only the abbreviation."
   }
  ],
  "review": {
