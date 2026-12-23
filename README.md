@@ -1174,7 +1174,7 @@ this.
   short early usage still sets a sensible pace and throttle instead of blank
   pace. The lane stays hidden with no fake rows or alerts when `agy` is
   unavailable, and it does not change editor/planning/vision/overflow routing.
-  Run `ai` (the Fish shortcut for `ai-pace`) in a terminal to open the live
+  Run `ai-pace` (Fish shortcut `pace`) in a terminal to open the live Python
   dashboard: it refreshes like `watch` every 5 seconds until Ctrl-C, while
   `ai-pace --once` prints one snapshot and piped/non-terminal output remains
   one-shot. The colored dashboard uses a fixed truecolor palette instead of
@@ -1193,10 +1193,12 @@ this.
   the new frame finishes loading. During every refresh the previous frame stays
   visible until its replacement is ready, then swaps in without flashing the
   parent terminal. Edits and deployments apply on the next refresh without
-  restarting the dashboard. A side-by-side Rust port lives in `ai-pace-rs/`:
-  `scripts/executable_ai-pace-rs-build` builds and installs `ai-pace-rs`, and
-  `scripts/executable_ai-pace-rs-bench` times it against this dashboard and
-  gates on the acceptance budgets ([notes](docs/ai-pace-rs.md)).
+  restarting the dashboard. A side-by-side Rust port lives in `ai-pace-rust/`:
+  `scripts/executable_ai-pace-rust-build` builds and installs `ai-pace-rust`, and
+  `scripts/executable_ai-pace-rust-bench` times it against this dashboard and
+  gates on the acceptance budgets ([notes](docs/ai-pace-rust.md)). Fish shortcut
+  `ai` expands to `ai-pace-rust`, so the daily dashboard is the Rust port while
+  `pace` keeps the Python `ai-pace` production router.
   Lane pace and throttle status
   follow the worst burn across all visible windows (5h/7d/30d), and OpenCode Go
   keeps the worse of live quota burn and local 1214 spend rather than letting

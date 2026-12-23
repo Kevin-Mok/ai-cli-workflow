@@ -565,3 +565,11 @@ This document records delivery milestones and verification for completed reposit
 - Verification: skill admission/vetted tests show the same failures before and after; live skill matches source.
 - Unverified: no swarm above 5 has run under the new rule.
 - Rollback: revert the commit and rerun the scoped `chezmoi apply`.
+
+## ai-pace-rs renamed to ai-pace-rust, ai shortcut switched — refactor(ai-pace-rust): rename crate and point ai at Rust port
+
+- Complete: crate directory, package/lib/bin names, env seams (`AI_PACE_RUST_*`), state directory `~/.cache/ai-pace-rust`, build/bench scripts, harness records and docs renamed from `ai-pace-rs` to `ai-pace-rust`; Fish `ai` now expands to `ai-pace-rust`, and the old `ai "ai-pace"` row plus Python `pace` shortcut are preserved for the production Python dashboard.
+- Scope: `ai-pace-rust/`, `scripts/executable_ai-pace-rust-build`, `scripts/executable_ai-pace-rust-bench`, `aliases/key_aliases.tmpl`, live migration-preserved `~/aliases/key_aliases`, `.gitignore`, README, `docs/smoke-tests.md`, plan/prompt/handoff and harness docs. Unrelated dirty `dot_agents/skills/postmortem-memory-fix/sources.json`, untracked work-done reports, `prompts/portfolio-site-ai-pace-rs-benchmark-extension.md`, and stray `os`/`subprocess`/`sys` stay excluded.
+- Verified: `cargo test --release --manifest-path ai-pace-rust/Cargo.toml` all suites green; `gen.py --check` and `gen_write.py --check` parity; `scripts/executable_ai-pace-rust-build` installed `~/.local/bin/ai-pace-rust`; `ai-pace-rust --help` prints the renamed help; `fish -n ~/.config/fish/key_abbr.fish` and `executable_check-fish-abbr ai 'ai-pace-rust'` pass. Full `refresh-config` remains blocked by pre-existing `.agents/skills/gh-fix-ci` drift, so the migration-preserved live alias catalog was reconciled directly and `sync-shortcuts` regenerated abbreviations.
+- Rollback: rename back to `ai-pace-rs`, rebuild/install, restore the `ai "ai-pace"` row in the repo template and live catalog, then rerun `sync-shortcuts`.
+- Delivery: focused commit and push to configured upstream.

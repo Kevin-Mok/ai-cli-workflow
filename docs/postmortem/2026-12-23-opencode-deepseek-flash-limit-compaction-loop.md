@@ -1,6 +1,6 @@
 # OpenCode DeepSeek Flash session compacted every few steps
 
-Session `ses_d607297f6ffekGEUXyInW8QmpY` ("Swarm ai-pace-rs port") on
+Session `ses_d607297f6ffekGEUXyInW8QmpY` ("Swarm ai-pace-rust port") on
 `opencode-go/deepseek-v4.1-flash` variant `low` ran 279 automatic compactions
 while the configured model limits were capped at a 100,000-token compaction
 ceiling. This report records the reviewed lookup, the OpenCode v2.6.7 source

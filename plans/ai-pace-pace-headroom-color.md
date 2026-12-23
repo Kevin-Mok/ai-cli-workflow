@@ -12,10 +12,10 @@ never paint a push red.
 - `dot_local/bin/executable_ai-pace`: semantic `Pace` cell color. Yellow at
   hold (no headroom), palette green by `push 2.0x`, then a log-scale ramp to a
   brighter green by `push 64x`; over-pace (`fast`) stays red.
-- `ai-pace-rs/src/render/style.rs`: same behavior for the parallel Rust port.
+- `ai-pace-rust/src/render/style.rs`: same behavior for the parallel Rust port.
 - `tests/test_ai_pace_color_scale.py`: replace the raw-rank Pace assertion.
 - `docs/smoke-tests.md`: color smoke expectation.
-- `ai-pace-rs/tests/golden/`: regenerate Python-derived fixtures.
+- `ai-pace-rust/tests/golden/`: regenerate Python-derived fixtures.
 
 ## Decisions
 
@@ -33,8 +33,8 @@ never paint a push red.
 
 - [x] `python3 -B -m unittest tests.test_ai_pace_color_scale tests.test_ai_pace_lanes
       tests.test_ai_pace_mobile tests.test_ai_pace_agy`: 9 + 130 tests, OK.
-- [x] `cargo test --release --manifest-path ai-pace-rs/Cargo.toml`: all suites OK.
-- [x] `python3 ai-pace-rs/tests/golden/gen.py --check`: golden files match.
+- [x] `cargo test --release --manifest-path ai-pace-rust/Cargo.toml`: all suites OK.
+- [x] `python3 ai-pace-rust/tests/golden/gen.py --check`: golden files match.
 - [x] Live color spot check (`ai-pace --once --wide` under a pty): `push 2.1x`
       renders `(57,212,83)`, `push 14x` `(47,236,93)`, `push 77x` and
       `push 204x` `(40,255,100)`, `on pace 1.0x` `(227,179,65)` yellow,
