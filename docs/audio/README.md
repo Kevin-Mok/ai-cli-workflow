@@ -120,3 +120,13 @@ still unverified.
 Run the helper, then use `paplay` with the system front-left and front-right samples and listen to both devices. Repeat after a fresh i3 login. Both speakers must be powered and the rear cable must use the green output jack. Actual listening establishes audible output; an unmuted mixer alone does not.
 
 To stop automatic unmuting, remove the `set-dual-jack-audio` call from tracked `scripts/executable_ubuntu-start` and apply that script. This leaves the existing boot mapping and volume untouched. Existing `fix-aux-speaker-audio` remains available for separate PipeWire sink-mute/routing problems.
+
+## Silent jacks with a busy audio stack
+
+If both jacks go silent while players still report output, run the registered wedge repair before touching the mixer or the saved jack choice:
+
+```sh
+python3 ~/.agents/skills/postmortem-memory-fix/scripts/postmortem_memory.py fix-run local-alc897-boot-audio-wedge
+```
+
+It stops the user audio stack, pokes the ALC897 codec with a 1 s raw tone, restarts the stack, and unmutes both jacks. `--check` inside the script only reports the boot device-busy signature.

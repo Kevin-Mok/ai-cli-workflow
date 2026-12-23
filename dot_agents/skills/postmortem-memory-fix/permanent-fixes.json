@@ -75,6 +75,22 @@
    ],
    "verification_scope": "code",
    "verified_on": "2026-12-23"
+  },
+  {
+   "destructive": false,
+   "finding_ids": [
+    "local-alc897-boot-audio-wedge"
+   ],
+   "id": "local-alc897-boot-audio-wedge",
+   "limits": "Restarts the whole user audio stack (all playback stops for a moment) and pokes the ALC897 codec only; it cannot fix cabling, dead amplifiers, HDMI outputs, a wrong saved jack choice without the mixer step, or missing PipeWire packages.",
+   "script": "scripts/executable_fix-alc897-audio-wedge.sh",
+   "symptoms": [
+    "no sound from any ALC897 jack after boot although players report PipeWire output",
+    "PipeWire logs 'hw:3,0 playback open failed Device or resource busy' at boot",
+    "DAC monitor carries real audio but the jacks stay silent"
+   ],
+   "verification_scope": "code",
+   "verified_on": "2026-12-23"
   }
  ],
  "schema_version": 1
