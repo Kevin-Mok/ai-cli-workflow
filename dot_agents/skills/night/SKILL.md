@@ -102,11 +102,15 @@ A delivery hold goes to the lead while independent work continues.
 
 ## Running It As A Goal
 
+**Default deadline: 10:00 AM local the next morning.** Use it whenever I give
+no end time; a time I name wins. Stop starting new cards 30 minutes before it
+and stop all work at it.
+
 An agent session that finishes its goal goes idle and may ignore rules added
 afterwards. To keep it going until a deadline, set a goal that repeats
 everything it needs, so it does not depend on earlier messages:
 
-- the end time (for example "until 10:00 AM tomorrow") and "do not ask me
+- the end time ("until 10:00 AM tomorrow" when I name none) and "do not ask me
   anything"
 - the files to read first: the task file, the plan, and `review-notes.md`
 - the commit rule and the push rule
