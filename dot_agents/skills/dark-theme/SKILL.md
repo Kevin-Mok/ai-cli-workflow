@@ -118,6 +118,19 @@ with 0.5px tracking.
 - Do not force this palette when the user asked for light mode, another brand,
   or an existing product's own design system.
 
+## Review surfaces
+
+Skill-creator's review page is light by default and shows `.html` outputs as raw
+source. Render the review in GitHub dark with live previews instead:
+
+```bash
+python3 scripts/dark_review.py <workspace>/iteration-1 \
+  --skill-name <skill> --benchmark <workspace>/iteration-1/benchmark.json
+```
+
+That writes `review-dark.html`: same data and feedback box, dark chrome, an
+iframe per HTML output, `.keep` placeholders dropped. Open it in Chrome.
+
 ## Finish check
 
 1. Page background computes to `#0d1117`; panels to `#161b22`.

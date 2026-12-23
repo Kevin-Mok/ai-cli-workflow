@@ -105,6 +105,16 @@ tracked); no restyle of historical `.lavish` artifacts; no new AGENTS.md rule.
   were applied with scoped `chezmoi apply`; no unrelated repo file was copied
   in or staged.
 
+## Follow-up: dark review surface
+
+- 2026-12-23 user rejected the white skill-creator review page, which also
+  showed `.html` outputs as raw source. Added `scripts/dark_review.py`: it runs
+  the upstream generator in `--static` mode, then injects the GitHub dark
+  palette, an iframe preview per HTML output with a View source toggle, and
+  drops `.keep` blocks. Verified by headless Chrome screenshot: dark chrome,
+  rendered dashboard, no placeholder files.
+- The viewer is never patched upstream; the post-process stays a repo tool.
+
 ## Review notes
 
 - Assumption recorded: artifact palette, not Lavish's own editor chrome.
