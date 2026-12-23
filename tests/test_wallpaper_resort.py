@@ -42,6 +42,14 @@ class WallpaperResortTest(unittest.TestCase):
         Image.new("RGB", size, (grey, grey, grey)).save(path)
         return path
 
+    def make_split(self, relative, bright, dark, bright_rows, size=(64, 64)):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        image = Image.new("RGB", size, dark)
+        image.paste(bright, (0, 0, size[0], bright_rows))
+        image.save(path)
+        return path
+
     def resort(self, *args):
         return run("--root", self.root, "--pywal-colors", self.wal,
                    "--kitty-conf", self.kitty, *args)
@@ -104,6 +112,15 @@ class WallpaperResortTest(unittest.TestCase):
         structured = self.resort("--json", "--quiet", "--plain")
         self.assertEqual(structured.returncode, 0, structured.stderr)
         self.assertIn("images", json.loads(structured.stdout))
+
+    def test_bright_yellow_band_is_light_but_black_poster_with_white_logo_is_dark(self):
+        yellow = self.make_split("dim/editing/yellow.png", (255, 245, 200), (0, 0, 0), 40)
+        logo = self.make_split("dim/editing/logo.png", (255, 255, 255), (0, 0, 0), 6)
+        result = self.resort("--json", "--quiet")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        classes = {row["original"]: row["class"] for row in json.loads(result.stdout)["images"]}
+        self.assertEqual(classes[yellow.relative_to(self.root).as_posix()], "light")
+        self.assertEqual(classes[logo.relative_to(self.root).as_posix()], "dark")
 
     def test_dry_run_moves_nothing_then_apply_and_undo_round_trip(self):
         black = self.make_image("dim/editing/a.png", 0)

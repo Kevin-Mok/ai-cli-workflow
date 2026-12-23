@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Sort wallpapers into dark/ and light/ by brightness as kitty renders them.
 
-Each image is scored by its dominant brightness: the median relative luminance
-(sRGB linearised) of the downscaled pixels, so a picture whose bright/white
-colours cover most of the frame reads light even when dark corners or a dark
-subject pull the mean down. The median is composited the way a translucent
-kitty window shows it: pywal's background colour is mixed in at
-`background_opacity`. An image is light when that rendered result is at least
-half as bright as pywal's foreground colour, i.e. closer to terminal text than
-to terminal background. With the current palette and opacity 0.7 that cut lands
-on 50% dominant luminance.
+Each image is scored by dominant brightness from downscaled sRGB-linear pixels:
+`dominant` is the median pixel and `hot` the mean of the brighter half. A
+picture reads light when either the dominant (median) field is light, or a
+bright dominant subject (hot) is light while the whole frame still averages at
+least 80% of the cut. White and saturated yellow both count as bright. The
+score is composited the way a translucent kitty window shows it: pywal's
+background colour is mixed in at `background_opacity`. An image is light when
+that rendered result is at least half as bright as pywal's foreground colour,
+i.e. closer to terminal text than to terminal background. With the current
+palette and opacity 0.7 that cut lands on 50% dominant luminance.
 
 Usage:
   wallpaper-resort                                  # plan only, no moves
@@ -127,7 +128,10 @@ def discover(root, pruned):
 
 
 def measure(path, background):
-    """Return (mean, dominant) relative luminance, alpha flattened onto the pywal background."""
+    """Return (mean, dominant, hot) relative luminance with alpha flattened.
+
+    dominant is the median pixel, hot the mean of the brighter half.
+    """
     try:
         with Image.open(path) as image:
             image = ImageOps.exif_transpose(image).convert('RGBA')
@@ -150,7 +154,9 @@ def measure(path, background):
         for r, g, b, _alpha in pixels:
             values.append(linear_luminance(r, g, b))
     values.sort()
-    return sum(values) / len(values), values[len(values) // 2]
+    half = len(values) // 2
+    return (sum(values) / len(values), values[half],
+            sum(values[half:]) / len(values[half:]))
 
 
 def thresholds(opacity, background, foreground):
@@ -179,12 +185,16 @@ def build_plan(root, paths, opacity, background, dominant_cut, quiet, plain):
     background_luminance = linear_luminance(*background)
     rows = []
     for index, path in enumerate(paths, 1):
-        mean, dominant = measure(path, background)
+        mean, dominant, hot = measure(path, background)
         rendered = opacity * dominant + (1 - opacity) * background_luminance
+        # Bright field (median) or a bright dominant subject (brighter half),
+        # but the second path needs a frame that is not mostly black.
+        light = dominant >= dominant_cut or (hot >= dominant_cut and mean >= dominant_cut * 0.8)
         rows.append({
             'original': path.relative_to(root).as_posix(),
-            'class': LIGHT if dominant >= dominant_cut else DARK,
+            'class': LIGHT if light else DARK,
             'dominant': round(dominant * 100, 1),
+            'hot': round(hot * 100, 1),
             'mean': round(mean * 100, 1),
             'rendered': round(rendered * 100, 1),
         })
@@ -221,10 +231,10 @@ def apply_plan(root, rows, ledger):
         manifest = {'created': datetime.now().isoformat(timespec='seconds'),
                     'root': str(root), 'files': rows}
         (ledger / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-        lines = ['original\tcurrent\tclass\tdominant\tmean\tchanged']
+        lines = ['original\tcurrent\tclass\tdominant\thot\tmean\tchanged']
         for row in rows:
             moved = '1' if row['current'] != row['original'] else '0'
-            lines.append(f"{row['original']}\t{row['current']}\t{row['class']}\t{row['dominant']}\t{row['mean']}\t{moved}")
+            lines.append(f"{row['original']}\t{row['current']}\t{row['class']}\t{row['dominant']}\t{row['hot']}\t{row['mean']}\t{moved}")
         (ledger / 'moves.tsv').write_text('\n'.join(lines) + '\n')
     write_ledger()
     for row in rows:
@@ -241,7 +251,7 @@ def apply_plan(root, rows, ledger):
     (ledger / 'README.md').write_text(
         f"# Wallpaper dark/light sort — {ledger.name}\n\n"
         'This ledger records the layout before the sort. `manifest.json` keeps every original path, '
-        'its class, dominant and mean luminance scores (0-100) and SHA-256 hash; `moves.tsv` lists the moves. '
+        'its class, dominant/hot/mean luminance scores (0-100) and SHA-256 hash; `moves.tsv` lists the moves. '
         'Image bytes were not changed.\n\n'
         f'- Inspect: `wallpaper-resort --undo {ledger} --dry-run`\n'
         f'- Restore: `wallpaper-resort --undo {ledger}`\n\n'
@@ -315,10 +325,10 @@ def render(root, rows, opacity, dominant_cut, rendered_cut, plain):
           f"{len(moves)} would move")
     print(f"  kitty opacity {opacity:g}; pywal cut {dominant_cut * 100:.1f}% dominant "
           f"({rendered_cut * 100:.1f}% rendered)")
-    print(f"  {'image':<58} {'dominant':>9} {'mean':>7} {'rendered':>9}  class")
+    print(f"  {'image':<58} {'dominant':>9} {'hot':>6} {'mean':>7} {'rendered':>9}  class")
     for row in sorted(moves, key=lambda r: (r['class'], r['original'])):
-        print(f"  {row['original']:<58} {row['dominant']:>8.1f}% {row['mean']:>6.1f}% "
-              f"{row['rendered']:>8.1f}%  {row['class']}")
+        print(f"  {row['original']:<58} {row['dominant']:>8.1f}% {row['hot']:>5.1f}% "
+              f"{row['mean']:>6.1f}% {row['rendered']:>8.1f}%  {row['class']}")
 
 
 def main(argv=None):
