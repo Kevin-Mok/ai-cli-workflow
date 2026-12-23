@@ -215,6 +215,11 @@ Use these reviewed incidents to distinguish application state defects from provi
 
 ## local-lavish-creator-foreground-listener
 
+Make the orchestrator the default poll owner. Any relay is a fallback: it must
+stand by on LISTENER_ACTIVE, LISTENER_REPLACED and browser_disconnected instead
+of exiting, and forward messages to the orchestrator. A relay that exits, or
+lives inside a worker turn, leaves the board unattended again.
+
 Lavish 0.1.89 identifies sessions by artifact file, not originating Codex thread.
 Verify the actual creator from its transcript/event, and keep that conversation's
 foreground poll attached. Owner labels alone do not route messages. Respect
