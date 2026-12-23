@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Pull the hevin Drive remote into the current folder, then warm fondly's thumbnail cache.
+
+usage: hv-pull [--plain] [--dry-run] [--help]
+Env: HV_REMOTE (default "hevin:").
+Exit: 0 ok, 1 files without a preview, 2 missing tool, else rclone's status.
+"""
+import argparse, json, os, shutil, subprocess, sys, time
+
+MEDIA = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif", ".bmp",
+         ".mp4", ".mov", ".mkv", ".webm", ".m4v"}
+TTY = sys.stdout.isatty()
+
+
+def main():
+    p = argparse.ArgumentParser(prog="hv-pull", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--plain", action="store_true", help="ASCII only, no emoji")
+    p.add_argument("--dry-run", action="store_true", help="count files; copy and cache nothing")
+    args = p.parse_args()
+    remote = os.environ.get("HV_REMOTE", "hevin:")
+    for tool in ("rclone", "fondly"):
+        if not shutil.which(tool):
+            return fail(f"{tool} not found on PATH", 2)
+
+    def row(icon, label, value, done=True):
+        text = f"{'' if args.plain else icon + ' '}{label:<12} {value}"
+        if TTY:
+            print(f"\r{text}\033[K", end="\n" if done else "", flush=True)
+        elif done:
+            print(text, flush=True)
+
+    print(f"{'' if args.plain else '📂 '}{os.getcwd()}")
+    row("☁️", "Drive", "listing...", done=False)
+    listing = subprocess.run(["rclone", "lsf", "-R", "--files-only", "--fast-list", remote],
+                             capture_output=True, text=True)
+    if listing.returncode:
+        return fail(listing.stderr.strip()[-500:], listing.returncode)
+    names = listing.stdout.splitlines()
+    total, dupes = len(set(names)), len(names) - len(set(names))
+    note = f", {dupes} duplicate names skipped" if dupes else ""
+    row("☁️", "Drive", f"{total} files{note}")
+
+    if not args.dry_run:
+        status = copy(remote, total, row)
+        if status:
+            return status
+
+    local = media_count(".")
+    if args.dry_run:
+        row("🖼️", "Thumbnails", f"{local} photos and videos (dry run, nothing done)")
+    bad = [] if args.dry_run else warm(local, row)
+    disk = shutil.disk_usage(".")
+    row("💾", "Disk", f"{disk.used * 100 // disk.total}% used, {disk.free / 1e12:.1f} TB free")
+    for line in bad:
+        print(f"{'' if args.plain else '⚠️  '}{line}")
+    return 1 if bad else 0
+
+
+def copy(remote, total, row):
+    proc = subprocess.Popen(
+        ["rclone", "copy", remote, ".", "--fast-list", "--use-json-log",
+         "--stats", "500ms", "--stats-log-level", "NOTICE"],
+        stderr=subprocess.PIPE, text=True)
+    stats, errors = {}, []
+    for line in proc.stderr:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            errors.append(line.strip())
+            continue
+        if "stats" in entry:
+            stats = entry["stats"]
+            row("🔎", "Checked", checked(stats, total), done=False)
+        elif entry.get("level") == "error":
+            errors.append(f"{entry.get('object', '')}: {entry.get('msg', '').strip()}")
+    proc.wait()
+    row("🔎", "Checked", checked(stats, total))
+    size, got = stats.get("totalBytes", 0), stats.get("bytes", 0)
+    share = f"{got * 100 // size}%  {got / 1e9:.2f}/{size / 1e9:.2f} GB, " if size else ""
+    row("⬇️", "Downloaded", f"{share}{stats.get('transfers', 0)} new")
+    if proc.returncode:
+        for line in errors[-5:]:
+            print(line, file=sys.stderr)
+        return fail(f"rclone exited {proc.returncode}; thumbnails not warmed", proc.returncode)
+    return 0
+
+
+def checked(stats, total):
+    done = min(stats.get("checks", 0) + stats.get("transfers", 0), total)
+    return f"{done * 100 // max(total, 1):3d}%  {done}/{total} Drive files"
+
+
+def media_count(top):
+    device, count = os.stat(top).st_dev, 0
+    for folder, dirs, files in os.walk(top):
+        dirs[:] = [d for d in dirs if not d.startswith(".")
+                   and os.lstat(os.path.join(folder, d)).st_dev == device]
+        count += sum(not f.startswith(".") and os.path.splitext(f)[1].lower() in MEDIA
+                     and not os.path.islink(os.path.join(folder, f)) for f in files)
+    return count
+
+
+def warm(total, row):
+    proc = subprocess.Popen(["fondly", "--cache", "."], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True,
+                            env={**os.environ, "FONDLY_PROGRESS": "1"})
+    done, shown = 0, 0.0
+    for line in proc.stderr:
+        if line == "file\n":
+            done += 1
+            if time.monotonic() - shown > 0.2:
+                shown = time.monotonic()
+                row("🖼️", "Thumbnails", percent(done, total), done=False)
+    out = proc.stdout.read()
+    proc.wait()
+    counts = dict(l.split(": ", 1) for l in out.splitlines()[:4] if ": " in l)
+    row("🖼️", "Thumbnails", f"{percent(done, total)}, {counts.get('made', '?')} new")
+    bad = [f"no preview: {os.path.basename(l[12:].split(': ')[0])}"
+           for l in out.splitlines()[4:] if l.startswith("no preview: ")]
+    if counts.get("empty files", "0") != "0":
+        bad.append(f"empty files: {counts['empty files']}")
+    if proc.returncode not in (0, 1):
+        bad.append(f"fondly exited {proc.returncode}")
+    return bad
+
+
+def percent(done, total):
+    done = min(done, total)
+    return f"{done * 100 // max(total, 1):3d}%  {done}/{total} cached"
+
+
+def fail(message, status):
+    print(f"\nhv-pull: {message}", file=sys.stderr)
+    return status
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
