@@ -8958,6 +8958,29 @@
    "sources": [
     "344df3e342326482981d54fb403be50939337dc7f293e93cfeefa4ea39355ed0"
    ]
+  },
+  {
+   "id": "local-opencode-deepseek-flash-limit-compaction-loop",
+   "reference": "references/operational-drift.md#local-opencode-deepseek-flash-limit-compaction-loop",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "symptoms": [
+    "An OpenCode DeepSeek V4.1 Flash session runs automatic compaction every few steps while pre-compaction context stays near 67,000-108,000 and compaction messages repeat."
+   ],
+   "applicability": "OpenCode v2.6.7 sessions on a DeepSeek V4.1 Flash model whose configured limit is smaller than the real catalog window; compaction.auto enabled and legacy compaction.reserved migrated to buffer.",
+   "diagnostics": [
+    "Export the session and count compaction messages with their reason and error fields.",
+    "Compare pre-compaction context with the model limit.context and limit.input.",
+    "Check models.dev for the real context/output window.",
+    "Apply OpenCode v2.6.7 formulas: inputWindow = min(input, context), ceiling = inputWindow - buffer, summaryRoom = max(0, inputWindow - min(16000, output))."
+   ],
+   "remedy": "Raise the configured DeepSeek V4.1 Flash limits to the real model window: opencode/deepseek-v4.1-flash-free 200000/168000/32000; opencode-go/deepseek-v4.1-flash, opendesign/deepseek-v4.1-flash-eco and opendesign/deepseek-v4.1-flash 1000000/616000/384000, then start a fresh session.",
+   "verification": "OpenCode v2.6.7 source formula puts the old ceiling at 100000 and the new opencode-go/deepseek-v4.1-flash ceiling at 604000 with summary room 600000; 279 observed compactions had pre-compaction max 108288; repo and live config matched after the change.",
+   "limitations": "No controlled old-limit reproduction or fresh-session runtime run was performed; a future model/catalog change can reintroduce the mismatch.",
+   "sources": [
+    "7a97fdea4fd44f3bd276f039de44330bf2feab9f120f5ba27c50d893780b750d"
+   ]
   }
  ],
  "reports": [
@@ -17963,6 +17986,16 @@
    "reviewed_on": "2026-12-22",
    "findings": [
     "local-git-pushurl-override-refused"
+   ]
+  },
+  {
+   "sha256": "7a97fdea4fd44f3bd276f039de44330bf2feab9f120f5ba27c50d893780b750d",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-23-opencode-deepseek-flash-limit-compaction-loop.md"
+   ],
+   "reviewed_on": "2026-12-23",
+   "findings": [
+    "local-opencode-deepseek-flash-limit-compaction-loop"
    ]
   }
  ],

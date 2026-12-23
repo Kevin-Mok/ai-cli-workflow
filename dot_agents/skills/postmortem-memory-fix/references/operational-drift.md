@@ -671,6 +671,17 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: The compaction threshold arithmetic (context minus reserved minus output) is inferred from usage numbers, not from OpenCode source, and no controlled reproduction under the old limits was run. Models with a small `limit.output` remain exposed whenever compaction does run.
 - Source: [OpenCode plan session compacted every step and ended with no output](../../../../docs/postmortem/2026-12-18-opencode-compaction-loop-no-output.md); reviewed hash and aliases in [sources.json](../sources.json).
 
+## local-opencode-deepseek-flash-limit-compaction-loop
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **code**.
+- Symptoms: An OpenCode DeepSeek V4.1 Flash session runs automatic compaction every few steps while pre-compaction context stays near 67,000–108,000 and compaction messages repeat.
+- Applicability: OpenCode v2.6.7 sessions on a DeepSeek V4.1 Flash model whose configured `limit` is smaller than the real catalog window; `compaction.auto` enabled and legacy `compaction.reserved` migrated to `buffer`.
+- Diagnostics: Export the session and count compaction messages; compare pre-compaction context with the model `limit.context`/`limit.input`; check `models.dev` for the real context/output window; apply OpenCode v2.6.7 `inputWindow = min(input, context)`, `ceiling = inputWindow - buffer` and `summaryRoom = max(0, inputWindow - min(16000, output))`.
+- Remedy: Raise the configured DeepSeek V4.1 Flash limits to the real model window (`opencode/deepseek-v4.1-flash-free` 200000/168000/32000; `opencode-go/deepseek-v4.1-flash`, `opendesign/deepseek-v4.1-flash-eco` and `opendesign/deepseek-v4.1-flash` 1000000/616000/384000) in both repo and live `opencode.json`, then start a fresh session.
+- Verification evidence: OpenCode v2.6.7 source formula puts the old ceiling at 100000 and the new `opencode-go/deepseek-v4.1-flash` ceiling at 604000 with summary room 600000; 279 session compactions had pre-compaction max 108288; repo and live config matched after the change.
+- Limitations: No controlled old-limit reproduction or fresh-session runtime run was performed; a future model/catalog change can reintroduce the mismatch.
+- Source: [OpenCode DeepSeek Flash session compacted every few steps](../../../../docs/postmortem/2026-12-23-opencode-deepseek-flash-limit-compaction-loop.md); reviewed hash and aliases in [sources.json](../sources.json).
+
 ## local-jarvis-tweet-unfurl-query-owner
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
