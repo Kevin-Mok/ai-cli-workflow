@@ -44,6 +44,21 @@
    "verified_on": "2026-12-23",
    "destructive": false,
    "limits": "Only refreshes the installed hook bundle and warms the per-repository index cache; it does not repair findings, change rules, or help a repository whose gate is already current and whose commit is slow for another reason."
+  },
+  {
+   "destructive": false,
+   "finding_ids": [
+    "local-usb-mic-card-profile-off"
+   ],
+   "id": "local-usb-mic-card-profile-off",
+   "limits": "Only switches a USB microphone card from the off profile to pro-audio and verifies a source appears; it does not restart PipeWire, refresh a running app's device list, fix gain/quality, or repair cards without a pro-audio profile.",
+   "script": "scripts/executable_fix-usb-mic-card-profile-off.sh",
+   "symptoms": [
+    "USB microphone LED lit but OBS shows no audio capture device",
+    "microphone listed by arecord -l but missing from pactl list short sources"
+   ],
+   "verification_scope": "code",
+   "verified_on": "2026-12-23"
   }
  ],
  "schema_version": 1

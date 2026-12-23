@@ -8586,6 +8586,29 @@
    ]
   },
   {
+   "id": "local-usb-mic-card-profile-off",
+   "reference": "references/operational-drift.md#local-usb-mic-card-profile-off",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "USB microphone LED lit but OBS shows no audio capture device",
+    "microphone listed by lsusb and arecord -l but missing from pactl list short sources",
+    "PipeWire card Active Profile off with no corresponding alsa_input source"
+   ],
+   "applicability": "PipeWire/WirePlumber host with a healthy USB microphone card whose active profile is off, so the graph exposes no source.",
+   "diagnostics": [
+    "Confirm the kernel and ALSA layers with lsusb and arecord -l, then check pactl list short sources and the card's Active Profile in pactl list cards.",
+    "A card present in pactl list cards short with Active Profile: off and no matching alsa_input source is the signature."
+   ],
+   "remedy": "Set the card profile that provides capture, for example pactl set-card-profile <card> pro-audio, then confirm the alsa_input source exists. Recording apps only need a device-list refresh or a source property reopen.",
+   "verification": "The Snowball card reported Active Profile: off while ALSA exposed card 1: Snowball capture. After setting pro-audio, alsa_input.usb-Blue_Microphones_Blue_Snowball_2044BAA00NJ8-00.pro-input-0 appeared, a 3-second arecord -D pipewire probe had peak amplitude 746, and WirePlumber persisted the profile in ~/.local/state/wireplumber/default-profile.",
+   "limitations": "Verified on one host with one USB microphone. The probe proves non-zero capture, not audio quality or gain. Cards without a pro-audio profile need the profile that exposes sources. State reset or a WirePlumber policy change can restore off.",
+   "sources": [
+    "e47fbc35ece38b38748ffe76d77782a6c3ca2e71482a51e26d51e0d2aa63c2b2"
+   ]
+  },
+  {
    "id": "local-opendesign-transient-invalid-api-key",
    "reference": "references/operational-drift.md#local-opendesign-transient-invalid-api-key",
    "status": "verified_workaround",
@@ -17816,6 +17839,16 @@
    "reviewed_on": "2026-12-21",
    "findings": [
     "local-software-gain-clipping-static"
+   ]
+  },
+  {
+   "sha256": "e47fbc35ece38b38748ffe76d77782a6c3ca2e71482a51e26d51e0d2aa63c2b2",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-23-snowball-card-profile-off.md"
+   ],
+   "reviewed_on": "2026-12-23",
+   "findings": [
+    "local-usb-mic-card-profile-off"
    ]
   },
   {

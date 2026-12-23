@@ -224,6 +224,17 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Sources:
   - [2026-11-25-spotify-mic-silent-with-chrome-playback.md](/home/kevin/coding/virtual-mic/docs/postmortem/2026-11-25-spotify-mic-silent-with-chrome-playback.md) (SHA-256 bdb2d0602c7c; one alias in [sources.json](../sources.json)).
 
+## local-usb-mic-card-profile-off
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: USB microphone LED lit and listed by `lsusb`/`arecord -l`; no capture device in OBS; no microphone source in `pactl list short sources` or `wpctl status`
+- Applicability: PipeWire/WirePlumber host with a healthy USB microphone card whose active profile is `off`, so the graph exposes no source.
+- Diagnostic checks: Confirm the kernel and ALSA layers with `lsusb` and `arecord -l`, then check `pactl list short sources` and the card's `Active Profile` in `pactl list cards`. A card present in `pactl list cards short` with `Active Profile: off` and no matching `alsa_input` source is the signature.
+- Remedy: Set the card profile that provides capture, for example `pactl set-card-profile <card> pro-audio`, then confirm the `alsa_input` source exists. Recording apps only need a device-list refresh or a source property reopen.
+- Verification evidence: The Snowball card reported `Active Profile: off` while ALSA exposed `card 1: Snowball` capture. After setting `pro-audio`, `alsa_input.usb-Blue_Microphones_Blue_Snowball_2044BAA00NJ8-00.pro-input-0` appeared, a 3-second `arecord -D pipewire` probe had peak amplitude 746, and WirePlumber persisted the profile in `~/.local/state/wireplumber/default-profile`.
+- Limitations: Verified on one host with one USB microphone. The probe proves non-zero capture, not audio quality or gain. Cards without a `pro-audio` profile need the profile that exposes sources. State reset or a WirePlumber policy change can restore `off`.
+- Source: [Blue Snowball capture device missing](../../../../docs/postmortem/2026-12-23-snowball-card-profile-off.md) (SHA-256 `e47fbc35ece3`; one alias in [sources.json](../sources.json)).
+
 ## local-mime-drift-reconcile
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
