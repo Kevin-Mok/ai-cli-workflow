@@ -120,11 +120,20 @@ class WideTableScaleTest(unittest.TestCase):
         p2 = style_rgb(color("push 2.0x", 0.5))
         self.assertGreater(p2[1], p1[1])
         self.assertGreater(p2[1], p2[0])
+        # Beyond 2x the green keeps deepening instead of flatlining: a
+        # 75x lane must read far greener than an ordinary 2x push.
+        p75 = style_rgb(color("push 75x", 0.1))
+        self.assertGreater(p75[1], p2[1])
+        self.assertLess(p75[0], p2[0])
         self.assertEqual(color("2.5x fast", 2.5), "red")
-        self.assertEqual(color("full headroom", 0.0), "green")
+        self.assertEqual(color("full headroom", 0.0),
+                         self.mod["PACE_TOP_GREEN"])
 
     def test_wide_table_paints_push_green_and_on_pace_yellow(self):
-        self.assertEqual(self.style_of("push 10"), self.mod["ANSI"]["green"])
+        style_rgb = self.mod["style_rgb"]
+        # A big push is deeper than the palette green; only hold is yellow.
+        self.assertGreater(style_rgb(self.style_of("push 10"))[1],
+                           style_rgb(self.mod["ANSI"]["green"])[1])
         self.assertEqual(self.style_of("on pace 1.2x"), self.mod["ANSI"]["yellow"])
         for style, text in PAINTED.findall(self.text):
             if "push" in text:

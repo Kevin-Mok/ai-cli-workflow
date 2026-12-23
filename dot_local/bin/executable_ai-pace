@@ -29,6 +29,7 @@ Human output (no flags) is a merged quota + routing table. Machine interfaces:
 import argparse
 import fcntl
 import json
+import math
 import os
 import re
 import shlex
@@ -1458,6 +1459,8 @@ def pace_color(burn):
 SCALE_STOPS = ((0.0, "red"), (0.30, "orange"), (0.55, "yellow"),
                (1.0, "green"))
 PACE_GREEN_ROOM = 2.0
+PACE_MAX_ROOM = 64.0
+PACE_TOP_GREEN = "38;2;40;255;100"
 
 
 def style_rgb(style):
@@ -1496,19 +1499,27 @@ def pace_cell_color(text, burn):
     """Colour a `Pace` cell by headroom, never by its raw printed rank.
 
     `push Nx` is spare capacity: hold (N <= 1x) is yellow and the gradient
-    reaches full green by `push 2.0x`, so a lane's large multiples cannot
-    turn an ordinary push red. Over-pace (`Nx fast`) stays red.
+    reaches full green by `push 2.0x`, then keeps brightening on a log scale
+    up to `push 64x`, so `push 75x` reads far greener than `push 2.0x` and no
+    push can turn an ordinary lane red. Over-pace (`Nx fast`) stays red.
     """
     if burn is not None and burn > 1.25:
         return "red"
     lowered = (text or "").lower()
     if "full headroom" in lowered:
-        return "green"
+        return PACE_TOP_GREEN
     if "push" in lowered:
         room = cell_x(text)
         if room is not None:
-            return mix_style("yellow", "green",
-                             (room - 1.0) / (PACE_GREEN_ROOM - 1.0))
+            if room <= PACE_GREEN_ROOM:
+                return mix_style("yellow", "green",
+                                 (room - 1.0) / (PACE_GREEN_ROOM - 1.0))
+            # Log-compress the spare-capacity tail so each further multiple
+            # still visibly brightens instead of flatlining at the palette
+            # green.
+            return mix_style("green", PACE_TOP_GREEN,
+                             math.log(room / PACE_GREEN_ROOM) /
+                             math.log(PACE_MAX_ROOM / PACE_GREEN_ROOM))
     return pace_color(burn)
 
 
