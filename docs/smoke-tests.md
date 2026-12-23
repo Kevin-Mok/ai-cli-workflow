@@ -2491,8 +2491,8 @@ Do not use real credentials for this check.
 - **Expected** — The dry run lists the planned wrapper install and `package.json` script changes without creating `scripts/`; the first real run installs `scripts/serve.mjs` and points `dev` and `start` at it while keeping the previous indent; the second run reports `scripts/serve.mjs already installed` and leaves `package.json` byte-identical. A project whose `scripts/serve.mjs` differs is refused unless `--force` is passed.
 - **Action** — In the project, run `pnpm start` with port 3000 occupied, then `pnpm dev`.
 - **Expected** — Both print their chosen port and serve the app; neither exits with `EADDRINUSE`.
-- **Action** — In a built app, run `serve-web --tailscale --plain`; on a phone connected to the same tailnet, open the printed tailnet URL. For a secure-context app, run `serve-web --tailscale-serve` and open the printed HTTPS URL.
-- **Expected** — The run binds `0.0.0.0`, prints both `Open http://0.0.0.0:<port>` and `Phone (tailnet): http://<tailnet-ip>:<port>`, then `Tailnet reached: ... -> HTTP <status>` with the app's real status. `curl -s -o /dev/null -w "%{http_code}" "http://$(tailscale ip -4 | head -1):<port>/"` matches, and the phone loads the app. An explicit loopback `--host` with `--tailscale` exits 2, and `--dry-run` never edits the `tailscale serve` mapping.
+- **Action** — In a built app, run `serve-web --plain`; on a phone connected to the same tailnet, open the printed tailnet URL. For a secure-context app, run `serve-web --tailscale-serve` and open the printed HTTPS URL.
+- **Expected** — The run binds `0.0.0.0`, prints `Open http://127.0.0.1:<port>`, `Phone (tailnet): http://<tailnet-ip>:<port>`, then `Tailnet reached: ... -> HTTP <status>` with the app's real status. `curl -s -o /dev/null -w "%{http_code}" "http://$(tailscale ip -4 | head -1):<port>/"` matches, and the phone loads the app. `--no-tailscale` or an explicit loopback `--host` omits the phone line but still serves locally, and `--dry-run` never edits the `tailscale serve` mapping.
 
 ## Phone preview over Tailscale
 

@@ -71,6 +71,7 @@ class ServeWebTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('--tailscale', result.stdout)
+        self.assertIn('--no-tailscale', result.stdout)
         self.assertIn('--tailscale-serve', result.stdout)
 
     def test_unknown_mode_exits_two(self):
@@ -109,35 +110,49 @@ class ServeWebTest(unittest.TestCase):
         self.assertEqual(plan['mode'], 'static')
         self.assertEqual(plan['staticDir'], 'out')
         self.assertNotEqual(plan['port'], port)
+        self.assertEqual(plan['host'], '0.0.0.0')
         self.assertEqual(plan['url'], f"http://127.0.0.1:{plan['port']}")
+        self.assertIn('tailnetUrl', plan)
 
-    def test_tailscale_plan_binds_wildcard(self):
+    def test_tailscale_is_on_by_default(self):
         (self.tmp / 'out').mkdir()
         (self.tmp / 'out' / 'index.html').write_text('<h1>ok</h1>')
 
-        result = self.run_cli('static', '--tailscale', '--dry-run', '--json')
+        result = self.run_cli('static', '--dry-run', '--json')
 
         self.assertEqual(result.returncode, 0, result.stderr)
         plan = json.loads(result.stdout)
         self.assertEqual(plan['host'], '0.0.0.0')
-        self.assertEqual(plan['url'], f"http://0.0.0.0:{plan['port']}")
-        self.assertIn('tailnetUrl', plan)
         if plan['tailnetUrl']:
             self.assertRegex(plan['tailnetUrl'], rf'http://\S+:{plan["port"]}')
 
-    def test_tailscale_refuses_loopback_host(self):
+    def test_no_tailscale_skips_the_phone_line(self):
         (self.tmp / 'out').mkdir()
         (self.tmp / 'out' / 'index.html').write_text('<h1>ok</h1>')
 
-        result = self.run_cli('static', '--tailscale', '--host', '127.0.0.1', '--dry-run')
+        result = self.run_cli('static', '--no-tailscale', '--dry-run', '--json')
 
-        self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertIn('--tailscale needs a reachable bind', result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = json.loads(result.stdout)
+        self.assertEqual(plan['host'], '0.0.0.0')
+        self.assertIsNone(plan['tailnetUrl'])
 
-    def test_tailscale_with_init_exits_two(self):
+    def test_loopback_host_turns_tailscale_off(self):
+        (self.tmp / 'out').mkdir()
+        (self.tmp / 'out' / 'index.html').write_text('<h1>ok</h1>')
+
+        result = self.run_cli('static', '--host', '127.0.0.1', '--dry-run', '--json')
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = json.loads(result.stdout)
+        self.assertEqual(plan['host'], '127.0.0.1')
+        self.assertEqual(plan['url'], f"http://127.0.0.1:{plan['port']}")
+        self.assertIsNone(plan['tailnetUrl'])
+
+    def test_tailscale_serve_with_init_exits_two(self):
         self.write_project()
 
-        result = self.run_cli('--init', '--tailscale')
+        result = self.run_cli('--init', '--tailscale-serve')
 
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn('does not serve', result.stderr)

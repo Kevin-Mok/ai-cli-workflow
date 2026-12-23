@@ -14,7 +14,10 @@
  *   serve-web --dry-run        # print the plan without starting a server
  *   serve-web --port 4317      # first port to try
  *   serve-web --strict-port    # fail when --port is busy instead of scanning
- *   serve-web --host 0.0.0.0   # bind the wildcard address for a phone/LAN preview
+ *   serve-web --no-tailscale   # local-only; skip the phone (tailnet) line
+ *
+ * Every start binds 0.0.0.0, prints the loopback URL, and prints a verified
+ * tailnet URL for a phone on mobile data. A loopback --host also keeps it local.
  *
  * Exit codes: 0 ok, 2 usage or invalid input, 3 runtime failure, 130 interrupt.
  *
@@ -33,7 +36,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SELF_PATH = fileURLToPath(import.meta.url);
 const DEFAULT_PORT = Number(process.env.SERVE_WEB_PORT ?? process.env.PORT ?? 3000);
-const DEFAULT_HOST = process.env.SERVE_WEB_HOST ?? '127.0.0.1';
+const DEFAULT_HOST = process.env.SERVE_WEB_HOST ?? '0.0.0.0';
 const DEFAULT_MAX_TRIES = 50;
 const STATIC_DIRS = ['out', 'dist', 'build', 'public'];
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -77,12 +80,13 @@ Modes:
 
 Options:
   -p, --port N        First port to try (default 3000, or SERVE_WEB_PORT/PORT)
-  -H, --host HOST     Host to bind (default 127.0.0.1, or SERVE_WEB_HOST)
+  -H, --host HOST     Host to bind (default 0.0.0.0, or SERVE_WEB_HOST)
   --max-tries N       Ports to scan from --port (default 50)
   --strict-port       Fail when --port itself is busy instead of scanning
   --dir DIR           Project directory (default the current directory)
   --force             Overwrite scripts/serve.mjs and existing dev/start scripts on --init
-  --tailscale         Bind 0.0.0.0, print the tailnet URL and prove it answers
+  --tailscale         Print the tailnet URL and prove it answers (default)
+  --no-tailscale      Skip the tailnet URL lookup and phone line
   --tailscale-serve   Also run "tailscale serve --bg PORT" and print the HTTPS URL
   --dry-run           Print the plan without starting anything
   --json              Print one machine-readable JSON line
@@ -95,7 +99,7 @@ Examples:
   serve-web dev -- --port 4317
   serve-web --init
   serve-web --init --force
-  serve-web --tailscale
+  serve-web --no-tailscale
   serve-web --dry-run --json
 
 Exit codes:
@@ -134,9 +138,8 @@ function parseArgs(argv) {
     strictPort: false,
     init: false,
     force: false,
-    tailscale: false,
+    tailscale: true,
     tailscaleServe: false,
-    hostExplicit: false,
     dryRun: false,
     json: false,
     plain: false,
@@ -167,7 +170,6 @@ function parseArgs(argv) {
       options.port = parseInteger(arg, argv[(index += 1)], { min: 1, max: 65535 });
     } else if (arg === '-H' || arg === '--host') {
       options.host = argv[(index += 1)];
-      options.hostExplicit = true;
     } else if (arg === '--max-tries') {
       options.maxTries = parseInteger(arg, argv[(index += 1)], { min: 1, max: 1000 });
     } else if (arg === '--dir') {
@@ -180,6 +182,8 @@ function parseArgs(argv) {
       options.force = true;
     } else if (arg === '--tailscale') {
       options.tailscale = true;
+    } else if (arg === '--no-tailscale') {
+      options.tailscale = false;
     } else if (arg === '--tailscale-serve') {
       options.tailscaleServe = true;
     } else if (arg === '--dry-run') {
@@ -197,18 +201,12 @@ function parseArgs(argv) {
     throw new UsageError('--host needs a value, such as 127.0.0.1.');
   }
 
-  if (options.tailscale && options.hostExplicit && LOOPBACK_HOSTS.has(options.host)) {
-    throw new UsageError(
-      '--tailscale needs a reachable bind; drop the loopback --host (it implies 0.0.0.0).',
-    );
+  if (options.tailscale && LOOPBACK_HOSTS.has(options.host)) {
+    options.tailscale = false;
   }
 
-  if (options.tailscale && !options.hostExplicit) {
-    options.host = '0.0.0.0';
-  }
-
-  if (options.init && (options.tailscale || options.tailscaleServe)) {
-    throw new UsageError('--init installs the wrapper; it does not serve. Drop --tailscale/--tailscale-serve.');
+  if (options.init && options.tailscaleServe) {
+    throw new UsageError('--init installs the wrapper; it does not serve. Drop --tailscale-serve.');
   }
 
   if (options.init && options.mode !== 'auto') {
@@ -327,8 +325,12 @@ function tailnetHttpsUrl() {
   }
 }
 
+function localHost(host) {
+  return host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
+}
+
 function urlLinks(options, port) {
-  const links = { local: `http://${options.host}:${port}` };
+  const links = { local: `http://${localHost(options.host)}:${port}` };
 
   if (options.tailscale) {
     const ip = tailnetIPv4();
@@ -384,6 +386,8 @@ function announce(options, port, extra = {}) {
     say(options, '📱', `Phone (tailnet): ${links.tailnet}`);
   } else if (options.tailscale) {
     warn(options, 'Tailscale is not connected; phone URL unavailable. Run "tailscale status".');
+  } else {
+    say(options, '📱', 'Tailnet link off (--no-tailscale or a loopback --host).');
   }
 
   if (links.https) {
@@ -679,6 +683,8 @@ function reportPlan(options, plan) {
     say(options, '📱', `Tailnet URL: ${plan.tailnetUrl}`);
   } else if (options.tailscale) {
     warn(options, 'Tailscale is not connected; no tailnet URL in this plan.');
+  } else {
+    say(options, '📱', 'Tailnet link off (--no-tailscale or a loopback --host).');
   }
 
   if (plan.serveUrl) {
@@ -863,7 +869,7 @@ async function planAndServe(options) {
     dir: options.dir,
     host: options.host,
     port,
-    url: `http://${options.host}:${port}`,
+    url: `http://${localHost(options.host)}:${port}`,
     tailnetUrl: tailnetIp ? `http://${tailnetIp}:${port}` : null,
     serveUrl: options.tailscaleServe ? tailnetHttpsUrl() : null,
     staticDir: staticDir ? path.relative(options.dir, staticDir) || '.' : null,

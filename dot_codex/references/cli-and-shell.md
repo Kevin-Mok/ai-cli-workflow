@@ -48,10 +48,11 @@ the preserved rules below before acting; active user/developer instructions gove
   from 3000 (or `--port` / `PORT` / `SERVE_WEB_PORT`) for 50 ports and printing
   the URL it actually used. New web apps run `serve-web --init` once so the
   committed `scripts/serve.mjs` backs `pnpm dev` and `pnpm start`; `--dry-run`
-  shows the plan, `--strict-port` fails instead of scanning, `--host 0.0.0.0`
-  opens the LAN case, and exit codes are 2 for usage and 3 for runtime failure.
-  `--tailscale` binds `0.0.0.0`, prints `http://<tailnet-ip>:<port>`, and proves
-  it answers (30 s probe); `--tailscale-serve` also runs
+  shows the plan, `--strict-port` fails instead of scanning, and exit codes are
+  2 for usage and 3 for runtime failure. Starts bind `0.0.0.0` and print the
+  loopback `Open` URL plus a `Phone` tailnet URL (`http://<tailnet-ip>:<port>`)
+  that the run proves answers (30 s probe) by default; `--no-tailscale` or a
+  loopback `--host` turns the phone line off. `--tailscale-serve` also runs
   `tailscale serve --bg <port>` and prints `https://<host>.<tailnet>.ts.net/`.
   `--init` never overwrites another project's `scripts/serve.mjs` or its
   existing `dev`/`start` scripts without `--force`, and it preserves the
