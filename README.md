@@ -992,7 +992,7 @@ These are the core entrypoints the README depends on. The flags and
 options listed below are verified against local CLI help or script
 source in this repo.
 
-The i3 Ctrl+Alt+Q wallpaper shortcut (Ctrl+Shift+Q on x1-carbon) chooses dark or light equally, then shuffles that whole collection. Alt+R and the W/Y wallpaper shortcuts retain the full Backgrounds pool.
+The i3 wallpaper shortcuts: Alt+R shuffles the `dark` collection, Alt+L shuffles `light`, and Ctrl+Alt+Q (Ctrl+Shift+Q on x1-carbon) picks dark or light equally. The W/Y shortcuts retain the full Backgrounds pool.
 
 | Command | When to use it | Flags and options that matter |
 | --- | --- | --- |
@@ -1684,7 +1684,7 @@ ClearVision imports upstream styles over HTTPS, so offline or delayed loading ma
 ### Wallpaper selection and history
 
 The i3 wallpaper shortcuts now draw from all images recursively under
-`~/Pictures/Backgrounds`, including root, `4k`, and the `dark` and `light` collections. Alt+R, Ctrl+Alt+Q/W/Y (Ctrl+Shift+Q/W on x1-carbon)
+`~/Pictures/Backgrounds`, including root, `4k`, and the `dark` and `light` collections. Alt+R (`dark`) and Alt+L (`light`) target one collection; Ctrl+Alt+Q/W/Y (Ctrl+Shift+Q/W on x1-carbon)
 share this pool. The explicit black-background shortcut and startup selection
 stay separate. `shuffler -i DIRECTORY` filters image extensions, ignores `.git`,
 metadata and incomplete downloads, and removes stale cache entries; generic

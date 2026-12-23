@@ -2120,7 +2120,7 @@ Preserve local managed-file edits before applying repo changes.
 
 ## Wallpaper contrast behind i3bars
 
-- Action: After refresh-config and one i3 reload, press Alt+R twice and inspect each monitor with bright and dim wallpapers.
+- Action: After refresh-config and one i3 reload, press Alt+R, then Alt+L, and inspect each monitor with dark and light wallpapers.
   Expected: Each bar darkens the wallpaper directly behind its text with 80% black; the rest of the wallpaper remains unchanged. Workspace accents and status controls retain their colors and behavior. `i3-msg -t get_bar_config bar-0` (also bar-1 and bar-2) reports background `#000000cc`. The migration-preserved live i3 config needs the same narrow `$bar_trans` change.
 
 ## Session context comparison artifact
@@ -2302,8 +2302,8 @@ Do not use real credentials for this check.
 
 ### All-wallpaper shortcuts and usage history
 
-- Action: Press Alt+R, then Ctrl+Alt+Q/W/Y on the desktop (Ctrl+Shift+Q/W replace Q/W on x1-carbon). Repeat enough times to inspect several choices.
-  Expected: Q chooses dark or light and recursively includes that whole collection, excluding other collections. R/W/Y use the full recursive ~/Pictures/Backgrounds image pool. Scripts, .git entries, shuffle.txt and incomplete downloads are never selected. Paths containing spaces apply correctly. Startup selection and the explicit black shortcut retain their own behavior.
+- Action: Press Alt+R, Alt+L, then Ctrl+Alt+Q/W/Y on the desktop (Ctrl+Shift+Q/W replace Q/W on x1-carbon). Repeat enough times to inspect several choices.
+  Expected: Alt+R picks from `dark` only, Alt+L from `light` only. Q chooses dark or light and recursively includes that whole collection, excluding other collections. Q/W/Y use the full recursive ~/Pictures/Backgrounds image pool. Scripts, .git entries, shuffle.txt and incomplete downloads are never selected. Paths containing spaces apply correctly. Startup selection and the explicit black shortcut retain their own behavior.
 - Action: Run `~/scripts/wallpaper-history` after a wallpaper change, restore the same theme, then run it again. Also inspect `~/scripts/wallpaper-history --plain`.
   Expected: Successful apply-pywal-theme applications appear with readable timestamps and full paths, oldest first and newest at the bottom. Same-wallpaper consecutive restores do not duplicate entries. History persists across shell/i3 restarts in XDG_STATE_HOME (default ~/.local/state), and default output has decorative emojis while --plain uses ASCII. No older history is invented; direct feh/wal calls are not tracked. A history-write warning does not mean the wallpaper application itself failed.
 ## Wallpaper dark/light sort
