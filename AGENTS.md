@@ -176,8 +176,11 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
   without a separate ask, unless told local-only. Push the configured upstream
   only when the target is clear.
 - Standing authorization: the agent may always push uncommitted work (commit
-  it first through the scoped, privacy-gated flow) and must always push on
-  every commit. Push-on-commit is not optional in this repo.
+  it first through the scoped flow) and must always push on every commit.
+  Push-on-commit is not optional in this repo.
+- The privacy gate applies only to public repositories. Confirm visibility
+  first (`gh repo view` for GitHub, `tea` or the web URL for Gitea); a private
+  repository skips the privacy-gate check.
 - Every completed reply begins and ends with the commit/push status line: the
   commit's local 24-hour time, how long ago that was in whole minutes computed
   fresh at reply time, short hash, upstream, and pushed or not pushed (or
