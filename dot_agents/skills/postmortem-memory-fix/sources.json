@@ -17999,6 +17999,24 @@
    ],
    "reviewed_on": "2026-12-23",
    "decision": "Shortcut-only edits never need chezmoi apply: aliases/* are migrationPreservedTargets, so render the template into the preserved live catalog, run sync-shortcuts and the abbreviation checker instead of a full refresh-config."
+  },
+  {
+   "sha256": "172cef0c23d226f38160ce36d06f8bdd39bd535e34e8e2da37a80af28cbcf733",
+   "aliases": [
+    "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-23-card-preview-layout.md"
+   ],
+   "reviewed_on": "2026-12-23",
+   "findings": [],
+   "decision": "No new general rule. Existing layout checks cover measuring real control and text intersections. The scroll snap serialization and thumbnail sizing here are project-specific."
+  },
+  {
+   "sha256": "bbd3790bd0068bdad82025e4f80008c84bb09dc876abacabb84ccd37741a3aab",
+   "aliases": [
+    "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-23-clean-preview-tests.md"
+   ],
+   "reviewed_on": "2026-12-23",
+   "findings": [],
+   "decision": "No new general rule. The existing static export guidance covers build prerequisites. These integration tests require their own checkout’s generated HTML."
   }
  ],
  "review": {
