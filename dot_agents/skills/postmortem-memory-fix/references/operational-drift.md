@@ -142,6 +142,17 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Sources:
   - [2026-10-04-overnight-reader-jump.md](/home/example/coding/twitter-cap-bot/docs/postmortem/2026-10-04-overnight-reader-jump.md) (SHA-256 `e44b69235005`; 1 alias(es), all retained in [sources.json](../sources.json)).
 
+## local-jarvis-human-reply-not-tweet
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: The reader jump targets a human chat reply as the oldest unreacted tweet even though neither the reply nor its parent has a tweet link.
+- Applicability: Jarvis twitter-cap ReaderJump preview mapping in a channel where humans reply to the configured tweet source's plain chat messages.
+- Diagnostic checks: Compare the live target author and `reference.messageId` with the source post content; inspect `reader_cache` for non-tweet ids in state false; confirm the reply author has `author.bot === false`.
+- Remedy: Remember and scan only bot-authored preview replies so human chat replies neither make text messages eligible nor advance their reactions.
+- Verification evidence: The RED test showed `posts.has` true for a plain `wtf` message plus a human reply; after the bot gate `cap.test.ts` passed 39 and the full suite passed 295 with 1 skip. A live restart dropped `1585052905935872203` from the reader cache.
+- Limitations: Legacy bot preview replies must keep `author.bot` true; a bot posting without the flag is ignored. Persisted false entries disappear only on the next reconciliation scan.
+- Source: [2026-12-22-jarvis-human-reply-counted-as-tweet.md](/home/kevin/linux-config/docs/postmortem/2026-12-22-jarvis-human-reply-counted-as-tweet.md) (SHA-256 `b2a0e5c868ea2e3856f14c4d4c37730bab9a16dde94e0f9e9155e2c6e213e6b1`).
+
 ## ext-recoverable-channel-activation
 
 - Status: **activation_pending**; root-cause confidence: **confirmed**; verification scope: **code**.
