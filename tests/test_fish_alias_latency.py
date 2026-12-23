@@ -141,6 +141,14 @@ class FishAliasLatency(unittest.TestCase):
                 run(["git", "push", "-q", "origin", "main"], repo, env)
 
             stage("push", push)
+
+            # The sandbox repository is too small to price the real commit hook,
+            # so time the real privacy gate's index scan read-only in REPO.
+            stage("real_gate", lambda: run(
+                [sys.executable, str(REPO / "scripts/executable_privacy-gate"), "check", "--plain"],
+                REPO,
+                os.environ,
+            ))
             elapsed = time.monotonic() - started
 
             pushed = run(["git", "rev-parse", "main"], remote, env).stdout.strip()

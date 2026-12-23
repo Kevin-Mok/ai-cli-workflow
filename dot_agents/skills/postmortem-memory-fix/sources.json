@@ -8982,7 +8982,29 @@
    "verification": "The render differed from ~/aliases/key_dirs only in the requested bg lines; sync-shortcuts exited 0 and added 'abbr bg \"cd ~/Backgrounds\"' to ~/.config/fish/key_abbr.fish; the checker printed PASS: bg + Space -> cd ~/Backgrounds; never executed. Deploy completed in seconds versus the observed 4m15s failed refresh. The executable budget tests/test_fish_alias_latency.py measured the whole path at 12.32s (helper 4.29s, deploy 1.36s, checker 0.15s, commit 1.83s, push 4.68s) and a real git push --dry-run at 1.4s, under the 30s skill halt budget.",
    "limitations": "Aliases stay unmanaged by design, so every future shortcut edit still needs this explicit render step; unrelated refresh-config drift remains unresolved for changes that do need a real apply.",
    "sources": [
-    "35f9545b37b7cd0f19e497c9b56256867a38c87b4975d7e8978d1fff17fc4498"
+    "4bd8e1b0d789700da0e8e7bba81992ba9b5fd1d2ebdc6add628a2d253400d8c9"
+   ]
+  },
+  {
+   "id": "local-privacy-gate-full-index-rescan",
+   "reference": "references/operational-drift.md#local-privacy-gate-full-index-rescan",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Every commit and push costs tens of seconds regardless of diff size.",
+    "The privacy gate progress line counts up to 60s for a one-line change, and pushing the same change costs another 40s."
+   ],
+   "applicability": "Repositories large enough that the gate's full index scan dominates, where .git/privacy-gate-cache.json is absent or stale.",
+   "diagnostics": [
+    "Time scripts/executable_privacy-gate check alone and compare with git push --dry-run; a slow commit with a fast push isolates the index scan.",
+    "Check for .git/privacy-gate-cache.json, its fingerprint, and whether the installed hook bundle matches scripts/privacy_gate.py."
+   ],
+   "remedy": "Cache reviewed categories by blob OID plus path reference in .git/privacy-gate-cache.json (0600), fingerprint the gate source, scanner, approvals and rules source, recompute path-derived categories every run, bypass the cache for --show-values, and reinstall the hook bundle.",
+   "verification": "Cold scan 38.3s and warm scan 2.7s over 3630 index entries; tests/test_privacy_gate_cache.py confirms mode 0600 population, no rewrite on a warm scan, and a block on a newly staged email leak; 95 gate tests pass with the two pre-existing fixture failures unchanged; tests/test_fish_alias_latency.py reports 9.29s end to end including the real gate scan.",
+   "limitations": "The first scan after a rules, scanner or approvals change still pays the full cost; caches are per-repository so a fresh clone starts cold; --show-values recomputes everything.",
+   "sources": [
+    "4bd8e1b0d789700da0e8e7bba81992ba9b5fd1d2ebdc6add628a2d253400d8c9"
    ]
   }
  ],
@@ -17992,12 +18014,13 @@
    ]
   },
   {
-   "sha256": "35f9545b37b7cd0f19e497c9b56256867a38c87b4975d7e8978d1fff17fc4498",
+   "sha256": "4bd8e1b0d789700da0e8e7bba81992ba9b5fd1d2ebdc6add628a2d253400d8c9",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-23-fish-alias-refresh-4min.md"
    ],
    "findings": [
-    "local-fish-shortcut-deploy-path"
+    "local-fish-shortcut-deploy-path",
+    "local-privacy-gate-full-index-rescan"
    ],
    "reviewed_on": "2026-12-23",
    "decision": "Shortcut-only edits never need chezmoi apply: aliases/* are migrationPreservedTargets, so render the template into the preserved live catalog, run sync-shortcuts and the abbreviation checker instead of a full refresh-config."

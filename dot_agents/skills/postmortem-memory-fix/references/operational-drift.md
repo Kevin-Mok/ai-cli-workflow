@@ -857,3 +857,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: The render differed from `~/aliases/key_dirs` only in the requested `bg` lines; `sync-shortcuts` exited 0; `~/.config/fish/key_abbr.fish` gained `abbr bg 'cd ~/Backgrounds'`; the abbreviation checker printed `PASS: bg + Space -> cd ~/Backgrounds; never executed`. Deploy took seconds instead of the observed 4m15s failed refresh.
 - Limitations: Aliases stay unmanaged by design, so each future shortcut edit still needs this explicit render step; unrelated `refresh-config` drift remains unresolved for changes that do need a real apply.
 - Source: [Fish alias refresh took 4m15s](../../../../docs/postmortem/2026-12-23-fish-alias-refresh-4min.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-privacy-gate-full-index-rescan
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: Every commit and push costs tens of seconds regardless of diff size; `🔒 Privacy gate: checking locally` counts up to 60s before a one-line change commits, and the same one-line change pushes in another 40s.
+- Applicability: Repositories large enough that the gate's full `git ls-files --stage` scan dominates, where `.git/privacy-gate-cache.json` is absent or its fingerprint is stale.
+- Diagnostic checks: Time `scripts/executable_privacy-gate check` alone and compare with `git push --dry-run`; a slow commit with a fast push means the cost is the index scan. Profile by counting `git cat-file` calls: the pre-fix loop spent one subprocess per index blob. Check for the cache file and its fingerprint, and whether the installed hook bundle matches `scripts/privacy_gate.py`.
+- Remedy: Key a cache in `.git/privacy-gate-cache.json` (0600) by blob OID plus path reference, storing reviewed categories; fingerprint the gate source, scanner, approvals and private rules source; recompute path-derived categories, approvals and identities every run; bypass the cache for `--show-values`. Reinstall the hook bundle with `scripts/executable_privacy-gate install`.
+- Verification evidence: Cold scan 38.3s and warm scan 2.7s over 3630 index entries; `tests/test_privacy_gate_cache.py` confirms cache population at mode 0600, no rewrite on a warm scan, and a block on a newly staged email leak; 95 gate tests pass with the two pre-existing fixture failures unchanged; `tests/test_fish_alias_latency.py` reports 9.29s end to end including the real gate scan.
+- Limitations: The first scan after a rules, scanner or approvals change still pays the full cost; the cache is per-repository and local, so a fresh clone starts cold; value disclosure intentionally recomputes everything.
+- Source: [Fish alias refresh took 4m15s and the gate rescanned the index](../../../../docs/postmortem/2026-12-23-fish-alias-refresh-4min.md); reviewed hash and aliases in [sources.json](../sources.json).

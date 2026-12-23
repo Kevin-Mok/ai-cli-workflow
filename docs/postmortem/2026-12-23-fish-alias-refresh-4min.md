@@ -103,6 +103,32 @@ host also measured 1.4s with the same hooks. The skill now halts delivery at
 30 elapsed seconds, forbids full-tree `chezmoi` reconnaissance on a shortcut
 request, and points at that test as the budget's proof.
 
+## Gate fix
+
+The first honest end-to-end measurement on this repository, not the sandbox, was
+about 100s: roughly 61s in the pre-commit privacy gate plus 38s in pre-push. The
+gate re-read and rescanned every blob in the index on every commit, one
+`git cat-file` subprocess per file, so its cost tracked repository size rather
+than diff size. `git push --dry-run` later measured 1.4s, proving the scan lives
+in the commit path.
+
+`scripts/privacy_gate.py` now keeps an exact content-addressed cache at
+`.git/privacy-gate-cache.json` (mode 0600). Each entry is keyed by blob OID plus
+the path reference and holds that file's reviewed categories; the fingerprint
+covers the gate source, the scanner, the approvals file and the private rules
+source, so any change to the detection logic invalidates the whole cache. Warm
+entries skip both the `cat-file` read and the content scan; path-derived
+categories, approvals and identity checks are recomputed every run, and value
+disclosure (`--show-values`) bypasses the cache entirely. New or changed blobs
+are still scanned in full, which
+`tests/test_privacy_gate_cache.py` proves by staging a fresh email leak and
+requiring a block.
+
+Measured cold scan 38.3s, warm scan 2.7s on 3630 index entries. Existing gate
+suites keep passing (95 tests, 2 pre-existing fixture failures that also fail on
+the previous commit). The installed hook bundle was refreshed with
+`scripts/executable_privacy-gate install` so commits use the fixed code.
+
 ## Remaining limits
 
 - `refresh-config` still aborts on the unrelated `.agents/skills/gh-fix-ci`

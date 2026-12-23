@@ -84,8 +84,10 @@ def rules_for(repo: Path, explicit: Path | None):
     except scanner.AuditError as error:
         raise GateError(str(error)) from error
     identities = []
+    source = b""
     if path:
-        payload = json.loads(path.read_text())
+        source = path.read_bytes()
+        payload = json.loads(source.decode("utf-8"))
         identities = payload.get("approved_public_identities", [])
         if not isinstance(identities, list) or any(
             not isinstance(item, dict) or set(item) != {"name", "email"}
@@ -93,7 +95,7 @@ def rules_for(repo: Path, explicit: Path | None):
             for item in identities
         ):
             raise GateError("Invalid public identity policy")
-    return rules, identities
+    return rules, identities, source
 
 
 def load_approvals():
@@ -227,13 +229,69 @@ def value_records(content: bytes, path: str, categories, literals, source: str):
                "context": context.decode("utf-8", "backslashreplace"), "source": source}
 
 
+CACHE_NAME = "privacy-gate-cache.json"
+
+
+def cache_location(repo: Path) -> Path:
+    raw = git(repo, "rev-parse", "--path-format=absolute", "--git-path", CACHE_NAME).rstrip(b"\n")
+    return Path(os.fsdecode(raw))
+
+
+def cache_fingerprint(source: bytes) -> str:
+    """Invalidate the cache whenever the scanner, gate logic, approvals or rules change."""
+    parts = [Path(__file__).read_bytes(), scanner_path.read_bytes(), (HERE / "privacy_gate_approvals.json").read_bytes(), source]
+    return hashlib.sha256(b"\0".join(parts)).hexdigest()
+
+
+def load_cache(path: Path, fingerprint: str):
+    """Reviewed cached categories for unchanged path+blob pairs; content addressing keeps it exact."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(payload, dict) or payload.get("fingerprint") != fingerprint:
+        return {}
+    entries = payload.get("entries")
+    if not isinstance(entries, dict):
+        return {}
+    return {
+        key: frozenset(value)
+        for key, value in entries.items()
+        if isinstance(key, str) and isinstance(value, list) and all(isinstance(item, str) and item for item in value)
+    }
+
+
+def save_cache(path: Path, fingerprint: str, entries: dict):
+    payload = {"fingerprint": fingerprint, "entries": {key: sorted(value) for key, value in entries.items()}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+    temporary.chmod(0o600)
+    os.replace(temporary, path)
+
+
 def check(repo: Path, *, tree: str | None = None, rules_path: Path | None = None, matches=None):
     repo = Path(os.fsdecode(git(repo, "rev-parse", "--show-toplevel").rstrip(b"\n")))
-    rules, _ = rules_for(repo, rules_path)
+    rules, _, policy = rules_for(repo, rules_path)
     findings = []
     approvals = load_approvals()
+    cache_file = cache_location(repo)
+    fingerprint = cache_fingerprint(policy)
+    cached = {} if matches is not None else load_cache(cache_file, fingerprint)
+    entries = {}
+    dirty = False
     for oid, encoded_path in candidate(repo, tree):
         path = os.fsdecode(encoded_path)
+        key = oid + ":" + reference(encoded_path)
+        exact = cached.get(key)
+        if exact is not None:
+            # Unchanged path and unchanged blob under the same scanner, approvals and rules.
+            entries[key] = exact
+            path_categories = (scanner.scan_content(encoded_path, "blob") | literal_categories(encoded_path, "blob", rules["literals"])) & exact
+            if matches is not None:
+                matches.extend(value_records(encoded_path, path, path_categories, rules["literals"], "path"))
+            findings.extend((category, reference(encoded_path)) for category in sorted(exact))
+            continue
         categories = scanner.scan_content(encoded_path, "blob")
         if private_path(path):
             categories.add("sensitive_path")
@@ -259,7 +317,11 @@ def check(repo: Path, *, tree: str | None = None, rules_path: Path | None = None
                 matches.extend(value_records(payload, path, categories, rules["literals"], "lfs"))
             path_categories = (scanner.scan_content(encoded_path, "blob") | literal_categories(encoded_path, "blob", rules["literals"])) & categories
             matches.extend(value_records(encoded_path, path, path_categories, rules["literals"], "path"))
+        entries[key] = frozenset(categories)
+        dirty = True
         findings.extend((category, reference(encoded_path)) for category in sorted(categories))
+    if matches is None and (dirty or cached != entries):
+        save_cache(cache_file, fingerprint, entries)
     for kind in ("AUTHOR", "COMMITTER"):
         ident = git(repo, "var", "GIT_" + kind + "_IDENT").strip()
         match = re.fullmatch(rb"(.*?) <([^<>\n]+)> [0-9]+ [+-][0-9]{4}", ident)
@@ -513,7 +575,7 @@ def ignore_entry(repo: Path, path: str, use_exclude: bool):
 
 def sanitize(repo: Path, *, apply: bool, use_exclude: bool, rules_path: Path | None, out):
     repo = Path(os.fsdecode(git(repo, "rev-parse", "--show-toplevel").rstrip(b"\n")))
-    rules, _ = rules_for(repo, rules_path)
+    rules, _, source = rules_for(repo, rules_path)
     literals = rules["literals"]
     ignored, sanitized, manual = [], [], []
     for encoded in git(repo, "ls-files", "-z", "--cached").split(b"\0"):
