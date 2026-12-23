@@ -711,6 +711,14 @@
     },
     {
       "path_ref": "6346efa416b2",
+      "content_sha256": "187d48a09faa9359bf67590b6d5a7ec8c44bc9d6d8018b91681ba9398adeb646",
+      "categories": [
+        "credential"
+      ],
+      "reason": "Reviewed OpenDesign config after routing general/explore subagents to free 1214: credential match is the env reference {env:OPENDESIGN_API_KEY}, not a stored credential. Exact bytes only; any edit requires fresh review."
+    },
+    {
+      "path_ref": "6346efa416b2",
       "content_sha256": "3968147181688c63791c8c5a1fcc37c16eaaf573bb36f610bde5a1c94933d686",
       "categories": [
         "credential"

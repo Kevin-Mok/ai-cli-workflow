@@ -57,3 +57,7 @@ applied live.
 The free-Flash-to-Go failover plugin and free/Go lane accounting remain for
 explicit `ocf`/`ocd` launches; the default no longer switches automatically away
 from OpenDesign.
+
+Superseded in part on 2026-12-23: `plans/sa-free-flash-routing.md` moves the
+`general` and `explore` subagent knobs to free 1214 while the free pool is open.
+The editor `model` and `small_model` knobs stay on eco.

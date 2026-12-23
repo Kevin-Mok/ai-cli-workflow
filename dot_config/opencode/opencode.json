@@ -7,10 +7,10 @@
   "small_model": "opendesign/deepseek-v4.1-flash-eco",
   "agents": {
     "general": {
-      "model": "opendesign/deepseek-v4.1-flash-eco"
+      "model": "opencode/deepseek-v4.1-flash-free"
     },
     "explore": {
-      "model": "opendesign/deepseek-v4.1-flash-eco"
+      "model": "opencode/deepseek-v4.1-flash-free"
     }
   },
   "variant": "low",

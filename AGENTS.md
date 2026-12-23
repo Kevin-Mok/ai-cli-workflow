@@ -48,7 +48,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - Always select Google Chrome for link previews, never Firefox.
 - Web search is always allowed: use it without asking whenever current external information would help, retry a cancelled search once, and prefer the highest-quality available provider, falling back to fetching authoritative pages directly when results stay thin.
 - `sa` means subagent.
-- Subagents (`sa`) default to 1214 OpenDesign eco (`opendesign/deepseek-v4.1-flash-eco`) unless explicitly overridden.
+- Subagents (`sa`) run on 1214 free (`opencode/deepseek-v4.1-flash-free`) while `ai-pace` reports the free Flash pool open, and fall back to 1214 eco (`opendesign/deepseek-v4.1-flash-eco`) when it is exhausted, buffered, or missing; plan-card workers (`handoff-sa`, `xqc-swarm`) stay on eco unless explicitly overridden.
 - `rea` means https://github.com/morluto/rea (REA: Reverse Engineer Anything).
 - Default voice in every harness (OpenCode, Codex, Claude Code, Firstmate, subagents): load the `caveman` skill and follow it for all replies, including Plan mode; `skills-update` daily links the upstream `JuliusBrussee/caveman` skill into `~/.agents/skills/caveman` and `~/.codex/skills/caveman`. Keep code, commits, docs, and safety clarifications plain as that skill directs. End every substantive reply with the single most critical command to run, confirm it works before listing it, and never pad to three. Add a second command only when the first cannot verify the result alone. When the work produced or changed a doc, the one command is `nvim <full absolute path>` to that doc.
 - After changing files, table them: path, +lines, -lines (`git diff --stat`).

@@ -1094,9 +1094,9 @@ def build(now, local, quota, free_flash=None):
         text_model = ZAI if zai_ok else GO_FLASH
     vision_model = ZAI if zai_ok else FREE_VISION
     fm_text = text_model
-    # OpenCode's default daily driver and subagents run OpenDesign 1214 eco.
-    # Free Flash remains an explicit ocf choice; Go Flash is an explicit ocd
-    # fallback. MiniMax M4 and Kimi remain manual escalations only.
+    # OpenCode's default daily driver stays on OpenDesign 1214 eco. General and
+    # explore subagents ride free Flash while the pool is open. Go Flash is an
+    # explicit ocd fallback; MiniMax M4 and Kimi remain manual escalations only.
     editor = (OPENDESIGN_ECO, "oc")
 
     claude_wk = rem("claude", "seven_day")
@@ -2296,11 +2296,14 @@ def log_change(knob, path, detail):
 
 
 def route_knobs(free_flash):
-    # OpenCode's default, small, and subagent knobs stay on OpenDesign 1214
-    # eco regardless of the advisory free Flash pool; free/Go are explicit
-    # ocf/ocd overrides.
-    model = OPENDESIGN_ECO
-    return {knob: model for knob in ROUTE_KNOBS}
+    # OpenCode's default and small knobs stay on OpenDesign 1214 eco; the
+    # general and explore subagents ride the free Flash pool while it is open
+    # and fall back to eco when the pool is exhausted, buffered, or missing.
+    sa = FREE_FLASH if (free_flash or {}).get("enabled") else OPENDESIGN_ECO
+    knobs = {knob: OPENDESIGN_ECO for knob in ROUTE_KNOBS}
+    knobs["general_model"] = sa
+    knobs["explore_model"] = sa
+    return knobs
 
 
 def desired_opencode_knobs(state):
@@ -2434,8 +2437,10 @@ def reload_opencode_service():
 
 
 def route_opencode(now, free_flash=None, reload=True):
-    """Point live OpenCode default + subagents at OpenDesign 1214 eco.
+    """Point live OpenCode at the daily driver and route its subagents.
 
+    The default and small-model knobs stay on OpenDesign 1214 eco; the general
+    and explore subagents use free 1214 while the free Flash pool is open.
     Writes only the live config when knobs drift and reloads the service only
     when a value changed.
     """
@@ -2479,10 +2484,10 @@ def apply_all(state, yes=False):
     desired = desired_opencode_knobs(state)
     print(ctx)
     print("\nProposed linux-config/live edits:")
-    print(abbrev_ds("  - %s: model=%s small/general/explore=%s reasoningEffort=%s" % (
-        OPENCODE_LIVE, desired["model"], desired["small_model"], desired["reasoningEffort"])))
-    print(abbrev_ds("  - %s: model=%s small/general/explore=%s reasoningEffort=%s" % (
-        OPENCODE_SRC, desired["model"], desired["small_model"], desired["reasoningEffort"])))
+    print(abbrev_ds("  - %s: model=%s sa=%s reasoningEffort=%s" % (
+        OPENCODE_LIVE, desired["model"], desired["general_model"], desired["reasoningEffort"])))
+    print(abbrev_ds("  - %s: model=%s sa=%s reasoningEffort=%s" % (
+        OPENCODE_SRC, desired["model"], desired["general_model"], desired["reasoningEffort"])))
     print("  - %s: caveman + routing context block" % CLAUDE_MD)
     print("  - %s: context block" % CONTEXT_FILE)
     if not yes:

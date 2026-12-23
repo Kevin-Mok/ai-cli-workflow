@@ -1237,6 +1237,9 @@ this.
   The fish `opencode` function and the 5-minute
   `ai-pace-sync.timer` run `ai-pace --route-opencode`, which rewrites the
   live model and subagent models and hot-reloads the OpenCode service. The
+  `model` and `small_model` knobs stay on OpenDesign 1214 eco while the
+  `general` and `explore` subagents use free Flash 1214 whenever the free pool
+  is open, falling back to eco when it is exhausted, buffered, or missing. The
   `free-flash-failover.js` plugin switches a running session to paid Go
   and continues it when the free limit hits mid-task. The
   `opendesign-failover.js` plugin vetoes OpenDesign HTTP 502 retries and

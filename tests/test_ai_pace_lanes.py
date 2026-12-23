@@ -744,8 +744,8 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         knobs = mod["desired_opencode_knobs"](state)
         self.assertEqual(knobs["model"], mod["OPENDESIGN_ECO"])
         self.assertEqual(knobs["small_model"], mod["OPENDESIGN_ECO"])
-        self.assertEqual(knobs["general_model"], mod["OPENDESIGN_ECO"])
-        self.assertEqual(knobs["explore_model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(knobs["general_model"], mod["FREE_FLASH"])
+        self.assertEqual(knobs["explore_model"], mod["FREE_FLASH"])
         self.assertEqual(knobs["flashReasoningEffort"], "low")
         adapter = json.loads(mod["for_harness"](state, "opencode"))
         self.assertEqual(adapter["model"], mod["OPENDESIGN_ECO"])
@@ -761,6 +761,17 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertIn("paid Go fallback: %s" % mod["GO_FLASH"].replace(
             "deepseek-v4.1-flash", "ds-1214"), ctx)
         self.assertIn("use ocf (free ds-1214) -> ocd (paid ds-1214)", ctx)
+
+    def test_subagent_knobs_use_free_flash_only_while_pool_open(self):
+        mod = runpy.run_path(str(SCRIPT))
+        open_knobs = mod["route_knobs"]({"enabled": True, "reason": "ok"})
+        self.assertEqual(open_knobs["model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(open_knobs["small_model"], mod["OPENDESIGN_ECO"])
+        self.assertEqual(open_knobs["general_model"], mod["FREE_FLASH"])
+        self.assertEqual(open_knobs["explore_model"], mod["FREE_FLASH"])
+        closed_knobs = mod["route_knobs"](
+            {"enabled": False, "reason": "free Flash quota exhausted"})
+        self.assertEqual(set(closed_knobs.values()), {mod["OPENDESIGN_ECO"]})
 
     def test_display_abbreviates_deepseek_to_ds_1214(self):
         mod = runpy.run_path(str(SCRIPT))
@@ -1410,9 +1421,9 @@ class AiPaceMiniMaxBenchmarkTest(unittest.TestCase):
         self.assertEqual(cfg["model"], "opendesign/deepseek-v4.1-flash-eco")
         self.assertEqual(cfg["small_model"], "opendesign/deepseek-v4.1-flash-eco")
         self.assertEqual(cfg["agents"]["general"]["model"],
-                         "opendesign/deepseek-v4.1-flash-eco")
+                         "opencode/deepseek-v4.1-flash-free")
         self.assertEqual(cfg["agents"]["explore"]["model"],
-                         "opendesign/deepseek-v4.1-flash-eco")
+                         "opencode/deepseek-v4.1-flash-free")
         self.assertNotIn("deepseek-v4-pro",
                          cfg["provider"]["opencode-go"]["models"])
 
@@ -1948,13 +1959,13 @@ class AiPaceRouteOpencodeTest(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()) as err:
             first = self.mod["route_opencode"](self.now, free_flash=exhausted)
             again = self.mod["route_opencode"](self.now, free_flash=exhausted)
-            back = self.mod["route_opencode"](self.now, free_flash={"enabled": True, "reason": "ok"})
             self.assertEqual(self.models(), [self.OD] * 4)
-        self.assertEqual(self.models(), [self.OD] * 4)
+            back = self.mod["route_opencode"](self.now, free_flash={"enabled": True, "reason": "ok"})
+            self.assertEqual(self.models(), [self.OD, self.OD, self.FREE, self.FREE])
         self.assertEqual((first["changed"], first["reloaded"]), (True, True))
         self.assertEqual((again["changed"], again["reloaded"]), (False, False))
-        self.assertEqual((back["changed"], back["model"]), (False, self.OD))
-        self.assertEqual(run.call_count, 1)
+        self.assertEqual((back["changed"], back["model"]), (True, self.OD))
+        self.assertEqual(run.call_count, 2)
         self.assertEqual(run.call_args[0][0][-3:], ["api", "POST", "/api/location/reload"])
         self.assertIn("OpenCode -> %s" % self.OD.replace(
             "deepseek-v4.1-flash-eco", "1214-eco"), err.getvalue())
