@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# Purpose: Launch Google Chrome immediately and check/install Chrome updates in
+#          the background so the next new Chrome window starts on the new version.
+#
+# Usage:
+#   google-chrome [CHROME_ARGS...]
+#   google-chrome --wrapper-help
+#   google-chrome --wrapper-check [--wrapper-dry-run]
+#
+# Environment overrides:
+#   CHROME_BIN                  Real Chrome binary (default: /usr/bin/google-chrome-stable)
+#   CHROME_UPDATE_COOLDOWN_SEC  Min seconds between apt updates (default: 3600)
+#   CHROME_UPDATE_LOG           Log file path (default: ~/.local/state/chrome-auto-update/update.log)
+#   CHROME_UPDATE_DISABLE       Set to 1 to skip background update checks
+
+set -euo pipefail
+
+CHROME_BIN="${CHROME_BIN:-/usr/bin/google-chrome-stable}"
+COOLDOWN_SEC="${CHROME_UPDATE_COOLDOWN_SEC:-3600}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/chrome-auto-update"
+LOG_FILE="${CHROME_UPDATE_LOG:-$STATE_DIR/update.log}"
+STAMP_FILE="$STATE_DIR/last-check"
+LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/chrome-auto-update.lock"
+PACKAGE="google-chrome-stable"
+
+show_help() {
+  cat <<EOF
+Usage: google-chrome [WRAPPER_FLAG | CHROME_ARGS...]
+
+Transparent wrapper around $CHROME_BIN that launches Chrome
+immediately and checks for $PACKAGE updates in the background.
+
+Wrapper flags:
+  --wrapper-help      Show this help and exit 0
+  --wrapper-check     Run the update check synchronously (do not launch Chrome)
+  --wrapper-dry-run   With --wrapper-check, print actions without installing
+
+Environment variables:
+  CHROME_BIN                  Path to real Chrome binary
+  CHROME_UPDATE_COOLDOWN_SEC  Seconds between apt update runs (default: 3600)
+  CHROME_UPDATE_LOG           Log path (default: $LOG_FILE)
+  CHROME_UPDATE_DISABLE       Set to 1 to disable background checks
+
+Examples:
+  google-chrome https://example.com
+  google-chrome --wrapper-check --wrapper-dry-run
+EOF
+}
+
+log() {
+  mkdir -p "$STATE_DIR"
+  printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG_FILE"
+}
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1 && { [[ -n "${DISPLAY:-}" ]] || [[ -n "${WAYLAND_DISPLAY:-}" ]]; }; then
+    notify-send "Chrome Auto-Update" "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+require_cmd() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    echo "error: missing required command '$1'" >&2
+    exit 3
+  fi
+}
+
+run_update_check() {
+  local dry_run="${1:-0}"
+
+  require_cmd dpkg-query
+  require_cmd dpkg
+  require_cmd apt-cache
+  require_cmd apt-get
+
+  mkdir -p "$STATE_DIR"
+
+  exec 9>"$LOCK_FILE"
+  if command -v flock >/dev/null 2>&1; then
+    if ! flock -n 9; then
+      log "skip: another update check is already running"
+      return 0
+    fi
+  fi
+
+  local now last_check=0
+  now="$(date +%s)"
+  if [[ -f "$STAMP_FILE" ]]; then
+    last_check="$(cat "$STAMP_FILE" 2>/dev/null || echo 0)"
+    [[ "$last_check" =~ ^[0-9]+$ ]] || last_check=0
+  fi
+
+  local installed candidate
+  installed="$(dpkg-query -W -f='${Version}' "$PACKAGE" 2>/dev/null || true)"
+  if [[ -z "$installed" ]]; then
+    log "skip: $PACKAGE is not installed via dpkg"
+    return 0
+  fi
+
+  local need_apt_update=1
+  if (( dry_run == 0 && (now - last_check) < COOLDOWN_SEC )); then
+    need_apt_update=0
+  fi
+
+  if (( need_apt_update == 1 )); then
+    if (( dry_run == 1 )); then
+      echo "dry-run: would refresh apt cache if permitted"
+    else
+      if sudo -n apt-get update -o Dir::Etc::sourcelist="sources.list.d/google-chrome.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0" >>"$LOG_FILE" 2>&1; then
+        echo "$now" >"$STAMP_FILE"
+      else
+        log "info: non-interactive apt-get update skipped (no passwordless sudo); using cached candidate"
+      fi
+    fi
+  fi
+
+  candidate="$(apt-cache policy "$PACKAGE" 2>/dev/null | awk '/Candidate:/ && !found {print $2; found=1}')"
+  if [[ -z "$candidate" || "$candidate" == "(none)" ]]; then
+    log "skip: no candidate version found for $PACKAGE"
+    return 0
+  fi
+
+  if ! dpkg --compare-versions "$candidate" gt "$installed"; then
+    log "up-to-date: $PACKAGE $installed (candidate $candidate)"
+    if (( dry_run == 1 )); then
+      echo "up-to-date: $PACKAGE $installed (candidate $candidate)"
+    fi
+    return 0
+  fi
+
+  log "update available: $installed -> $candidate"
+  if (( dry_run == 1 )); then
+    echo "update available: $installed -> $candidate"
+    echo "dry-run: would install $PACKAGE $candidate via sudo -n or pkexec"
+    return 0
+  fi
+
+  local interactive="${2:-0}"
+
+  if (( interactive == 1 )) && [[ -t 0 ]]; then
+    if sudo apt-get install -y --only-upgrade "$PACKAGE"; then
+      echo "$now" >"$STAMP_FILE"
+      log "installed (sudo): $PACKAGE $candidate"
+      notify "Updated $PACKAGE: $installed -> $candidate. Next new window uses the new version."
+    else
+      log "error: sudo install failed or cancelled for $PACKAGE $candidate"
+      return 3
+    fi
+  elif sudo -n apt-get install -y --only-upgrade "$PACKAGE" >>"$LOG_FILE" 2>&1; then
+    echo "$now" >"$STAMP_FILE"
+    log "installed: $PACKAGE $candidate"
+    notify "Updated $PACKAGE: $installed -> $candidate. Next new window uses the new version."
+  elif command -v pkexec >/dev/null 2>&1 && { [[ -n "${DISPLAY:-}" ]] || [[ -n "${WAYLAND_DISPLAY:-}" ]]; }; then
+    if setsid pkexec --disable-internal-agent apt-get install -y --only-upgrade "$PACKAGE" </dev/null >>"$LOG_FILE" 2>&1; then
+      echo "$now" >"$STAMP_FILE"
+      log "installed (pkexec): $PACKAGE $candidate"
+      notify "Updated $PACKAGE: $installed -> $candidate. Next new window uses the new version."
+    else
+      log "info: background pkexec unavailable or cancelled for $PACKAGE $candidate; run: google-chrome --wrapper-check"
+      notify "Update available ($candidate). Run: google-chrome --wrapper-check"
+    fi
+  else
+    log "info: update available ($installed -> $candidate); run: sudo apt-get install --only-upgrade $PACKAGE"
+    notify "Update available ($candidate). Run: sudo apt-get install --only-upgrade $PACKAGE"
+  fi
+}
+
+check_only=0
+dry_run=0
+chrome_args=()
+
+for arg in "$@"; do
+  case "$arg" in
+    --wrapper-help)
+      show_help
+      exit 0
+      ;;
+    --wrapper-check)
+      check_only=1
+      ;;
+    --wrapper-dry-run)
+      dry_run=1
+      ;;
+    *)
+      chrome_args+=("$arg")
+      ;;
+  esac
+done
+
+if (( check_only == 1 )); then
+  run_update_check "$dry_run" 1
+  exit $?
+fi
+
+if [[ ! -x "$CHROME_BIN" ]]; then
+  echo "error: Chrome binary not found or not executable: $CHROME_BIN" >&2
+  exit 3
+fi
+
+if [[ "${CHROME_UPDATE_DISABLE:-0}" != "1" ]]; then
+  (run_update_check 0 </dev/null >/dev/null 2>&1 &)
+fi
+
+exec "$CHROME_BIN" "${chrome_args[@]}"
