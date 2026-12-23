@@ -97,7 +97,7 @@
             "output": 128000
           },
           "options": {
-            "reasoningEffort": "low"
+            "reasoningEffort": "high"
           }
         },
         "glm-5.3": {

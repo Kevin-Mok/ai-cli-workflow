@@ -702,6 +702,14 @@
       "reason": "Reviewed OpenDesign config: credential match is the env reference {env:OPENDESIGN_API_KEY}, not a stored credential. Exact bytes only; any edit requires fresh review."
     },
     {
+      "path_ref": "6346efa416b2",
+      "content_sha256": "e1ed4335bf0235b089b1b768183d04c08c86c062cfa6f178cf81cf773cd3148f",
+      "categories": [
+        "credential"
+      ],
+      "reason": "Reviewed OpenDesign config after GLM-5.4 reasoning-effort edit: credential match is the env reference {env:OPENDESIGN_API_KEY}, not a stored credential. Exact bytes only; any edit requires fresh review."
+    },
+    {
       "path_ref": "8c5d2af0ca16",
       "content_sha256": "d6cfa8a6f32519c6c099a2d4ea39c42629b2abc7fbe5fcd5babde29e423c5557",
       "categories": [
