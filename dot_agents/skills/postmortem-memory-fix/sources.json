@@ -7821,20 +7821,22 @@
    "status": "verified_workaround",
    "symptoms": [
     "Lavish Conversation says Your agent is not listening after generating Codex turn ends.",
-    "Sandbox inventory shows no listener despite host-level listener registration."
+    "Sandbox inventory shows no listener despite host-level listener registration.",
+    "Lavish review opened by a swarm turn shows Your agent is not listening and queued feedback has no consumer."
    ],
-   "applicability": "Lavish CLI 0.1.89 review pages and Codex foreground polling.",
+   "applicability": "Lavish CLI 0.1.89 review pages plus agents that hold the poll: Codex foreground, or an OpenCode harness-tracked background job.",
    "diagnostics": [
     "Confirm creator from artifact-writing transcript; file-based session metadata has no creator-thread route.",
     "Verify live host inventory when sandbox localhost access is restricted; owner is only a listener label."
    ],
    "confidence": "confirmed",
-   "remedy": "Resume the verified generating Codex thread using native follow-up and attach foreground lavish-axi poll there; re-poll with agent reply after handling each message, respecting Send & End.",
-   "verification": "Native creator resumption accepted; creator started foreground poll; independent approved host inventory showed open session 9d81ca97d78a457f, pending_prompts=0, listener=job-search-creator. Independent host session-state read confirms real user question delivered at 20:50:13Z, accepted creator reply at 20:50:30Z, pending_prompts=0; creator resumed foreground polling. Reusable CLI passed a fresh host nonce test in about 18s, with actual own-session ID and resumed listener; 20 regression fixtures passed. Bare executable guided prompts, EOF/blank safety and explicit arguments now pass24 regression tests; actual fish PTY showed both prompts. Bare mode real configured creator/page completed its own nonce in about41s and cleanup preserved the original listener; final fixture coverage includes preset and owned-process safeguards. Fully automatic owned smoke completed with2 messages and exit0; independent36 tests passed, unknown cleanup guarded.",
+   "remedy": "Re-attach a poll in the conversation that owns the review, or run the repo relay scripts/lavish-relay.mjs, which re-polls with --agent-reply after each delivered message and appends the feedback to relay.log. Use --owner and --takeover when another listener must be displaced; respect Send & End.",
+   "verification": "Native creator resumption accepted; creator started foreground poll; independent approved host inventory showed open session 9d81ca97d78a457f, pending_prompts=0, listener=job-search-creator. Independent host session-state read confirms real user question delivered at 20:50:13Z, accepted creator reply at 20:50:30Z, pending_prompts=0; creator resumed foreground polling. Reusable CLI passed a fresh host nonce test in about 18s, with actual own-session ID and resumed listener; 20 regression fixtures passed. Bare executable guided prompts, EOF/blank safety and explicit arguments now pass24 regression tests; actual fish PTY showed both prompts. Bare mode real configured creator/page completed its own nonce in about41s and cleanup preserved the original listener; final fixture coverage includes preset and owned-process safeguards. Fully automatic owned smoke completed with2 messages and exit0; independent36 tests passed, unknown cleanup guarded. Recurrence 2026-12-23: an orphaned swarm review showed the not-listening notice; the notice cleared seconds after the first poll, two real messages were delivered and acked, and the relay kept listener owner=lavish-relay live across rounds (pgrep + relay.log evidence). Reproducer: removing the poll reproduces the notice, adding one clears it.",
    "verification_scope": "runtime",
-   "limitations": "Listener exists only while foreground poll remains active; installed CLI has no persistent originating-thread wake route. Sandbox inventory may be stale.",
+   "limitations": "Listener exists only while foreground poll remains active; installed CLI has no persistent originating-thread wake route. Sandbox inventory may be stale. An OpenCode background poll still dies with its owning turn, so the relay must be re-run after a session ends; it does not route that preview back to the worker that produced it.",
    "sources": [
-    "5c831728a8faf25c7f64db17df48629b529382f56a2afec86422957df48f95a8"
+    "5c831728a8faf25c7f64db17df48629b529382f56a2afec86422957df48f95a8",
+    "68acc39f2675dc23035aecf15cf3e396de08607b9445f0daad1da14b588221c9"
    ]
   },
   {
@@ -18017,6 +18019,17 @@
    "reviewed_on": "2026-12-23",
    "findings": [],
    "decision": "No new general rule. The existing static export guidance covers build prerequisites. These integration tests require their own checkout’s generated HTML."
+  },
+  {
+   "sha256": "68acc39f2675dc23035aecf15cf3e396de08607b9445f0daad1da14b588221c9",
+   "aliases": [
+    "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-23-lavish-agent-not-listening.md"
+   ],
+   "reviewed_on": "2026-12-23",
+   "findings": [
+    "local-lavish-creator-foreground-listener"
+   ],
+   "decision": "Repeat of a known class, with one extension recorded on the finding: an OpenCode harness tracked background job may hold the poll, and a re-polling relay covers the gap between delivered messages. No second finding created."
   }
  ],
  "review": {

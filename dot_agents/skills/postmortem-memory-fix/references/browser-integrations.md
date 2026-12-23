@@ -232,6 +232,15 @@ The reusable scripts/executable_lavish-connection-test has two modes:
 - Explicit URL/--expect-thread: nonce-only check of an existing page. It does not
   edit, close or automatically reconnect an unrelated review.
 
+Recurrence 2026-12-23 (OpenCode): an orphaned swarm review showed the same
+not-listening notice, and the notice cleared seconds after a poll attached. A
+harness-tracked background job may hold the poll, so the Codex foreground
+limitation does not apply verbatim there. Cross the gap between delivered
+messages with a re-polling relay that passes `--agent-reply` each round, and use
+`--owner`/`--takeover` when displacing another listener. Background polls still
+die with their owning turn, and a relay does not route a preview back to the
+worker that produced it. [Report](/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-23-lavish-agent-not-listening.md)
+
 Require fresh unpredictable nonce and delivered receipt; never embed the expected
 ID in the challenge. Manual/edit result requires actual parsed h1, removed helper,
 delivered/done request, subsequent own CODEX_THREAD_ID field and resumed listener.
