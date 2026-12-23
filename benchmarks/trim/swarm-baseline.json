@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "f3b51bef10e96061a03fb049842fc8f516e46b0dcf293c16d1df9330b6f637d0",
-  "catalog_sha256": "6eeea202998f3fbb17973145dfcabd47213f732ecf5c14c1dbcedb0cc5545c19",
-  "case_count": 78,
-  "exact_matches": 70,
-  "exact_match_accuracy": 0.8974358974358975,
-  "micro_precision": 0.9384615384615385,
-  "micro_recall": 0.9384615384615385,
-  "micro_f1": 0.9384615384615385,
+  "cases_sha256": "ce09a4774dd5402c1fbfbf4e240f66b616798308c098e8fcb0ec75cf3658c65e",
+  "catalog_sha256": "ffbf0ff5f4769eb7bee06221a0e7de5fda526d1ab637c6e23e76b1bce2665e26",
+  "case_count": 79,
+  "exact_matches": 71,
+  "exact_match_accuracy": 0.8987341772151899,
+  "micro_precision": 0.9393939393939394,
+  "micro_recall": 0.9393939393939394,
+  "micro_f1": 0.9393939393939394,
   "per_case": [
     {
       "id": "brand-kit",
@@ -322,9 +322,13 @@
     {
       "id": "tui-dashboard",
       "exact_match": true
+    },
+    {
+      "id": "dark-theme-artifact",
+      "exact_match": true
     }
   ],
   "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
   "gate_errors": [],
-  "baseline_accuracy": 0.8974358974358975
+  "baseline_accuracy": 0.8987341772151899
 }

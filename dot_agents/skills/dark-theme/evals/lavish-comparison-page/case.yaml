@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: lavish-comparison-page
+expected_outcome: |
+  A single portable HTML page comparing Postgres and SQLite, styled in the GitHub dark palette: #0d1117 canvas, #161b22 panels, #30363d borders, #f0f6fc text, and a clear side-by-side comparison with a recommendation.

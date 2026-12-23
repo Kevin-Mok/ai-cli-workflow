@@ -11,3 +11,10 @@
   ```bash
   node ~/coding/b-christmas-card-26/scripts/lavish-relay.mjs --file <absolute html> --forward <orch session id> --owner eco-fallback
   ```
+
+## Artifact theme
+
+Every artifact Kevin did not ask to look different uses the GitHub dark palette
+through the `dark-theme` skill (`dot_agents/skills/dark-theme/SKILL.md`): `#0d1117`
+canvas, `#161b22` panels, `#30363d` borders, `#f0f6fc` text. Never leave Lavish's
+default `data-theme="luxury"` in place. An explicit light or brand request wins.

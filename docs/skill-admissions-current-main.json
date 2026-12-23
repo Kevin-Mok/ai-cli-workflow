@@ -318,6 +318,28 @@
       ],
       "privacy_scope": "Public sources; sanitized aggregates only.",
       "checks": "public"
+    },
+    {
+      "date": "2026-10-22",
+      "name": "anthropic-frontend-design",
+      "verdict": "DENY",
+      "value": 2,
+      "uniqueness": 0,
+      "description_bytes": 204,
+      "body_bytes": 9550,
+      "description_tokens": 51,
+      "body_tokens": 2387.5,
+      "weighted_cost": 289.75,
+      "score": 1.3805,
+      "evidence": "8 all-cwd reads; same",
+      "distinct": "duplicate of frontend-design",
+      "precedents": [
+        "existing:frontend-design",
+        "existing:design-taste-frontend"
+      ],
+      "checks": "uninspected",
+      "reason": "Uniqueness0; duplicate of frontend-design.",
+      "would_change": "Distinct required capability or approved measured replacement."
     }
   ],
   "retired": [

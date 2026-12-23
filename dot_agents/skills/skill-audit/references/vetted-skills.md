@@ -68,6 +68,7 @@ were not individually ranked and do not create extra rows here.
 | existing:cli-output | 4 | 2 | 173 | 3111 | 121 | 8.26 | Unique CLI output UX | 2026-12-14 ai-pace UX miss | none |
 | existing:tui | 4 | 2 | 175 | 4887 | 166 | 6.03 | OpenTUI starter, traps and terminal checks | 2026-12-22 TUI skill request | none |
 | existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
+| existing:dark-theme | 4 | 2 | 254 | 5448 | 200 | 5.01 | Owns GitHub dark palette for artifacts | 2026-12-23 user-requested default; every Lavish artifact | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 264 | 5681 | 208 | 4.81 | Unique script engineering contract; task-to-script trigger | 2026-12-19 any-script skill; 2026-12-22 `script` trigger and claim-done checklist | none |
 | existing:plan | 4 | 1 | 147 | 3068 | 113.45 | 7.93 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-22 Plan-mode harness-plan-dir routing removed | none |
@@ -855,6 +856,19 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
       ]
+    },
+    "repo:dark-theme": {
+      "candidate": "existing:dark-theme",
+      "description": "Use whenever you build or restyle a Lavish artifact, HTML page, dashboard, mockup, chart, slide or web UI and the user named no other look, so every surface lands on the GitHub dark palette (#0d1117 canvas, #161b22 panels, #30363d borders, #f0f6fc text).",
+      "description_sha256": "08e0d6ad1f654fcdaaf580d9aa42890297a7b73eccd1752b359c62e05bf6b82c",
+      "job": "Own the GitHub dark palette for Lavish artifacts, dashboards, charts and pages.",
+      "kind": "repo",
+      "name": "dark-theme",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ],
+      "verdict": "KEEP"
     }
   },
   "history": [

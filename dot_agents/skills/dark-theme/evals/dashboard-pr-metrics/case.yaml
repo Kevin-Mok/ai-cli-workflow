@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: dashboard-pr-metrics
+expected_outcome: |
+  A single HTML dashboard with KPI tiles, a chart and a table of PR activity, styled in the GitHub dark palette with palette-consistent series colors.

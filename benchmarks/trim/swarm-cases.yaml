@@ -515,6 +515,13 @@
       "expected": [
         "tui"
       ]
+    },
+    {
+      "id": "dark-theme-artifact",
+      "prompt": "style this lavish artifact page in the github dark color scheme - #0d1117 canvas, #161b22 panels, #30363d borders",
+      "expected": [
+        "dark-theme"
+      ]
     }
   ]
 }

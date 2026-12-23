@@ -133,6 +133,8 @@ tests and documentation accompany the change they describe.
   work; load detailed workflows and rules only when needed.
 - [`impeccable`](impeccable/SKILL.md): Pinned explicit web design commands for
   critique, audit, refinement and implementation.
+- [`dark-theme`](dark-theme/SKILL.md): GitHub dark palette for every Lavish
+  artifact, dashboard, chart and page without an explicit other look.
 
 The pinned local Impeccable replaces its moving external installer; see
 [the managed design guide](../../docs/design-skills.md). Codex's

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: explicit-light-brand
+expected_outcome: |
+  A light cream pricing page with dark green text and serif headings that honors the requested brand; it must not be repainted in the GitHub dark palette.

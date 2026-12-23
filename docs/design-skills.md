@@ -13,7 +13,8 @@ activation. Existing upstream copies remain untouched.
 | Higgsfield plugin | [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) | `~/.codex/plugins/higgsfield` |
 
 The shared tracked `frontend-design` and `brand-system-designer` skills remain
-available. Codex and Claude use complete shared skill directories; the generic
+available, and the repo-authored `dark-theme` skill supplies the default GitHub
+dark palette for Lavish artifacts, dashboards and pages. Codex and Claude use complete shared skill directories; the generic
 Claude linker preserves supporting files and refuses non-symlink conflicts.
 
 ## Pinned Impeccable
