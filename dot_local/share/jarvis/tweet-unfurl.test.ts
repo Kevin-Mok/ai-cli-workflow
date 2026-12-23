@@ -97,6 +97,51 @@ function videoTweet(overrides: Record<string, any> = {}): any {
   };
 }
 
+/** Live shape of https://x.com/witt_mantri/status/2135322198999257279 (a reply). */
+function replyTweet(overrides: Record<string, any> = {}): any {
+  return {
+    id: "2135322198999257279",
+    url: "https://x.com/witt_mantri/status/2135322198999257279",
+    text: "@JoshHansen25 And Natasha Romanoff",
+    created_timestamp: 1797935459,
+    author: {
+      name: "Maaru",
+      screen_name: "witt_mantri",
+      avatar_url: "https://pbs.twimg.com/profile_images/a.jpg",
+      url: "https://x.com/witt_mantri",
+    },
+    replies: 6,
+    retweets: 1,
+    likes: 1177,
+    views: 53437,
+    possibly_sensitive: false,
+    lang: "en",
+    replying_to: "JoshHansen25",
+    replying_to_status: "2135175396895150148",
+    ...overrides,
+  };
+}
+
+/** Live shape of the tweet above: the post the reply answers. */
+function replyParent(overrides: Record<string, any> = {}): any {
+  return {
+    id: "2135175396895150148",
+    url: "https://x.com/JoshHansen25/status/2135175396895150148",
+    text:
+      "It’s crazy how many people don’t understand one of the main rules of comic books. " +
+      "Only people who stay dead are Uncle Ben and Batman’s Parents.",
+    author: {
+      name: "Dinkleberg",
+      screen_name: "JoshHansen25",
+      avatar_url: "https://pbs.twimg.com/profile_images/b.jpg",
+      url: "https://x.com/JoshHansen25",
+    },
+    possibly_sensitive: false,
+    lang: "en",
+    ...overrides,
+  };
+}
+
 function fakeChannel(opts: { nsfw?: boolean; parent?: any; trace?: string[] } = {}) {
   const sent: any[] = [];
   const channel = {
@@ -272,6 +317,37 @@ describe("composeDescription", () => {
     const description = composeDescription(tweetOf("dilo"), { quoteTranslated: "No way" });
     expect(description).toContain("> No way");
     expect(description).not.toContain("Translated from");
+  });
+
+  test("appends a Replying to block for a reply tweet", () => {
+    const description = composeDescription(replyTweet(), { replyParent: replyParent() });
+    expect(description).toContain("And Natasha Romanoff");
+    expect(description).toContain(
+      "\n\n> **Replying to Dinkleberg (@JoshHansen25)**\n> It’s crazy how many people don’t understand " +
+        "one of the main rules of comic books. Only people who stay dead are Uncle Ben and Batman’s Parents.",
+    );
+  });
+
+  test("marks a translated reply parent inside the block", () => {
+    const description = composeDescription(replyTweet(), {
+      replyParent: replyParent({ text: "hola", lang: "es" }),
+      replyParentTranslated: "hello",
+    });
+    expect(description).toContain(
+      "> **Replying to Dinkleberg (@JoshHansen25)**\n> *Translated from Spanish*\n> hello",
+    );
+    expect(description).not.toContain("> hola");
+  });
+
+  test("a quoted tweet takes precedence over a reply parent", () => {
+    const tweet = { ...replyTweet(), quote: { text: "quoted", lang: "en", author: { name: "Q", screen_name: "q" } } };
+    const description = composeDescription(tweet, { replyParent: replyParent() });
+    expect(description).toContain("**Quoting Q (@q)**");
+    expect(description).not.toContain("Replying to");
+  });
+
+  test("adds no block without a reply parent", () => {
+    expect(composeDescription(replyTweet())).not.toContain("Replying to");
   });
 });
 
@@ -660,6 +736,136 @@ describe("handler: reference tweets", () => {
     );
     expect(sent[0].embeds).toBeUndefined();
     expect(sentEvents(logs, "translation_fallback")).toBe(1);
+  });
+});
+
+describe("handler: reply parent", () => {
+  test("a reply tweet quotes the post it answers", async () => {
+    const { channel, sent } = fakeChannel();
+    const fetched: string[] = [];
+    const unfurler = createTweetUnfurler({
+      isOwner: (id: string) => id === "owner-1",
+      fetchTweet: async (screenName: string, id: string): Promise<FxTweetResult> => {
+        fetched.push(`${screenName}/${id}`);
+        const tweet = id === replyParent().id ? replyParent() : replyTweet();
+        return { ok: true, tweet };
+      },
+    });
+    await unfurler.handle(
+      fakeMessage("https://x.com/witt_mantri/status/2135322198999257279"),
+      channel,
+    );
+    expect(fetched).toEqual([
+      "witt_mantri/2135322198999257279",
+      "JoshHansen25/2135175396895150148",
+    ]);
+    expect(sent).toHaveLength(1);
+    const description = sent[0].embeds[0].description;
+    expect(description).toContain("And Natasha Romanoff");
+    expect(description).toContain("> **Replying to Dinkleberg (@JoshHansen25)**");
+    expect(description).toContain(
+      "> It’s crazy how many people don’t understand one of the main rules of comic books. " +
+        "Only people who stay dead are Uncle Ben and Batman’s Parents.",
+    );
+    expect(sent[0].reply.messageReference).toBe("msg-1");
+    expect(sent[0].allowedMentions.parse).toEqual([]);
+  });
+
+  test("a failed parent fetch keeps the reply-only embed and logs", async () => {
+    const { channel, sent } = fakeChannel();
+    const logs: Array<{ event: string; data?: any }> = [];
+    const unfurler = createTweetUnfurler({
+      isOwner: (id: string) => id === "owner-1",
+      fetchTweet: async (_screenName: string, id: string): Promise<FxTweetResult> =>
+        id === replyTweet().id ? { ok: true, tweet: replyTweet() } : { ok: false, code: "NOT_FOUND" },
+      log: (event: string, data?: any) => logs.push({ event, data }),
+    });
+    await unfurler.handle(
+      fakeMessage("https://x.com/witt_mantri/status/2135322198999257279"),
+      channel,
+    );
+    expect(sent).toHaveLength(1);
+    const description = sent[0].embeds[0].description;
+    expect(description).toContain("And Natasha Romanoff");
+    expect(description).not.toContain("Replying to");
+    expect(sentEvents(logs, "tweet_reply_parent_failed")).toBe(1);
+  });
+
+  test("a sensitive parent is skipped outside an age-restricted channel", async () => {
+    const logs: Array<{ event: string; data?: any }> = [];
+    const fetchTweet = async (_screenName: string, id: string): Promise<FxTweetResult> => ({
+      ok: true,
+      tweet: id === replyParent().id ? replyParent({ possibly_sensitive: true }) : replyTweet(),
+    });
+
+    const safe = fakeChannel();
+    await createTweetUnfurler({
+      isOwner: () => false,
+      fetchTweet,
+      log: (event: string, data?: any) => logs.push({ event, data }),
+    }).handle(fakeMessage("https://x.com/witt_mantri/status/2135322198999257279"), safe.channel);
+    expect(safe.sent[0].embeds[0].description).not.toContain("Replying to");
+    expect(sentEvents(logs, "tweet_reply_parent_sensitive_skipped")).toBe(1);
+
+    const adult = fakeChannel({ nsfw: true });
+    await createTweetUnfurler({ isOwner: () => false, fetchTweet }).handle(
+      fakeMessage("https://x.com/witt_mantri/status/2135322198999257279"),
+      adult.channel,
+    );
+    expect(adult.sent[0].embeds[0].description).toContain(
+      "> **Replying to Dinkleberg (@JoshHansen25)**",
+    );
+  });
+
+  test("a non-English parent is translated inside the block", async () => {
+    const { channel, sent } = fakeChannel();
+    const translatedIds: string[] = [];
+    const unfurler = createTweetUnfurler({
+      isOwner: () => false,
+      fetchTweet: async (_screenName: string, id: string): Promise<FxTweetResult> => ({
+        ok: true,
+        tweet:
+          id === replyParent().id ? replyParent({ text: "hola", lang: "es" }) : replyTweet(),
+      }),
+      translate: async (id: string) => {
+        translatedIds.push(id);
+        return "hello";
+      },
+    });
+    await unfurler.handle(
+      fakeMessage("https://x.com/witt_mantri/status/2135322198999257279"),
+      channel,
+    );
+    expect(translatedIds).toEqual([replyParent().id]);
+    const description = sent[0].embeds[0].description;
+    expect(description).toContain(
+      "> **Replying to Dinkleberg (@JoshHansen25)**\n> *Translated from Spanish*\n> hello",
+    );
+    expect(description).not.toContain("> hola");
+  });
+
+  test("a quoted tweet is not replaced by a reply parent lookup", async () => {
+    const { channel, sent } = fakeChannel();
+    const fetched: string[] = [];
+    const unfurler = createTweetUnfurler({
+      isOwner: () => false,
+      fetchTweet: async (screenName: string, id: string): Promise<FxTweetResult> => {
+        fetched.push(`${screenName}/${id}`);
+        return {
+          ok: true,
+          tweet: replyTweet({
+            quote: { text: "quoted", lang: "en", author: { name: "Q", screen_name: "q" } },
+          }),
+        };
+      },
+    });
+    await unfurler.handle(
+      fakeMessage("https://x.com/witt_mantri/status/2135322198999257279"),
+      channel,
+    );
+    expect(fetched).toEqual(["witt_mantri/2135322198999257279"]);
+    expect(sent[0].embeds[0].description).toContain("**Quoting Q (@q)**");
+    expect(sent[0].embeds[0].description).not.toContain("Replying to");
   });
 });
 

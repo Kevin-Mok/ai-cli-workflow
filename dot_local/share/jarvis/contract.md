@@ -113,6 +113,14 @@ Constraints:
   tool-less `opencode run`; translation failures fail open to the original text.
   Non-English video and quoted-video tweets use a translated embed with the
   attached MP4 instead of the link reply; an English quote-video still links.
+- A reply tweet (`replying_to_status`) also quotes the post it answers: the
+  parent is fetched once through FxTwitter and rendered as
+  `> **Replying to {name} (@{handle})**` with every parent line prefixed by `> `.
+  The parent's media is never attached and its text is translated when not
+  English. A failed parent fetch logs `tweet_reply_parent_failed`; a
+  `possibly_sensitive` parent in a non-age-restricted channel logs
+  `tweet_reply_parent_sensitive_skipped`; both leave the reply-only embed. A
+  `tweet.quote` keeps the `Quoting` block and suppresses the parent lookup.
 
 ## Twitter message caps
 

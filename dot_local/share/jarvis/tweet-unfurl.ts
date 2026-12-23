@@ -89,6 +89,17 @@ export function fxtwitterUrl(screenName: string, id: string, suffix?: string): s
   return suffix ? `${base}/${suffix}` : base;
 }
 
+/** The tweet a reply answers, when the main tweet is not also a quote tweet. */
+export function replyParentRef(tweet: any): { screenName: string; id: string } | null {
+  if (tweet?.quote) return null;
+  const id = String(tweet?.replying_to_status ?? "").trim();
+  const screenName = String(tweet?.replying_to ?? "")
+    .replace(/^@/, "")
+    .trim();
+  if (!id || !screenName) return null;
+  return { screenName, id };
+}
+
 function tweetUrl(tweet: any): string {
   if (typeof tweet?.url === "string" && tweet.url) return tweet.url;
   const screen = tweet?.author?.screen_name ?? "";
@@ -167,7 +178,38 @@ export type ComposeDescriptionOptions = {
   translated?: string;
   /** Already-translated quoted tweet text. */
   quoteTranslated?: string;
+  /**
+   * The tweet the main tweet answers, fetched by the unfurler. Rendered as a
+   * `Replying to` quote block only when the main tweet is not a quote tweet.
+   */
+  replyParent?: any;
+  /** Already-translated reply parent text. */
+  replyParentTranslated?: string;
 };
+
+/**
+ * One quoted block: header, optional translated line, then every body line
+ * prefixed with `> `, matching the quote-tweet block.
+ */
+function composeQuoteBlock(
+  label: "Quoting" | "Replying to",
+  source: any,
+  translated: string | undefined,
+): string {
+  const body = translated != null ? String(translated) : String(source?.text ?? "");
+  const lines = escapeDiscordMarkdown(linkifyTwitterContent(body))
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+  const name = escapeDiscordMarkdown(String(source?.author?.name ?? ""));
+  const handle = escapeDiscordMarkdown(String(source?.author?.screen_name ?? ""));
+  const header = `> **${label} ${name} (@${handle})**`;
+  const translatedLine =
+    translated != null && needsTranslation(source?.lang)
+      ? `\n> *Translated from ${languageName(source.lang)}*`
+      : "";
+  return `${header}${translatedLine}\n${lines}`;
+}
 
 export function composeDescription(tweet: any, opts: ComposeDescriptionOptions = {}): string {
   const useTranslated = opts.translated != null;
@@ -178,24 +220,13 @@ export function composeDescription(tweet: any, opts: ComposeDescriptionOptions =
   }
 
   const quote = tweet?.quote;
-  if (!quote) return description;
+  if (quote) {
+    return `${description}\n\n${composeQuoteBlock("Quoting", quote, opts.quoteTranslated)}`;
+  }
 
-  const useQuoteTranslated = opts.quoteTranslated != null;
-  const rawQuote = useQuoteTranslated ? String(opts.quoteTranslated) : String(quote?.text ?? "");
-  const quoteBody = escapeDiscordMarkdown(linkifyTwitterContent(rawQuote));
-  const quoteLines = quoteBody
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
-  const name = escapeDiscordMarkdown(String(quote?.author?.name ?? ""));
-  const handle = escapeDiscordMarkdown(String(quote?.author?.screen_name ?? ""));
-  const header = `> **Quoting ${name} (@${handle})**`;
-  const translatedLine =
-    useQuoteTranslated && needsTranslation(quote?.lang)
-      ? `\n> *Translated from ${languageName(quote.lang)}*`
-      : "";
-
-  return `${description}\n\n${header}${translatedLine}\n${quoteLines}`;
+  const parent = opts.replyParent;
+  if (!parent) return description;
+  return `${description}\n\n${composeQuoteBlock("Replying to", parent, opts.replyParentTranslated)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -777,8 +808,7 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
     return (await sanitizeTranslation(tweet, translated, key)) ?? undefined;
   }
 
-  async function pickVideoVariant(tweet: any, guildId: string | null): Promise<string | null> {
-    const media = classifyResponse(tweet);
+  async function pickVideoVariant(tweet: any, guildId: string | null): Promise<string | null> {    const media = classifyResponse(tweet);
     const video = media.mainVideos[0] ?? media.quoteVideos[0];
     if (!video) return null;
     const variants = mp4Variants(video);
@@ -798,6 +828,49 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
       if (!best || length > best.length) best = { url: entry.variant.url, length };
     }
     return best?.url ?? null;
+  }
+
+  /**
+   * Fetches the post a reply answers so the embed can quote it like a quote
+   * tweet. Failures and sensitive parents fail open: no block, one log event.
+   */
+  async function fetchReplyParent(tweet: any, channel: any): Promise<any | null> {
+    const ref = replyParentRef(tweet);
+    if (!ref) return null;
+    const result = await fetchTweet(ref.screenName, ref.id);
+    if (!result.ok) {
+      log("tweet_reply_parent_failed", {
+        tweet_id: tweet?.id,
+        parent_id: ref.id,
+        code: result.code,
+      });
+      return null;
+    }
+    const parent = result.tweet;
+    if (parent?.possibly_sensitive === true && !(await isAgeRestricted(channel))) {
+      log("tweet_reply_parent_sensitive_skipped", {
+        tweet_id: tweet?.id,
+        parent_id: ref.id,
+      });
+      return null;
+    }
+    return parent;
+  }
+
+  /** Description plus the reply's parent quoted when one is available. */
+  async function composeWithReplyParent(
+    tweet: any,
+    channel: any,
+    opts: ComposeDescriptionOptions,
+  ): Promise<string> {
+    const parent = await fetchReplyParent(tweet, channel);
+    const replyParentTranslated =
+      parent && needsTranslation(parent?.lang) ? await translateTweet(parent) : undefined;
+    return composeDescription(tweet, {
+      ...opts,
+      replyParent: parent ?? undefined,
+      replyParentTranslated,
+    });
   }
 
   async function unfurlOne(link: TweetLink, message: any, channel: any): Promise<boolean> {
@@ -838,7 +911,10 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
         tweet?.quote && needsTranslation(tweet.quote.lang)
           ? await translateTweet(tweet.quote)
           : undefined;
-      const description = composeDescription(tweet, { translated, quoteTranslated });
+      const description = await composeWithReplyParent(tweet, channel, {
+        translated,
+        quoteTranslated,
+      });
       if (description.length > maxEmbedBodyChars) {
         await sendLink(
           message,
@@ -876,7 +952,10 @@ export function createTweetUnfurler(deps: TweetUnfurlerDeps): TweetUnfurler {
       tweet?.quote && needsTranslation(tweet.quote.lang)
         ? await translateTweet(tweet.quote)
         : undefined;
-    const description = composeDescription(tweet, { translated, quoteTranslated });
+    const description = await composeWithReplyParent(tweet, channel, {
+      translated,
+      quoteTranslated,
+    });
     if (description.length > maxEmbedBodyChars) {
       await sendLink(
         message,

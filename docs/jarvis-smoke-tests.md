@@ -127,6 +127,7 @@ restart the bridge first.
 | 60 | Bot-authored message does not loop | wait for a Jarvis reply from row 54, or post a `https://fxtwitter.com/...` link through a webhook | no reply, no second reply, and no further posts triggered by Jarvis's own message |
 | 61 | Owner link plus text stays an agent turn | as the owner, send `Explain this tweet https://x.com/AnkanXplorer/status/2133528211921252795` in `#jarvis` (no policy: legacy four capabilities, so `agent` yes and `tweet-unfurl` no) | normal agent turn with `🪨 understood:` paraphrase and a model reply, not an unfurl: no unfurl reply and no embed. In an enabled channel whose policy lists only `tweet-unfurl`, the same message gets no reply because `agent` is not granted there |
 | 62 | Non-English video fallback (optional) | post a non-English video tweet whose MP4 variants exceed the guild upload limit; check `jarvis logs` | reply is `https://fxtwitter.com/<user>/status/<id>/en` and the journal shows `translation_fallback`; a translation error or 30 s timeout shows `translation_failed` and the embed keeps the original text |
+| 63 | Reply link quotes the original post | post `https://x.com/witt_mantri/status/2135322198999257279` | one thread reply embed: the comment text `And Natasha Romanoff`, then a blank line and `> **Replying to Dinkleberg (@JoshHansen25)**` with the parent post below it in `> ` lines, and no parent media attached |
 
 ## TALK: mention chat test channel
 

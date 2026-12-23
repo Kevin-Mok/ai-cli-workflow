@@ -239,6 +239,17 @@ and the quoted text with every line prefixed by `> `. A description over 4,096
 characters falls back to the link reply; a message whose embeds would exceed
 6,000 characters in total uses fewer embeds per message.
 
+**Replies.** A posted link to a reply (a comment on another tweet) also quotes
+the post it answers: the description gains a blank line,
+`> **Replying to {name} (@{handle})**`, and the parent text with every line
+prefixed by `> `, so the comment reads in context like a quote tweet. The
+parent is fetched once through FxTwitter, translated inside the block when it
+is not English, and its media is never attached. A failed, private, deleted, or
+`possibly_sensitive` parent in a non-age-restricted channel leaves the
+reply-only embed and logs `tweet_reply_parent_failed` or
+`tweet_reply_parent_sensitive_skipped`. An actual quote tweet keeps the
+`Quoting` block and skips the parent lookup.
+
 **Safety and replies.** When `possibly_sensitive` is true and the channel is not
 age-restricted (a thread checks its parent), Jarvis sends nothing. Every reply is
 a thread reply to the original message with `allowedMentions` parsing nothing, so
