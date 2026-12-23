@@ -1,0 +1,417 @@
+#!/usr/bin/env python3
+"""Sort wallpapers into dark/ and light/ by brightness as kitty renders them.
+
+Each image is measured as mean relative luminance (sRGB linearised), then
+composited the way a translucent kitty window shows it: pywal's background
+colour is mixed in at `background_opacity`. An image is light when that
+rendered result is at least half as bright as pywal's foreground colour, i.e.
+closer to terminal text than to terminal background. With the current palette
+and opacity 0.7 that cut lands on 50% intrinsic luminance.
+
+Usage:
+  wallpaper-resort                                  # plan only, no moves
+  wallpaper-resort --apply --clean                  # move images, drop empty dirs
+  wallpaper-resort --apply --json                   # machine-readable plan
+  wallpaper-resort --undo .wallpaper-sort/2026-12-23-1130 --dry-run
+  wallpaper-resort --opacity 0.7 --root ~/Pictures/Backgrounds
+
+Exit codes: 0 success, 2 usage or bad input, 3 runtime failure, 130 interrupt.
+"""
+import argparse
+from collections import Counter
+from datetime import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+
+try:
+    from PIL import Image, ImageOps
+except ImportError:  # pragma: no cover - environment check
+    Image = None
+
+ROOT = Path.home() / 'Pictures/Backgrounds'
+KITTY_CONF = Path.home() / '.config/kitty/kitty.conf'
+WAL_COLORS = Path.home() / '.cache/wal/colors.json'
+DARK, LIGHT = 'dark', 'light'
+EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'}
+PRUNED = {'.git', '.wallpaper-sort', 'docs', 'plans', 'prompts', '.claude', '.worktrees'}
+SAMPLE = 256
+PROGRESS_EVERY = 50
+GLYPHS = {'ok': '✅ ', 'warn': '⚠️ ', 'fail': '❌ ', 'plan': '🔎 ', 'move': '📦 ',
+          'undo': '↩️ ', 'info': 'ℹ️ '}
+
+
+def uses_glyphs(plain):
+    return (lambda _key: '') if plain else (lambda key: GLYPHS[key])
+
+
+class UsageError(Exception):
+    """Bad arguments or unreadable configuration; exit 2."""
+
+
+class RuntimeFailure(Exception):
+    """Filesystem or image failure; exit 3."""
+
+
+def srgb_channel(value):
+    """Convert one 0-255 sRGB channel to linear light."""
+    channel = value / 255.0
+    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+
+
+LUT = [srgb_channel(i) for i in range(256)]
+
+
+def linear_luminance(r, g, b):
+    return 0.2126 * LUT[r] + 0.7152 * LUT[g] + 0.0722 * LUT[b]
+
+
+def parse_hex(value, label):
+    text = str(value).strip().lstrip('#')
+    if len(text) != 6:
+        raise UsageError(f'{label}: expected #rrggbb, got {value!r}')
+    try:
+        return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        raise UsageError(f'{label}: expected #rrggbb, got {value!r}') from None
+
+
+def read_palette(path):
+    if not path.is_file():
+        raise UsageError(f'pywal palette missing: {path} (run `wal -i <wallpaper>` first)')
+    try:
+        data = json.loads(path.read_text())
+        background = data['special']['background']
+        foreground = data['special']['foreground']
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise UsageError(f'cannot read palette {path}: {exc}') from None
+    return parse_hex(background, f'{path}: background'), parse_hex(foreground, f'{path}: foreground')
+
+
+def read_opacity(path):
+    if not path.is_file():
+        raise UsageError(f'kitty config missing: {path} (pass --opacity or --kitty-conf)')
+    for line in path.read_text().splitlines():
+        fields = line.split('#', 1)[0].split()
+        if len(fields) >= 2 and fields[0] == 'background_opacity':
+            try:
+                value = float(fields[1])
+            except ValueError:
+                raise UsageError(f'{path}: background_opacity is not a number: {fields[1]!r}') from None
+            if not 0 < value <= 1:
+                raise UsageError(f'{path}: background_opacity must be in (0, 1], got {value}')
+            return value
+    raise UsageError(f'{path}: no background_opacity setting found (pass --opacity)')
+
+
+def discover(root, pruned):
+    if not root.is_dir():
+        raise UsageError(f'wallpaper root missing or not a directory: {root}')
+    found = []
+    for directory, subdirs, filenames in os.walk(root, followlinks=False):
+        base = Path(directory)
+        subdirs[:] = sorted(d for d in subdirs if not d.startswith('.') and d not in pruned)
+        for name in sorted(filenames):
+            path = base / name
+            if name == 'shuffle.txt' or not any(s.lower() in EXTENSIONS for s in path.suffixes):
+                continue
+            if path.is_symlink() or not path.is_file():
+                raise RuntimeFailure(f'refusing symbolic or nonregular file: {path}')
+            found.append(path)
+    return found
+
+
+def measure(path, background):
+    """Mean intrinsic relative luminance, alpha flattened onto the pywal background."""
+    try:
+        with Image.open(path) as image:
+            image = ImageOps.exif_transpose(image).convert('RGBA')
+            image.thumbnail((SAMPLE, SAMPLE), Image.LANCZOS)
+            pixels = list(image.getdata())
+    except (OSError, ValueError) as exc:
+        raise RuntimeFailure(f'cannot decode image {path}: {exc}') from None
+    if not pixels:
+        raise RuntimeFailure(f'empty image: {path}')
+    total = 0.0
+    if any(pixel[3] < 255 for pixel in pixels):
+        for r, g, b, alpha in pixels:
+            if alpha < 255:
+                rest = 255 - alpha
+                r = (r * alpha + background[0] * rest) // 255
+                g = (g * alpha + background[1] * rest) // 255
+                b = (b * alpha + background[2] * rest) // 255
+            total += linear_luminance(r, g, b)
+    else:
+        for r, g, b, _alpha in pixels:
+            total += linear_luminance(r, g, b)
+    return total / len(pixels)
+
+
+def thresholds(opacity, background, foreground):
+    background_luminance = linear_luminance(*background)
+    foreground_luminance = linear_luminance(*foreground)
+    if foreground_luminance <= background_luminance:
+        raise UsageError('pywal foreground is not lighter than its background; pass --threshold')
+    rendered_cut = (background_luminance + foreground_luminance) / 2
+    intrinsic_cut = (rendered_cut - (1 - opacity) * background_luminance) / opacity
+    return max(0.0, min(1.0, intrinsic_cut)), rendered_cut
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def destination(root, row):
+    return root / row['class'] / Path(row['original']).name
+
+
+def build_plan(root, paths, opacity, background, intrinsic_cut, quiet, plain):
+    background_luminance = linear_luminance(*background)
+    rows = []
+    for index, path in enumerate(paths, 1):
+        intrinsic = measure(path, background)
+        rendered = opacity * intrinsic + (1 - opacity) * background_luminance
+        rows.append({
+            'original': path.relative_to(root).as_posix(),
+            'class': LIGHT if intrinsic >= intrinsic_cut else DARK,
+            'intrinsic': round(intrinsic * 100, 1),
+            'rendered': round(rendered * 100, 1),
+        })
+        if not quiet and index % PROGRESS_EVERY == 0:
+            print(f"  measured {index}/{len(paths)} images", file=sys.stderr, flush=True)
+    return rows
+
+
+def preflight(root, rows):
+    seen, blocked = {}, []
+    for row in rows:
+        source = root / row['original']
+        target = destination(root, row)
+        if target == source:
+            continue
+        if target in seen:
+            blocked.append(f'two images would share {target}: {seen[target]} and {row["original"]}')
+        elif target.exists() or target.is_symlink():
+            blocked.append(f'destination already exists: {target}')
+        seen[target] = row['original']
+    if blocked:
+        shown = blocked[:10] + ([f'... and {len(blocked) - 10} more'] if len(blocked) > 10 else [])
+        raise RuntimeFailure('refusing to move; resolve collisions first:\n  ' + '\n  '.join(shown))
+
+
+def apply_plan(root, rows, ledger):
+    for row in rows:
+        source = root / row['original']
+        row['sha256'] = sha256(source)
+        row['size'] = source.stat().st_size
+        row['current'] = row['original']
+    ledger.mkdir(parents=True)
+    def write_ledger():
+        manifest = {'created': datetime.now().isoformat(timespec='seconds'),
+                    'root': str(root), 'files': rows}
+        (ledger / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        lines = ['original\tcurrent\tclass\tintrinsic\tchanged']
+        for row in rows:
+            moved = '1' if row['current'] != row['original'] else '0'
+            lines.append(f"{row['original']}\t{row['current']}\t{row['class']}\t{row['intrinsic']}\t{moved}")
+        (ledger / 'moves.tsv').write_text('\n'.join(lines) + '\n')
+    write_ledger()
+    for row in rows:
+        source = root / row['original']
+        target = destination(root, row)
+        if source == target:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # Hard link refuses an existing destination; unlink only after success.
+        os.link(source, target)
+        source.unlink()
+        row['current'] = f"{row['class']}/{target.name}"
+        write_ledger()
+    (ledger / 'README.md').write_text(
+        f"# Wallpaper dark/light sort — {ledger.name}\n\n"
+        'This ledger records the layout before the sort. `manifest.json` keeps every original path, '
+        'its class, intrinsic luminance score (0-100) and SHA-256 hash; `moves.tsv` lists the moves. '
+        'Image bytes were not changed.\n\n'
+        f'- Inspect: `wallpaper-resort --undo {ledger} --dry-run`\n'
+        f'- Restore: `wallpaper-resort --undo {ledger}`\n\n'
+        'Undo verifies every hash, refuses changed or duplicated files, and never overwrites a destination.\n')
+    return ledger
+
+
+def clean_emptied(root, rows, plain):
+    glyph = uses_glyphs(plain)
+    candidates = set()
+    for row in rows:
+        directory = (root / row['original']).parent
+        while directory != root and directory.is_relative_to(root):
+            candidates.add(directory)
+            directory = directory.parent
+    removed = []
+    for directory in sorted(candidates, key=lambda p: (-len(p.parts), str(p))):
+        if not directory.is_dir():
+            continue
+        leftovers = [entry for entry in directory.iterdir() if entry.name != 'shuffle.txt']
+        if leftovers:
+            continue
+        cache = directory / 'shuffle.txt'
+        if cache.is_file():
+            cache.unlink()
+            print(f"{glyph('warn')}removed stale cache {cache.relative_to(root)}", file=sys.stderr)
+        directory.rmdir()
+        removed.append(directory.relative_to(root).as_posix())
+    return removed
+
+
+def undo(ledger, dry_run, plain):
+    glyph = uses_glyphs(plain)
+    manifest_path = ledger / 'manifest.json'
+    if not manifest_path.is_file():
+        raise UsageError(f'no manifest in ledger: {ledger}')
+    try:
+        data = json.loads(manifest_path.read_text())
+        root = Path(data['root'])
+    except (OSError, ValueError, KeyError) as exc:
+        raise UsageError(f'cannot read ledger {manifest_path}: {exc}') from None
+    located, moves = [], []
+    for row in data['files']:
+        candidates = {root / row['original'], root / row['current']}
+        present = [p for p in candidates if p.is_file()]
+        if len(present) != 1:
+            raise RuntimeFailure(f'expected exactly one saved location: {row["original"]}')
+        path = present[0]
+        if path.is_symlink() or sha256(path) != row['sha256']:
+            raise RuntimeFailure(f'file changed: {path}')
+        if path != root / row['original']:
+            moves.append((path, root / row['original']))
+    for _source, target in moves:
+        if target.exists() or target.is_symlink():
+            raise RuntimeFailure(f'refusing to overwrite: {target}')
+    if not dry_run:
+        for source, target in moves:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            os.link(source, target)
+            source.unlink()
+    print(f"{glyph('undo')}{'Would restore' if dry_run else 'Restored'} {len(moves)} images; "
+          f"verified {len(data['files'])} saved files; no overwrites")
+    return 0
+
+
+def render(root, rows, opacity, intrinsic_cut, rendered_cut, plain):
+    glyph = uses_glyphs(plain)
+    counts = Counter(row['class'] for row in rows)
+    moves = [row for row in rows if (root / row['original']) != destination(root, row)]
+    print(f"{glyph('plan')}{len(rows)} images: {counts[LIGHT]} light, {counts[DARK]} dark; "
+          f"{len(moves)} would move")
+    print(f"  kitty opacity {opacity:g}; pywal cut {intrinsic_cut * 100:.1f}% intrinsic "
+          f"({rendered_cut * 100:.1f}% rendered)")
+    print(f"  {'image':<58} {'intrinsic':>9} {'rendered':>8}  class")
+    for row in sorted(moves, key=lambda r: (r['class'], r['original'])):
+        print(f"  {row['original']:<58} {row['intrinsic']:>8.1f}% {row['rendered']:>7.1f}%  {row['class']}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog='wallpaper-resort',
+        description='Sort wallpaper images into dark/ and light/ by brightness as kitty renders them.',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='Examples:\n'
+               '  wallpaper-resort                                  plan only\n'
+               '  wallpaper-resort --apply --clean                  move images, drop empty dirs\n'
+               '  wallpaper-resort --undo .wallpaper-sort/2026-12-23-1130\n')
+    parser.add_argument('--root', type=Path, default=ROOT, help=f'collection root (default {ROOT})')
+    parser.add_argument('--kitty-conf', type=Path, default=KITTY_CONF,
+                        help=f'kitty config for background_opacity (default {KITTY_CONF})')
+    parser.add_argument('--pywal-colors', type=Path, default=WAL_COLORS,
+                        help=f'pywal colors.json (default {WAL_COLORS})')
+    parser.add_argument('--opacity', type=float, help='override kitty opacity, 0-1')
+    parser.add_argument('--threshold', type=float,
+                        help='override intrinsic luminance cut, 0-1 (default: half of pywal foreground)')
+    parser.add_argument('--prune', action='append', default=[], metavar='NAME',
+                        help='extra top-level directory name to skip (repeatable)')
+    parser.add_argument('--apply', action='store_true', help='perform the moves (default is plan only)')
+    parser.add_argument('--dry-run', action='store_true', help='force plan only, even with --apply')
+    parser.add_argument('--clean', action='store_true', help='remove emptied source dirs and stale shuffle.txt')
+    parser.add_argument('--undo', type=Path, metavar='LEDGER', help='restore a previous sort from its ledger')
+    parser.add_argument('--json', action='store_true', help='machine-readable output on stdout')
+    parser.add_argument('--plain', action='store_true', help='ASCII output, no glyphs')
+    parser.add_argument('--quiet', action='store_true', help='suppress progress and summary')
+    args = parser.parse_args(argv)
+    glyph = uses_glyphs(args.plain)
+
+    if args.opacity is not None and not 0 < args.opacity <= 1:
+        print(f"{glyph('fail')}--opacity must be in (0, 1], got {args.opacity}", file=sys.stderr)
+        return 2
+    try:
+        if args.undo is not None:
+            return undo(args.undo, args.dry_run, args.plain)
+
+        opacity = args.opacity if args.opacity is not None else read_opacity(args.kitty_conf)
+        background, foreground = read_palette(args.pywal_colors)
+        if args.threshold is not None:
+            if not 0 <= args.threshold <= 1:
+                raise UsageError(f'--threshold must be in [0, 1], got {args.threshold}')
+            intrinsic_cut = args.threshold
+            rendered_cut = opacity * intrinsic_cut + (1 - opacity) * linear_luminance(*background)
+        else:
+            intrinsic_cut, rendered_cut = thresholds(opacity, background, foreground)
+        paths = discover(args.root, PRUNED | set(args.prune))
+        if not paths:
+            raise UsageError(f'no wallpaper images found under {args.root}')
+        rows = build_plan(args.root, paths, opacity, background, intrinsic_cut, args.quiet, args.plain)
+        preflight(args.root, rows)
+        plan_only = args.dry_run or not args.apply
+        moves = [row for row in rows if (args.root / row['original']) != destination(args.root, row)]
+        ledger = args.root / '.wallpaper-sort' / datetime.now().strftime('%Y-%m-%d-%H%M%S')
+        if not plan_only and moves:
+            apply_plan(args.root, rows, ledger)
+        removed = clean_emptied(args.root, rows, args.plain) if (args.clean and not plan_only) else []
+
+        if args.json:
+            print(json.dumps({
+                'root': str(args.root),
+                'ledger': str(ledger) if (not plan_only and moves) else None,
+                'applied': not plan_only,
+                'opacity': opacity,
+                'wal_background': '#' + ''.join(f'{channel:02x}' for channel in background),
+                'wal_foreground': '#' + ''.join(f'{channel:02x}' for channel in foreground),
+                'threshold_intrinsic': round(intrinsic_cut, 4),
+                'threshold_rendered': round(rendered_cut, 4),
+                'counts': dict(Counter(row['class'] for row in rows)),
+                'images': rows,
+            }, indent=2))
+            return 0
+
+        if not args.quiet:
+            render(args.root, rows, opacity, intrinsic_cut, rendered_cut, args.plain)
+        if plan_only:
+            print(f"{glyph('info')}Plan only: nothing moved. Rerun with --apply --clean to sort into dark/ and light/.")
+        elif not moves:
+            print(f"{glyph('ok')}Already sorted: no image needs to move; no ledger written")
+        else:
+            for name in removed:
+                print(f"{glyph('warn')}removed emptied {name}/")
+            print(f"{glyph('ok')}Sorted into dark/ and light/; ledger {ledger}")
+            print(f"{glyph('undo')}Roll back with: wallpaper-resort --undo {ledger}")
+        return 0
+    except UsageError as exc:
+        print(f"{glyph('fail')}{exc}", file=sys.stderr)
+        return 2
+    except (RuntimeFailure, OSError) as exc:
+        print(f"{glyph('fail')}{exc}", file=sys.stderr)
+        return 3
+    except KeyboardInterrupt:
+        print(f"{glyph('warn')}interrupted", file=sys.stderr)
+        return 130
+
+
+if __name__ == '__main__':
+    if Image is None:
+        print(f"{GLYPHS['fail']}Pillow is required: install python3-pil", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(main())

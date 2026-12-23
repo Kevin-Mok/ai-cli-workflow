@@ -486,6 +486,19 @@ class WallpaperMergeVerifierTest(unittest.TestCase):
             self.assertIn("before_palette", row)
             self.assertIn("after_palette", row)
 
+    def test_flat_dark_light_layout_has_no_merge_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "Backgrounds"
+            for theme in ("dark", "light"):
+                (root / theme).mkdir(parents=True)
+            self.image(root / "dark/photo.png")
+            self.image(root / "light/kaiju.jpeg")
+            module = self.load_verifier()
+            images, collisions, metadata, failures = module["scan"](root)
+            self.assertEqual(failures, [])
+            self.assertEqual(collisions, [])
+            self.assertEqual(len(images), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

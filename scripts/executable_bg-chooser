@@ -1,17 +1,24 @@
 #!/bin/bash
+# Choose the dark or light wallpaper collection with dmenu, then apply its pywal palette.
+set -euo pipefail
 
 base_bg_path="/home/example/Pictures/Backgrounds"
 
-brightness_choice=$(echo -e "dim\nbright" | dmenu -i)
-EDITING_CHOICES=("non-editing" "editing")
-# editing_choice=$(echo -e "${EDITING_CHOICES[0]}\n${EDITING_CHOICES[1]}" | dmenu -i)
-editing_choice="non-editing"
-
-if [[ "$editing_choice" = "${EDITING_CHOICES[0]}" ]]; then
-	rand=$(( RANDOM % 2 ))
-	editing_choice=${EDITING_CHOICES[$rand]}
+if command -v dmenu >/dev/null 2>&1; then
+	brightness_choice=$(printf '%s\n' dark light | dmenu -i)
+else
+	echo "bg-chooser: dmenu is not installed" >&2
+	exit 2
 fi
-bg_path="$base_bg_path/$brightness_choice/$editing_choice"
-wal_cmd="/home/example/scripts/apply-pywal-theme $bg_path"
-eval "$wal_cmd"
-# echo "$wal_cmd"
+
+if [[ -z "$brightness_choice" ]]; then
+	exit 0
+fi
+
+bg_path="$base_bg_path/$brightness_choice"
+if [[ ! -d "$bg_path" ]]; then
+	echo "bg-chooser: missing collection: $bg_path" >&2
+	exit 2
+fi
+
+/home/example/scripts/apply-pywal-theme "$bg_path"

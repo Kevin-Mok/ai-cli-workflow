@@ -14,8 +14,8 @@ exec compton
 exec imwheel
 exec numlockx on
 exec xbacklight -set 10
-# exec /home/example/scripts/apply-pywal-theme "$(/home/example/scripts/shuffler \"/home/example/Pictures/Backgrounds/dim/non-editing\")"
-exec /home/example/scripts/apply-pywal-theme $(/home/example/scripts/shuffler "$HOME/Pictures/Backgrounds/dim/editing")
+# exec /home/example/scripts/apply-pywal-theme "$(/home/example/scripts/shuffler \"/home/example/Pictures/Backgrounds/dark\")"
+exec /home/example/scripts/apply-pywal-theme $(/home/example/scripts/shuffler "$HOME/Pictures/Backgrounds/dark")
 {{ end }}
 # exec xrdb ~/.Xresources && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs wal -i > /dev/null
 # exec --no-startup-id i3-msg 'workspace $ws1; exec $term'
@@ -353,11 +353,11 @@ set $make_st_script "/home/example/st/make-st.sh"
 # test
 
 {{ if eq .chezmoi.hostname "x1-carbon" }}
-bindsym Control+Shift+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dim bright -n 1)")" && $make_st_script
+bindsym Control+Shift+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dark light -n 1)")" && $make_st_script
 bindsym Control+Shift+w exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
 bindsym Control+$mod+z exec feh --bg-fill ~/Pictures/Backgrounds/dim/black.jpg
 {{ else }}
-bindsym Control+$mod+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dim bright -n 1)")" && $make_st_script
+bindsym Control+$mod+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dark light -n 1)")" && $make_st_script
 bindsym Control+$mod+w exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
 {{ end }}
 bindsym $mod+r exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script

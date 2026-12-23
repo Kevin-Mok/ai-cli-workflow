@@ -36,6 +36,10 @@ def scan(root: Path) -> tuple:
     images, collisions, metadata, failures = [], [], [], []
     sources = {}
     for category in ('bright', 'dim'):
+        # Flat dark/light collections have no editing split; the merge checks
+        # only apply while the legacy bright/dim categories still exist.
+        if not (root / category).exists():
+            continue
         source, target = root/category/'non-editing', root/category/'editing'
         if any(p.is_symlink() or not p.is_dir() for p in (root, root/category, source, target)):
             failures.append(f'Missing directory or symbolic link: {source} / {target}')
