@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Sort wallpapers into dark/ and light/ by brightness as kitty renders them.
 
-Each image is scored by dominant brightness from downscaled sRGB-linear pixels:
-`dominant` is the median pixel and `hot` the mean of the brighter half. A
-picture reads light when either the dominant (median) field is light, or a
-bright dominant subject (hot) is light while the whole frame still averages at
-least 80% of the cut. White and saturated yellow both count as bright. The
+Each image is scored by perceived brightness from downscaled pixels: per pixel
+the brightest colour channel (linearised sRGB) is used, so saturated yellow,
+orange and neon count as bright the way the eye reads them. `dominant` is the
+median pixel, `hot` the mean of the brighter half, `mean` the whole frame. A
+picture reads light when the dominant field is light, or a bright dominant
+subject is light while the frame still averages at least 75% of the cut. The
 score is composited the way a translucent kitty window shows it: pywal's
 background colour is mixed in at `background_opacity`. An image is light when
 that rendered result is at least half as bright as pywal's foreground colour,
@@ -128,9 +129,10 @@ def discover(root, pruned):
 
 
 def measure(path, background):
-    """Return (mean, dominant, hot) relative luminance with alpha flattened.
+    """Return (mean, dominant, hot) perceived brightness with alpha flattened.
 
-    dominant is the median pixel, hot the mean of the brighter half.
+    dominant is the median pixel, hot the mean of the brighter half; each pixel
+    uses its brightest channel so saturated colours read bright.
     """
     try:
         with Image.open(path) as image:
@@ -149,10 +151,10 @@ def measure(path, background):
                 r = (r * alpha + background[0] * rest) // 255
                 g = (g * alpha + background[1] * rest) // 255
                 b = (b * alpha + background[2] * rest) // 255
-            values.append(linear_luminance(r, g, b))
+            values.append(max(LUT[r], LUT[g], LUT[b]))
     else:
         for r, g, b, _alpha in pixels:
-            values.append(linear_luminance(r, g, b))
+            values.append(max(LUT[r], LUT[g], LUT[b]))
     values.sort()
     half = len(values) // 2
     return (sum(values) / len(values), values[half],
@@ -189,7 +191,7 @@ def build_plan(root, paths, opacity, background, dominant_cut, quiet, plain):
         rendered = opacity * dominant + (1 - opacity) * background_luminance
         # Bright field (median) or a bright dominant subject (brighter half),
         # but the second path needs a frame that is not mostly black.
-        light = dominant >= dominant_cut or (hot >= dominant_cut and mean >= dominant_cut * 0.8)
+        light = dominant >= dominant_cut or (hot >= dominant_cut and mean >= dominant_cut * 0.75)
         rows.append({
             'original': path.relative_to(root).as_posix(),
             'class': LIGHT if light else DARK,

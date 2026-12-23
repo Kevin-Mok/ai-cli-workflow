@@ -122,6 +122,18 @@ class WallpaperResortTest(unittest.TestCase):
         self.assertEqual(classes[yellow.relative_to(self.root).as_posix()], "light")
         self.assertEqual(classes[logo.relative_to(self.root).as_posix()], "dark")
 
+    def test_saturated_colour_uses_brightest_channel(self):
+        blue = self.root / "dim/editing/blue.png"
+        blue.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (64, 64), (0, 0, 255)).save(blue)
+        navy = self.root / "dim/editing/navy.png"
+        Image.new("RGB", (64, 64), (0, 0, 40)).save(navy)
+        result = self.resort("--json", "--quiet")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        classes = {row["original"]: row["class"] for row in json.loads(result.stdout)["images"]}
+        self.assertEqual(classes["dim/editing/blue.png"], "light")
+        self.assertEqual(classes["dim/editing/navy.png"], "dark")
+
     def test_dry_run_moves_nothing_then_apply_and_undo_round_trip(self):
         black = self.make_image("dim/editing/a.png", 0)
         white = self.make_image("bright/editing/b.png", 255)
