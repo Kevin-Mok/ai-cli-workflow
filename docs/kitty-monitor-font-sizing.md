@@ -51,10 +51,12 @@ No new dependency or Kitty configuration reload is needed.
 
 Per-window launch overrides only render correctly while the watcher is running.
 `~/scripts/ai-pace-zoom` (Alt+A or Windows+A) therefore starts
-`kitty-monitor-font.service` before it execs
-`kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust`; a stopped or
-crashed watcher is healed first, so the dashboard cannot open at its raw 27pt
-baseline. The binding switches workspace 7 to tabbed layout, so the dashboard
+`kitty-monitor-font.service`, runs
+`kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust`, then applies
+one `kitty-monitor-font once` reconcile as soon as the window exists; a stopped
+or crashed watcher is healed first, so the dashboard cannot render at its raw
+27pt baseline for up to a minute, which previously made the text too large for
+the window and scroll. The binding switches workspace 7 to tabbed layout, so the dashboard
 fills the workspace as the active tab instead of fullscreen. The class also lets
 repeated presses focus that tab instead of opening another copy, and heals a
 window left fullscreen by an older config out of fullscreen.

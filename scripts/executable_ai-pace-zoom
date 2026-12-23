@@ -5,11 +5,15 @@
 # to the display the window lands on. The override therefore must never render
 # raw, so ensure the watcher is active before handing off to Kitty. An explicit
 # start covers a watcher that was stopped by hand or crashed, which is how one
-# Windows+A press once opened a 27pt dashboard that never got scaled.
+# Windows+A press once opened a 27pt dashboard that never got scaled. The
+# watcher's timer can wait up to a minute before it notices the new window, so
+# this launcher also runs one immediate reconcile: without it the dashboard sat
+# at raw 27pt long enough to fall to narrow cards, clip the width and scroll.
 #
 # The dashboard is tagged with its own WM_CLASS so repeated presses focus the
-# dashboard tab instead of opening a second copy, and so a window left fullscreen
-# by an older config can be restored to the tabbed workspace.
+# dashboard tab instead of opening a second copy, so i3 force-tiles it instead
+# of restoring a floating size, and so a window left fullscreen by an older
+# config can be restored to the tabbed workspace.
 set -u
 
 usage() {
@@ -17,10 +21,11 @@ usage() {
 usage: ai-pace-zoom
 
 Open the ai-pace-rust dashboard in Kitty at font_size 27 on workspace 7,
-starting kitty-monitor-font.service first so the size is scaled to the active
-display. The i3 binding switches workspace 7 to tabbed layout first, so the
-dashboard fills the workspace as the active tab without fullscreen. Takes no
-arguments. Bound to Alt+A and Windows+A in the i3 config.
+starting kitty-monitor-font.service and applying one immediate font reconcile
+so the window never renders at its raw 27pt baseline. The i3 binding switches
+workspace 7 to tabbed layout first, so the dashboard fills the workspace as the
+active tab without fullscreen. Takes no arguments. Bound to Alt+A and Windows+A
+in the i3 config.
 EOF
 }
 
@@ -31,12 +36,13 @@ case "${1:-}" in
 esac
 
 # Reuse the dashboard tab already on the workspace so each press does not open
-# another copy. Older configs fullscreened it; drop that mode so the tab fills
-# the workspace with the bar and titlebar visible.
+# another copy. Older configs fullscreened or floated it; drop those modes so
+# the tab fills the workspace with the bar and titlebar visible.
 if command -v i3-msg >/dev/null 2>&1; then
   if i3-msg -t get_tree 2>/dev/null | grep -q '"class":"ai-pace-dashboard"'; then
     i3-msg '[class="ai-pace-dashboard"] focus' >/dev/null 2>&1
     i3-msg '[class="ai-pace-dashboard"] fullscreen disable' >/dev/null 2>&1
+    i3-msg '[class="ai-pace-dashboard"] floating disable' >/dev/null 2>&1
     exit 0
   fi
 fi
@@ -46,4 +52,20 @@ if ! start_watcher=$(systemctl --user start kitty-monitor-font.service 2>&1); th
     "${start_watcher:-no output}" >&2
 fi
 
-exec kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust
+kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust &
+kitty_pid=$!
+
+# Wait for the new X11 window, then scale it once right away instead of leaving
+# the raw baseline up until the watcher's next timer tick.
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  if i3-msg -t get_tree 2>/dev/null | grep -q '"class":"ai-pace-dashboard"'; then
+    break
+  fi
+  sleep 0.2
+done
+if ! scale_out=$(/home/kevin/scripts/kitty-monitor-font once 2>&1 >/dev/null); then
+  printf '⚠️  immediate font reconcile failed (%s); the watcher will scale the window on its next tick\n' \
+    "${scale_out:-no output}" >&2
+fi
+
+wait "$kitty_pid"

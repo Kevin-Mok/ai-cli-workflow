@@ -1206,10 +1206,12 @@ this.
   one estimate hide the other.
   **Alt+A** and **Windows+A** jump to i3 workspace 7 and open the ai-pace-rust
   dashboard in its own zoomed terminal through `~/scripts/ai-pace-zoom`, which
-  starts `kitty-monitor-font.service` before running
-  `kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust`: the larger
-  font lasts only while that window is open, the monitor watcher scales it to
-  the display (about 16.07pt on the right screen), and the binding first switches
+  starts `kitty-monitor-font.service` and runs
+  `kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust`, then applies
+  one immediate `kitty-monitor-font once` reconcile: the larger font lasts only
+  while that window is open, the monitor watcher scales it to the display (about
+  16.07pt on the right screen) without a raw 27pt narrow frame, and the binding
+  first switches
   workspace 7 to tabbed layout, so the dashboard fills the workspace as the
   active tab without fullscreen and keeps its coloured table instead of falling
   to narrow phone cards. Pressing either key again focuses the dashboard tab
