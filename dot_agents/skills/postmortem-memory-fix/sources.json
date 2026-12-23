@@ -8960,6 +8960,28 @@
    "sources": [
     "7a97fdea4fd44f3bd276f039de44330bf2feab9f120f5ba27c50d893780b750d"
    ]
+  },
+  {
+   "id": "local-fish-shortcut-deploy-path",
+   "reference": "references/operational-drift.md#local-fish-shortcut-deploy-path",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "A one-line fish shortcut request takes minutes instead of seconds.",
+    "refresh-config prints 'Preserving modified local managed files in source' then stops with 'Apply stopped; review local differences privately with chezmoi diff'."
+   ],
+   "applicability": "Shortcut edits that only change aliases/key_dirs, aliases/key_aliases or aliases/key_files on hosts where those live catalog files are migrationPreservedTargets.",
+   "diagnostics": [
+    "chezmoi data filtered for alias and fish lists the three aliases/* targets under migrationPreservedTargets; .chezmoiignore ranges over that list and chezmoi managed --exclude=dirs lists no aliases/* file.",
+    "The refresh private log shows unrelated drift such as '.agents/skills/<dir> has changed since chezmoi last wrote it ... EOF'."
+   ],
+   "remedy": "Skip chezmoi apply for shortcut-only changes: render 'chezmoi execute-template < aliases/<kind>.tmpl', diff it against the preserved live catalog expecting only the requested lines, copy the render over that live file, run sync-shortcuts, then scripts/executable_check-fish-abbr NAME 'EXPECTED'. Use full refresh-config only when the change also touches chezmoi-managed targets.",
+   "verification": "The render differed from ~/aliases/key_dirs only in the requested bg lines; sync-shortcuts exited 0 and added 'abbr bg \"cd ~/Backgrounds\"' to ~/.config/fish/key_abbr.fish; the checker printed PASS: bg + Space -> cd ~/Backgrounds; never executed. Deploy completed in seconds versus the observed 4m15s failed refresh.",
+   "limitations": "Aliases stay unmanaged by design, so every future shortcut edit still needs this explicit render step; unrelated refresh-config drift remains unresolved for changes that do need a real apply.",
+   "sources": [
+    "5f957ab29203364ab1048591e09734f839e1d66974c4ac92f52aa9805696b559"
+   ]
   }
  ],
  "reports": [
@@ -17966,6 +17988,17 @@
    "findings": [
     "local-opencode-deepseek-flash-limit-compaction-loop"
    ]
+  },
+  {
+   "sha256": "5f957ab29203364ab1048591e09734f839e1d66974c4ac92f52aa9805696b559",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-23-fish-alias-refresh-4min.md"
+   ],
+   "findings": [
+    "local-fish-shortcut-deploy-path"
+   ],
+   "reviewed_on": "2026-12-23",
+   "decision": "Shortcut-only edits never need chezmoi apply: aliases/* are migrationPreservedTargets, so render the template into the preserved live catalog, run sync-shortcuts and the abbreviation checker instead of a full refresh-config."
   }
  ],
  "review": {
