@@ -2309,11 +2309,11 @@ Do not use real credentials for this check.
 ## Wallpaper dark/light sort
 
 - Action: Run `./scripts/executable_wallpaper-resort --plain` with no other flags.
-  Expected: Plan only, no moves: it prints the image count for `dark` and `light`, the kitty `background_opacity` and pywal intrinsic/rendered cut, then says nothing moved. Exit 0.
+  Expected: Plan only, no moves: it prints the image count for `dark` and `light`, the kitty `background_opacity` and pywal dominant/rendered cut, then says nothing moved. Exit 0.
 - Action: Run `./scripts/executable_wallpaper-resort --undo <ledger> --dry-run`.
   Expected: Hash-verifies every image in the ledger, reports how many would move back to their pre-sort paths, and changes nothing. A modified or duplicated file fails with exit 3.
-- Action: Run `./scripts/executable_wallpaper-resort --opacity 0.5 --json | jq -r .threshold_intrinsic`.
-  Expected: A higher intrinsic cut than at opacity 0.7, because lower opacity dims the composite further.
+- Action: Run `./scripts/executable_wallpaper-resort --opacity 0.5 --json | jq -r .threshold_dominant`.
+  Expected: A higher dominant cut than at opacity 0.7, because lower opacity dims the composite further.
 
 ## Flat-rate Claude CLI verification
 

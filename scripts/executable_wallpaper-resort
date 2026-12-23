@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Sort wallpapers into dark/ and light/ by brightness as kitty renders them.
 
-Each image is measured as mean relative luminance (sRGB linearised), then
-composited the way a translucent kitty window shows it: pywal's background
-colour is mixed in at `background_opacity`. An image is light when that
-rendered result is at least half as bright as pywal's foreground colour, i.e.
-closer to terminal text than to terminal background. With the current palette
-and opacity 0.7 that cut lands on 50% intrinsic luminance.
+Each image is scored by its dominant brightness: the median relative luminance
+(sRGB linearised) of the downscaled pixels, so a picture whose bright/white
+colours cover most of the frame reads light even when dark corners or a dark
+subject pull the mean down. The median is composited the way a translucent
+kitty window shows it: pywal's background colour is mixed in at
+`background_opacity`. An image is light when that rendered result is at least
+half as bright as pywal's foreground colour, i.e. closer to terminal text than
+to terminal background. With the current palette and opacity 0.7 that cut lands
+on 50% dominant luminance.
 
 Usage:
   wallpaper-resort                                  # plan only, no moves
@@ -124,7 +127,7 @@ def discover(root, pruned):
 
 
 def measure(path, background):
-    """Mean intrinsic relative luminance, alpha flattened onto the pywal background."""
+    """Return (mean, dominant) relative luminance, alpha flattened onto the pywal background."""
     try:
         with Image.open(path) as image:
             image = ImageOps.exif_transpose(image).convert('RGBA')
@@ -134,7 +137,7 @@ def measure(path, background):
         raise RuntimeFailure(f'cannot decode image {path}: {exc}') from None
     if not pixels:
         raise RuntimeFailure(f'empty image: {path}')
-    total = 0.0
+    values = []
     if any(pixel[3] < 255 for pixel in pixels):
         for r, g, b, alpha in pixels:
             if alpha < 255:
@@ -142,11 +145,12 @@ def measure(path, background):
                 r = (r * alpha + background[0] * rest) // 255
                 g = (g * alpha + background[1] * rest) // 255
                 b = (b * alpha + background[2] * rest) // 255
-            total += linear_luminance(r, g, b)
+            values.append(linear_luminance(r, g, b))
     else:
         for r, g, b, _alpha in pixels:
-            total += linear_luminance(r, g, b)
-    return total / len(pixels)
+            values.append(linear_luminance(r, g, b))
+    values.sort()
+    return sum(values) / len(values), values[len(values) // 2]
 
 
 def thresholds(opacity, background, foreground):
@@ -155,8 +159,8 @@ def thresholds(opacity, background, foreground):
     if foreground_luminance <= background_luminance:
         raise UsageError('pywal foreground is not lighter than its background; pass --threshold')
     rendered_cut = (background_luminance + foreground_luminance) / 2
-    intrinsic_cut = (rendered_cut - (1 - opacity) * background_luminance) / opacity
-    return max(0.0, min(1.0, intrinsic_cut)), rendered_cut
+    dominant_cut = (rendered_cut - (1 - opacity) * background_luminance) / opacity
+    return max(0.0, min(1.0, dominant_cut)), rendered_cut
 
 
 def sha256(path):
@@ -171,16 +175,17 @@ def destination(root, row):
     return root / row['class'] / Path(row['original']).name
 
 
-def build_plan(root, paths, opacity, background, intrinsic_cut, quiet, plain):
+def build_plan(root, paths, opacity, background, dominant_cut, quiet, plain):
     background_luminance = linear_luminance(*background)
     rows = []
     for index, path in enumerate(paths, 1):
-        intrinsic = measure(path, background)
-        rendered = opacity * intrinsic + (1 - opacity) * background_luminance
+        mean, dominant = measure(path, background)
+        rendered = opacity * dominant + (1 - opacity) * background_luminance
         rows.append({
             'original': path.relative_to(root).as_posix(),
-            'class': LIGHT if intrinsic >= intrinsic_cut else DARK,
-            'intrinsic': round(intrinsic * 100, 1),
+            'class': LIGHT if dominant >= dominant_cut else DARK,
+            'dominant': round(dominant * 100, 1),
+            'mean': round(mean * 100, 1),
             'rendered': round(rendered * 100, 1),
         })
         if not quiet and index % PROGRESS_EVERY == 0:
@@ -216,10 +221,10 @@ def apply_plan(root, rows, ledger):
         manifest = {'created': datetime.now().isoformat(timespec='seconds'),
                     'root': str(root), 'files': rows}
         (ledger / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-        lines = ['original\tcurrent\tclass\tintrinsic\tchanged']
+        lines = ['original\tcurrent\tclass\tdominant\tmean\tchanged']
         for row in rows:
             moved = '1' if row['current'] != row['original'] else '0'
-            lines.append(f"{row['original']}\t{row['current']}\t{row['class']}\t{row['intrinsic']}\t{moved}")
+            lines.append(f"{row['original']}\t{row['current']}\t{row['class']}\t{row['dominant']}\t{row['mean']}\t{moved}")
         (ledger / 'moves.tsv').write_text('\n'.join(lines) + '\n')
     write_ledger()
     for row in rows:
@@ -236,7 +241,7 @@ def apply_plan(root, rows, ledger):
     (ledger / 'README.md').write_text(
         f"# Wallpaper dark/light sort — {ledger.name}\n\n"
         'This ledger records the layout before the sort. `manifest.json` keeps every original path, '
-        'its class, intrinsic luminance score (0-100) and SHA-256 hash; `moves.tsv` lists the moves. '
+        'its class, dominant and mean luminance scores (0-100) and SHA-256 hash; `moves.tsv` lists the moves. '
         'Image bytes were not changed.\n\n'
         f'- Inspect: `wallpaper-resort --undo {ledger} --dry-run`\n'
         f'- Restore: `wallpaper-resort --undo {ledger}`\n\n'
@@ -302,17 +307,18 @@ def undo(ledger, dry_run, plain):
     return 0
 
 
-def render(root, rows, opacity, intrinsic_cut, rendered_cut, plain):
+def render(root, rows, opacity, dominant_cut, rendered_cut, plain):
     glyph = uses_glyphs(plain)
     counts = Counter(row['class'] for row in rows)
     moves = [row for row in rows if (root / row['original']) != destination(root, row)]
     print(f"{glyph('plan')}{len(rows)} images: {counts[LIGHT]} light, {counts[DARK]} dark; "
           f"{len(moves)} would move")
-    print(f"  kitty opacity {opacity:g}; pywal cut {intrinsic_cut * 100:.1f}% intrinsic "
+    print(f"  kitty opacity {opacity:g}; pywal cut {dominant_cut * 100:.1f}% dominant "
           f"({rendered_cut * 100:.1f}% rendered)")
-    print(f"  {'image':<58} {'intrinsic':>9} {'rendered':>8}  class")
+    print(f"  {'image':<58} {'dominant':>9} {'mean':>7} {'rendered':>9}  class")
     for row in sorted(moves, key=lambda r: (r['class'], r['original'])):
-        print(f"  {row['original']:<58} {row['intrinsic']:>8.1f}% {row['rendered']:>7.1f}%  {row['class']}")
+        print(f"  {row['original']:<58} {row['dominant']:>8.1f}% {row['mean']:>6.1f}% "
+              f"{row['rendered']:>8.1f}%  {row['class']}")
 
 
 def main(argv=None):
@@ -331,7 +337,7 @@ def main(argv=None):
                         help=f'pywal colors.json (default {WAL_COLORS})')
     parser.add_argument('--opacity', type=float, help='override kitty opacity, 0-1')
     parser.add_argument('--threshold', type=float,
-                        help='override intrinsic luminance cut, 0-1 (default: half of pywal foreground)')
+                        help='override dominant luminance cut, 0-1 (default: half of pywal foreground)')
     parser.add_argument('--prune', action='append', default=[], metavar='NAME',
                         help='extra top-level directory name to skip (repeatable)')
     parser.add_argument('--apply', action='store_true', help='perform the moves (default is plan only)')
@@ -356,14 +362,14 @@ def main(argv=None):
         if args.threshold is not None:
             if not 0 <= args.threshold <= 1:
                 raise UsageError(f'--threshold must be in [0, 1], got {args.threshold}')
-            intrinsic_cut = args.threshold
-            rendered_cut = opacity * intrinsic_cut + (1 - opacity) * linear_luminance(*background)
+            dominant_cut = args.threshold
+            rendered_cut = opacity * dominant_cut + (1 - opacity) * linear_luminance(*background)
         else:
-            intrinsic_cut, rendered_cut = thresholds(opacity, background, foreground)
+            dominant_cut, rendered_cut = thresholds(opacity, background, foreground)
         paths = discover(args.root, PRUNED | set(args.prune))
         if not paths:
             raise UsageError(f'no wallpaper images found under {args.root}')
-        rows = build_plan(args.root, paths, opacity, background, intrinsic_cut, args.quiet, args.plain)
+        rows = build_plan(args.root, paths, opacity, background, dominant_cut, args.quiet, args.plain)
         preflight(args.root, rows)
         plan_only = args.dry_run or not args.apply
         moves = [row for row in rows if (args.root / row['original']) != destination(args.root, row)]
@@ -380,7 +386,7 @@ def main(argv=None):
                 'opacity': opacity,
                 'wal_background': '#' + ''.join(f'{channel:02x}' for channel in background),
                 'wal_foreground': '#' + ''.join(f'{channel:02x}' for channel in foreground),
-                'threshold_intrinsic': round(intrinsic_cut, 4),
+                'threshold_dominant': round(dominant_cut, 4),
                 'threshold_rendered': round(rendered_cut, 4),
                 'counts': dict(Counter(row['class'] for row in rows)),
                 'images': rows,
@@ -388,7 +394,7 @@ def main(argv=None):
             return 0
 
         if not args.quiet:
-            render(args.root, rows, opacity, intrinsic_cut, rendered_cut, args.plain)
+            render(args.root, rows, opacity, dominant_cut, rendered_cut, args.plain)
         if plan_only:
             print(f"{glyph('info')}Plan only: nothing moved. Rerun with --apply --clean to sort into dark/ and light/.")
         elif not moves:

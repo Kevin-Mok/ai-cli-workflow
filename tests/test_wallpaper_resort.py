@@ -77,7 +77,7 @@ class WallpaperResortTest(unittest.TestCase):
         self.assertAlmostEqual(data["opacity"], 0.7)
         self.assertEqual(data["counts"], {"dark": 1, "light": 1})
         # halves of pywal fg/bg rounded by opacity: (0.0038+0.7049)/2 >= 0.7*L
-        self.assertAlmostEqual(data["threshold_intrinsic"], 0.5, delta=0.02)
+        self.assertAlmostEqual(data["threshold_dominant"], 0.5, delta=0.02)
         self.assertEqual(data["wal_background"], "#060b12")
         classes = {row["original"]: row["class"] for row in data["images"]}
         self.assertEqual(classes["dim/editing/black.png"], "dark")
@@ -92,8 +92,8 @@ class WallpaperResortTest(unittest.TestCase):
         self.assertEqual(translucent.returncode, 0, translucent.stderr)
         self.assertEqual(json.loads(opaque.stdout)["counts"], {"light": 1})
         self.assertEqual(json.loads(translucent.stdout)["counts"], {"dark": 1})
-        self.assertGreater(json.loads(translucent.stdout)["threshold_intrinsic"],
-                           json.loads(opaque.stdout)["threshold_intrinsic"])
+        self.assertGreater(json.loads(translucent.stdout)["threshold_dominant"],
+                           json.loads(opaque.stdout)["threshold_dominant"])
 
     def test_plain_output_has_no_glyphs_and_json_parses(self):
         self.make_image("dim/editing/black.png", 0)
