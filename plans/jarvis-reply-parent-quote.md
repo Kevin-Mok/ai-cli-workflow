@@ -59,7 +59,14 @@ Out of scope:
 - `cd dot_local/share/jarvis && bun test` — 304 pass, 1 skip, 0 fail.
 - Live API shape confirmed: `api.fxtwitter.com/witt_mantri/status/2135322198999257279`
   returns `replying_to: JoshHansen25`, `replying_to_status: 2135175396895150148`.
-- `refresh-config` + `jarvis restart`: see below.
+- `chezmoi apply ~/.local/share/jarvis/tweet-unfurl.ts`: live file now matches
+  the repo source (`diff` empty).
+- `jarvis restart`: `state: active`; journal shows `jarvis bridge online` at
+  22:05:30 with command sync and no unfurl errors.
+- Read-only live check against FxTwitter for the real link prints:
+  `[@JoshHansen25](https://twitter.com/JoshHansen25) And Natasha Romanoff`,
+  then `> **Replying to Dinkleberg (@JoshHansen25)**` and the parent text
+  prefixed with `> `.
 
 ## Risks
 
