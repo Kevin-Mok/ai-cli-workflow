@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Open the ai-pace Rust dashboard in a terminal sized for the tools workspace.
 #
-# The 23pt override is a 1.0-ratio baseline: only kitty-monitor-font scales it
+# The 27pt override is a 1.0-ratio baseline: only kitty-monitor-font scales it
 # to the display the window lands on. The override therefore must never render
 # raw, so ensure the watcher is active before handing off to Kitty. An explicit
 # start covers a watcher that was stopped by hand or crashed, which is how one
-# Windows+A press once opened a 23pt dashboard that never got scaled. The
+# Windows+A press once opened a 27pt dashboard that never got scaled. The
 # watcher's timer can wait up to a minute before it notices the new window, so
 # this launcher also runs one immediate reconcile: without it the dashboard sat
-# at raw 23pt long enough to fall to narrow cards, clip the width and scroll.
+# at raw 27pt long enough to fall to narrow cards, clip the width and scroll.
 #
 # The dashboard is tagged with its own WM_CLASS so repeated presses focus the
 # dashboard tab instead of opening a second copy, so i3 force-tiles it instead
@@ -22,7 +22,7 @@ usage: ai-pace-zoom
 
 Open the ai-pace-rust dashboard in Kitty at font_size 27 on workspace 7,
 starting kitty-monitor-font.service and applying one immediate font reconcile
-so the window never renders at its raw 23pt baseline. The i3 binding switches
+so the window never renders at its raw 27pt baseline. The i3 binding switches
 workspace 7 to tabbed layout first, so the dashboard fills the workspace as the
 active tab without fullscreen. Takes no arguments. Bound to Alt+A and Windows+A
 in the i3 config.
@@ -48,11 +48,11 @@ if command -v i3-msg >/dev/null 2>&1; then
 fi
 
 if ! start_watcher=$(systemctl --user start kitty-monitor-font.service 2>&1); then
-  printf '⚠️  kitty-monitor-font.service did not start (%s); the dashboard may open at its raw 23pt baseline\n' \
+  printf '⚠️  kitty-monitor-font.service did not start (%s); the dashboard may open at its raw 27pt baseline\n' \
     "${start_watcher:-no output}" >&2
 fi
 
-kitty --class ai-pace-dashboard -o font_size=23 -e ai-pace-rust &
+kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust &
 kitty_pid=$!
 
 # Wait for the new X11 window, then scale it once right away instead of leaving
