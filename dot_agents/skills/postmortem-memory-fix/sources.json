@@ -8913,7 +8913,7 @@
    "verification": "Push failed while ls-remote returned the remote head; after unsetting the override, the gate passed and push reported 402a717..ef0fb8d main -> main with ls-remote confirming ef0fb8d.",
    "limitations": "The override was deliberate operator configuration; an agent must not unset it unasked. A missing key or remote-side denial yields the same message.",
    "sources": [
-    "ffe4ad736b05b63bc03629c013bfa739e509a979e334e2b24a0714ebad8a3582"
+    "344df3e342326482981d54fb403be50939337dc7f293e93cfeefa4ea39355ed0"
    ]
   },
   {
@@ -8936,27 +8936,6 @@
    "limitations": "Legacy bot preview replies must keep author.bot true; a bot that posts without the flag would be ignored. Already-persisted false entries disappear only on the next reconciliation scan.",
    "sources": [
     "b2a0e5c868ea2e3856f14c4d4c37730bab9a16dde94e0f9e9155e2c6e213e6b1"
-   ]
-  },
-  {
-   "id": "local-git-pushurl-override-refused",
-   "reference": "references/paths-ownership.md#local-git-pushurl-override-refused",
-   "status": "verified_fix",
-   "confidence": "confirmed",
-   "verification_scope": "runtime",
-   "symptoms": [
-    "Push fails with Could not read from remote repository / correct access rights while fetch and ls-remote to the same remote succeed."
-   ],
-   "applicability": "A repository-local remote pushurl override, including a deliberate non-URL guard value such as DISABLED.",
-   "diagnostics": [
-    "Run git remote -v and git config --get remote.origin.pushurl.",
-    "Confirm transport with git ls-remote before suspecting keys or credentials."
-   ],
-   "remedy": "After operator authorization, unset the pushurl override, verify one intended URL for both directions, then fetch, rebase, run the privacy gate and push normally.",
-   "verification": "Push failed while ls-remote returned the remote head; after unsetting the override, the gate passed and push reported 402a717..ef0fb8d main -> main with ls-remote confirming ef0fb8d.",
-   "limitations": "The override was deliberate operator configuration; an agent must not unset it unasked. A missing key or remote-side denial yields the same message.",
-   "sources": [
-    "344df3e342326482981d54fb403be50939337dc7f293e93cfeefa4ea39355ed0"
    ]
   },
   {
@@ -17959,7 +17938,7 @@
    "decision": "New generalized learning: static-export previews must rebuild themselves when build-time content is saved."
   },
   {
-   "sha256": "ffe4ad736b05b63bc03629c013bfa739e509a979e334e2b24a0714ebad8a3582",
+   "sha256": "344df3e342326482981d54fb403be50939337dc7f293e93cfeefa4ea39355ed0",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-22-git-pushurl-disabled-refused-push.md"
    ],
@@ -17976,16 +17955,6 @@
    "reviewed_on": "2026-12-22",
    "findings": [
     "local-jarvis-human-reply-not-tweet"
-   ]
-  },
-  {
-   "sha256": "344df3e342326482981d54fb403be50939337dc7f293e93cfeefa4ea39355ed0",
-   "aliases": [
-    "/home/kevin/linux-config/docs/postmortem/2026-12-22-git-pushurl-disabled-refused-push.md"
-   ],
-   "reviewed_on": "2026-12-22",
-   "findings": [
-    "local-git-pushurl-override-refused"
    ]
   },
   {
