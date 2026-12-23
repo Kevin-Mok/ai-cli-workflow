@@ -1,14 +1,17 @@
 # Dual-jack audio recovery
 
-The desktop plays the same stereo sound through front/top headphones and rear green-jack speakers. Run `~/scripts/set-dual-jack-audio` to restore the mixer switches; `ubs` and i3 startup run it automatically. The helper preserves volume and requires `alsa-utils` but no sudo.
+The desktop plays the same stereo sound through front/top headphones and rear green-jack speakers. Run `~/scripts/set-dual-jack-audio` to restore the mixer switches; `ubs` and i3 startup run it automatically with `--output both`, so both jacks are enabled at every launch. The helper preserves volume and requires `alsa-utils` but no sudo.
 
 ## Switch jacks and mix applications
 
 Middle-click the volume block, or press `o` in the mixer, to play on the rear
 speakers only or the front headphones only. The choice is saved in
-`~/.local/state/dual-jack-output`, and later helper runs restore it. When that
-file is absent, the helper enables both jacks by default. To play both jacks
-again, delete that file and run `~/scripts/set-dual-jack-audio`.
+`~/.local/state/dual-jack-output` and restored by later plain helper runs, but
+the login hook always forces **both** jacks on, so a saved single-jack choice
+cannot silence headphones after a reboot. To switch back by hand, run
+`~/scripts/set-dual-jack-audio --output both` (or `--output headphones` /
+`--output speakers`); a plain `~/scripts/set-dual-jack-audio` still restores the
+saved value.
 
 The bar volume block shows and adjusts the same hardware-sink master slider as
 `volmix`: 50% is unity, 100% is 3x software gain, and each scroll step moves

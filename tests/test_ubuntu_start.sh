@@ -108,7 +108,7 @@ mkdir -p "$fixture/bin" "$fixture/home"
 mkdir -p "$fixture/home/scripts"
 cat > "$fixture/home/scripts/set-dual-jack-audio" <<'STUB'
 #!/bin/bash
-printf 'enabled\n' >> "$STARTUP_AUDIO_LOG"
+printf '%s\n' "$*" >> "$STARTUP_AUDIO_LOG"
 STUB
 chmod +x "$fixture/home/scripts/set-dual-jack-audio"
 cat > "$fixture/bin/xset" <<'STUB'
@@ -124,8 +124,8 @@ check_repeat() {
   rm -f "$fixture/audio.log"
   env -u XSET_DELAY -u XSET_RATE HOME="$fixture/home" PATH="$fixture/bin" \
     XSET_LOG="$fixture/xset.log" STARTUP_AUDIO_LOG="$fixture/audio.log" "$@" /bin/bash "$script_path" 2>"$fixture/stderr"
-  if [ "$(cat "$fixture/audio.log")" != enabled ]; then
-    printf 'expected startup to restore dual-jack audio once\n' >&2
+  if [ "$(cat "$fixture/audio.log")" != "--output both --restore-hardware-gain" ]; then
+    printf 'expected startup to restore both jacks with hardware gain, got "%s"\n' "$(cat "$fixture/audio.log")" >&2
     exit 1
   fi
   local actual=""

@@ -302,12 +302,12 @@
    "symptoms": [
     "Plain F4 stops exiting Vim on a Q11, while Fn+F4 works."
    ],
-   "applicability": "Q11 ANSI with media/system actions on the Mac base layer and F1–F12 on the Win base layer.",
+   "applicability": "Q11 ANSI with media/system actions on the Mac base layer and F1\u2013F12 on the Win base layer.",
    "diagnostics": [
     "Compare the effective Vim F4 mapping with a read-only VIA function-row check, then try plain F4 in Win mode."
    ],
    "confidence": "confirmed",
-   "remedy": "Leave the physical Mac/Win switch in Win to make F1–F12 the default.",
+   "remedy": "Leave the physical Mac/Win switch in Win to make F1\u2013F12 the default.",
    "verification": "VIA confirmed all twelve Win base assignments, and the user confirmed plain F4 in Win mode.",
    "verification_scope": "workaround",
    "limitations": "Only F4 was physically confirmed. A cold reconnect or reboot was not observed.",
@@ -762,8 +762,8 @@
    "confidence": "confirmed",
    "diagnostics": [
     "Inspect exact reset seconds, accepted percentage chronology and stale counts before changing denominator scope.",
-    "Compare reset 0, jitter ±6/±8/±10 and returns to the original anchor; assert one cohort and conserved matched work.",
-    "Test ±11 beyond the original anchor after an intermediate ±5 reading; retain real reset retirement and gap exclusions."
+    "Compare reset 0, jitter \u00b16/\u00b18/\u00b110 and returns to the original anchor; assert one cohort and conserved matched work.",
+    "Test \u00b111 beyond the original anchor after an intermediate \u00b15 reading; retain real reset retirement and gap exclusions."
    ],
    "id": "local-quota-reset-jitter-anchor",
    "limitations": "A real reset within ten seconds is indistinguishable from timestamp drift. Fixed-anchor jitter beyond ten seconds still splits cohorts. Missing readings remain excluded; low-confidence shared quota rates do not identify individual model costs. Live work durations grow.",
@@ -1221,7 +1221,7 @@
    "symptoms": [
     "intermittent Gitea 502",
     "root route quick but profile hangs",
-    "healthz intermittently 20–50 seconds",
+    "healthz intermittently 20\u201350 seconds",
     "single thread near full CPU"
    ],
    "topic": "operational-drift",
@@ -4267,7 +4267,7 @@
    "symptoms": [
     "Float sums change when a counted interval is partitioned by model."
    ],
-   "verification": "Fractional RED→GREEN regressions, native record-byte invariance, full 86-test suite and strict typing passed.",
+   "verification": "Fractional RED\u2192GREEN regressions, native record-byte invariance, full 86-test suite and strict typing passed.",
    "verification_scope": "code"
   },
   {
@@ -4307,7 +4307,7 @@
    "symptoms": [
     "uv tool install --force reinstalls a cached local wheel after source-only edits under the same package version."
    ],
-   "verification": "Isolated real-uv repeated setup test RED→GREEN; real setup rebuilt package, models help and v2 schema passed, 14 installed source modules matched.",
+   "verification": "Isolated real-uv repeated setup test RED\u2192GREEN; real setup rebuilt package, models help and v2 schema passed, 14 installed source modules matched.",
    "verification_scope": "runtime"
   },
   {
@@ -6174,7 +6174,7 @@
    "id": "local-discord-direction-isolates",
    "limitations": "Subjective listening and a new real incoming notification remain unobserved. Same-format apps can match; broader suite has unrelated socket and path-fixture failures.",
    "reference": "references/operational-drift.md#local-discord-direction-isolates",
-   "remedy": "Remove U+2066–U+2069 before visible-text parsing; keep full suffix validation before speaking sender says message.",
+   "remedy": "Remove U+2066\u2013U+2069 before visible-text parsing; keep full suffix validation before speaking sender says message.",
    "sources": [
     "3e1a73524f1921786d4dffd880d015e08a40f968a71404a1e265a75ead89fab3"
    ],
@@ -6558,7 +6558,7 @@
    ],
    "status": "unresolved",
    "symptoms": [
-    "Four streams look close to 15 FPS despite Twitch playback counters around 42–64; one stream is smooth."
+    "Four streams look close to 15 FPS despite Twitch playback counters around 42\u201364; one stream is smooth."
    ],
    "verification": "Defining diagnostic tests observed RED, then 136 unit tests/typecheck/build and the bitrate browser case passed. Live supported rates 3.11 and 3.14 Mbps summed to 6.25 for two advancing videos; pause cleared reporting. Source review confirmed no quality-policy writes.",
    "verification_scope": "runtime"
@@ -8228,7 +8228,7 @@
    "confidence": "confirmed",
    "verification_scope": "code",
    "symptoms": [
-    "A model editing a résumé or other claim document adds baselines, comparisons or scope wording that the evidence source does not state, while structural gates still pass."
+    "A model editing a r\u00e9sum\u00e9 or other claim document adds baselines, comparisons or scope wording that the evidence source does not state, while structural gates still pass."
    ],
    "applicability": "LLM author steps that revise evidence-bound prose in response to a reviewer asking for more context.",
    "diagnostics": [
@@ -8419,7 +8419,7 @@
    "confidence": "confirmed",
    "verification_scope": "runtime",
    "symptoms": [
-    "OpenCode app pairing fails with `SSLException` / `Couldn’t reach the OpenCode server` for `*.opentunnel.xyz`; local TLS clients report `wrong version number`."
+    "OpenCode app pairing fails with `SSLException` / `Couldn\u2019t reach the OpenCode server` for `*.opentunnel.xyz`; local TLS clients report `wrong version number`."
    ],
    "applicability": "Client network with safe-browse content filtering that intercepts `*.opentunnel.xyz` HTTP `Host` and TLS SNI; tunnel edge and server work from other networks.",
    "diagnostics": [
@@ -9028,6 +9028,30 @@
    "limitations": "The first scan after a rules, scanner or approvals change still pays the full cost; caches are per-repository so a fresh clone starts cold; --show-values recomputes everything.",
    "sources": [
     "f1d791237662984a9d58ea0b0bff0bf78d0a70b093af39257d9da76b234d06fb"
+   ]
+  },
+  {
+   "id": "local-alc897-front-jack-muted",
+   "reference": "references/operational-drift.md#local-alc897-front-jack-muted",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "mpv plays a file whose audio track has real amplitude but front headphones are silent",
+    "headphone silence after reboot while pactl shows the stream on alc897_dual_output",
+    "amixer shows ALC897 Front Playback Switch off while Surround Playback Switch is on"
+   ],
+   "applicability": "This workstation's ALC897 dual-jack graph where ubuntu-start restores the saved output choice and ~/.local/state/dual-jack-output says speakers.",
+   "diagnostics": [
+    "Prove the media is not silent with ffmpeg -af volumedetect.",
+    "Confirm mpv lands on alc897_dual_output in pactl list sink-inputs and the hardware pro-output sink is RUNNING in wpctl status.",
+    "Check amixer -c <ALC897 card> contents for Front Playback Switch off and read ~/.local/state/dual-jack-output."
+   ],
+   "remedy": "Set the saved output state to both and unmute the Front and Surround mixer switches, or run set-dual-jack-audio --output both. ubuntu-start now forces --output both at launch so a saved speakers choice cannot silence headphones again.",
+   "verification": "The OBS recording measured mean -25.6 dB and max -4.0 dB; mpv played on sink 41 alc897_dual_output unmuted at 130% while ALC897 Front Playback Switch was off,off and the saved state was speakers. After amixer Front unmute and the new --output both helper, numid 2 and 4 both read on,on and mpv played the file again. tests/test_dual_jack_audio.py passed 16/16 and tests/test_ubuntu_start.sh exited 0 asserting the startup arguments.",
+   "limitations": "Verified on one ALC897 host with one dual-jack retask mapping. Audible headphone confirmation and a full relogin were not captured in this session; a missing pro-audio sink, PipeWire routing failure or hardware fault presents differently.",
+   "sources": [
+    "a10730d80403eb3f69dff53ae1f203d3e2d91e6ae17373505d3c34620ae39d14"
    ]
   }
  ],
@@ -17372,7 +17396,7 @@
    ],
    "reviewed_on": "2026-11-17",
    "findings": [],
-   "decision": "No new learning: existing scoped IPC workaround applies. Preserved i3 config is intentionally chezmoi-excluded. Exact-line guarded patch and raw get_config confirmed activation; real isolated Kitty key events verified19→20→19pt. Existing wheel deprecations remain."
+   "decision": "No new learning: existing scoped IPC workaround applies. Preserved i3 config is intentionally chezmoi-excluded. Exact-line guarded patch and raw get_config confirmed activation; real isolated Kitty key events verified19\u219220\u219219pt. Existing wheel deprecations remain."
   },
   {
    "sha256": "71424399a9c5d379c1685e8286c50c5375add2475b9421675e9c29327ddd586b",
@@ -18074,7 +18098,7 @@
    ],
    "reviewed_on": "2026-12-23",
    "findings": [],
-   "decision": "No new general rule. The existing static export guidance covers build prerequisites. These integration tests require their own checkout’s generated HTML."
+   "decision": "No new general rule. The existing static export guidance covers build prerequisites. These integration tests require their own checkout\u2019s generated HTML."
   },
   {
    "sha256": "9be99e2d0b5acfe10853c86235df7fd336ba01cf23ade336bd1bcbb86be6b232",
@@ -18086,6 +18110,17 @@
     "local-lavish-creator-foreground-listener"
    ],
    "decision": "Repeat of a known class, with one extension recorded on the finding: an OpenCode harness tracked background job may hold the poll, and a re-polling relay covers the gap between delivered messages. No second finding created."
+  },
+  {
+   "sha256": "a10730d80403eb3f69dff53ae1f203d3e2d91e6ae17373505d3c34620ae39d14",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-23-headphone-jack-muted-by-saved-speakers.md"
+   ],
+   "reviewed_on": "2026-12-23",
+   "findings": [
+    "local-alc897-front-jack-muted"
+   ],
+   "decision": "New finding: the saved dual-jack output choice can mute the front headphone switch at every launch. The startup hook now forces both jacks and the helper gained an explicit --output selection mode."
   }
  ],
  "review": {

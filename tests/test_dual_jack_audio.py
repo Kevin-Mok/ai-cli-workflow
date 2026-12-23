@@ -137,6 +137,29 @@ class DualJackAudioTest(unittest.TestCase):
             result, _ = self.run_script(ALC, False, '--output', on=on)
             self.assertEqual(result.stdout.strip(), name)
 
+    def test_explicit_output_selects_and_saves(self):
+        for value, front, surround in [('headphones', 'unmute', 'mute'), ('speakers', 'mute', 'unmute')]:
+            with self.subTest(value=value):
+                result, calls = self.run_script(ALC, False, '--output', value)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f'-q -c 3 sset Front {front}', calls.splitlines()[-2:])
+                self.assertIn(f'-q -c 3 sset Surround {surround}', calls.splitlines()[-2:])
+                self.assertEqual(self.saved, value)
+                self.assertIn('volume unchanged', result.stdout)
+
+    def test_explicit_both_output_unmutes_both_jacks(self):
+        result, calls = self.run_script(ALC, False, '--output', 'both', saved='speakers')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls.splitlines()[-2:], [
+            '-q -c 3 sset Front unmute', '-q -c 3 sset Surround unmute',
+        ])
+        self.assertEqual(self.saved, 'both')
+
+    def test_unknown_explicit_output_is_rejected(self):
+        result, _ = self.run_script(ALC, False, '--output', 'banana')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('Unknown option', result.stderr)
+
     def test_plain_output(self):
         result, _ = self.run_script('', False, '--plain')
         self.assertEqual(result.returncode, 0, result.stderr)

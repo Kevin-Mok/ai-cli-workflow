@@ -59,6 +59,22 @@
    ],
    "verification_scope": "code",
    "verified_on": "2026-12-23"
+  },
+  {
+   "destructive": false,
+   "finding_ids": [
+    "local-alc897-front-jack-muted"
+   ],
+   "id": "local-alc897-front-jack-muted",
+   "limits": "Only unmutes the ALC897 Front and Surround switches and sets the saved dual-jack state to both; it does not recreate a missing pro-audio sink, repair PipeWire routing or stream-level mutes, or restore hardware Master gain.",
+   "script": "scripts/executable_fix-alc897-front-jack-muted.sh",
+   "symptoms": [
+    "mpv plays a recording with audio but front headphones are silent after login",
+    "no sound from headphones after reboot while playback reports a PipeWire audio output",
+    "ALC897 Front Playback Switch reports off"
+   ],
+   "verification_scope": "code",
+   "verified_on": "2026-12-23"
   }
  ],
  "schema_version": 1

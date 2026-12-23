@@ -879,3 +879,14 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Verification evidence: Cold scan 38.3s and warm scan 2.7s over 3630 index entries; `tests/test_privacy_gate_cache.py` confirms cache population at mode 0600, no rewrite on a warm scan, and a block on a newly staged email leak; 95 gate tests pass with the two pre-existing fixture failures unchanged; `tests/test_fish_alias_latency.py` reports 9.29s end to end including the real gate scan.
 - Limitations: The first scan after a rules, scanner or approvals change still pays the full cost; the cache is per-repository and local, so a fresh clone starts cold; value disclosure intentionally recomputes everything.
 - Source: [Fish alias refresh took 4m15s and the gate rescanned the index](../../../../docs/postmortem/2026-12-23-fish-alias-refresh-4min.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-alc897-front-jack-muted
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: a player reports a PipeWire audio output and exits normally, but the front headphone jack is silent; `pactl list sink-inputs` shows the stream on `alc897_dual_output` and the hardware `pro-output` sink is RUNNING.
+- Applicability: This workstation's ALC897 dual-jack graph, where a startup hook restores `~/.local/state/dual-jack-output` and the saved choice is `speakers`.
+- Diagnostic checks: Prove the file is not silent with `ffmpeg -af volumedetect`; then read `amixer -c <ALC897 card> contents` for `Front Playback Switch` (`off,off` is the signature) and compare with `Surround Playback Switch`. Read `~/.local/state/dual-jack-output`.
+- Remedy: Unmute `Front` (and `Surround` when both jacks are wanted), write `both` to `~/.local/state/dual-jack-output`, or run `~/scripts/set-dual-jack-audio --output both`. `ubuntu-start` now always passes `--output both --restore-hardware-gain`, so a stale saved choice cannot mute headphones at launch.
+- Verification evidence: The OBS recording measured mean -25.6 dB and max -4.0 dB; mpv played it on sink 41 unmuted at 130% while the ALC897 `Front` switch was off and the saved state was `speakers`. After the repair, numid 2 and 4 read `on,on` and mpv played the file again; 16 dual-jack tests and the startup-hook test passed.
+- Limitations: One ALC897 host and one retask mapping; audible confirmation and a full relogin were not captured. A missing pro-audio sink, PipeWire routing failure or hardware fault presents differently.
+- Source: [Headphones silent after reboot](../../../../docs/postmortem/2026-12-23-headphone-jack-muted-by-saved-speakers.md); reviewed hash and aliases in [sources.json](../sources.json).

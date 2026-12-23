@@ -7,20 +7,25 @@ if [[ ${1:-} == --plain ]]; then
   shift
 fi
 if [[ ${1:-} == --help ]]; then
-  printf '%sUsage: set-dual-jack-audio [--plain] [--restore-headphone-gain | --toggle-output | --output]\n' "$prefix"
+  printf '%sUsage: set-dual-jack-audio [--plain] [--restore-headphone-gain | --restore-hardware-gain | --toggle-output | --output [both|headphones|speakers]]\n' "$prefix"
   printf 'Unmute ALC897 front headphones and rear speakers without changing volume.\n'
   printf 'With --restore-headphone-gain, start at 50%% desktop volume and restore 0 dB hardware gain. Pause playback first.\n'
   printf 'With --restore-hardware-gain, restore 0 dB hardware gain and keep desktop volume.\n'
   printf 'With --toggle-output, switch between rear speakers only and front headphones only; later plain runs keep it.\n'
-  printf 'With --output, print speakers, headphones or both.\n'
+  printf 'With --output, print speakers, headphones or both; --output NAME selects that output and saves it.\n'
   printf 'Requires alsa-utils and the installed dual-jack HDA retask mapping. No sudo.\n'
   exit 0
 fi
 restore_gain=0
 hardware_gain=0
 mode=
+target=
 if [[ ${1:-} == --toggle-output || ${1:-} == --output ]]; then
   mode=$1
+  shift
+fi
+if [[ $mode == --output && ${1:-} =~ ^(both|headphones|speakers)$ ]]; then
+  target=$1
   shift
 fi
 if [[ ${1:-} == --restore-headphone-gain ]]; then
@@ -61,7 +66,14 @@ current_output() {
   else echo speakers
   fi
 }
-if [[ $mode == --output ]]; then
+apply_output() {
+  case $1 in
+    both)
+      amixer -q -c "$card" sset Front unmute && amixer -q -c "$card" sset Surround unmute ;;
+    headphones | speakers) select_output "$1" ;;
+  esac
+}
+if [[ $mode == --output && -z $target ]]; then
   current_output
   exit 0
 fi
@@ -125,15 +137,25 @@ else
     fi
     printf '%sHardware Master restored to 0 dB; desktop volume unchanged.\n' "$prefix"
   fi
-  saved=
-  if [[ -r $state_file ]]; then saved=$(< "$state_file"); fi
-  if [[ $saved == speakers || $saved == headphones ]]; then
-    if ! select_output "$saved"; then
-      printf '%sCould not restore %s output.\n' "$prefix" "$saved" >&2
+  if [[ -n $target ]]; then
+    if ! apply_output "$target"; then
+      printf '%sCould not select %s output.\n' "$prefix" "$target" >&2
       exit 1
     fi
-    printf '%sRestored %s output; volume unchanged.\n' "$prefix" "$saved"
+    mkdir -p "${state_file%/*}"
+    printf '%s\n' "$target" > "$state_file"
+    printf '%sAudio output: %s; volume unchanged.\n' "$prefix" "$target"
   else
-    printf '%sFront headphones + rear speakers enabled; volume unchanged.\n' "$prefix"
+    saved=
+    if [[ -r $state_file ]]; then saved=$(< "$state_file"); fi
+    if [[ $saved == speakers || $saved == headphones ]]; then
+      if ! select_output "$saved"; then
+        printf '%sCould not restore %s output.\n' "$prefix" "$saved" >&2
+        exit 1
+      fi
+      printf '%sRestored %s output; volume unchanged.\n' "$prefix" "$saved"
+    else
+      printf '%sFront headphones + rear speakers enabled; volume unchanged.\n' "$prefix"
+    fi
   fi
 fi
