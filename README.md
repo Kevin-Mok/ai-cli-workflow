@@ -1199,7 +1199,11 @@ this.
   `scripts/executable_ai-pace-rust-bench` times it against this dashboard and
   gates on the acceptance budgets ([notes](docs/ai-pace-rust.md)). Fish shortcut
   `ai` expands to `ai-pace-rust`, so the daily dashboard is the Rust port while
-  `pace` keeps the Python `ai-pace` production router.
+  `pace` keeps the Python `ai-pace` production router. Editing Rust sources while
+  `ai-pace-rust` watches triggers a background `ai-pace-rust-build` and a
+  same-argv re-exec, with build output in
+  `~/.cache/ai-pace-rust/reload-build.log`; `AI_PACE_RUST_RELOAD=0` turns that
+  off.
   Lane pace and throttle status
   follow the worst burn across all visible windows (5h/7d/30d), and OpenCode Go
   keeps the worse of live quota burn and local 1214 spend rather than letting
@@ -1207,17 +1211,17 @@ this.
   **Alt+A** and **Windows+A** jump to i3 workspace 7 and open the ai-pace-rust
   dashboard in its own zoomed terminal through `~/scripts/ai-pace-zoom`, which
   starts `kitty-monitor-font.service` and runs
-  `kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust`, then applies
+  `kitty --class ai-pace-dashboard -o font_size=23 -e ai-pace-rust`, then applies
   one immediate `kitty-monitor-font once` reconcile: the larger font lasts only
   while that window is open, the monitor watcher scales it to the display (about
-  16.07pt on the right screen) without a raw 27pt narrow frame, and the binding
+  13.69pt on the right screen) without a raw 23pt narrow frame, and the binding
   first switches
   workspace 7 to tabbed layout, so the dashboard fills the workspace as the
   active tab without fullscreen and keeps its coloured table instead of falling
   to narrow phone cards. Pressing either key again focuses the dashboard tab
   rather than opening a second, narrower copy. The launcher
   starts the watcher first so a stopped or crashed watcher cannot leave the
-  window at its raw 27pt baseline. Android File Transfer's
+  window at its raw 23pt baseline. Android File Transfer's
   old Windows+A binding is disabled; run it from a launcher instead.
   Z.ai and Claude only start their 5h window on the first request, so the quota
   API has no reset time until you use them. The 15-minute
