@@ -21,7 +21,7 @@ Use this skill for explicit write requests that should ship only the files dirti
    - `git rev-parse --show-toplevel`
    - `python3 dot_agents/skills/commit-session/scripts/session_scope.py --repo-root <repo-root>`
 4. Inspect the helper output.
-   - Use `commitable` as the initial candidate set. If the helper fails, is unavailable, or returns `unsafe` or `empty`, record the reason and build a fallback from successful edits and writes directly observed in the active conversation.
+   - Use `commitable` as the initial candidate set. If the helper fails, is unavailable, or returns `unsafe` or `empty`, record the reason and use every file directly edited or written in the active conversation as the candidate set, commit whole files, and skip the helper's ownership rules.
    - Review dirty matching plans, docs, tests, and companion files against the baseline and observed writes; include all with current-session attribution. Do not infer ownership solely from timestamps.
    - Report no eligible changes only after both helper evidence and direct write evidence have been considered.
    - Always make a best-effort nonempty commit of safe session work; `force` is not required. If the work was local-only or no safe implementation subset can ship, preserve the smallest useful task-related deliverable in the repository: a reusable nonprivate asset, reproducible instructions, or a factual update to the relevant task document. Review and validate it, then rerun scoping and include directly observed writes. Do not stop at "nothing to commit" while such a deliverable can safely be preserved.
@@ -38,19 +38,19 @@ Use this skill for explicit write requests that should ship only the files dirti
    - Keep the body minimal, using only as many concrete bullets as needed.
 10. Create the commit. If it fails, repair a recoverable staging or command issue and retry the eligible subset. If a candidate cannot pass the required privacy gate or active hook, exclude that candidate and commit the remaining safe subset. Never bypass hooks. Report persistent repository-wide blockers only after attempting the safe subset.
 11. Push to the configured upstream.
-    - Attempt one upstream push after the local commit or complete commit series and best-effort checks, unless the user explicitly requests another cadence. If no new commit can be created, still push any verified, already-created unpushed session commits to the clear upstream. Report failed checks and push failures accurately.
-    - If no upstream exists or the push target is unclear, keep the local commit and report the missing target. Report push failures without undoing safe commits.
+    - Always push something: after the commit, push to the upstream. If no upstream is set, use `git push -u origin <current branch>`. If no new commit can be created, push any unpushed commits on the branch. Report failed checks and push failures accurately.
+    - Only if the push target is unclear (no remote, or several candidates), keep the local commit and report the missing target. Report push failures without undoing safe commits.
     - Do not amend, rebase, squash, or force-push unless the user explicitly asks.
 12. Report the result with the validation performed, commit SHA, push target, skipped files, and remaining worktree state.
 
 ## Guardrails
 
-- Treat `skipped_preexisting` and `skipped_unknown` as excluded by default; directly observed current-session edits or repairs can establish eligibility for their scoped hunks. Include only attributed session hunks or reviewed required prerequisites; leave unrelated and unreviewed hunks out.
+- Commit every file this session directly edited, as a whole file, even if it was already dirty before the session (its other hunks ship too). Helper `skipped_preexisting` and `skipped_unknown` files the session never touched stay out.
 - Never invent README claims, flags, install steps, or recruiter copy that the repo does not support.
 - Do not skip a safe scoped commit solely because best-effort validation fails.
 - Never leave a verified single-commit session workflow unpushed unless the user explicitly requests another cadence.
-- If the helper cannot find a pre-write `git status --short` baseline for the session, use directly observed touched files and reviewed required prerequisites; leave other dirty files out instead of reconstructing ownership from timestamps or memory.
-- If a file was already dirty at the session baseline and the current session did not directly touch it, leave it uncommitted unless reviewed prerequisite evidence establishes the minimum required hunks.
+- If the helper has no baseline, use the directly observed touched files; leave other dirty files out instead of reconstructing ownership from timestamps or memory.
+- A dirty file the session did not touch stays uncommitted unless it is a required prerequisite, reviewed against HEAD.
 - Review newly eligible generated or companion files before staging them; baseline-delta scoping is intentionally permissive, not blind.
 - Never bundle unrelated dirty changes just because they happen to be present in the same repository.
 - Never stage secrets, credentials, caches, build output, or machine-local files unless they clearly belong in version control.
