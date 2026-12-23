@@ -258,6 +258,17 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Sources:
   - [2026-10-13-tmux-session-push-divergence.md](/home/example/linux-config/docs/postmortem/2026-10-13-tmux-session-push-divergence.md) (SHA-256 `3681884d70de`; aliases retained in [sources.json](../sources.json)).
 
+## local-git-pushurl-override-refused
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: Push fails with "Could not read from remote repository / make sure you have the correct access rights" while fetch and ls-remote to the same remote succeed.
+- Applicability: A repository-local `remote.<name>.pushurl` override, including a deliberate non-URL guard value such as `DISABLED`.
+- Diagnostic checks: Run `git remote -v` and `git config --get remote.origin.pushurl`; confirm transport with `git ls-remote <remote> refs/heads/<branch>` before suspecting keys or credentials.
+- Remedy: After operator authorization, `git config --unset remote.<name>.pushurl`, verify the intended URL is listed for both fetch and push, then fetch, rebase, run the privacy gate and push normally.
+- Verification evidence: Push failed while `ls-remote` returned the remote head. Unsetting the override made `git remote -v` show one URL for both directions; the gate passed and push reported `402a717..ef0fb8d main -> main`, with `ls-remote` confirming `ef0fb8d`.
+- Limitations: The override was deliberate operator configuration; an agent must not unset it unasked. A missing key or remote-side denial yields the same message and is not covered.
+- Source: [2026-12-22-git-pushurl-disabled-refused-push.md](/home/example/linux-config/docs/postmortem/2026-12-22-git-pushurl-disabled-refused-push.md) (SHA-256 `344df3e342326482981d54fb403be50939337dc7f293e93cfeefa4ea39355ed0`).
+
 ## local-git-owned-index-lock-check
 
 - Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
