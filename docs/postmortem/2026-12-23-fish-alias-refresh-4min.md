@@ -88,6 +88,21 @@ into `tasks/lessons.md`.
 - Deploy from render to verified expansion completed in seconds, versus 4m15s
   for the failed full refresh.
 
+## Budget guard
+
+The incident produced an executable latency budget instead of an assumption.
+`tests/test_fish_alias_latency.py` builds a disposable HOME and a disposable
+git repository carrying this repository's real privacy-gate hooks, runs the
+real helper with `--apply`, renders the template into the sandbox catalog, runs
+`sync-shortcuts`, then the abbreviation checker, then commits and pushes to a
+local bare remote. It fails above 30 seconds and prints per-stage timings.
+
+First run: 12.32s total, with helper 4.29s, deploy 1.36s, checker 0.15s,
+privacy-gate commit 1.83s and push 4.68s. A real `git push --dry-run` on this
+host also measured 1.4s with the same hooks. The skill now halts delivery at
+30 elapsed seconds, forbids full-tree `chezmoi` reconnaissance on a shortcut
+request, and points at that test as the budget's proof.
+
 ## Remaining limits
 
 - `refresh-config` still aborts on the unrelated `.agents/skills/gh-fix-ci`

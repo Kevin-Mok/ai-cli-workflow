@@ -39,6 +39,18 @@ Never execute the supplied command, including as a smoke test. Check generated s
 
 Shortcut sources are migration-preserved targets: `aliases/key_dirs`, `aliases/key_aliases` and `aliases/key_files` are excluded from `chezmoi apply`, so a full `refresh-config` never deploys a shortcut edit and is not the deploy step. Deploy in seconds instead: render `chezmoi execute-template < aliases/<kind>.tmpl` into the preserved live file, diff the render against the live file first and expect only this request's lines, then run `sync-shortcuts` to regenerate `~/.config/fish/key_abbr.fish`. Run `refresh-config` only when the change also touches chezmoi-managed targets, and stop rather than fight unrelated drift. Report the source, section, effective abbreviation, commented conflicts and actual verification result. A no-op needs no deploy.
 
+## Latency budget
+
+Prompt enter to pushed must stay under 30 seconds. At 30 elapsed seconds stop
+delivering, report what is running, and re-diagnose with the postmortem skill
+instead of continuing. A shortcut edit is fully local, so any full
+`refresh-config`, whole-tree `chezmoi diff`/`status`/`managed`/`data`, or
+unrelated drift investigation is over budget by definition and must be halted.
+Stage the focused files, commit and push without extra reconnaissance. The
+budget is executable: `python3 -m unittest tests.test_fish_alias_latency`
+measures helper, render, `sync-shortcuts`, checker, privacy-gate commit and
+push, and fails above 30s.
+
 ## Commit and push immediately
 
 Prepare required documentation/status updates before deploying. After the render plus `sync-shortcuts`, run `python3 <repo>/scripts/executable_check-fish-abbr NAME 'EXPECTED'` for each changed abbreviation, using the exact name from the request, before committing. The checker validates installed fish syntax, loads installed abbreviations in local interactive fish, captures Space expansion and clears it without executing the mapped command. Run the no-argument disposable trial after checker/generator changes or to diagnose expansion; no periodic or shell-startup run is needed. Only after the local check passes, immediately stage the focused changes, inspect the staged diff, commit, and push to the configured upstream without waiting for user input. Required Git/privacy hooks still run. Keep commit and push in one delivery sequence; give the final handoff afterward. Do not insert optional checks, cleanup, or unrelated work after a successful deploy. If activation verification fails, repair it and repeat the render and `sync-shortcuts` before delivery.

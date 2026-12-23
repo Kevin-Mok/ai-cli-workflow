@@ -8977,10 +8977,10 @@
     "The refresh private log shows unrelated drift such as '.agents/skills/<dir> has changed since chezmoi last wrote it ... EOF'."
    ],
    "remedy": "Skip chezmoi apply for shortcut-only changes: render 'chezmoi execute-template < aliases/<kind>.tmpl', diff it against the preserved live catalog expecting only the requested lines, copy the render over that live file, run sync-shortcuts, then scripts/executable_check-fish-abbr NAME 'EXPECTED'. Use full refresh-config only when the change also touches chezmoi-managed targets.",
-   "verification": "The render differed from ~/aliases/key_dirs only in the requested bg lines; sync-shortcuts exited 0 and added 'abbr bg \"cd ~/Backgrounds\"' to ~/.config/fish/key_abbr.fish; the checker printed PASS: bg + Space -> cd ~/Backgrounds; never executed. Deploy completed in seconds versus the observed 4m15s failed refresh.",
+   "verification": "The render differed from ~/aliases/key_dirs only in the requested bg lines; sync-shortcuts exited 0 and added 'abbr bg \"cd ~/Backgrounds\"' to ~/.config/fish/key_abbr.fish; the checker printed PASS: bg + Space -> cd ~/Backgrounds; never executed. Deploy completed in seconds versus the observed 4m15s failed refresh. The executable budget tests/test_fish_alias_latency.py measured the whole path at 12.32s (helper 4.29s, deploy 1.36s, checker 0.15s, commit 1.83s, push 4.68s) and a real git push --dry-run at 1.4s, under the 30s skill halt budget.",
    "limitations": "Aliases stay unmanaged by design, so every future shortcut edit still needs this explicit render step; unrelated refresh-config drift remains unresolved for changes that do need a real apply.",
    "sources": [
-    "5f957ab29203364ab1048591e09734f839e1d66974c4ac92f52aa9805696b559"
+    "35f9545b37b7cd0f19e497c9b56256867a38c87b4975d7e8978d1fff17fc4498"
    ]
   }
  ],
@@ -17990,7 +17990,7 @@
    ]
   },
   {
-   "sha256": "5f957ab29203364ab1048591e09734f839e1d66974c4ac92f52aa9805696b559",
+   "sha256": "35f9545b37b7cd0f19e497c9b56256867a38c87b4975d7e8978d1fff17fc4498",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-23-fish-alias-refresh-4min.md"
    ],
