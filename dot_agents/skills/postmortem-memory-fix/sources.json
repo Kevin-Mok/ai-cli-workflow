@@ -8022,52 +8022,52 @@
     "e1d100796cfe6221cb54bc456fe73110cde769d39b401661b450be38da08ff1d"
    ]
   },
- {
-  "id": "local-opencode-tui-plugin-setup-spread",
-  "reference": "references/operational-drift.md#local-opencode-tui-plugin-setup-spread",
-  "status": "verified_fix",
-  "confidence": "confirmed",
-  "verification_scope": "runtime",
-  "symptoms": [
-   "OpenCode 2.5.1 shows Plugin failed: ./plugins/statusline at every launch and the statusline segments never render.",
-   "The server log records plugin operation failed for plugin=statusline.cli with either Spread syntax requires ...iterable at setup or src/tui.tsx: Unexpected token (79:43) at read."
-  ],
-  "applicability": "Any OpenCode TUI plugin (role=cli, ./tui export) written against the v2 plugin context; defects stack, so each one surfaces only after the previous is fixed.",
-  "diagnostics": [
-   "Grep ~/.local/share/opencode/log/opencode.log for 'plugin operation failed' and count per run after a fresh launch.",
-   "Run tsc --noEmit --jsx preserve on the .tsx and ignore only module-resolution errors."
-  ],
-  "remedy": "Never spread sync() (it returns a Promise); use context.data.session.message.list(sessionID). Write createMemo<Seg[], Seg[]> in .tsx because a single generic parses as JSX. Read the variant from context.ui.model.current()?.variant. Select assistant messages by type === \"assistant\" with a tokens guard. Apply with a targeted chezmoi apply of the OpenCode paths.",
-  "verification": "Fresh launch after the last fix shows the last statusline.cli failure at log line 8624 (run cb496a4a) and zero after; the session footer renders model, dir, branch, in/out tokens, ctx used, left percent and window size beside the built-in footer.",
-  "limitations": "Five-hour and weekly usage limits live in an internal TUI store with no plugin accessor and are omitted; tsc cannot resolve packages shipped inside the OpenCode binary, so it is a syntax check only.",
-  "sources": [
-   "e4595eeed60db7a597ebfcd9ceea43edb98ddd3dcda647cba782d0c3e50f645e"
-  ]
- },
- {
-  "id": "local-opencode-free-flash-failover-routing",
-  "reference": "references/operational-drift.md#local-opencode-free-flash-failover-routing",
-  "status": "verified_fix",
-  "confidence": "confirmed",
-  "verification_scope": "code",
-  "symptoms": [
-   "Free DeepSeek Flash quota exhaustion does not switch a running top-level OpenCode session to paid Go.",
-   "5-min routing sync leaves opencode.json on free after fresh state write.",
-   "Quota table free row hides 24h pacing limit estimate."
-  ],
-  "applicability": "OpenCode 2.x service plugin routing between free Flash and paid Go, ai-pace sync and Quota table.",
-  "diagnostics": [
-   "Inspect emitted OpenCode events around quota failure: session.execution.failed and session.step.failed, usually without session.idle.",
-   "Check failover plugin subscription, setup and API failure logs, and cli starting entries.",
-   "Inspect sync_if_due fresh-state early return before route_opencode."
-  ],
-  "remedy": "Subscribe the failover plugin to session.execution.failed and session.idle, log setup/lookup/API failures and stderr, release dedupe on failed model switch; route from cached free_flash during fresh-state sync while still skipping refresh; show used/limit pacing tokens in the free table row.",
-  "verification": "The node plugin harness with fake HOME binaries covered setup, session.execution.failed handling, switch/prompt/route calls and lookup-failure logging; fresh-state sync and table pacing regressions passed; 61 focused tests passed; deployed plugin loaded active and live table showed 26.8M/26.8M within 120 columns.",
-  "limitations": "Post-deployment failover event delivery was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; --standalone sessions are uncovered. OpenCode default routing later moved to pin OpenDesign 1214 eco, so free/Go switching applies only to explicit ocf sessions. Targeted postmortem-memory check remained blocked by the pre-existing unrelated PipeWire reciprocal-link ledger error.",
-  "sources": [
-   "92eb687bbee8f249719871fbf6e1529801fd01a00e2643bcea1b7187742dfd30"
-  ]
- },
+  {
+   "id": "local-opencode-tui-plugin-setup-spread",
+   "reference": "references/operational-drift.md#local-opencode-tui-plugin-setup-spread",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "OpenCode 2.5.1 shows Plugin failed: ./plugins/statusline at every launch and the statusline segments never render.",
+    "The server log records plugin operation failed for plugin=statusline.cli with either Spread syntax requires ...iterable at setup or src/tui.tsx: Unexpected token (79:43) at read."
+   ],
+   "applicability": "Any OpenCode TUI plugin (role=cli, ./tui export) written against the v2 plugin context; defects stack, so each one surfaces only after the previous is fixed.",
+   "diagnostics": [
+    "Grep ~/.local/share/opencode/log/opencode.log for 'plugin operation failed' and count per run after a fresh launch.",
+    "Run tsc --noEmit --jsx preserve on the .tsx and ignore only module-resolution errors."
+   ],
+   "remedy": "Never spread sync() (it returns a Promise); use context.data.session.message.list(sessionID). Write createMemo<Seg[], Seg[]> in .tsx because a single generic parses as JSX. Read the variant from context.ui.model.current()?.variant. Select assistant messages by type === \"assistant\" with a tokens guard. Apply with a targeted chezmoi apply of the OpenCode paths.",
+   "verification": "Fresh launch after the last fix shows the last statusline.cli failure at log line 8624 (run cb496a4a) and zero after; the session footer renders model, dir, branch, in/out tokens, ctx used, left percent and window size beside the built-in footer.",
+   "limitations": "Five-hour and weekly usage limits live in an internal TUI store with no plugin accessor and are omitted; tsc cannot resolve packages shipped inside the OpenCode binary, so it is a syntax check only.",
+   "sources": [
+    "e4595eeed60db7a597ebfcd9ceea43edb98ddd3dcda647cba782d0c3e50f645e"
+   ]
+  },
+  {
+   "id": "local-opencode-free-flash-failover-routing",
+   "reference": "references/operational-drift.md#local-opencode-free-flash-failover-routing",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "symptoms": [
+    "Free DeepSeek Flash quota exhaustion does not switch a running top-level OpenCode session to paid Go.",
+    "5-min routing sync leaves opencode.json on free after fresh state write.",
+    "Quota table free row hides 24h pacing limit estimate."
+   ],
+   "applicability": "OpenCode 2.x service plugin routing between free Flash and paid Go, ai-pace sync and Quota table.",
+   "diagnostics": [
+    "Inspect emitted OpenCode events around quota failure: session.execution.failed and session.step.failed, usually without session.idle.",
+    "Check failover plugin subscription, setup and API failure logs, and cli starting entries.",
+    "Inspect sync_if_due fresh-state early return before route_opencode."
+   ],
+   "remedy": "Subscribe the failover plugin to session.execution.failed and session.idle, log setup/lookup/API failures and stderr, release dedupe on failed model switch; route from cached free_flash during fresh-state sync while still skipping refresh; show used/limit pacing tokens in the free table row.",
+   "verification": "The node plugin harness with fake HOME binaries covered setup, session.execution.failed handling, switch/prompt/route calls and lookup-failure logging; fresh-state sync and table pacing regressions passed; 61 focused tests passed; deployed plugin loaded active and live table showed 26.8M/26.8M within 120 columns.",
+   "limitations": "Post-deployment failover event delivery was verified in the harness, not by forcing another live quota-failing session; error matching is heuristic; --standalone sessions are uncovered. OpenCode default routing later moved to pin OpenDesign 1214 eco, so free/Go switching applies only to explicit ocf sessions. Targeted postmortem-memory check remained blocked by the pre-existing unrelated PipeWire reciprocal-link ledger error.",
+   "sources": [
+    "92eb687bbee8f249719871fbf6e1529801fd01a00e2643bcea1b7187742dfd30"
+   ]
+  },
   {
    "id": "local-opencode-opendesign-routing-overwrite",
    "reference": "references/operational-drift.md#local-opencode-opendesign-routing-overwrite",
@@ -8155,70 +8155,70 @@
    ]
   },
   {
-  "id": "local-cava-pywal-live-repaint-restart",
-  "reference": "references/operational-drift.md#local-cava-pywal-live-repaint-restart",
-  "status": "verified_fix",
-  "confidence": "confirmed",
-  "verification_scope": "code",
-  "symptoms": [
-   "A long-running curses app watches a rewritten palette/config but bar colors do not visibly change after redefining color pairs, pre-deploy processes may lack the watcher entirely, or the repaired palette source may keep accent colors static across theme changes."
-  ],
-  "applicability": "Long-running curses/TUI processes that reload color definitions in place, especially live theme/wallpaper watchers.",
-  "diagnostics": [
-   "Compare process start times with deployment time to detect stale in-memory code.",
-   "Check whether the render loop redraws cells with the same color-pair IDs after redefining pairs; force full repaint if so.",
-   "Diff the source palette accents across wallpapers; if a readable-palette pass rewrites them to fixed values, inspect the raw per-wallpaper scheme cache instead."
-  ],
-  "remedy": "Call clearok(True) (or equivalent full repaint) after updating color pairs, and load wallpaper-varying raw palette values when the repaired palette holds static accents; verify with repaint and palette-switch tests, deploy, and restart already-running processes once.",
-  "verification": "Repaint and raw-scheme regressions failed before their fixes and pass afterward; 17 cava tests pass, refresh-config deployed the script, cmp matched source, and a pty run of the deployed script changed SGR color codes after a simulated wallpaper palette rewrite.",
-  "limitations": "Code and pty verification prove repaint, watcher, and raw-scheme color changes; live terminal colors still require restarting existing cava processes and observing an actual wallpaper change.",
-  "sources": [
-   "db8480e0c647dd9c9ef4d0167b23b12ba2660624ea9f1a7356f008ad610f13d6"
-  ]
- },
- {
-  "id": "local-jarvis-bridge-restart-drops-queued-prompts",
-  "reference": "references/operational-drift.md#local-jarvis-bridge-restart-drops-queued-prompts",
-  "status": "verified_fix",
-  "confidence": "confirmed",
-  "verification_scope": "code",
-  "symptoms": [
-   "Owner Discord messages get no reply after a bridge restart while turns are queued or in flight; channel history shows user messages with no bot acknowledgement and the journal shows only a service restart."
-  ],
-  "applicability": "Serialized Discord/chat bridge processes that restart while a turn is running or prompts are queued, where the platform does not redeliver missed messages.",
-  "diagnostics": [
-   "Compare channel message history with bridge journal restart timestamps and confirm no message error lines were logged.",
-   "Check whether prompts are queued only in memory and whether the restart was triggered by the in-flight turn itself."
-  ],
-  "remedy": "Send a deterministic read-back acknowledgement before queueing, persist queued prompts to a 0600 state file and replay them on startup, post a resume command follow-up, and make bridge restart the last action of a Discord-driven turn.",
-  "verification": "Bridge tests passed 102 tests across 5 files including e2e read-back, resume, and restart-replay cases; launcher shell tests passed; caveman harness unit test passed; OpenCode and Claude live adapter probes passed; refresh-config deployed matching files and jarvis restart brought the bridge online with commands synced.",
-  "limitations": "The in-flight turn is still lost on restart; live Discord mid-queue restart replay was not manually exercised in this session.",
-  "sources": [
-   "d7847ea9cefdd24e3500ba46734f1dd83f848dc4bad8fe487e7e6a5a1979a1f4"
-  ]
- },
- {
-  "id": "local-snap-cache-cleanup-path",
-  "reference": "references/operational-drift.md#local-snap-cache-cleanup-path",
-  "status": "verified_fix",
-  "confidence": "confirmed",
-  "verification_scope": "runtime",
-  "symptoms": [
-   "Snap desktop app startup feels slow with a multi-GB cache and an old cleanup script targeting a nonexistent non-snap database path."
-  ],
-  "applicability": "Snap-packaged desktop apps that keep login/preferences under ~/snap/<app>/<rev>/.config and disposable Chromium/app caches under ~/snap/<app>/common/.cache.",
-  "diagnostics": [
-   "Inspect live process arguments and snap common/current paths before trusting old cleanup paths.",
-   "Check cache subdirectory sizes and preserve config/prefs.",
-   "Measure startup logical/disk reads and CPU over a fixed window rather than relying only on window appearance."
-  ],
-  "remedy": "Replace the stale path with a stopped-process, size-gated launcher that removes only disposable cache directories and LevelDB metadata cache under snap common/.cache, preserves config/prefs and Storage, and route window-manager and shell launch paths through it.",
-  "verification": "Cleanup regression test covered over-threshold cleanup, small-cache preservation, running-session handoff/refusal, and clean-only; live cleanup reduced cache from 23G to 142M and 10s startup reads from about 512MB logical/162MB disk to about 89-144MB/0.3-16MB; deployed script and fish function matched source, i3 syntax check passed, and startup through the deployed launcher opened logged in.",
-  "limitations": "Scripted window-visible startup was about 0.7-1.0s before and after; the felt content-load delay was not isolated. Launch paths bypassing spotify-clean do not auto-clean.",
-  "sources": [
-   "c26f3fd2ef0b8511b0f77b3da561212b0fc7155e3e5393b7cd45513430885865"
-  ]
- },
+   "id": "local-cava-pywal-live-repaint-restart",
+   "reference": "references/operational-drift.md#local-cava-pywal-live-repaint-restart",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "symptoms": [
+    "A long-running curses app watches a rewritten palette/config but bar colors do not visibly change after redefining color pairs, pre-deploy processes may lack the watcher entirely, or the repaired palette source may keep accent colors static across theme changes."
+   ],
+   "applicability": "Long-running curses/TUI processes that reload color definitions in place, especially live theme/wallpaper watchers.",
+   "diagnostics": [
+    "Compare process start times with deployment time to detect stale in-memory code.",
+    "Check whether the render loop redraws cells with the same color-pair IDs after redefining pairs; force full repaint if so.",
+    "Diff the source palette accents across wallpapers; if a readable-palette pass rewrites them to fixed values, inspect the raw per-wallpaper scheme cache instead."
+   ],
+   "remedy": "Call clearok(True) (or equivalent full repaint) after updating color pairs, and load wallpaper-varying raw palette values when the repaired palette holds static accents; verify with repaint and palette-switch tests, deploy, and restart already-running processes once.",
+   "verification": "Repaint and raw-scheme regressions failed before their fixes and pass afterward; 17 cava tests pass, refresh-config deployed the script, cmp matched source, and a pty run of the deployed script changed SGR color codes after a simulated wallpaper palette rewrite.",
+   "limitations": "Code and pty verification prove repaint, watcher, and raw-scheme color changes; live terminal colors still require restarting existing cava processes and observing an actual wallpaper change.",
+   "sources": [
+    "db8480e0c647dd9c9ef4d0167b23b12ba2660624ea9f1a7356f008ad610f13d6"
+   ]
+  },
+  {
+   "id": "local-jarvis-bridge-restart-drops-queued-prompts",
+   "reference": "references/operational-drift.md#local-jarvis-bridge-restart-drops-queued-prompts",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "symptoms": [
+    "Owner Discord messages get no reply after a bridge restart while turns are queued or in flight; channel history shows user messages with no bot acknowledgement and the journal shows only a service restart."
+   ],
+   "applicability": "Serialized Discord/chat bridge processes that restart while a turn is running or prompts are queued, where the platform does not redeliver missed messages.",
+   "diagnostics": [
+    "Compare channel message history with bridge journal restart timestamps and confirm no message error lines were logged.",
+    "Check whether prompts are queued only in memory and whether the restart was triggered by the in-flight turn itself."
+   ],
+   "remedy": "Send a deterministic read-back acknowledgement before queueing, persist queued prompts to a 0600 state file and replay them on startup, post a resume command follow-up, and make bridge restart the last action of a Discord-driven turn.",
+   "verification": "Bridge tests passed 102 tests across 5 files including e2e read-back, resume, and restart-replay cases; launcher shell tests passed; caveman harness unit test passed; OpenCode and Claude live adapter probes passed; refresh-config deployed matching files and jarvis restart brought the bridge online with commands synced.",
+   "limitations": "The in-flight turn is still lost on restart; live Discord mid-queue restart replay was not manually exercised in this session.",
+   "sources": [
+    "d7847ea9cefdd24e3500ba46734f1dd83f848dc4bad8fe487e7e6a5a1979a1f4"
+   ]
+  },
+  {
+   "id": "local-snap-cache-cleanup-path",
+   "reference": "references/operational-drift.md#local-snap-cache-cleanup-path",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Snap desktop app startup feels slow with a multi-GB cache and an old cleanup script targeting a nonexistent non-snap database path."
+   ],
+   "applicability": "Snap-packaged desktop apps that keep login/preferences under ~/snap/<app>/<rev>/.config and disposable Chromium/app caches under ~/snap/<app>/common/.cache.",
+   "diagnostics": [
+    "Inspect live process arguments and snap common/current paths before trusting old cleanup paths.",
+    "Check cache subdirectory sizes and preserve config/prefs.",
+    "Measure startup logical/disk reads and CPU over a fixed window rather than relying only on window appearance."
+   ],
+   "remedy": "Replace the stale path with a stopped-process, size-gated launcher that removes only disposable cache directories and LevelDB metadata cache under snap common/.cache, preserves config/prefs and Storage, and route window-manager and shell launch paths through it.",
+   "verification": "Cleanup regression test covered over-threshold cleanup, small-cache preservation, running-session handoff/refusal, and clean-only; live cleanup reduced cache from 23G to 142M and 10s startup reads from about 512MB logical/162MB disk to about 89-144MB/0.3-16MB; deployed script and fish function matched source, i3 syntax check passed, and startup through the deployed launcher opened logged in.",
+   "limitations": "Scripted window-visible startup was about 0.7-1.0s before and after; the felt content-load delay was not isolated. Launch paths bypassing spotify-clean do not auto-clean.",
+   "sources": [
+    "c26f3fd2ef0b8511b0f77b3da561212b0fc7155e3e5393b7cd45513430885865"
+   ]
+  },
   {
    "id": "local-llm-author-invented-claim-qualifiers",
    "reference": "references/artifact-verification.md#local-llm-author-invented-claim-qualifiers",
@@ -8626,7 +8626,7 @@
     "cd727c7c21ecccaaa4ec1f2bc2f1710db6b8c0e2972d1eaf8fb5140807e530de"
    ]
   },
-{
+  {
    "applicability": "GnuPG 2.4 gpg-agent serving one pinentry at a time, with a pinentry-curses or pinentry-tty child orphaned after its parent pass/gpg process was killed or lost its terminal.",
    "confidence": "confirmed",
    "diagnostics": [
@@ -8648,7 +8648,7 @@
    "verification": "After killing the stale tree and restarting the agent, pgrep -a pinentry was clean, gpg-connect-agent KEYINFO --list answered, and the user confirmed the next pass edit prompted for the passphrase and opened.",
    "verification_scope": "runtime"
   },
-{
+  {
    "applicability": "gpg.conf sets default-key to a secret key past its expiry while a valid pass key exists in the keyring.",
    "confidence": "confirmed",
    "diagnostics": [
@@ -8692,97 +8692,97 @@
    "verification": "tests.test_fish_startup passes for an inherited kitty cwd, $HOME, plain TMUX, TMUX with FISH_RESTORE_LAST_DIR, an explicit launch, a non-interactive shell, a missing last_dir and the three tmux bindings exporting the marker; live probes land tmux splits and windows on last_dir while tmux -c stays put.",
    "verification_scope": "code"
   },
- {
-  "applicability": "Ubuntu host with a wired NetworkManager profile (netplan-enp42s0 by default) preferred over a Wi-Fi fallback, where the manual down/up sequence reliably recovers. The dropout trigger (DHCP lease expiry, router stall, driver link flap) is not proven.",
-  "confidence": "supported",
-  "diagnostics": [
-   "Run scripts/executable_ethernet-watchdog --diagnose to compare wired-active state, gateway, public ICMP and DNS.",
-   "Confirm the manual restart-ethernet still recovers before trusting the automated repair.",
-   "Collect journalctl -u NetworkManager and journalctl -u ethernet-watchdog.service around the next dropout."
-  ],
-  "id": "local-ethernet-internet-dropout",
-  "limitations": "No live root timer installed and no real dropout observed recovering automatically, so activation is pending. ICMP filtering makes DNS the only outage signal, repairs briefly interrupt SSH/Tailscale, and cable, router, DHCP or ISP failures are retried and backed off rather than fixed. Uninstall with sudo scripts/executable_install-ethernet-watchdog --uninstall.",
-  "reference": "references/network-connectivity.md#local-ethernet-internet-dropout",
-  "remedy": "Run the stored executable_fix-ethernet-internet-dropout.sh (delegates to scripts/executable_ethernet-watchdog) or install the root timer with sudo scripts/executable_install-ethernet-watchdog. Total outage means public ICMP and DNS both fail: apply the verified down/up sequence, escalate to device reconnect then a NetworkManager restart on later ticks, back off 10 minutes after the ladder, repair DNS-only failures through the resolver, and never bounce the NIC on ICMP failure alone.",
-  "sources": [
-   "cd87adaf167df6d40e541dc54f0d1e98a7ba0cbd6da8813fba2e10a9757fc154"
-  ],
-  "status": "activation_pending",
-  "symptoms": [
-   "wired Ethernet stops carrying Internet traffic while the machine and LAN link stay up",
-   "public ping and DNS both fail; tailscale, opencode mobile and ssh become unreachable until restart-ethernet runs",
-   "restart-ethernet (nmcli connection down/up netplan-enp42s0) immediately restores connectivity"
-  ],
-  "verification": "10 mocked watchdog scenarios and 6 mocked installer scenarios passed; shellcheck -S warning clean; live read-only --status, --diagnose and --check passed on a healthy wired link. Mocked suites do not prove the live repair path.",
-  "verification_scope": "code"
- },
- {
-  "applicability": "Chezmoi-deployed executables whose applied target drops the executable_ prefix while a wrapper derives a sibling helper path.",
-  "confidence": "confirmed",
-  "diagnostics": [
-   "Run the deployed command from its applied directory, not only from the repository source layout.",
-   "Compare the BASH_SOURCE directory with the actual chezmoi target and assert the derived helper path."
-  ],
-  "id": "local-deployed-helper-sibling-name",
-  "limitations": "Filename mapping is layout-specific; source-layout success does not prove deployed helper discovery.",
-  "reference": "references/execution-environments.md#local-deployed-helper-sibling-name",
-  "remedy": "Resolve the deployed sibling name first, then fall back to the source-layout path; cover both layouts in tests.",
-  "sources": [
-   "753691b9af00ca0d2f38a05769eb9b7f539ed3589a6fa8fdfb34b54d5261eb81"
-  ],
-  "status": "verified_fix",
-  "symptoms": [
-   "deployed installer reports missing helper at a source-only path while the repository copy passes",
-   "static source checks pass before the installed target is exercised"
-  ],
-  "topic": "execution-environments",
-  "verification": "Deployed-layout scenario was RED then GREEN; installer suite 7 scenarios and watchdog suite 10 scenarios pass; live deployed installer status and dry-run resolved its sibling watchdog.",
-  "verification_scope": "runtime"
- },
- {
-  "applicability": "Jarvis twitter-cap sticky dashboard after any message in the monitored channel that tracker.process does not count: the tweet source's non-tweet text, reset-suppressed messages, or already-seen ids.",
-  "confidence": "confirmed",
-  "diagnostics": [
-   "Check whether cap.handleMessage gates dashboard.kick() on the tracker.process return value.",
-   "Check countsMessage() and JARVIS_CAP_PISTOL_ID: the tweet source's plain text is expected to be uncounted.",
-   "An edited tag on the summary means the activity-based repost path never ran."
-  ],
-  "id": "local-jarvis-sticky-bottom-uncounted-message",
-  "limitations": "The live placement observation came from startup reconcile; the next plain chat message from the tweet source exercises the new kick directly. Each uncounted message costs one summary send plus delete per drain pass, so sustained chat traffic risks message-create rate limits.",
-  "reference": "references/operational-drift.md#local-jarvis-sticky-bottom-uncounted-message",
-  "remedy": "Kick the dashboard after every non-bot message in the monitored channel, counted or not, so the summary reposts below it; counts stay unchanged. Regression test: moves the sticky summary below a channel message that is not counted.",
-  "sources": [
-   "bcd77491f7cee7d55832d1590f46a5db2e3a7aec3e7ffbf10b1b87effc49e686"
-  ],
-  "status": "verified_fix",
-  "symptoms": [
-   "The daily tweet summary dashboard sits above a newer plain chat message from the tweet source in the monitored channel and carries Discord's edited marker instead of being reposted at the bottom, with counts still correct."
-  ],
-  "verification": "RED bun test cap.test.ts -t \"not counted\" showed one send instead of two; GREEN cap.test.ts 37 pass and full bun test 293 pass, 1 skip, 0 fail with 294 tests across 13 files; applied live with scoped chezmoi apply plus jarvis-bridge.service restart (active), then the channel showed the summary as the newest message below the 15:27 chat text and 15:29 unfurl; startup reconcile did that repost and the uncounted kick is unit-proven.",
-  "verification_scope": "runtime"
- },
- {
-  "applicability": "Local Node/Next.js web projects whose dev or static server binds a fixed port, default 3000.",
-  "confidence": "confirmed",
-  "diagnostics": [
-   "Check the owner with ss -ltnp 'sport = :3000' and read the response headers with curl -D- http://127.0.0.1:3000/, to tell the app from another service such as nginx.",
-   "Serve the same build on a known free port to separate a port conflict from a broken build or missing export."
-  ],
-  "id": "local-dev-server-port-auto",
-  "limitations": "Verified in one Next.js 16 project on Linux. The Windows PowerShell delivery server still binds a fixed port. A port can be claimed between the probe and the real listen.",
-  "reference": "references/operational-drift.md#local-dev-server-port-auto",
-  "remedy": "Route both dev and start through one wrapper that probes ports by binding and scans upward from the default, prints the actual URL, and fails with actionable messages when out/ or node_modules/next is missing. Keep a strict mode that fails instead of moving.",
-  "sources": [
-   "5f0e31034a66f774557f5cb84081734f32af2101c77f836cf4ed4dbce2000962"
-  ],
-  "status": "verified_fix",
-  "symptoms": [
-   "Local web app exits with listen EADDRINUSE: address already in use 127.0.0.1:3000 because another service owns the port.",
-   "next dev or a static export server cannot start on its default port even though the app and build are healthy."
-  ],
-  "verification": "Wrapper tests pass; with nginx on 3000, static and dev auto-selected 3001 and 3002 and returned HTTP 200; a copy without out/ and without next exited 3 with build/install hints; --strict-port exited 3 on the busy port.",
-  "verification_scope": "runtime"
- },
+  {
+   "applicability": "Ubuntu host with a wired NetworkManager profile (netplan-enp42s0 by default) preferred over a Wi-Fi fallback, where the manual down/up sequence reliably recovers. The dropout trigger (DHCP lease expiry, router stall, driver link flap) is not proven.",
+   "confidence": "supported",
+   "diagnostics": [
+    "Run scripts/executable_ethernet-watchdog --diagnose to compare wired-active state, gateway, public ICMP and DNS.",
+    "Confirm the manual restart-ethernet still recovers before trusting the automated repair.",
+    "Collect journalctl -u NetworkManager and journalctl -u ethernet-watchdog.service around the next dropout."
+   ],
+   "id": "local-ethernet-internet-dropout",
+   "limitations": "No live root timer installed and no real dropout observed recovering automatically, so activation is pending. ICMP filtering makes DNS the only outage signal, repairs briefly interrupt SSH/Tailscale, and cable, router, DHCP or ISP failures are retried and backed off rather than fixed. Uninstall with sudo scripts/executable_install-ethernet-watchdog --uninstall.",
+   "reference": "references/network-connectivity.md#local-ethernet-internet-dropout",
+   "remedy": "Run the stored executable_fix-ethernet-internet-dropout.sh (delegates to scripts/executable_ethernet-watchdog) or install the root timer with sudo scripts/executable_install-ethernet-watchdog. Total outage means public ICMP and DNS both fail: apply the verified down/up sequence, escalate to device reconnect then a NetworkManager restart on later ticks, back off 10 minutes after the ladder, repair DNS-only failures through the resolver, and never bounce the NIC on ICMP failure alone.",
+   "sources": [
+    "cd87adaf167df6d40e541dc54f0d1e98a7ba0cbd6da8813fba2e10a9757fc154"
+   ],
+   "status": "activation_pending",
+   "symptoms": [
+    "wired Ethernet stops carrying Internet traffic while the machine and LAN link stay up",
+    "public ping and DNS both fail; tailscale, opencode mobile and ssh become unreachable until restart-ethernet runs",
+    "restart-ethernet (nmcli connection down/up netplan-enp42s0) immediately restores connectivity"
+   ],
+   "verification": "10 mocked watchdog scenarios and 6 mocked installer scenarios passed; shellcheck -S warning clean; live read-only --status, --diagnose and --check passed on a healthy wired link. Mocked suites do not prove the live repair path.",
+   "verification_scope": "code"
+  },
+  {
+   "applicability": "Chezmoi-deployed executables whose applied target drops the executable_ prefix while a wrapper derives a sibling helper path.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Run the deployed command from its applied directory, not only from the repository source layout.",
+    "Compare the BASH_SOURCE directory with the actual chezmoi target and assert the derived helper path."
+   ],
+   "id": "local-deployed-helper-sibling-name",
+   "limitations": "Filename mapping is layout-specific; source-layout success does not prove deployed helper discovery.",
+   "reference": "references/execution-environments.md#local-deployed-helper-sibling-name",
+   "remedy": "Resolve the deployed sibling name first, then fall back to the source-layout path; cover both layouts in tests.",
+   "sources": [
+    "753691b9af00ca0d2f38a05769eb9b7f539ed3589a6fa8fdfb34b54d5261eb81"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "deployed installer reports missing helper at a source-only path while the repository copy passes",
+    "static source checks pass before the installed target is exercised"
+   ],
+   "topic": "execution-environments",
+   "verification": "Deployed-layout scenario was RED then GREEN; installer suite 7 scenarios and watchdog suite 10 scenarios pass; live deployed installer status and dry-run resolved its sibling watchdog.",
+   "verification_scope": "runtime"
+  },
+  {
+   "applicability": "Jarvis twitter-cap sticky dashboard after any message in the monitored channel that tracker.process does not count: the tweet source's non-tweet text, reset-suppressed messages, or already-seen ids.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Check whether cap.handleMessage gates dashboard.kick() on the tracker.process return value.",
+    "Check countsMessage() and JARVIS_CAP_PISTOL_ID: the tweet source's plain text is expected to be uncounted.",
+    "An edited tag on the summary means the activity-based repost path never ran."
+   ],
+   "id": "local-jarvis-sticky-bottom-uncounted-message",
+   "limitations": "The live placement observation came from startup reconcile; the next plain chat message from the tweet source exercises the new kick directly. Each uncounted message costs one summary send plus delete per drain pass, so sustained chat traffic risks message-create rate limits.",
+   "reference": "references/operational-drift.md#local-jarvis-sticky-bottom-uncounted-message",
+   "remedy": "Kick the dashboard after every non-bot message in the monitored channel, counted or not, so the summary reposts below it; counts stay unchanged. Regression test: moves the sticky summary below a channel message that is not counted.",
+   "sources": [
+    "bcd77491f7cee7d55832d1590f46a5db2e3a7aec3e7ffbf10b1b87effc49e686"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "The daily tweet summary dashboard sits above a newer plain chat message from the tweet source in the monitored channel and carries Discord's edited marker instead of being reposted at the bottom, with counts still correct."
+   ],
+   "verification": "RED bun test cap.test.ts -t \"not counted\" showed one send instead of two; GREEN cap.test.ts 37 pass and full bun test 293 pass, 1 skip, 0 fail with 294 tests across 13 files; applied live with scoped chezmoi apply plus jarvis-bridge.service restart (active), then the channel showed the summary as the newest message below the 15:27 chat text and 15:29 unfurl; startup reconcile did that repost and the uncounted kick is unit-proven.",
+   "verification_scope": "runtime"
+  },
+  {
+   "applicability": "Local Node/Next.js web projects whose dev or static server binds a fixed port, default 3000.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Check the owner with ss -ltnp 'sport = :3000' and read the response headers with curl -D- http://127.0.0.1:3000/, to tell the app from another service such as nginx.",
+    "Serve the same build on a known free port to separate a port conflict from a broken build or missing export."
+   ],
+   "id": "local-dev-server-port-auto",
+   "limitations": "Verified in one Next.js 16 project on Linux. The Windows PowerShell delivery server still binds a fixed port. A port can be claimed between the probe and the real listen.",
+   "reference": "references/operational-drift.md#local-dev-server-port-auto",
+   "remedy": "Route both dev and start through one wrapper that probes ports by binding and scans upward from the default, prints the actual URL, and fails with actionable messages when out/ or node_modules/next is missing. Keep a strict mode that fails instead of moving.",
+   "sources": [
+    "5f0e31034a66f774557f5cb84081734f32af2101c77f836cf4ed4dbce2000962"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "Local web app exits with listen EADDRINUSE: address already in use 127.0.0.1:3000 because another service owns the port.",
+    "next dev or a static export server cannot start on its default port even though the app and build are healthy."
+   ],
+   "verification": "Wrapper tests pass; with nginx on 3000, static and dev auto-selected 3001 and 3002 and returned HTTP 200; a copy without out/ and without next exited 3 with build/install hints; --strict-port exited 3 on the busy port.",
+   "verification_scope": "runtime"
+  },
   {
    "applicability": "ranger with use_preview_script and a customised scope.sh.",
    "confidence": "confirmed",
@@ -8872,6 +8872,28 @@
    "sources": [
     "818eddf03fc93a6d6868365885c0c132d3cc5ea970944152d5e6184ef32bc062"
    ]
+  },
+  {
+   "applicability": "Next.js output export (or any prerendered artifact) whose page reads content from disk at build time and whose preview server streams the built snapshot from out/.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Compare out/index.html mtime with the edited source mtime.",
+    "Grep the export for a distinctive new phrase; a count of 0 while the source contains it proves a stale snapshot, not a browser cache (the preview already sends Cache-Control: no-cache)."
+   ],
+   "id": "local-static-export-stale-on-content-save",
+   "limitations": "The rebuild costs a full build (~10 s) and the preview serves the previous export until it finishes; a failed build keeps the previous export but may leave it partially rewritten. Only watched content directories trigger rebuilds; code, config and non-watched asset changes need a manual build. Recursive fs.watch is Linux/Node 20+ only.",
+   "reference": "references/artifact-verification.md#local-static-export-stale-on-content-save",
+   "remedy": "Rebuild the export to confirm, then make the preview own the rebuild: compare newest watched-source mtime with the export on start, and watch the content directories to rebuild after each debounced save. Ignore editor temp files (4913, *.swp, *.swx, *~), hold one build at a time with a lock file, and retry while a save lands mid-build. Keep a --no-watch escape hatch.",
+   "sources": [
+    "48531a5cca56c705b344968c294d3e610204ecec4bcce3d65de47abdee367eab"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "a markdown or message edit saved in the editor never appears on a running local preview",
+    "the served HTML shows the previous wording while the source file is correct and out/index.html is older than the source"
+   ],
+   "verification": "Watcher tests covered staleness detection, rebuild-on-save, rebuild-on-start and --no-watch; a live probe inserted a temp paragraph that appeared on the preview after one auto-rebuild and disappeared after the next.",
+   "verification_scope": "runtime"
   }
  ],
  "reports": [
@@ -17378,16 +17400,16 @@
     "local-zai-coding-plan-key-type"
    ]
   },
- {
-  "sha256": "e4595eeed60db7a597ebfcd9ceea43edb98ddd3dcda647cba782d0c3e50f645e",
-  "aliases": [
-   "/home/kevin/linux-config/docs/postmortem/2026-12-14-opencode-statusline-plugin-setup-spread.md"
-  ],
-  "reviewed_on": "2026-12-15",
-  "findings": [
-   "local-opencode-tui-plugin-setup-spread"
-  ]
- },
+  {
+   "sha256": "e4595eeed60db7a597ebfcd9ceea43edb98ddd3dcda647cba782d0c3e50f645e",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-14-opencode-statusline-plugin-setup-spread.md"
+   ],
+   "reviewed_on": "2026-12-15",
+   "findings": [
+    "local-opencode-tui-plugin-setup-spread"
+   ]
+  },
   {
    "sha256": "042e284015b76491e3e2bc629903adff885065342030732ac469f48203bf4e46",
    "aliases": [
@@ -17437,15 +17459,15 @@
    ]
   },
   {
-  "sha256": "db8480e0c647dd9c9ef4d0167b23b12ba2660624ea9f1a7356f008ad610f13d6",
-  "aliases": [
-   "/home/kevin/linux-config/docs/postmortem/2026-12-16-cava-pywal-live-redraw.md"
-  ],
-  "reviewed_on": "2026-12-16",
-  "findings": [
-   "local-cava-pywal-live-repaint-restart"
-  ]
- },
+   "sha256": "db8480e0c647dd9c9ef4d0167b23b12ba2660624ea9f1a7356f008ad610f13d6",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-16-cava-pywal-live-redraw.md"
+   ],
+   "reviewed_on": "2026-12-16",
+   "findings": [
+    "local-cava-pywal-live-repaint-restart"
+   ]
+  },
   {
    "sha256": "c26f3fd2ef0b8511b0f77b3da561212b0fc7155e3e5393b7cd45513430885865",
    "aliases": [
@@ -17722,7 +17744,7 @@
     "local-gitea-lfs-https-credential"
    ]
   },
-{
+  {
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-21-gpg-agent-pinentry-stuck.md"
    ],
@@ -17754,47 +17776,47 @@
     "local-jarvis-sticky-bottom-reply-and-startup"
    ]
   },
- {
-  "aliases": [
-   "/home/kevin/linux-config/docs/postmortem/2026-12-21-ethernet-dropout-watchdog.md"
-  ],
-  "findings": [
-   "local-ethernet-internet-dropout"
-  ],
-  "reviewed_on": "2026-12-21",
-  "sha256": "cd87adaf167df6d40e541dc54f0d1e98a7ba0cbd6da8813fba2e10a9757fc154"
- },
- {
-  "aliases": [
-   "/home/kevin/linux-config/docs/postmortem/2026-12-22-ethernet-watchdog-installed-path.md"
-  ],
-  "findings": [
-   "local-deployed-helper-sibling-name"
-  ],
-  "reviewed_on": "2026-12-22",
-  "sha256": "753691b9af00ca0d2f38a05769eb9b7f539ed3589a6fa8fdfb34b54d5261eb81"
- },
- {
-  "aliases": [
-   "/home/kevin/linux-config/docs/postmortem/2026-12-22-jarvis-summary-uncounted-message.md"
-  ],
-  "findings": [
-   "local-jarvis-sticky-bottom-uncounted-message"
-  ],
-  "reviewed_on": "2026-12-22",
-  "sha256": "bcd77491f7cee7d55832d1590f46a5db2e3a7aec3e7ffbf10b1b87effc49e686"
- },
- {
-  "aliases": [
-   "/home/kevin/linux-config/docs/postmortem/2026-12-22-local-server-port-conflict.md",
-   "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-22-local-server-port-conflict.md"
-  ],
-  "findings": [
-   "local-dev-server-port-auto"
-  ],
-  "reviewed_on": "2026-12-22",
-  "sha256": "5f0e31034a66f774557f5cb84081734f32af2101c77f836cf4ed4dbce2000962"
- },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-21-ethernet-dropout-watchdog.md"
+   ],
+   "findings": [
+    "local-ethernet-internet-dropout"
+   ],
+   "reviewed_on": "2026-12-21",
+   "sha256": "cd87adaf167df6d40e541dc54f0d1e98a7ba0cbd6da8813fba2e10a9757fc154"
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-22-ethernet-watchdog-installed-path.md"
+   ],
+   "findings": [
+    "local-deployed-helper-sibling-name"
+   ],
+   "reviewed_on": "2026-12-22",
+   "sha256": "753691b9af00ca0d2f38a05769eb9b7f539ed3589a6fa8fdfb34b54d5261eb81"
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-22-jarvis-summary-uncounted-message.md"
+   ],
+   "findings": [
+    "local-jarvis-sticky-bottom-uncounted-message"
+   ],
+   "reviewed_on": "2026-12-22",
+   "sha256": "bcd77491f7cee7d55832d1590f46a5db2e3a7aec3e7ffbf10b1b87effc49e686"
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-22-local-server-port-conflict.md",
+    "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-22-local-server-port-conflict.md"
+   ],
+   "findings": [
+    "local-dev-server-port-auto"
+   ],
+   "reviewed_on": "2026-12-22",
+   "sha256": "5f0e31034a66f774557f5cb84081734f32af2101c77f836cf4ed4dbce2000962"
+  },
   {
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-22-ranger-scope-syntax-error.md"
@@ -17837,6 +17859,17 @@
    ],
    "reviewed_on": "2026-12-22",
    "decision": "Generalized the incident as instruction-routing drift: a skill body that names a harness artifact directory can override the canonical tracked-artifact policy, so plan skills must write into the owning repository."
+  },
+  {
+   "sha256": "48531a5cca56c705b344968c294d3e610204ecec4bcce3d65de47abdee367eab",
+   "aliases": [
+    "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-22-stale-export-content.md"
+   ],
+   "reviewed_on": "2026-12-22",
+   "findings": [
+    "local-static-export-stale-on-content-save"
+   ],
+   "decision": "New generalized learning: static-export previews must rebuild themselves when build-time content is saved."
   }
  ],
  "review": {

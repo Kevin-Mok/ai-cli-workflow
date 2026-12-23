@@ -691,3 +691,14 @@ For aligned inputs, remove replicated pixels before contour reconstruction. Pres
 - Verification: One replay of the same review and source added no unsupported baseline, kept every percentage and passed the one-page gate.
 - Limitations: Prompt guard only; no deterministic claim-grounding gate, one model and one replay.
 - Source: [Résumé loop invented baselines](/home/kevin/linux-config/docs/postmortem/2026-12-16-resume-loop-invented-baselines.md) (SHA-256 `1ae35c17342aebce760469927662c8171e4be76975f5e1a05b35f428fd18d827`).
+
+## local-static-export-stale-on-content-save
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: A markdown/message edit saved in the editor never appears on a running local preview; the served HTML still shows the previous wording while the source file is correct.
+- Applicability: Next.js `output: 'export'` (or any prerendered artifact) whose page reads content from disk at build time and whose preview server streams the built snapshot from `out/`.
+- Diagnostic checks: Compare `out/index.html` mtime with the edited source mtime, and grep the export for a distinctive new phrase (`grep -c "<new phrase>" out/index.html`). A count of `0` while the source contains it proves a stale snapshot, not a browser cache; the preview already sends `Cache-Control: no-cache`.
+- Remedy: Rebuild the export (`pnpm build`) to confirm, then make the preview own the rebuild: on start compare newest watched-source mtime with the export, and watch the content directories to rebuild after each debounced save. Ignore editor temp files (`4913`, `*.swp`, `*.swx`, `*~`), hold one build at a time across all preview processes with a lock file, and retry while a save lands mid-build. Keep a `--no-watch` escape hatch and use `next dev` where per-request rendering exists.
+- Verification: Watcher unit tests (staleness detection, rebuild-on-save, rebuild-on-start, `--no-watch`) plus a live probe: an inserted temp paragraph appeared on the preview after one auto-rebuild and disappeared after the next.
+- Limitations: The rebuild costs a full build (~10 s) and the preview serves the previous export until it finishes; a failed build keeps the previous export but may leave it partially rewritten. Only the watched content directories trigger rebuilds; code, config, and non-watched asset changes still need a manual build. Recursive `fs.watch` is Linux/Node 20+ only.
+- Source: [Stale static export incident](/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-22-stale-export-content.md) (SHA-256 `48531a5cca56c705b344968c294d3e610204ecec4bcce3d65de47abdee367eab`).
