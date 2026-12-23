@@ -17,6 +17,13 @@ Before any repo creation, commit, push, merge or task handoff, MUST read [delive
 When invoking `mattpocock-skills:handoff`, follow the [repo-first Markdown destination](references/delivery.md#conversation-handoff-files), overriding the plugin’s temporary-directory default.
 When I ask for feedback, a review or thoughts on a web AI's reply, write it to a paste-back Markdown doc and name the path; chat stays a short summary.
 
+Every local web preview must be reachable from a phone on mobile data. New
+project wrappers bind `0.0.0.0` and print a `Phone http://<tailnet-ip>:<port>`
+line beside the local URL by default (`--no-tailscale` or an explicit loopback
+`--host` turns it off), matching `b-christmas-card-26`'s `scripts/serve.mjs`;
+ad hoc starts use `serve-web --tailscale`. A preview is not ready until the
+tailnet URL itself answers.
+
 ## Authority And Required Context
 
 Apply guidance in this order:
