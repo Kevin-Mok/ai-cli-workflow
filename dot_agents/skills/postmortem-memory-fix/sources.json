@@ -8982,7 +8982,7 @@
    "verification": "The render differed from ~/aliases/key_dirs only in the requested bg lines; sync-shortcuts exited 0 and added 'abbr bg \"cd ~/Backgrounds\"' to ~/.config/fish/key_abbr.fish; the checker printed PASS: bg + Space -> cd ~/Backgrounds; never executed. Deploy completed in seconds versus the observed 4m15s failed refresh. The executable budget tests/test_fish_alias_latency.py measured the whole path at 12.32s (helper 4.29s, deploy 1.36s, checker 0.15s, commit 1.83s, push 4.68s) and a real git push --dry-run at 1.4s, under the 30s skill halt budget.",
    "limitations": "Aliases stay unmanaged by design, so every future shortcut edit still needs this explicit render step; unrelated refresh-config drift remains unresolved for changes that do need a real apply.",
    "sources": [
-    "4bd8e1b0d789700da0e8e7bba81992ba9b5fd1d2ebdc6add628a2d253400d8c9"
+    "f1d791237662984a9d58ea0b0bff0bf78d0a70b093af39257d9da76b234d06fb"
    ]
   },
   {
@@ -9004,7 +9004,7 @@
    "verification": "Cold scan 38.3s and warm scan 2.7s over 3630 index entries; tests/test_privacy_gate_cache.py confirms mode 0600 population, no rewrite on a warm scan, and a block on a newly staged email leak; 95 gate tests pass with the two pre-existing fixture failures unchanged; tests/test_fish_alias_latency.py reports 9.29s end to end including the real gate scan.",
    "limitations": "The first scan after a rules, scanner or approvals change still pays the full cost; caches are per-repository so a fresh clone starts cold; --show-values recomputes everything.",
    "sources": [
-    "4bd8e1b0d789700da0e8e7bba81992ba9b5fd1d2ebdc6add628a2d253400d8c9"
+    "f1d791237662984a9d58ea0b0bff0bf78d0a70b093af39257d9da76b234d06fb"
    ]
   }
  ],
@@ -18014,7 +18014,7 @@
    ]
   },
   {
-   "sha256": "4bd8e1b0d789700da0e8e7bba81992ba9b5fd1d2ebdc6add628a2d253400d8c9",
+   "sha256": "f1d791237662984a9d58ea0b0bff0bf78d0a70b093af39257d9da76b234d06fb",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-23-fish-alias-refresh-4min.md"
    ],

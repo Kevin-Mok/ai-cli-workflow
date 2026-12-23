@@ -56,3 +56,17 @@ fail as contract errors before execution. Global exit codes stay: 0 success,
 
 After any run: verify the symptom, update the postmortem and registry from the
 observed evidence, and treat runtime claims as unproven until re-checked.
+
+### local-privacy-gate-full-index-rescan
+
+Run when a commit or push pays tens of seconds for a small diff and the gate
+progress line climbs past 10s. The stored script refreshes the installed hook
+bundle from the checked-out gate, warms the content-addressed index cache, and
+reports cold and warm scan times plus the cache mode:
+
+```bash
+python3 /home/example/linux-config/dot_agents/skills/postmortem-memory-fix/scripts/postmortem_memory.py fix-run local-privacy-gate-full-index-rescan
+```
+
+It refuses to warm a candidate that still reports findings; repair the content
+instead. Verified 2026-12-23: cold 34.6s, warm 2.1s, cache mode 600.

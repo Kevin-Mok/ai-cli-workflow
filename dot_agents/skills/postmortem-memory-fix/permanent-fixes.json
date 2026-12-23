@@ -29,6 +29,21 @@
    ],
    "verification_scope": "code",
    "verified_on": "2026-12-21"
+  },
+  {
+   "id": "local-privacy-gate-full-index-rescan",
+   "symptoms": [
+    "privacy gate checking locally counts up to 40s on every commit",
+    "a one-line change takes a minute to commit and another 40s to push"
+   ],
+   "finding_ids": [
+    "local-privacy-gate-full-index-rescan"
+   ],
+   "script": "scripts/executable_fix-privacy-gate-cache.sh",
+   "verification_scope": "code",
+   "verified_on": "2026-12-23",
+   "destructive": false,
+   "limits": "Only refreshes the installed hook bundle and warms the per-repository index cache; it does not repair findings, change rules, or help a repository whose gate is already current and whose commit is slow for another reason."
   }
  ],
  "schema_version": 1

@@ -124,7 +124,13 @@ are still scanned in full, which
 `tests/test_privacy_gate_cache.py` proves by staging a fresh email leak and
 requiring a block.
 
-Measured cold scan 38.3s, warm scan 2.7s on 3630 index entries. Existing gate
+Measured cold scan 38.3s, warm scan 2.7s on 3630 index entries.
+
+The repair is registered as permanent fix `local-privacy-gate-full-index-rescan`:
+`fix-run` refreshes the hook bundle, warms the cache and verifies mode 0600, and
+refuses to warm a candidate that still reports findings (verified 2026-12-23:
+cold 34.6s, warm 2.1s).
+ Existing gate
 suites keep passing (95 tests, 2 pre-existing fixture failures that also fail on
 the previous commit). The installed hook bundle was refreshed with
 `scripts/executable_privacy-gate install` so commits use the fixed code.
