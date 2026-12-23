@@ -1204,15 +1204,18 @@ this.
   follow the worst burn across all visible windows (5h/7d/30d), and OpenCode Go
   keeps the worse of live quota burn and local 1214 spend rather than letting
   one estimate hide the other.
-  **Windows+A** jumps to i3 workspace 7 and opens the dashboard in its own
-  zoomed terminal through `~/scripts/ai-pace-zoom`, which starts
-  `kitty-monitor-font.service` before running
-  `kitty -o font_size=27 -e ai-pace`: the larger font lasts only while that
-  window is open, the monitor watcher scales it to the display (about 16.07pt
-  on the right screen), and the table falls back to the compact one-space
-  layout before the window gets too narrow. The launcher starts the watcher
-  first so a stopped or crashed watcher cannot leave the window at its raw
-  27pt baseline. Android File Transfer's
+  **Alt+A** and **Windows+A** jump to i3 workspace 7 and open the ai-pace-rust
+  dashboard in its own zoomed terminal through `~/scripts/ai-pace-zoom`, which
+  starts `kitty-monitor-font.service` before running
+  `kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust`: the larger
+  font lasts only while that window is open, the monitor watcher scales it to
+  the display (about 16.07pt on the right screen), and the binding first switches
+  workspace 7 to tabbed layout, so the dashboard fills the workspace as the
+  active tab without fullscreen and keeps its coloured table instead of falling
+  to narrow phone cards. Pressing either key again focuses the dashboard tab
+  rather than opening a second, narrower copy. The launcher
+  starts the watcher first so a stopped or crashed watcher cannot leave the
+  window at its raw 27pt baseline. Android File Transfer's
   old Windows+A binding is disabled; run it from a launcher instead.
   Z.ai and Claude only start their 5h window on the first request, so the quota
   API has no reset time until you use them. The 15-minute

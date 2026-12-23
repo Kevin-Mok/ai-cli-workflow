@@ -1,4 +1,4 @@
-"""Keep Windows+A on the zoomed ai-pace dashboard on the tools workspace."""
+"""Keep Alt+A and Windows+A on the zoomed ai-pace Rust dashboard."""
 import pathlib
 import unittest
 
@@ -8,24 +8,42 @@ LAUNCHER = ROOT / "scripts" / "executable_ai-pace-zoom"
 
 
 class AiPaceBindingTest(unittest.TestCase):
-    def test_windows_a_launches_the_zoom_launcher_on_the_tools_workspace(self):
+    def test_alt_a_and_windows_a_launch_the_zoom_launcher_on_the_tools_workspace(self):
         lines = CONFIG.read_text().splitlines()
-        active = [line for line in lines if line.startswith("bindsym Mod4+a ")]
-        self.assertEqual(
-            active,
-            ["bindsym Mod4+a workspace $ws7; exec $scripts_path/ai-pace-zoom"],
-        )
+        expected = [
+            "bindsym Mod4+a workspace $ws7; layout tabbed; exec $scripts_path/ai-pace-zoom",
+            "bindsym $mod+a workspace $ws7; layout tabbed; exec $scripts_path/ai-pace-zoom",
+        ]
+        active = [
+            line for line in lines
+            if line.startswith("bindsym Mod4+a ") or line.startswith("bindsym $mod+a ")
+        ]
+        self.assertEqual(active, expected)
 
     def test_old_android_file_transfer_binding_is_commented_out(self):
         text = CONFIG.read_text()
         self.assertIn("# bindsym Mod4+a workspace $ws7; exec android-file-transfer", text)
         self.assertNotIn("\nbindsym Mod4+a workspace $ws7; exec android", text)
 
+    def test_dashboard_fills_the_tabbed_tools_workspace_without_fullscreen(self):
+        text = CONFIG.read_text()
+        self.assertNotIn('for_window [class="ai-pace-dashboard"] fullscreen enable', text)
+        self.assertNotIn('for_window [class="ai-pace-dashboard"] floating enable', text)
+        self.assertIn('layout tabbed', text)
+        self.assertIn('i3-msg \'[class="ai-pace-dashboard"] fullscreen disable\'', LAUNCHER.read_text())
+
     def test_launcher_starts_the_monitor_font_watcher_before_kitty(self):
         text = LAUNCHER.read_text()
         watcher = text.index("systemctl --user start kitty-monitor-font.service")
-        launch = text.index('exec kitty -o font_size=27 -e ai-pace')
+        launch = text.index("exec kitty --class ai-pace-dashboard -o font_size=27 -e ai-pace-rust")
         self.assertLess(watcher, launch)
+
+    def test_launcher_opens_the_rust_dashboard_with_its_own_class(self):
+        text = LAUNCHER.read_text()
+        self.assertIn("--class ai-pace-dashboard", text)
+        self.assertIn("-e ai-pace-rust", text)
+        self.assertNotIn("-e ai-pace\n", text)
+        self.assertIn('i3-msg \'[class="ai-pace-dashboard"] focus\'', text)
 
 
 if __name__ == "__main__":
