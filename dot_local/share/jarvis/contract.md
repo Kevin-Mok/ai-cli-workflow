@@ -168,8 +168,9 @@ are routed through the discord.js `raw` event; the client enables the
 `GuildMessageReactions` intent and Message/Reaction partials but not the
 privileged `GuildMembers` intent. The reader jump rescans the newest 500
 channel messages across days: it tracks tweet-link posts from the configured
-source, maps preview replies by `reference.messageId`, counts a reader reaction
-on the preview as a reaction on the link, and publishes the jump URL to the
+source, maps bot preview replies by `reference.messageId` and ignores chat
+replies from humans, counts a reader reaction on the preview as a reaction on
+the link, and publishes the jump URL to the
 oldest unreacted post overall (preferring its preview reply) plus, in a
 `Last today` button to its left, the oldest unreacted post from the current
 local day. The `Last today` button reads `Nothing today` when the backlog is

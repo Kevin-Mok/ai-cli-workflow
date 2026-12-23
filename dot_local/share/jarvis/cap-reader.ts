@@ -340,10 +340,12 @@ export class ReaderJump {
     );
     if (!this.eligible(message, ownId)) {
       // The reader reacts on the preview reply, so remember it for the source post.
+      // Only bots unfurl tweets; human chat replies must not turn text into a post.
       if (
         replyTo &&
         replyTo !== mid &&
         String(message?.author?.id ?? "") !== this.sourceId &&
+        message?.author?.bot === true &&
         this.posts.has(replyTo)
       ) {
         this.rememberPreview(replyTo, mid);
@@ -514,7 +516,12 @@ export class ReaderJump {
         const replyTo = String(
           message?.reference?.messageId ?? message?.reference?.message_id ?? "",
         );
-        if (!replyTo || replyTo === mid || String(message?.author?.id ?? "") === this.sourceId) {
+        if (
+          !replyTo ||
+          replyTo === mid ||
+          String(message?.author?.id ?? "") === this.sourceId ||
+          message?.author?.bot !== true
+        ) {
           continue;
         }
         this.rememberPreview(replyTo, mid);

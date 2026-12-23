@@ -959,6 +959,81 @@ describe("tweet reader jump", () => {
     }
   });
 
+  test("does not count a chat reply as a tweet preview", async () => {
+    const dir = tmpDir("cap-reader-human-reply-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-22T22:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+      const chat = fakeMessage(
+        "1585052905935872203",
+        PISTOL_ID,
+        "Pistol",
+        "wtf",
+        new Date("2026-12-22T21:54:21Z"),
+      );
+      const reply = fakeMessage(
+        "1585053126950523034",
+        READER_ID,
+        "heleners",
+        "He also did stock photos",
+        new Date("2026-12-22T21:55:14Z"),
+        { type: 19, reference: { messageId: chat.id, channel_id: CHANNEL } },
+      );
+      const channel = readerChannel([chat, reply]);
+      await reader.refresh(channel, OWN_ID, 0);
+      // Chat text with a human reply is not a tweet, so it is not a post.
+      expect(reader.posts.has(chat.id)).toBe(false);
+      expect(reader.previews.get(chat.id)).toBeUndefined();
+      expect(reader.available).toBe(true);
+      expect(reader.view()).toMatchObject({ label: "All caught up", disabled: true });
+      // A reaction on the human reply maps to nothing.
+      reader.reaction(reply.id, true);
+      expect(reader.posts.has(chat.id)).toBe(false);
+      expect(reader.postFor(reply.id)).toBeNull();
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("does not map a reaction on a human reply onto the source tweet", async () => {
+    const dir = tmpDir("cap-reader-human-reply-reaction-");
+    try {
+      const store = new CapStore(join(dir, "data.sqlite3"));
+      const reader = new ReaderJump(store, {
+        timezone: "America/Toronto",
+        now: () => new Date("2026-12-22T22:00:00Z"),
+        monotonic: () => 0,
+      });
+      reader.setReader(READER_ID);
+      reader.setSource(PISTOL_ID);
+      const post = tweetPost("1584350000000000002", new Date("2026-12-22T21:00:00Z"));
+      const humanReply = fakeMessage(
+        "1584350000000001012",
+        READER_ID,
+        "heleners",
+        "nice",
+        new Date("2026-12-22T21:00:05Z"),
+        { type: 19, reference: { messageId: post.id, channel_id: CHANNEL } },
+      );
+      const channel = readerChannel([post, humanReply]);
+      await reader.refresh(channel, OWN_ID, 0);
+      expect(reader.previews.get(post.id)).toBeUndefined();
+      expect(reader.posts.get(post.id)).toBe(false);
+      reader.reaction(humanReply.id, true);
+      expect(reader.posts.get(post.id)).toBe(false);
+      store.close?.();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("resolves a discord.js reaction manager, not a plain users function", async () => {
     const dir = tmpDir("cap-reader-manager-");
     try {
