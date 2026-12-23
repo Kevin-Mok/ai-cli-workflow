@@ -108,19 +108,27 @@ class WideTableScaleTest(unittest.TestCase):
                          scale(self.mod["cell_pct"](low), self.lo, self.hi))
         self.assertEqual(self.style_of(low), self.mod["ANSI"]["red"])
 
-    def test_pace_column_ranks_the_multiples_it_prints(self):
-        cell_x = self.mod["cell_x"]
-        scale = self.mod["scale_style"]
-        pace = [(line, cell_x(line)) for r in self.rows for line in r["pace"]
-                if cell_x(line) is not None]
-        lo = min(x for _, x in pace)
-        hi = max(x for _, x in pace)
-        high_line = next(line for line, x in pace if x == hi)
-        low_line = next(line for line, x in pace if x == lo)
-        self.assertEqual(self.style_of(high_line), scale(hi, lo, hi))
-        self.assertEqual(self.style_of(high_line), self.mod["ANSI"]["green"])
-        self.assertEqual(self.style_of(low_line), scale(lo, lo, hi))
-        self.assertEqual(self.style_of(low_line), self.mod["ANSI"]["red"])
+    def test_pace_color_tracks_headroom_not_raw_multiple(self):
+        color = self.mod["pace_cell_color"]
+        style_rgb = self.mod["style_rgb"]
+        # Hold is yellow; `push 2.0x` reaches full green, so bigger lane
+        # multiples cannot turn an ordinary push red.
+        self.assertEqual(color("on pace 1.0x", 1.0), "yellow")
+        self.assertEqual(color("push 1.0x", 0.85), self.mod["ANSI"]["yellow"])
+        self.assertEqual(color("push 2.0x", 0.5), self.mod["ANSI"]["green"])
+        p1 = style_rgb(color("push 1.0x", 0.85))
+        p2 = style_rgb(color("push 2.0x", 0.5))
+        self.assertGreater(p2[1], p1[1])
+        self.assertGreater(p2[1], p2[0])
+        self.assertEqual(color("2.5x fast", 2.5), "red")
+        self.assertEqual(color("full headroom", 0.0), "green")
+
+    def test_wide_table_paints_push_green_and_on_pace_yellow(self):
+        self.assertEqual(self.style_of("push 10"), self.mod["ANSI"]["green"])
+        self.assertEqual(self.style_of("on pace 1.2x"), self.mod["ANSI"]["yellow"])
+        for style, text in PAINTED.findall(self.text):
+            if "push" in text:
+                self.assertNotEqual(style, self.mod["ANSI"]["red"], repr(text))
 
     def test_resets_column_soonest_is_red_and_latest_green(self):
         cell_duration_hours = self.mod["cell_duration_hours"]
