@@ -7836,7 +7836,7 @@
    "limitations": "Listener exists only while foreground poll remains active; installed CLI has no persistent originating-thread wake route. Sandbox inventory may be stale. An OpenCode background poll still dies with its owning turn, so the relay must be re-run after a session ends; it does not route that preview back to the worker that produced it.",
    "sources": [
     "5c831728a8faf25c7f64db17df48629b529382f56a2afec86422957df48f95a8",
-    "3847af68f5ab82663ee00180d55ac53d926f5902335efdf65696924245035729"
+    "9be99e2d0b5acfe10853c86235df7fd336ba01cf23ade336bd1bcbb86be6b232"
    ]
   },
   {
@@ -18044,7 +18044,7 @@
    "decision": "No new general rule. The existing static export guidance covers build prerequisites. These integration tests require their own checkout’s generated HTML."
   },
   {
-   "sha256": "3847af68f5ab82663ee00180d55ac53d926f5902335efdf65696924245035729",
+   "sha256": "9be99e2d0b5acfe10853c86235df7fd336ba01cf23ade336bd1bcbb86be6b232",
    "aliases": [
     "/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-23-lavish-agent-not-listening.md"
    ],
