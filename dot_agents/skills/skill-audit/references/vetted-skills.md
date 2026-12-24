@@ -63,7 +63,7 @@ were not individually ranked and do not create extra rows here.
 | existing:tailscale-preview | 4 | 2 | 322 | 5384 | 215 | 4.65 | Owns phone/LAN preview | 2026-12-21 card preview | none |
 | existing:malicious-skill-check | 4 | 2 | 210 | 1725 | 96 | 10.46 | Owns hostile-skill triage | 2026-12-21 LeaderboardCoup protection; 22 scanner tests | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
-| existing:readme-recruiter-sync | 4 | 2 | 237 | 5461 | 195 | 5.11 | Effective; narrow broad trigger | L110/F109; public READMEs; overfires observed | none |
+| existing:readme | 4 | 2 | 72 | 5930 | 166.3 | 6.02 | README audit plus real screenshots | 2026-12-23 rename and screenshot capture; L110/F109; public READMEs | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
 | existing:cli-output | 4 | 2 | 173 | 3111 | 121 | 8.26 | Unique CLI output UX | 2026-12-14 ai-pace UX miss | none |
@@ -718,11 +718,11 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:readme-recruiter-sync": {
-      "candidate": "existing:readme-recruiter-sync",
-      "description": "Use only when explicitly asked for readme-recruiter-sync or a README recruiter audit.",
-      "description_sha256": "c403bffc73e2d1ef415a3b53ce0e6338d23d771b065b9f8135da9f8969786577",
-      "job": "Keep public README usage and recruiter presentation accurate.",
+    "repo:readme": {
+      "candidate": "existing:readme",
+      "description": "Use only when explicitly asked for a readme audit or README screenshots.",
+      "description_sha256": "93fddd809593ecbf89e34355b478760f2ef8fc43edd96d595afa1162f60e9acc",
+      "job": "Keep public README usage and recruiter presentation accurate, and capture real screenshots for repos with a visible surface.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

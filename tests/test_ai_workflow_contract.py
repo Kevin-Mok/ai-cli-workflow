@@ -136,7 +136,7 @@ class AIWorkflowContractTest(unittest.TestCase):
             "fails for the expected reason",
             "small, safe, reversible",
             "same change",
-            "readme-recruiter-sync",
+            "executable_readme",
             "docs/smoke-tests.md",
             "refresh-config",
             "unless the user explicitly asks for one",
@@ -190,7 +190,7 @@ class AIWorkflowContractTest(unittest.TestCase):
 
     def test_readme_invariants_live_in_the_lazy_contract(self) -> None:
         contract = read_repo_file(
-            "dot_agents/skills/readme-recruiter-sync/references/readme-contract.md"
+            "dot_agents/skills/readme/references/readme-contract.md"
         ).lower()
         for required_text in (
             "hero workflow image",

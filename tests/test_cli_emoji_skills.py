@@ -50,7 +50,7 @@ class AgentOutputTests(unittest.TestCase):
         commands = [
             ([sys.executable, str(ROOT / 'scripts/sync-vetted-skills'), '--check'], '📚'),
             ([sys.executable, str(ROOT / 'scripts/executable_ai-workflow-doctor'), '--help'], '🧰'),
-            (['bash', str(ROOT / 'scripts/executable_readme-recruiter-sync'), '--help'], '📖'),
+            (['bash', str(ROOT / 'scripts/executable_readme'), '--help'], '📖'),
         ]
         modes = [(True, {}, True), (False, {}, False), (True, {'CODEX_TEST': ''}, False),
                  (True, {'CLAUDECODE': ''}, False), (True, {'CLI_PLAIN': '1'}, False),
@@ -116,7 +116,7 @@ class AgentOutputTests(unittest.TestCase):
             self.assertEqual(json.loads(output)['findings'][0]['details']['target'], 'missing.md')
 
     def test_readme_protocol_status_and_explicit_plain(self):
-        command = ['bash', str(ROOT / 'scripts/executable_readme-recruiter-sync')]
+        command = ['bash', str(ROOT / 'scripts/executable_readme')]
         for extra in ({}, {'CODEX_TEST': '1'}, {'CLI_PLAIN': '1'}):
             code, output, error = self.run_output(command + ['/nonexistent-readme-output-test'], extra)
             self.assertEqual(code, 2)

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / 'dot_agents/skills/skill-audit/references/vetted-skills.md'
 EXISTING = set('''smoke-test-capture ai-workflow-doctor postmortem-memory-fix postmortem-memory postmortem-fix
 context-handoff playwright morning metaprompt feedback-memory night
-readme-recruiter-sync second-brain-session commit-dirty fish-alias commit-plan-push
+readme second-brain-session commit-dirty fish-alias commit-plan-push
 cto-jarvis metaprompt-run commit-session personal-context next-tasks
 brand-system-designer impeccable frontend-design teach-impeccable paper-shaders
 trickle-ui no-comments pstack gh-fix-ci long-task-harness motion-primitives open-pr

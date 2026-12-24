@@ -52,15 +52,15 @@ class SkillCullContractTest(unittest.TestCase):
             self.assertIn(requirement, skill.lower())
 
     def test_readme_sync_is_manual_only(self):
-        skill = (SKILLS / "readme-recruiter-sync/SKILL.md").read_text()
+        skill = (SKILLS / "readme/SKILL.md").read_text()
         description = re.search(r"^description: (.*)$", skill, re.M).group(1)
         self.assertIn("explicitly", description)
         self.assertNotIn("Always apply before commit or push", skill)
-        metadata = (SKILLS / "readme-recruiter-sync/agents/openai.yaml").read_text()
+        metadata = (SKILLS / "readme/agents/openai.yaml").read_text()
         self.assertIn("allow_implicit_invocation: false", metadata)
         for name in ("commit-dirty", "commit-plan-push", "commit-session", "fish-alias"):
             text = (SKILLS / name / "SKILL.md").read_text()
-            self.assertNotIn("executable_readme-recruiter-sync", text)
+            self.assertNotIn("executable_readme", text)
             self.assertNotIn("run the README gate", text)
 
 

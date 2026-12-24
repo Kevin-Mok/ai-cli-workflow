@@ -18,12 +18,16 @@ set -euo pipefail
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   printf '%s' "$(cli_emoji '📖')"
   cat <<'USAGE'
-Usage: executable_readme-recruiter-sync [--plain] [REPO_ROOT]
+Usage: executable_readme [--plain] [REPO_ROOT]
 
-Runs the repo-local README recruiter-sync gate contract checks and reports one of:
+Runs the repo-local readme gate contract checks and reports one of:
 - pass_no_change
 - update_in_same_change
 - blocked
+
+Checks opening hook, coverage, hierarchy, and image references. A README with
+no images passes but prints a screenshots advisory; a broken image reference or
+a hero image below setup sections fails.
 
 Exit status: 0 for pass_no_change, 1 for update_in_same_change, 2 for blocked.
 USAGE
@@ -45,23 +49,23 @@ find_repo_root() {
 resolve_skill_dir() {
   local repo_root="$1"
 
-  if [[ -n "${READMERECRUITERSYNC_SKILL_DIR:-}" && -d "$READMERECRUITERSYNC_SKILL_DIR" ]]; then
-    echo "$READMERECRUITERSYNC_SKILL_DIR"
+  if [[ -n "${README_SKILL_DIR:-}" && -d "$README_SKILL_DIR" ]]; then
+    echo "$README_SKILL_DIR"
     return 0
   fi
 
-  if [[ -d "$repo_root/dot_agents/skills/readme-recruiter-sync" ]]; then
-    echo "$repo_root/dot_agents/skills/readme-recruiter-sync"
+  if [[ -d "$repo_root/dot_agents/skills/readme" ]]; then
+    echo "$repo_root/dot_agents/skills/readme"
     return 0
   fi
 
-  if [[ -d "$repo_root/.agents/skills/readme-recruiter-sync" ]]; then
-    echo "$repo_root/.agents/skills/readme-recruiter-sync"
+  if [[ -d "$repo_root/.agents/skills/readme" ]]; then
+    echo "$repo_root/.agents/skills/readme"
     return 0
   fi
 
-  if [[ -d "$HOME/.agents/skills/readme-recruiter-sync" ]]; then
-    echo "$HOME/.agents/skills/readme-recruiter-sync"
+  if [[ -d "$HOME/.agents/skills/readme" ]]; then
+    echo "$HOME/.agents/skills/readme"
     return 0
   fi
 
@@ -90,7 +94,7 @@ SKILL_DIR="$(resolve_skill_dir "$REPO_ROOT" || true)"
 if [[ -z "$SKILL_DIR" ]]; then
   echo "blocked"
   echo "$(cli_emoji 'ℹ️')Reasons:"
-  echo "$(cli_emoji '❌')  - blocked: readme-recruiter-sync skill metadata is missing in repo dot_agents, repo .agents, environment override, and ~/.agents"
+  echo "$(cli_emoji '❌')  - blocked: readme skill metadata is missing in repo dot_agents, repo .agents, environment override, and ~/.agents"
   exit 2
 fi
 
@@ -113,6 +117,7 @@ add_issue() {
 
 status="pass_no_change"
 issues=()
+advisories=()
 
 if [[ ! -f "$README_PATH" ]]; then
   status="blocked"
@@ -121,22 +126,24 @@ fi
 
 if [[ ! -f "$SKILL_FILE" ]]; then
   status="blocked"
-  issues+=("blocked: readme-recruiter-sync SKILL.md missing")
+  issues+=("blocked: readme SKILL.md missing")
 fi
 
 if [[ ! -f "$OPENAI_YAML" ]]; then
   status="blocked"
-  issues+=("blocked: readme-recruiter-sync agents/openai.yaml missing")
+  issues+=("blocked: readme agents/openai.yaml missing")
 fi
 
 if [[ ! -f "$CONTRACT_FILE" ]]; then
   status="blocked"
-  issues+=("blocked: readme-recruiter-sync references/readme-contract.md missing")
+  issues+=("blocked: readme references/readme-contract.md missing")
 fi
 
 if [[ "$status" == "pass_no_change" ]]; then
   first_section_line="$(rg -n '^## ' "$README_PATH" | awk -F: 'NR == 1 {print $1}' || true)"
   first_fenced_code_line="$(rg -n '^```' "$README_PATH" | awk -F: 'NR == 1 {print $1}' || true)"
+  first_image_line="$(rg -n -m1 -e '!\[' -e '<img[[:space:]]' "$README_PATH" \
+    | awk -F: 'NR == 1 {print $1}' || true)"
 
   if [[ -z "$first_section_line" ]]; then
     add_issue "coverage" "README has no second-level sections" "no /^## / heading"
@@ -147,6 +154,7 @@ if [[ "$status" == "pass_no_change" ]]; then
     /^# / { next }
     /^\s*$/ { next }
     /^<img[[:space:]]/ { next }
+    /^!\[/ { next }
     {
       if (line_count < 10) {
         print
@@ -192,6 +200,28 @@ if [[ "$status" == "pass_no_change" ]]; then
     fi
   fi
 
+  image_refs="$(rg -No -e '!\[[^]]*\]\([^)"]+' -e '<img[^>]*src="[^"]+"' "$README_PATH" \
+    | sed -E 's/^!\[[^]]*\]\(//; s/^.*src="//; s/"$//' | sed 's/[[:space:]]*$//' || true)"
+
+  while IFS= read -r ref; do
+    [[ -n "$ref" ]] || continue
+    case "$ref" in
+      http://*|https://*|data:*|mailto:*|'') continue ;;
+    esac
+    ref_path="$REPO_ROOT/$ref"
+    if [[ ! -f "$ref_path" ]]; then
+      add_issue "capture" "README image reference does not resolve to a file" "missing path: $ref"
+    fi
+  done <<< "$image_refs"
+
+  if [[ -z "$image_refs" ]]; then
+    advisories+=("capture: no images embedded; capture 2-3 real screenshots when the repo has a visible surface")
+  elif [[ -n "$setup_heading_line" && -n "$first_image_line" && "$first_image_line" -gt "$setup_heading_line" ]]; then
+    add_issue "hierarchy" "Hero screenshot appears after setup-heavy sections" "first image line ${first_image_line}; setup heading line ${setup_heading_line}"
+  elif [[ -n "$first_image_line" && -n "$tech_stack_line" && "$first_image_line" -gt "$tech_stack_line" ]]; then
+    add_issue "hierarchy" "Hero screenshot appears after the stack rationale" "first image line ${first_image_line}; tech stack line ${tech_stack_line}"
+  fi
+
   if [[ -n "$setup_heading_line" && -n "$tech_stack_line" && "$setup_heading_line" -lt "$tech_stack_line" ]]; then
     add_issue "hierarchy" "Setup-style section appears before repo stack rationale" "setup-like heading line ${setup_heading_line}; tech stack line ${tech_stack_line}"
   fi
@@ -231,6 +261,11 @@ if [[ ${#issues[@]} -gt 0 ]]; then
   printf '%s%s\n' "$(cli_emoji 'ℹ️')" 'Reasons:'
   for issue in "${issues[@]}"; do
     printf '%s  - %s\n' "$(cli_emoji 'ℹ️')" "$issue"
+  done
+fi
+if [[ ${#advisories[@]} -gt 0 ]]; then
+  for advisory in "${advisories[@]}"; do
+    printf '%s  - %s\n' "$(cli_emoji 'ℹ️')" "$advisory"
   done
 fi
 

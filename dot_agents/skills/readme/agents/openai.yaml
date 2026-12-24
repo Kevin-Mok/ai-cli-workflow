@@ -1,0 +1,7 @@
+interface:
+  display_name: "Readme"
+  short_description: "Keep the root README truthful, recruiter-first, and illustrated with real screenshots."
+  default_prompt: "Use $readme to audit the README and capture 2-3 real screenshots into assets/: require a substantial opening hook plus impact, a repo-based Tech Stack And Why Chosen before setup, clear installer/day-to-day/CLI docs, and real hero and proof images before passing."
+
+policy:
+  allow_implicit_invocation: false

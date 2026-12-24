@@ -661,7 +661,7 @@ Final documentation/integrity checks:
 
 ```bash
 python3 scripts/metaprompt-selection.py verify
-./scripts/executable_readme-recruiter-sync
+./scripts/executable_readme
 git diff --check -- README.md docs/smoke-tests.md tasks/lessons.md
 ```
 

@@ -60,9 +60,10 @@ tests and documentation accompany the change they describe.
 - [`work-done`](work-done/SKILL.md): Summarize GitHub commits authored by the
   user for a day, week or date range, grouped by repository and outcome, and
   write it to `docs/work-done/<begin>-><end>.md`.
-- [`readme-recruiter-sync`](readme-recruiter-sync/SKILL.md): Check README truth,
+- [`readme`](readme/SKILL.md): Check README truth,
   onboarding, usage, stack rationale and recruiter value only on explicit user
-  request; never an automatic commit or push gate.
+  request, and capture real screenshots into `assets/` when the repo has a
+  visible surface; never an automatic commit or push gate.
 - [`smoke-test-capture`](smoke-test-capture/SKILL.md): Maintain reusable grouped
   Action/Expected manual checks with the change that creates or alters them.
 - [`user-doc`](user-doc/SKILL.md): Write a short feature-specific testing doc

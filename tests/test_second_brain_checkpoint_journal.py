@@ -45,7 +45,7 @@ class SecondBrainCheckpointJournalTest(unittest.TestCase):
         self.target_config = self.repo / "dot_codex/config.toml"
         self.target_config.write_text('model = "target"\n', encoding="utf-8")
         (self.repo / "README.md").write_text("# Fixture\n", encoding="utf-8")
-        gate = self.repo / "scripts/executable_readme-recruiter-sync"
+        gate = self.repo / "scripts/executable_readme"
         gate.parent.mkdir()
         gate.write_text(
             "#!/usr/bin/env bash\nprintf 'pass_no_change\\n'\n",

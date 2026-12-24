@@ -915,7 +915,7 @@ exit 99
             encoding="utf-8",
         )
         (repo / "README.md").write_text("# Timer fixture\n", encoding="utf-8")
-        gate = repo / "scripts/executable_readme-recruiter-sync"
+        gate = repo / "scripts/executable_readme"
         gate.parent.mkdir()
         gate.write_text(
             "#!/usr/bin/env bash\nprintf 'pass_no_change\\n'\n",

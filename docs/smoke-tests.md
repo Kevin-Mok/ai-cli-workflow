@@ -442,7 +442,7 @@ listing is cached-only; opening a picker can generate recaps unless disabled.
   do not use AI, and links its rationale. Adoption rates do not become proficiency
   rankings; a six-agent concurrency claim does not imply sixfold speed or six
   projects. Raw sessions and private project details remain excluded. Run the
-  existing README recruiter-sync gate and inspect rendered Markdown as well as
+  existing `readme` gate and inspect rendered Markdown as well as
   the saved prompt and report; a passing structural gate alone is insufficient.
 - Action: Start a long task with `context-handoff`, then resume after interruption.
   Expected: The saved brief has observable acceptance criteria; the existing goal
@@ -2290,8 +2290,16 @@ Inspect or expand the installed abbreviation without opening the notes file. No 
   complete checklist, reports blocked plus its note path/open count/first step,
   and stops without busywork or claiming the task is complete.
 
-- Action: Request a normal commit or push, then explicitly invoke `$readme-recruiter-sync`.
+- Action: Request a normal commit or push, then explicitly invoke `$readme`.
   Expected: Normal delivery does not invoke README sync; the explicit request audits README coverage and hierarchy. Second Brain checkpoints also omit this audit.
+
+- Action: Invoke `$readme` on a repo with a visible surface and no images, then
+  run `scripts/readme`.
+  Expected: The audit captures 2-3 real screenshots into `assets/<name>.<ext>`,
+  embeds the hero before setup-heavy sections, and the helper passes with the
+  `capture: no images embedded` advisory gone. A missing `assets/` path fails
+  with a `capture:` reason, and a repo with no reachable surface reports
+  `capture: unavailable (<reason>)` instead of adding a fake image.
 
 ### Exact privacy review values
 

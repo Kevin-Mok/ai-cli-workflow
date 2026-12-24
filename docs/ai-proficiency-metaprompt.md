@@ -35,8 +35,8 @@ speedup, prompt superiority or independent-authorship claims.
 
 - **Loaded for authoring:** `AGENTS.md`, `dot_codex/AGENTS.md`, `.agent/PLANS.md`,
   `README.md`, `dot_codex/config.toml`, `docs/metaprompt-benchmark.md`, the
-  metaprompt upstream router and its new-prompt references, and the README
-  recruiter-sync contract.
+  metaprompt upstream router and its new-prompt references, and the `readme`
+  skill contract.
 - **Referenced for execution:** original session sources, source commits,
   `dot_agents/skills/README.md`, and
   `plans/ai-proficiency-recruiter-evidence.md`.

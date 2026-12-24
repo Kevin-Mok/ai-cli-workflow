@@ -1,5 +1,10 @@
 # One engineer. Six AI agents. Proof in the commits.
 
+<img src="assets/ai-pace-dashboard.png" alt="ai-pace terminal dashboard showing per-lane free-tier headroom, resets, pace and burn for the six agent lanes" width="100%">
+
+Real `ai-pace` output: the same lane dashboard used to keep six agents inside
+their free-tier budgets.
+
 I coordinate **six concurrent AI coding agents** across product fixes,
 infrastructure and developer tooling. Shared instructions, reusable automation,
 scoped changes and explicit verification turn those sessions into a repeatable
@@ -122,9 +127,9 @@ high-leverage properties:
   chezmoi-managed `~/.agents/system-design/` reference pack for
   ExampleProject-style architecture, coding, UI, source-lineage, Knowledge
   Base, and education-platform decisions.
-- README sync is manual-only: explicitly request the versioned
-  recruiter-first sync skill to review public docs for alignment
-  with setup, usage, command flags, and repo positioning.
+- README sync is manual-only: explicitly request the versioned `readme`
+  skill to review public docs for alignment with setup, usage, command flags,
+  repo positioning, and real screenshots.
 - Non-trivial work is expected to move through tracked plans instead of
   disappearing into chat scrollback.
 - Kevin uses [native Firstmate with Codex](docs/firstmate.md): run Codex in
@@ -207,6 +212,11 @@ setup and validation workflow lives in
 [`docs/graphiti-mcp-codex.md`](docs/graphiti-mcp-codex.md).
 
 ### 3. Reusable Local Skills
+
+<img src="assets/readme-skill.png" alt="The tracked readme skill source rendered in a terminal: frontmatter, screenshot capture step and outcome states" width="88%">
+
+The tracked `readme` skill source, rendered from this repo: one inspectable
+file per recurring job, versioned beside its references.
 
 [`dot_agents/skills/`](dot_agents/skills/) turns repeated prompting into
 reusable capabilities shared across Codex and Claude Code. Each skill is
@@ -378,9 +388,11 @@ Representative highlights:
   `personal-context-sync` commits eligible context changes, rebases onto its
   tracked upstream, and pushes; runtime `.context.lock` and `cache/` files stay
   ignored. A `personal-context-sync.timer` user timer runs the sync hourly.
-- [`readme-recruiter-sync`](dot_agents/skills/readme-recruiter-sync/SKILL.md)
+- [`readme`](dot_agents/skills/readme/SKILL.md)
   checks install, usage, command flags, stack rationale, and recruiter-facing
-  value on explicit request. It never runs automatically before commits or pushes.
+  value on explicit request, and captures 2-3 real screenshots into `assets/`
+  when the repo has a visible surface. It never runs automatically before
+  commits or pushes.
 
 This category matters because it makes repository knowledge,
 documentation quality, and output discipline persistent instead of

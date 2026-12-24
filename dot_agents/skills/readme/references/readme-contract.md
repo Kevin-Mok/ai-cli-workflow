@@ -38,6 +38,8 @@ The root `README.md` must explicitly cover all of the following:
 5. A repo-based "Tech Stack And Why Chosen" section.
 6. Recruiter-facing value consolidated into the opening hook rather than
    scattered.
+7. Real screenshots when the repo has a visible surface: one hero image minimum,
+   2-3 preferred, stored under `assets/` and referenced relatively.
 
 ## Top-of-File Hierarchy (Hard)
 
@@ -75,6 +77,12 @@ Unless the user explicitly requests another structure:
 - Preserve the hero workflow image near the top, a table of contents for a long
   README, AI proof before setup-heavy sections, broader dotfiles proof later,
   and a single terminal `License` section.
+- Every embedded image must resolve to a tracked file; broken references fail
+  even when the rest of the README is accurate.
+- A repo with a visible web UI, TUI, CLI workflow or desktop surface and no
+  screenshot is stale, unless capture is genuinely unavailable (report why).
+- Never fake product state, add mockups, or capture secrets to satisfy the image
+  rule; `capture: unavailable (<reason>)` is the honest fallback.
 - When covering `dot_agents/skills/`, use representative examples from every skill category and link the exhaustive catalog instead of duplicating it.
 - Prefer inline relative links over a detached footnote-link block.
 - When documenting a repo-wrapped external tool, explain both the wrapper's
