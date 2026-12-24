@@ -522,6 +522,13 @@
       "expected": [
         "dark-theme"
       ]
+    },
+    {
+      "id": "systemd-service-live",
+      "prompt": "make this bot run as a systemd service that comes back after crashes and stays up after logout and reboot",
+      "expected": [
+        "systemd-service"
+      ]
     }
   ]
 }

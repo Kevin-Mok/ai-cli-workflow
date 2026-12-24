@@ -209,8 +209,8 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertEqual([case['id'] for case in cases[len(frozen_coordinated):]],
                          ['swarm-lint', 'swarm-slash-audit', 'swarm-slash-xqc', 'swarm-none-paper', 'swarm-none-pasted', 'swarm-subagents', 'cli-output-script', 'web-handoff-prompt', 'discord-output-alert', 'reusable-script-cli', 'cli-output-tui', 'plan-worker-repo', 'gh-prior-repos-search', 'discord-msg-friends', 'work-done-summary', 'handoff-sa-run', 'user-doc-feature', 'recap-session-status', 'plan-metaprompt-paste', 'img-gen-handoff', 'vocab-suggestions-plan',
                           'tailscale-preview-phone', 'malicious-skill-check-vet', 'tui-dashboard',
-                          'dark-theme-artifact'])
-        self.assertEqual(baseline['exact_matches'], 71)
+                          'dark-theme-artifact', 'systemd-service-live'])
+        self.assertEqual(baseline['exact_matches'], 72)
         self.assertTrue(any(not case['expected'] for case in cases))
         self.assertTrue(any(len(case['expected']) > 1 for case in cases))
         catalog = TRIGGER['load_catalog'](ROOT)

@@ -84,11 +84,11 @@
       "value": 3,
       "uniqueness": 1,
       "description_bytes": 224,
-      "body_bytes": 7220,
+      "body_bytes": 7774,
       "description_tokens": 56.0,
-      "body_tokens": 1805.0,
-      "weighted_cost": 236.5,
-      "score": 2.959831,
+      "body_tokens": 1943.5,
+      "weighted_cost": 250.35,
+      "score": 2.7960854803275415,
       "evidence": "Explicit user request for a swarm command that fans a named task out to subagents; a public xQc-voiced copy is meant to be shared with the workflow repo. 2026-12-19 edit: subagent briefs inherit active directives/slang; default clones 3 (body 6786->6862 bytes). 2026-12-20 edit: concurrency sized by independent shards (body 6862->7220 bytes); admission cost refreshed.",
       "distinct": "Owns explicit fan-out opt-in, disjoint shard ownership, independent verification and single-writer merge. Night runs approved overnight work, coordinated-plan only plans, context-handoff preserves state.",
       "case_ids": [
@@ -135,11 +135,11 @@
       "value": 4,
       "uniqueness": 1,
       "description_bytes": 145,
-      "body_bytes": 2278,
+      "body_bytes": 2341,
       "description_tokens": 36.25,
-      "body_tokens": 569.5,
-      "weighted_cost": 93.2,
-      "score": 9.656652,
+      "body_tokens": 585.25,
+      "weighted_cost": 94.775,
+      "score": 9.496175151675018,
       "evidence": "2026-12-20 plan-handoff request",
       "distinct": "Runs plan cards via 1214 workers",
       "case_ids": [
@@ -243,7 +243,7 @@
       ],
       "precedents": [
         "existing:web-handoff",
-        "existing:grok-cli-handoff",
+        "pr-12:grok-cli-handoff",
         "existing:imagegen"
       ],
       "checks": "public"
@@ -340,6 +340,31 @@
       "checks": "uninspected",
       "reason": "Uniqueness0; duplicate of frontend-design.",
       "would_change": "Distinct required capability or approved measured replacement."
+    },
+    {
+      "date": "2026-12-23",
+      "name": "systemd-service",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 232,
+      "body_bytes": 3757,
+      "description_tokens": 58.0,
+      "body_tokens": 939.25,
+      "weighted_cost": 151.925,
+      "score": 6.582195162086556,
+      "evidence": "2026-12-23 request to create, install and test a service that stays live through crashes and restarts; real kill -9 restart, enable and linger proof on a throwaway user unit.",
+      "distinct": "Owns systemd unit creation, install, linger enablement and crash proof; preview and script skills own none of that lifecycle.",
+      "case_ids": [
+        "systemd-service-live"
+      ],
+      "precedents": [
+        "existing:tailscale-preview",
+        "existing:reusable-script",
+        "existing:smoke-test-capture"
+      ],
+      "privacy_scope": "Public sources; sanitized aggregates only.",
+      "checks": "public"
     }
   ],
   "retired": [
