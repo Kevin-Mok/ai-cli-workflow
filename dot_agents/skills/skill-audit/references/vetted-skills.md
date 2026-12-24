@@ -56,7 +56,7 @@ were not individually ranked and do not create extra rows here.
 | existing:postmortem-fix | 1 | 0 | 109 | 340 | 36 | 5.59 | Alias only; duplicate job, kept for short-name resolution | approved alias; alias exception | existing:postmortem-memory-fix |
 | existing:context-handoff | 3 | 1 | 138 | 2654 | 100 | 6.94 | Broader, smaller handoff survivor | L16/F10; long tasks | none |
 | existing:playwright | 4 | 2 | 212 | 3923 | 151 | 6.62 | Effective browser-test workflow | L7/F6; frontend/extension tests; 16 missed loads | none |
-| existing:systemd-service | 4 | 2 | 232 | 3757 | 151.925 | 6.58 | Owns unit lifecycle and crash proof | 2026-12-23 skill request; real kill -9 restart, enable and linger proof | none |
+| existing:systemd-service | 4 | 2 | 253 | 7483 | 250.325 | 4.00 | Owns unit lifecycle, health and crash proof | 2026-12-23 request; real kill -9 restart, health-timer recovery of a hung unit, enable and linger proof | none |
 | existing:morning | 2 | 2 | 258 | 1328 | 97 | 6.14 | Small explicit start-of-day workflow | L1; pairs with overnight workflow | none |
 | existing:metaprompt | 5 | 1 | 224 | 4947 | 179 | 6.12 | Distinct prompt-authoring job | L37; heavy explicit use across repos | none |
 | existing:feedback-memory | 4 | 2 | 339 | 3501 | 172 | 5.80 | Preferences differ from bug lessons | L32/F28; durable preference capture | none |
@@ -790,9 +790,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:systemd-service": {
       "candidate": "existing:systemd-service",
-      "description": "Use when creating, installing, hardening, testing or reviving a long-running service or daemon on this machine \u2014 bot, API, watcher, tunnel, agent loop \u2014 with systemd units that must stay alive through crashes, logout and reboot.",
-      "description_sha256": "4914e49587b0cbcc104a8117328c7f6700670cdd07976fb53d19ec2d585baf74",
-      "job": "Create, install and prove systemd services that survive crashes, logout and reboot.",
+      "description": "Use when creating, installing, hardening, testing or reviving a long-running service or daemon on this machine \u2014 bot, API, watcher, tunnel, agent loop \u2014 with systemd units that must survive crashes, logout and reboot and keep passing a health probe.",
+      "description_sha256": "1c342fc35605413730faf7b03b3077ae8a24a65a490f6fc68ec7e6965c36c34f",
+      "job": "Create, install and prove systemd services that survive crashes, logout and reboot and keep passing a health probe.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

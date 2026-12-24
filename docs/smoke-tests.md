@@ -2527,3 +2527,14 @@ Do not use real credentials for this check.
 - **Expected** — One line starts with `OK` or `CRITICAL`, names the target and counts critical and minor findings. `--details` adds each minor finding with `rule`, `path:line` and the matched string. Exit status is `0` for OK, `1` for minor only and `2` for CRITICAL; nothing in the skill directory is executed or modified.
 - **Action** — Run `python3 .../scan.py --json ~/.agents/skills ~/.claude/skills ~/.codex/skills | jq -r '.verdict'`.
 - **Expected** — The worst verdict across the three trees prints on one line, and `.targets[]` lists each tree with its own verdict and finding count.
+
+## Install and prove a systemd service
+
+- **Action** — Run `python3 ~/linux-config/dot_agents/skills/systemd-service/scripts/systemd-service.py install --name <name> --exec <abs-script> --health-cmd "curl -fsS http://127.0.0.1:<port>/health" --health-interval 60`.
+- **Expected** — Before writing anything, the install refuses a missing or non-executable `ExecStart`, a missing `WorkingDirectory` and a missing `EnvironmentFile` with exit 3; on success it reports `installed`, `enabled`, `linger`, `active` and `health timer armed`, and `<name>-healthcheck.service` plus `.timer` exist under `~/.config/systemd/user/`.
+- **Action** — Run `systemd-service.py test --name <name>`.
+- **Expected** — The table shows `restart after crash` with a new PID and `restarts` count, `no crash loop`, `healthy after restart` with the probe time, `stays up`, `restart via systemctl`, `starts at login/boot` with `UnitFileState=enabled`, `survives logout` with `Linger=yes`, `health timer armed` and `health command`; exit 0 means all rows say PASS.
+- **Action** — Make the app unhealthy without killing it (touch a flag file the app reads, stop its upstream, or send a bad payload), confirm the probe fails, then wait one health interval.
+- **Expected** — The journal for `<name>-healthcheck.service` shows `health check failed: ... ; restarting ...`, the unit gets a new PID, the probe returns its healthy status, and `systemctl --user show <name>-healthcheck.service -p Result --value` reports `success` rather than `failed`.
+- **Action** — Run `systemd-service.py status --name <name> --plain`, and `systemd-service.py install ... --health-interval 0` on an existing install.
+- **Expected** — Status lists `health timer active`, the recorded probe and no journal warnings from before the current start; the interval-0 install disables and removes the timer, health service and probe script and says it did, leaving the unit itself untouched.
