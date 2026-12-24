@@ -34,7 +34,7 @@ It runs in `auto` permission mode, like this session, not with permissions skipp
 
 **The change.** `bchez`, a new program in Blood, compares and copies files itself. chezmoi is called only to list managed files (when files are added or removed) and to render the 8 managed templates (when they change).
 
-**Decided by Kevin:** written in Blood. The live file always wins a conflict. Built by 10 Haiku subagents at low effort, run by a new Opus 5.6 xhigh session. Clang 19 is installed.
+**Decided by Kevin:** written in Blood. The live file always wins a conflict. Built by up to 10 eco subagents (`opendesign/deepseek-v4.1-flash-eco`, 1214), run by the planning session. This replaced the 10 Haiku workers on 2026-12-24. Clang 19 is installed.
 
 **Already done elsewhere:** another session cleared today's blockers by hand and wrote `docs/postmortem/2026-12-24-refresh-config-dir-conflict-prompts.md`. Its last limit, "a future directory state change can reintroduce this failure", is what this plan removes. Its files are uncommitted: do not touch or stage them.
 
@@ -91,56 +91,7 @@ bchez [--dry-run] [--plain] [-h|--help] [PATH...]
 
 Claude commits this first, with every function stubbed, so all shards compile from the start. **Workers fill in bodies and never change a signature.** If one is wrong, stop and report it.
 
-```blood
-// types.blood
-namespace bchez
-@derive(Copy, std.Json) pub enum Kind { File, Link, Template, Unsupported }
-@derive(Copy) pub enum Live { Missing, File, Link, Other }
-@derive(Copy) pub enum Action { Same, WriteLive, FixMode, Import, MergeTemplate, KeepType, KeepUnsupported }
-@derive(Copy) pub enum Outcome { Done, Kept, Raced }
-@derive(std.Json) pub struct Entry { target: str, source: str, kind: Kind, exec: bool, owner_only: bool }
-@derive(std.Json) pub struct Stamp { len: u64, mtime: i64, ctime: i64, inode: u64, hash: str }
-pub struct Snap { live: Live, hash: str, len: u64, mode: u32 }   // hash: SHA-256 hex, or a symlink's text
-pub struct Snapped { snap: Snap, stamp: Stamp }
-@derive(std.Json) pub struct Record { target: str, last: str, live: Stamp, source: Stamp, rendered: str }
-@derive(std.Json) pub struct State { version: u64, saved_at: i64, source_dir: str, config_key: str, tree_key: str, entries: Vec<Entry>, records: Vec<Record> }
-pub struct Fault { path: str, what: str }
-pub struct Options { dry_run: bool, plain: bool, help: bool, paths: Vec<str> }
-pub struct Summary { imported: Vec<str>, merged: Vec<str>, updated: Vec<str>, kept: Vec<Fault>, failed: Vec<Fault>, checked: u64, ns: u64, dry_run: bool }
-
-// decide.blood
-pub fn decide(e: Entry, want: Snap, live: Snap, last: str) -> Action
-// names.blood
-pub fn parse_name(base: str) -> (Kind, bool, bool)          // kind, exec, owner_only
-pub fn target_of(source: str) -> str
-pub fn list_sources(repo: str) -> Vec<str>
-pub fn tree_key(repo: str, sources: Vec<str>) -> str
-pub fn duplicates(sources: Vec<str>) -> Vec<str>            // sources to move aside
-// catalog.blood
-pub fn config_key(home: str) -> str
-pub fn source_dir(home: str) -> str
-pub fn managed(home: str) -> Vec<Entry>
-pub fn render(home: str, targets: Vec<str>) -> Vec<Vec<u8>>
-// state.blood
-pub fn load_state(path: str) -> Option<State>
-pub fn save_state(path: str, s: State)
-pub fn parse_seed(json: str) -> Map<str, str>               // absolute path to hash
-pub fn seed(home: str) -> Map<str, str>
-// snap.blood
-pub fn snap_live(path: str, old: Stamp, saved_at: i64) -> Snapped
-pub fn snap_source(path: str, kind: Kind, old: Stamp, saved_at: i64) -> Snapped
-// live.blood
-pub fn write_live(home: str, e: Entry, bytes: [u8], seen: Stamp) -> Outcome
-pub fn fix_mode(home: str, e: Entry, seen: Stamp) -> Outcome
-// repo.blood
-pub fn backup(repo: str, source: str, run_dir: str)
-pub fn import_live(home: str, repo: str, e: Entry, run_dir: str, seen: Stamp) -> Outcome
-pub fn merge_template(home: str, repo: str, e: Entry, rendered: [u8], run_dir: str, seen: Stamp) -> Outcome
-// report.blood
-pub fn parse_args(args: Vec<str>, plain_env: bool) -> Options
-pub fn lines(s: Summary, plain: bool) -> Vec<str>
-pub fn exit_code(s: Summary) -> u8
-```
+The committed files in `tools/bchez/` are the contract: `types.blood` for every type, and the signature line of each function in `decide`, `names`, `catalog`, `state`, `snap`, `live`, `repo` and `report`.
 Everything that touches files or processes `fails { Fault }`. The contract commit adds the exact `needs` rows and updates this block if a derive will not compile. `target` is relative to `$HOME`, `source` to the repo. An empty `last` counts as edited, as today.
 
 **Blood calls to use** (0.0.22, signatures in `~/coding/ranger-blood/.ref/blood/std`): `std.crypto.sha256`, `std.sys.Fs.lstat`, `read_link`, `with_lock`, `std.sys.AtomicFile.create(path, mode)` / `write_all` / `commit`, `std.sys.set_file_mode`, `std.sys.command` / `arg` / `in_dir` / `Process.run`, `std.sys.run_batch`. Run child processes in `$HOME`, so a dead working folder cannot break them.
@@ -158,9 +109,20 @@ A web search and the Blood repo's app list turned up no Blood version of chezmoi
 
 ## Swarm
 
-Ten workers: `Agent` tool, `model: haiku`, `effort: low`, all started in one message. Each gets its own worktree, `/home/kevin/linux-config/.worktrees/bchez-<shard>`, on branch `swarm/bchez-<shard>`. No two share a file, so all ten can run at once.
+Ten eco workers, one per shard, launched with `handoff-sa plans/bchez.md <shard> --dir <worktree>`. Each has its own worktree, `/home/kevin/linux-config/.worktrees/bchez-<shard>`, on branch `swarm/bchez-<shard>`. No two share a file.
 
-The swarm skill caps non-eco workers at 5; Kevin's "10" overrides that. It drops to 5 on a rate limit, or if the 1-minute load passes 12. The ranger-blood swarm is running on this machine too.
+Five run at once while the 1-minute load is above 12, otherwise up to ten. Drop to 5 on a rate limit.
+
+### Worker rules
+
+1. Your card is the table row whose first column is your shard name. Work only in your current directory, which is your worktree. Edit only the files that row names. `tools/bchez/types.blood` and every function signature are fixed. If one is wrong, stop and report it.
+2. Tests first: write `<file>_tests.blood`, run the done-check and see it fail against the stub, then fill in the bodies.
+3. Never run `blood map` or `blood show` on `std`. They overload this machine. Search the std source with `grep -n` in `/home/kevin/coding/ranger-blood/.ref/blood/std/`. Its own `*_tests.blood` files show working usage.
+4. Read `/home/kevin/coding/ranger-blood/.ref/blood/skills/blood/SKILL.md` first. For language questions: `~/.blood/bin/blood guide language`, `ownership`, `effects` or `traps`.
+5. Catch each `std.sys.IoError { path, kind }` and `fail Fault { path, what }`, with `what` a short plain phrase. Never put file contents in `what`.
+6. Tests that touch files use `std.r#test.TempDir` under `provide { std.sys.Host, std.os.Libc... }`; copy the wiring from a std test. Never touch the real home, and never run `chezmoi apply`, `refresh-config` or `build-bchez`.
+7. Commit only your files to your branch: `git add <paths>`, then `git commit -m "feat(bchez): <shard>" -- <paths>`. Never push, never `git stash`, never `git add -A`.
+8. Report status, branch, files, commands with exit codes, and risks.
 
 For the first eight, files are `tools/bchez/<file>.blood` and `<file>_tests.blood`, and the done-check is `tools/bchez/check tools/bchez/<file>.blood MIN`, ending in `PASS`. Tests come first and must fail against the stub.
 
@@ -187,13 +149,11 @@ For the first eight, files are `tools/bchez/<file>.blood` and `<file>_tests.bloo
 4. Run `sync-shortcuts` only if `~/aliases/key_dirs`, `key_files`, `key_aliases` or the script itself is newer than `~/.config/fish/key_abbr.fish`.
 5. Source `key_abbr.fish`, print `✅ REFRESH COMPLETE`, return 0.
 
-**Every brief includes:** the worktree path, owned files, everything else forbidden, the done-check, "commit only your files to your branch, never push, never `git stash`", and the report format: status, branch, files, commands with exit codes, risks.
-
 ## Order of work
 
 - [x] Planning session: commit this plan as `plans/bchez.md`, open the orchestrator
 - [x] Claude: record `git status --short`. Other sessions share this checkout, so stage by path only
-- [ ] Claude: contract commit `feat(bchez): add contract, stubs and build script`
+- [x] Claude: contract commit `feat(bchez): add contract, stubs and build script`
   - `tools/bchez/`: `package.blood` (entry `bchez.main`, toolchain `0.0.22`, no dependencies), `types.blood`, stubs, and `check`, modelled on `~/coding/ranger-blood/scripts/check`
   - `scripts/executable_build-bchez`: builds `--release` with `BLOOD_CC=clang-19`, then moves the result over `~/.local/bin/bchez`. Has `--help` and `--dry-run`
   - `.chezmoiignore` gains `tools/`; `.gitignore` gains `/tools/bchez/.blood/`
@@ -223,8 +183,8 @@ For the first eight, files are `tools/bchez/<file>.blood` and `<file>_tests.bloo
 
 ## Risks
 
-- **Haiku at low effort on a pre-alpha language.** Expect some shards to come back wrong. Small files, stubs that already compile and test-first checks limit the damage, and Claude finishes what fails twice.
-- **Ten Haiku workers and an Opus xhigh orchestrator share one Claude 5-hour window.** If it runs out, merged shards are safe, and the checkboxes show where to resume.
+- **A cheap worker model on a pre-alpha language.** Expect some shards to come back wrong. Small files, stubs that already compile and test-first checks limit the damage, and Claude finishes what fails twice.
+- **The eco pool can run out or rate-limit.** Merged shards are safe, and the checkboxes show where to resume.
 - **Blood is pre-alpha.** The version is pinned, and `refresh-config --chezmoi` keeps today's path. Machines without `bchez` use it automatically.
 - **Live wins, so an old live edit can undo a newer repo edit.** The repo version is always in the backup folder and named in the output.
 - **Imports can bring private values into the repo.** As today, the privacy gate checks them at commit.
@@ -263,3 +223,9 @@ Facts found, for the contract:
 - `std.sys.set_file_mode` takes an `Fd`, but `AtomicFile.borrow_fd` returns a `BorrowedFd`. std's own tests use `std.os.fchmod(f.borrow_fd().raw_fd(), mode)`, which needs `std.os.Libc`.
 - `std.sys.Stat` has `len`, `modified.ns`, `changed.ns`, `inode` and `mode` (a `u16` that includes the file-type bits).
 - `.worktrees/` is already ignored through `.git/info/exclude`.
+
+### 2026-12-24 19:00, contract committed
+
+- `tools/bchez/check` on a probe test: PASS, exit 0. `blood build --release`: exit 0, about 1 s.
+- `hex_digest`, `parse_managed`, `HELP`, `STATE_VERSION` and `no_stamp` were added to the contract, and `managed` also takes the repo path.
+- `merge_template` renders its candidate by writing it to a 0600 file in `run_dir` and running `sh -c 'exec chezmoi execute-template < "$1"' sh FILE`.

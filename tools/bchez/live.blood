@@ -1,0 +1,6 @@
+/// Writes to files under `$HOME`. Nothing is written if the file changed since `seen`.
+namespace bchez
+
+pub fn write_live(home: str, e: Entry, bytes: [u8], seen: Stamp) -> Outcome needs { std.sys.Fs, std.os.Libc } fails { Fault } { .Kept }
+
+pub fn fix_mode(home: str, e: Entry, seen: Stamp) -> Outcome needs { std.sys.Fs, std.os.Libc } fails { Fault } { .Kept }

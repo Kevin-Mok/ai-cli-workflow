@@ -1,0 +1,9 @@
+/// Writes to the repo. The old repo file is always backed up first, and never renamed.
+namespace bchez
+
+pub fn backup(repo: str, source: str, run_dir: str) needs { std.sys.Fs, std.os.Libc } fails { Fault } { () }
+
+pub fn import_live(home: str, repo: str, e: Entry, run_dir: str, seen: Stamp) -> Outcome needs { std.sys.Fs, std.os.Libc } fails { Fault } { .Kept }
+
+pub fn merge_template(home: str, repo: str, e: Entry, rendered: [u8], run_dir: str, seen: Stamp) -> Outcome
+    needs { std.sys.Fs, std.sys.Process, std.os.Libc } fails { Fault } { .Kept }

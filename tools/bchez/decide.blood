@@ -1,0 +1,4 @@
+/// Picks the one action for a managed file. Pure: the first matching row of the plan's table wins.
+namespace bchez
+
+pub fn decide(e: Entry, want: Snap, live: Snap, last: str) -> Action { .Same }

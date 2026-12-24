@@ -1,0 +1,17 @@
+/// chezmoi source names: attributes, target paths, listing and duplicate sources.
+namespace bchez
+
+/// Kind, exec, owner_only for one source file name.
+pub fn parse_name(base: str) -> (Kind, bool, bool) { (Kind.File, false, false) }
+
+/// Target path relative to `$HOME` for a repo-relative source path.
+pub fn target_of(source: str) -> str { source.clone() }
+
+/// Every candidate source file, repo-relative and sorted.
+pub fn list_sources(repo: str) -> Vec<str> needs { std.sys.Fs } fails { Fault } { [] }
+
+/// Changes when a source is added, removed or renamed, or an ignore file is edited.
+pub fn tree_key(repo: str, sources: Vec<str>) -> str needs { std.sys.Fs } fails { Fault } { "" }
+
+/// Sources to move aside because another source has the same target.
+pub fn duplicates(sources: Vec<str>) -> Vec<str> { [] }

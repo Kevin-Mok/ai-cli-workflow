@@ -1,4 +1,5 @@
 README.md
+tools/
 commit-msg.txt
 .agents/skills/feedback-memory/feedback.log
 **/__pycache__

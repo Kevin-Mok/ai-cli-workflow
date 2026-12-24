@@ -1,0 +1,14 @@
+/// Arguments, output lines and exit codes.
+namespace bchez
+
+/// The text `--help` prints.
+pub const HELP: str = "usage: bchez [--dry-run] [--plain] [-h|--help] [PATH...]\n"
+
+/// An unknown flag fails with `path` set to the flag and `what` set to `unknown option`.
+pub fn parse_args(args: Vec<str>, plain_env: bool) -> Options fails { Fault } {
+    Options { dry_run: false, plain: false, help: false, paths: [] }
+}
+
+pub fn lines(s: Summary, plain: bool) -> Vec<str> { [] }
+
+pub fn exit_code(s: Summary) -> u8 { 0 }

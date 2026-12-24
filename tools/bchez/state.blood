@@ -1,0 +1,12 @@
+/// The state file, and the first run's hashes taken from chezmoi.
+namespace bchez
+
+/// `None` when missing. An unreadable or wrong-version file is moved aside, then `None`.
+pub fn load_state(path: str) -> Option<State> needs { std.sys.Fs } fails { Fault } { .None }
+
+pub fn save_state(path: str, s: State) needs { std.sys.Fs, std.os.Libc } fails { Fault } { () }
+
+/// Absolute path to `contentsSHA256`, from chezmoi's `entryState` bucket.
+pub fn parse_seed(json: str) -> Map<str, str> fails { Fault } { Map.new() }
+
+pub fn seed(home: str) -> Map<str, str> needs { std.sys.Process } fails { Fault } { Map.new() }

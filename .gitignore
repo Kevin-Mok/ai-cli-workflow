@@ -51,3 +51,6 @@ CLAUDE.md
 /prompts/**/*.zip
 dot_local/share/jarvis/node_modules/
 vendor/github-preview.nvim/node_modules/
+
+# Blood store for the bchez build.
+/tools/bchez/.blood/

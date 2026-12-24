@@ -1,0 +1,13 @@
+/// What a file holds right now, reusing a cached hash when its stamp still matches.
+namespace bchez
+
+/// Lowercase SHA-256 hex of `bytes`.
+pub fn hex_digest(bytes: [u8]) -> str { "" }
+
+pub fn snap_live(path: str, old: Stamp, saved_at: i64) -> Snapped needs { std.sys.Fs } fails { Fault } {
+    Snapped { snap: Snap { live: .Missing, hash: "", len: 0, mode: 0 }, stamp: no_stamp() }
+}
+
+pub fn snap_source(path: str, kind: Kind, old: Stamp, saved_at: i64) -> Snapped needs { std.sys.Fs } fails { Fault } {
+    Snapped { snap: Snap { live: .Missing, hash: "", len: 0, mode: 0 }, stamp: no_stamp() }
+}

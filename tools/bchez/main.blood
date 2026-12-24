@@ -1,0 +1,4 @@
+/// Entry point: lock, load, scan, decide, act, save, print.
+namespace bchez
+
+pub fn main() -> u8 { 0 }

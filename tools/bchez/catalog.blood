@@ -1,0 +1,15 @@
+/// The only calls to chezmoi: where the repo is, what is managed, and rendered templates.
+namespace bchez
+
+/// Changes when chezmoi's config file changes.
+pub fn config_key(home: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Fault } { "" }
+
+pub fn source_dir(home: str) -> str needs { std.sys.Process } fails { Fault } { "" }
+
+/// Parses `chezmoi managed --path-style all --format json`. `repo` is the absolute source directory.
+pub fn parse_managed(json: str, repo: str) -> Vec<Entry> fails { Fault } { [] }
+
+pub fn managed(home: str, repo: str) -> Vec<Entry> needs { std.sys.Process } fails { Fault } { [] }
+
+/// Rendered bytes for each target, in order.
+pub fn render(home: str, targets: Vec<str>) -> Vec<Vec<u8>> needs { std.sys.Process } fails { Fault } { [] }
