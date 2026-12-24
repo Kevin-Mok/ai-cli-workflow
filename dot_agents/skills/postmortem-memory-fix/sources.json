@@ -35,6 +35,29 @@
  ],
  "findings": [
   {
+   "id": "local-chezmoi-dir-conflict-prompts",
+   "reference": "references/operational-drift.md#local-chezmoi-dir-conflict-prompts",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "refresh-config stops with 'Apply stopped; review local differences privately with chezmoi diff' after non-interactive EOF prompts.",
+    "Chezmoi logs '<path> has changed since chezmoi last wrote it (overwrite/all-overwrite/skip/quit)? ... EOF' for directory targets."
+   ],
+   "applicability": "Managed directory targets whose contents already match the source but whose saved write state is stale, including empty skill directories left in source after a cull.",
+   "diagnostics": [
+    "Run chezmoi apply --exclude scripts,externals,remove --no-tty --dry-run </dev/null and read the prompting path.",
+    "For that path, count file-level 'diff --git' lines in chezmoi diff; only a directory header means contents match and only state is stale.",
+    "Check git ls-files for source directories that still exist but have no tracked files or real contents."
+   ],
+   "remedy": "Prune untracked source directories under dot_agents/skills that contain no regular files besides __pycache__, then reset stale directory state with a scoped 'chezmoi apply --force --no-tty <path>' only when chezmoi diff shows no file-level changes; rerun refresh-config.",
+   "verification": "After pruning three empty skill source directories and resetting state for .config/opencode, .local/bin and .local/share/applications, the full dry run printed no prompts, fish -c 'refresh-config' finished with 'REFRESH COMPLETE', and chezmoi status no longer listed the culled skill directories.",
+   "limitations": "The script refuses paths with real file differences, so those still need chezmoi diff review and merge. Pruning only covers empty skill directories; other stale untracked source paths need manual review, and any future directory state change reintroduces the prompt until the helper runs.",
+   "sources": [
+    "588c75164fd284ea087aed0d954f7c0dc7fad45c2be53bd5d7fbc9a848ed95da"
+   ]
+  },
+  {
    "id": "firstmate-local-ci-hc-fixture-overridden",
    "reference": "references/execution-environments.md#firstmate-local-ci-hc-fixture-overridden",
    "status": "verified_fix",
@@ -9106,6 +9129,18 @@
   }
  ],
  "reports": [
+  {
+   "sha256": "588c75164fd284ea087aed0d954f7c0dc7fad45c2be53bd5d7fbc9a848ed95da",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-24-refresh-config-dir-conflict-prompts.md",
+    "/home/kevin/linux-config/.worktrees/blood-cli-defaults/docs/postmortem/2026-12-24-refresh-config-dir-conflict-prompts.md"
+   ],
+   "reviewed_on": "2026-12-24",
+   "findings": [
+    "local-chezmoi-dir-conflict-prompts"
+   ],
+   "decision": "New verified fix for repeated non-interactive chezmoi directory conflict prompts blocking refresh-config; supersedes the unrepaired drift note in the 2026-12-23 shortcut latency report."
+  },
   {
    "sha256": "4e885ca8de48a08517b71975e65619faa1b823c1b2e58817c5e7fb2cb743db85",
    "aliases": [

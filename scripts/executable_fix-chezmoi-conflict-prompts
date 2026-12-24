@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# fix-chezmoi-conflict-prompts: clear chezmoi's non-interactive
+# "has changed since chezmoi last wrote it" prompts that stop refresh-config.
+#
+# Two causes handled:
+#   1. Stale managed source dirs whose destination was removed (for example
+#      empty/__pycache__ leftovers from a skill cull). Pruned only when the
+#      source dir has zero tracked files and no regular files besides __pycache__.
+#   2. Directory targets whose contents already match the source but whose saved
+#      state is stale. Only forced when `chezmoi diff` shows no file-level diff.
+#
+# Usage:
+#   fix-chezmoi-conflict-prompts            preview (dry run, no changes)
+#   fix-chezmoi-conflict-prompts --apply    prune stale dirs and reset state
+#   fix-chezmoi-conflict-prompts --help
+#
+# Exit codes: 0 clean/preview ok, 1 a target needs manual review, 2 usage or
+# missing dependency.
+
+set -uo pipefail
+
+usage() {
+    sed -n '2,24p' "$0" | sed 's/^# //; s/^#//'
+}
+
+MODE=preview
+case "${1:-}" in
+    ""|--dry-run) MODE=preview ;;
+    --apply) MODE=apply ;;
+    --help|-h) usage; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
+esac
+
+for dep in chezmoi git python3; do
+    command -v "$dep" >/dev/null 2>&1 || { echo "missing dependency: $dep" >&2; exit 2; }
+done
+
+SOURCE=$(chezmoi source-path) || { echo "cannot read chezmoi source path" >&2; exit 2; }
+cd "$HOME" || exit 2
+
+changed=0
+review=0
+
+prune_stale_dirs() {
+    local dir rel tracked files noncache
+    for dir in "$SOURCE"/dot_agents/skills/*/; do
+        dir=${dir%/}
+        rel=${dir#"$SOURCE"/}
+        tracked=$(git -C "$SOURCE" ls-files -- "$rel" | wc -l)
+        [ "$tracked" -eq 0 ] || continue
+        files=$(find "$dir" -type f ! -path '*/__pycache__/*' | wc -l)
+        noncache=$(find "$dir" -mindepth 1 ! -path '*/__pycache__*' | wc -l)
+        [ "$files" -eq 0 ] && [ "$noncache" -eq 0 ] || continue
+        echo "prune stale source dir: $rel (untracked, no real files)"
+        if [ "$MODE" = apply ]; then
+            rm -rf "$dir"
+        fi
+        changed=1
+    done
+}
+
+if [ "$MODE" = apply ]; then
+    prune_stale_dirs
+fi
+
+for _ in $(seq 1 12); do
+    prompt=$(chezmoi apply --exclude scripts,externals,remove --no-tty --dry-run </dev/null 2>&1 \
+        | grep -oE '[^ ]+ has changed since chezmoi last wrote it' | head -1 | cut -d' ' -f1)
+    if [ -z "$prompt" ]; then
+        echo "chezmoi has no conflict prompts"
+        [ "$review" -eq 0 ] || exit 1
+        exit 0
+    fi
+    file_diffs=$(chezmoi diff --no-pager "$prompt" 2>&1 | grep -c '^diff --git')
+    if [ "$file_diffs" -gt 1 ]; then
+        echo "REVIEW: $prompt has real file differences; merge with chezmoi diff" >&2
+        review=1
+        exit 1
+    fi
+    if [ "$MODE" = apply ]; then
+        echo "reset state: $prompt"
+        chezmoi apply --force --no-tty "$prompt" >/dev/null 2>&1 || {
+            echo "failed to reset state for $prompt" >&2
+            exit 1
+        }
+    else
+        echo "would reset state: $prompt"
+        exit 0
+    fi
+done
+
+echo "still prompting after 12 resets; review with chezmoi diff" >&2
+exit 1
