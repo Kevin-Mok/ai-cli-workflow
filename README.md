@@ -1194,12 +1194,13 @@ this.
   the new frame finishes loading. During every refresh the previous frame stays
   visible until its replacement is ready, then swaps in without flashing the
   parent terminal. Edits and deployments apply on the next refresh without
-  restarting the dashboard. A side-by-side Rust port lives in `ai-pace-rust/`:
-  `scripts/executable_ai-pace-rust-build` builds and installs `ai-pace-rust`, and
-  `scripts/executable_ai-pace-rust-bench` times it against this dashboard and
-  gates on the acceptance budgets ([notes](docs/ai-pace-rust.md)). Fish shortcut
+  restarting the dashboard. A side-by-side Rust port lives in its own
+  repository, [ai-pace-rust](https://github.com/Kevin-Mok/ai-pace-rust), checked
+  out at `~/coding/ai-pace-rust`: `scripts/ai-pace-rust-build` there builds and
+  installs `ai-pace-rust`, and `scripts/ai-pace-rust-bench` times it against this
+  dashboard and gates on the acceptance budgets. Fish shortcut
   `ai` expands to `ai-pace-rust`, so the daily dashboard is the Rust port while
-  `pace` keeps the Python `ai-pace` production router. Editing Rust sources while
+  `pace` keeps the Python `ai-pace` production router. Editing its sources while
   `ai-pace-rust` watches triggers a background `ai-pace-rust-build` and a
   same-argv re-exec, with build output in
   `~/.cache/ai-pace-rust/reload-build.log`; `AI_PACE_RUST_RELOAD=0` turns that

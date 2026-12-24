@@ -573,3 +573,10 @@ This document records delivery milestones and verification for completed reposit
 - Verified: `cargo test --release --manifest-path ai-pace-rust/Cargo.toml` all suites green; `gen.py --check` and `gen_write.py --check` parity; `scripts/executable_ai-pace-rust-build` installed `~/.local/bin/ai-pace-rust`; `ai-pace-rust --help` prints the renamed help; `fish -n ~/.config/fish/key_abbr.fish` and `executable_check-fish-abbr ai 'ai-pace-rust'` pass. Full `refresh-config` remains blocked by pre-existing `.agents/skills/gh-fix-ci` drift, so the migration-preserved live alias catalog was reconciled directly and `sync-shortcuts` regenerated abbreviations.
 - Rollback: rename back to `ai-pace-rs`, rebuild/install, restore the `ai "ai-pace"` row in the repo template and live catalog, then rerun `sync-shortcuts`.
 - Delivery: focused commit and push to configured upstream.
+
+## ai-pace-rust moved to its own repository — refactor(ai-pace-rust): move the port to its own repo
+
+- Complete: the crate, scripts, docs, plans, prompt, handoff and harness records now live in https://github.com/Kevin-Mok/ai-pace-rust with their 77 original commits; this repository no longer carries a copy. Plan: `plans/extract-ai-pace-rust.md`.
+- Verified: extracted crate byte-identical to this repository before new commits; 111 tests pass in a fresh GitHub clone; installed binary built from `~/coding/ai-pace-rust`; live reload rebuilt and swapped the running process.
+- Known: `gen.py --check` and `gen_write.py --check` report drift that predates the move (Python `ai-pace` changed in `a107e8b7`). The warm table benchmark measured 54.6 ms against a 50 ms budget on a busy machine; old and new binaries timed the same.
+- Rollback: revert this commit and run the restored `scripts/executable_ai-pace-rust-build`.

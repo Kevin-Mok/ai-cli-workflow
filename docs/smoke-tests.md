@@ -2474,7 +2474,7 @@ Do not use real credentials for this check.
 
 ## ai-pace-rust build and benchmark
 
-- Action: From the repository root, run `scripts/executable_ai-pace-rust-build`, then `scripts/executable_ai-pace-rust-bench --runs 3`, and `scripts/executable_ai-pace-rust-bench --runs 1 --json --plain`.
+- Action: From `~/coding/ai-pace-rust` ([repository](https://github.com/Kevin-Mok/ai-pace-rust)), run `scripts/ai-pace-rust-build`, then `scripts/ai-pace-rust-bench --runs 3`, and `scripts/ai-pace-rust-bench --runs 1 --json --plain`.
   Expected: The build installs `~/.local/bin/ai-pace-rust` and exits 0. The benchmark prints the load average first (with a warning above 6), runs the A1/A2/A4/P1 hyperfine pairs and the A3/A4F watch probes, runs `cargo test --release`, and exits 0 only when A1 <= 60 ms, A2 <= 600 ms, A3 first frame <= 100 ms with >= 4 frames and a snapshot in 5 s, A4 <= 50 ms, A4F >= 3 frames in 3 s, and A5 green; otherwise it names the failing budget and exits 1. `--json` prints one object with `ok`, per-check timings, frame counters and verdicts. The run deletes only `~/.cache/ai-pace-rust/quota-snapshot.json` and `usage-cache.json`, never Python state.
 
 - Action: After regenerating shortcuts, run `python3 scripts/executable_check-fish-abbr ai 'ai-pace-rust'` and in Fish type `ai` then Space without pressing Enter.
