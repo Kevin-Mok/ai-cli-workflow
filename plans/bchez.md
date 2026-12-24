@@ -191,8 +191,8 @@ For the first eight, files are `tools/bchez/<file>.blood` and `<file>_tests.bloo
 
 ## Order of work
 
-- [ ] Planning session: commit this plan as `plans/bchez.md`, open the orchestrator
-- [ ] Claude: record `git status --short`. Other sessions share this checkout, so stage by path only
+- [x] Planning session: commit this plan as `plans/bchez.md`, open the orchestrator
+- [x] Claude: record `git status --short`. Other sessions share this checkout, so stage by path only
 - [ ] Claude: contract commit `feat(bchez): add contract, stubs and build script`
   - `tools/bchez/`: `package.blood` (entry `bchez.main`, toolchain `0.0.22`, no dependencies), `types.blood`, stubs, and `check`, modelled on `~/coding/ranger-blood/scripts/check`
   - `scripts/executable_build-bchez`: builds `--release` with `BLOOD_CC=clang-19`, then moves the result over `~/.local/bin/bchez`. Has `--help` and `--dry-run`
@@ -237,3 +237,29 @@ Deploying `aliases/*.tmpl` (kept out of chezmoi on purpose), run scripts, encryp
 ## Progress and evidence
 
 Filled in as shards land.
+
+### 2026-12-24 17:55, orchestrator stopped by Kevin before the contract commit
+
+Only reading was done. No `tools/bchez/` file, worktree, branch or subagent exists, and nothing live was changed.
+
+**Exact next step:** write the contract commit `feat(bchez): add contract, stubs and build script` (third box in "Order of work"). Start with `tools/bchez/package.blood` and `types.blood`, and get `blood check` to exit 0 before adding the stubs.
+
+`git status --short` at the start, all from other sessions, so never stage these:
+
+```
+ M dot_agents/skills/postmortem-memory-fix/references/operational-drift.md
+ M dot_agents/skills/postmortem-memory-fix/sources.json
+ D dot_config/opencode/opencode.json
+?? docs/postmortem/2026-12-24-refresh-config-dir-conflict-prompts.md
+?? dot_config/opencode/private_opencode.json
+```
+
+Facts found, for the contract:
+
+- `blood` 0.0.22 is at `~/.blood/bin` and is not on the default `PATH`. `clang-19` is `/usr/bin/clang-19`.
+- The 1-minute load was 16 to 18 on 12 cores, above this plan's limit of 12. Check `uptime` before starting ten workers; the plan drops to 5 above that.
+- `chezmoi managed` now lists 3,237 targets, 8 of them templates. Each value has `absolute`, `sourceAbsolute` and `sourceRelative`.
+- `chezmoi execute-template` in 2.61.0 takes template text as arguments or on stdin, and its help lists no option to read a file. `std.sys.Command` has no stdin field, so `merge_template` needs another way to render its candidate.
+- `std.sys.set_file_mode` takes an `Fd`, but `AtomicFile.borrow_fd` returns a `BorrowedFd`. std's own tests use `std.os.fchmod(f.borrow_fd().raw_fd(), mode)`, which needs `std.os.Libc`.
+- `std.sys.Stat` has `len`, `modified.ns`, `changed.ns`, `inode` and `mode` (a `u16` that includes the file-type bits).
+- `.worktrees/` is already ignored through `.git/info/exclude`.
