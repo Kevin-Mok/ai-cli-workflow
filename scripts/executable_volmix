@@ -15,6 +15,8 @@ STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') /
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
 SINK_MAX = 300
+POWER_MAX = 500
+POWER = False
 UNITY = 50
 IDLE_MS = 1000
 ANIMATION_MS = 125
@@ -125,23 +127,30 @@ def refresh(history):
     return rows + app_rows(history, apps)
 
 
-def sink_volume(volume):
-    """Map the 0-100% master slider onto 0-300% software sink gain.
+def gain_ceiling():
+    """Software sink gain at 100% slider: 500% in --power mode, else 300%."""
+    return POWER_MAX if POWER else SINK_MAX
 
-    50% stays unity; above it each slider point adds 4% gain.
+
+def sink_volume(volume):
+    """Map the 0-100% master slider onto 0-300% (or 0-500% with --power) gain.
+
+    50% stays unity; above it each slider point adds 4% gain (8% with --power).
     """
+    ceiling = gain_ceiling()
     volume = max(0, min(100, volume))
     if volume <= UNITY:
         return volume * 2
-    return 100 + (volume - UNITY) * 4
+    return 100 + (volume - UNITY) * (ceiling - 100) // 50
 
 
 def slider_from_gain(gain):
     """Inverse of sink_volume, clamped to the slider range and floored."""
-    gain = max(0, min(SINK_MAX, gain))
+    ceiling = gain_ceiling()
+    gain = max(0, min(ceiling, gain))
     if gain <= 100:
         return gain // 2
-    return UNITY + (gain - 100) // 4
+    return UNITY + (gain - 100) // ((ceiling - 100) // 50)
 
 
 def change(history, row, volume=None, mute=None):
@@ -454,7 +463,13 @@ def main():
     parser = argparse.ArgumentParser(description='🎚️ Per-application volume mixer.')
     parser.add_argument('--plain', action='store_true', help='Use ASCII output')
     parser.add_argument('--list', action='store_true', help='Print the mixer rows once and exit')
+    parser.add_argument('--power', action='store_true',
+                        help='Raise Master gain ceiling to 500%% for louder playback')
     args = parser.parse_args()
+    global POWER
+    POWER = args.power
+    if POWER:
+        jack('--restore-hardware-gain')
     if args.list:
         history = load_history()
         for row in refresh(history):

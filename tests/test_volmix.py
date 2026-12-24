@@ -189,6 +189,27 @@ class VolmixTest(unittest.TestCase):
         self.assertEqual(rows, [{'name': 'Master', 'kind': 'sink', 'sink': 'desk',
                                  'volume': 32, 'mute': False, 'default': True}])
 
+    def test_power_flag_maps_slider_top_to_500_percent(self):
+        master = {'name': 'Master', 'kind': 'sink', 'sink': volmix.HARDWARE_SINK,
+                  'volume': 100, 'mute': False, 'default': False}
+        history = {}
+        with mock.patch.object(volmix, 'POWER', True), mock.patch.object(volmix, 'apply') as apply:
+            rows = self.refresh_rows('desk', hw_volume='500%')
+            volmix.change(history, master, volume=100)
+            self.assertEqual(rows[0]['volume'], 100)
+            self.assertEqual(volmix.sink_volume(50), 100)
+            self.assertEqual(volmix.sink_volume(75), 300)
+            self.assertEqual(volmix.sink_volume(100), 500)
+            self.assertEqual(volmix.slider_from_gain(300), 75)
+            self.assertEqual(volmix.slider_from_gain(500), 100)
+            self.assertEqual(apply.call_args_list, [mock.call(master, 500, None)])
+
+    def test_power_flag_stays_off_by_default(self):
+        self.assertFalse(volmix.POWER)
+        self.assertEqual(volmix.gain_ceiling(), 300)
+        with mock.patch.object(volmix, 'POWER', True):
+            self.assertEqual(volmix.gain_ceiling(), 500)
+
     def test_master_slider_50_is_unity_and_100_is_triple_gain(self):
         master = {'name': 'Master', 'kind': 'sink', 'sink': volmix.HARDWARE_SINK,
                   'volume': 50, 'mute': False, 'default': False}
