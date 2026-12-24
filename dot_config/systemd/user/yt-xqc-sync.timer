@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync xQcOW YouTube uploads and subtitles at 10:00 AM daily
+
+[Timer]
+OnCalendar=*-*-* 10:00:00
+Persistent=true
+AccuracySec=1min
+Unit=yt-xqc-sync.service
+
+[Install]
+WantedBy=timers.target

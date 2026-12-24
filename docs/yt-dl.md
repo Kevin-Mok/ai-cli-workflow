@@ -28,7 +28,11 @@ Watch, youtu.be, shorts, live, and embed video URLs are accepted. Playlist-only
 URLs are rejected with a hint to add `--playlist`; playlist and tracking
 parameters on video links are removed. Without the flag exactly one video is
 downloaded. Ambient yt-dlp configuration is ignored; no
-browser cookies are read.
+browser cookies are read unless `--cookies-from-browser` names a browser
+profile (`chrome`, `firefox`, or `chrome:Default`; add `+gnomekeyring` for
+GNOME keyring decryption, for example `chrome+gnomekeyring`). Cookies are
+needed for YouTube's bot checks and subtitle rate limits; the scheduled channel
+sync passes `--cookies-from-browser chrome+gnomekeyring`.
 
 The script uses `bv*+ba/b`: yt-dlp's best available video, adding its best
 audio-only stream when the video does not already contain audio, with a combined
@@ -116,6 +120,35 @@ after its file passes verification, so failed or interrupted entries retry
 on the next run. Deleting the archive file makes all listed entries
 eligible again. Archived entries are not re-checked for subtitle backfill;
 use the video URL or playlist mode for that.
+
+### Scheduled channel sync
+
+`yt-xqc-sync.timer` runs `yt-xqc-sync.service` every day at 10:00 local
+time. The service syncs the latest 30 uploads of
+`https://www.youtube.com/@xQcOW/videos` with English subtitles into
+`/mnt/usb-8tb/yt/xqc-vibe-coding`, skipping video IDs already recorded in the
+channel archive. It reads Chrome cookies through the GNOME keyring
+(`chrome+gnomekeyring`) to avoid YouTube bot checks and subtitle rate limits;
+this needs the `secretstorage` Python package and an unlocked login keyring
+(`python3 -m pip install --user --break-system-packages secretstorage`).
+It is oneshot, nice 10, idle I/O, and takes a non-blocking
+lock at `~/.cache/yt-xqc-sync.lock` so overlapping runs exit 0 without
+downloading. The service is skipped when `/mnt/usb-8tb` is not mounted,
+which prevents filling the root filesystem. Output appends to
+`~/.local/state/yt-xqc-sync.log`, rotated at the start of a run once it
+exceeds 5 MB.
+
+```bash
+systemctl --user list-timers yt-xqc-sync.timer
+systemctl --user start yt-xqc-sync.service
+tail -n 20 ~/.local/state/yt-xqc-sync.log
+systemctl --user disable --now yt-xqc-sync.timer   # stop the schedule
+```
+
+The chezmoi sources are
+`dot_config/systemd/user/yt-xqc-sync.service` and
+`dot_config/systemd/user/yt-xqc-sync.timer`. Run `refresh-config`, then
+`systemctl --user enable --now yt-xqc-sync.timer`.
 
 ## Subtitles
 

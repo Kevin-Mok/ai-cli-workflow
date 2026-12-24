@@ -1,0 +1,18 @@
+[Unit]
+Description=Sync xQcOW YouTube uploads with English subtitles
+Documentation=https://github.com/Kevin-Mok/ai-cli-workflow/blob/main/docs/yt-dl.md
+Wants=network-online.target
+After=network-online.target
+ConditionPathIsMountPoint=/mnt/usb-8tb
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/bin/find %h/.local/state/yt-xqc-sync.log -size +5M -delete
+ExecStart=/usr/bin/flock --nonblock --conflict-exit-code 0 %h/.cache/yt-xqc-sync.lock %h/scripts/yt-dl https://www.youtube.com/@xQcOW/videos --latest 30 --srt --cookies-from-browser chrome+gnomekeyring --output-dir /mnt/usb-8tb/yt/xqc-vibe-coding
+Environment="PATH=%h/.local/share/fnm/aliases/default/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+StandardOutput=append:%h/.local/state/yt-xqc-sync.log
+StandardError=append:%h/.local/state/yt-xqc-sync.log
+SyslogIdentifier=yt-xqc-sync
+Nice=10
+IOSchedulingClass=idle
+UMask=0077

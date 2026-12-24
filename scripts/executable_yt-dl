@@ -5,6 +5,7 @@ With --playlist, download every listed video of a YouTube playlist instead.
 A YouTube channel URL downloads its latest uploads (default 30, capped by
 --latest) and remembers verified video IDs in the output directory.
 With --srt, also save best-effort English subtitles beside each video.
+With --cookies-from-browser, read YouTube cookies from that browser profile.
 """
 import argparse
 from fractions import Fraction
@@ -117,6 +118,14 @@ def positive_int(value):
     if number < 1:
         raise argparse.ArgumentTypeError('expected a positive integer')
     return number
+
+
+def browser_spec(value):
+    """Accept a browser or browser:profile name for yt-dlp cookie export."""
+    if not value or value.startswith('-') or ':' in value and not value.split(':', 1)[1]:
+        raise argparse.ArgumentTypeError(
+            'expected a browser such as chrome or firefox[:profile]')
+    return value
 
 
 def youtube_url(value):
@@ -392,6 +401,9 @@ def main():
                              '(channel default: 30)')
     parser.add_argument('--srt', action='store_true',
                         help='also save best-effort English subtitles (SRT) beside each video')
+    parser.add_argument('--cookies-from-browser', type=browser_spec, metavar='BROWSER',
+                        help='read YouTube cookies from this browser profile '
+                             '(for example chrome, firefox, chrome:Default)')
     parser.add_argument('-o', '--output-dir', type=Path,
                         default=Path('/mnt/linux-files-3/yt-vids'),
                         help='destination directory (default: /mnt/linux-files-3/yt-vids)')
@@ -401,6 +413,8 @@ def main():
             print(_cli_message(f'yt-dl: missing {dependency}; install it and ensure it is on PATH', '❌'), file=sys.stderr)
             return 1
     runtime = ['--js-runtimes', 'node'] if shutil.which('node') else []
+    if args.cookies_from_browser:
+        runtime += ['--cookies-from-browser', args.cookies_from_browser]
     try:
         output = args.output_dir.expanduser().resolve()
         output.mkdir(parents=True, exist_ok=True)

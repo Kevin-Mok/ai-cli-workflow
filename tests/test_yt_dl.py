@@ -29,6 +29,9 @@ class DownloaderTest(unittest.TestCase):
 import json, os, pathlib, re, sys, unicodedata
 from urllib.parse import parse_qs, urlsplit
 a = sys.argv[1:]
+if os.environ.get('EXPECT_COOKIE'):
+    assert '--cookies-from-browser' in a, a
+    assert a[a.index('--cookies-from-browser') + 1] == os.environ['EXPECT_COOKIE'], a
 url = a[a.index('--') + 1] if '--' in a else ''
 def video_id(u):
     parsed = urlsplit(u)
@@ -346,6 +349,18 @@ print(json.dumps({'streams': [
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, '')
         self.assertIn('no downloadable entries', result.stderr)
+
+    def test_cookies_from_browser_forwarded_to_every_yt_dlp_call(self):
+        self.env['EXPECT_COOKIE'] = 'chrome'
+        result = self.invoke(URL, '--cookies-from-browser', 'chrome', '--srt',
+                             '-o', str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.output / 'my-video-a-great-day.en.srt').is_file())
+
+    def test_cookies_from_browser_rejects_dash_prefixed_value(self):
+        result = self.invoke(URL, '--cookies-from-browser=-nope', '-o', str(self.output))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('--cookies-from-browser', result.stderr)
 
     def test_srt_flag_saves_english_srt_beside_video(self):
         result = self.invoke(URL, '--srt', '-o', str(self.output))
