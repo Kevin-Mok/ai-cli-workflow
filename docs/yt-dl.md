@@ -164,6 +164,29 @@ The requested language is exactly `en` — broad patterns like `en.*` also
 match YouTube's many auto-translated variants, which slows fetching and can
 trip rate limits.
 
+### Backfilling missing subtitles
+
+`srt-backfill` fills gaps left after a download without touching media. It
+scans a directory for `*.mkv`/`*.mp4` files whose sibling `<stem>.en.srt` is
+missing or empty, maps each stem to a video ID from a channel or playlist
+listing (same title-to-filename rule as `yt-dl`), and fetches English
+subtitles only.
+
+```bash
+srt-backfill /mnt/usb-8tb/yt/xqc-vibe-coding --source @xQcOW
+srt-backfill ~/vids --source @someone --cookies-from-browser chrome --json
+srt-backfill ~/vids --id my-video-title=dQw4w9WgXcQ --dry-run
+```
+
+A listing match uses the newest 30 entries by default; raise it with `--latest
+N` or list everything with `--all`. Use `--id STEM=VIDEOID` (repeatable) when a
+YouTube title changed or several uploads share a slug. Rate-limited subtitle
+fetches retry with a growing delay (`--retries`, `--retry-delay`); cookies from
+a browser are the reliable fix for HTTP 429 or the bot check. Media is never
+downloaded or re-verified, so the script is cheap to rerun. Exit codes: 0 all
+subtitles present or saved, 2 usage or invalid input, 3 unresolved stems or
+fetch failures.
+
 The script enables Node when installed; Deno remains enabled by yt-dlp by
 default. Follow upstream version requirements. Verification means highest
 resolution/frame rate **reported by the extractor**, not proof of every format
@@ -176,6 +199,7 @@ the quality result inconclusive instead of claiming success.
 ```bash
 python3 -m unittest discover -s tests -p 'test_yt_dl.py' -v
 python3 -m unittest discover -s tests -p 'test_yt_dl_quality.py' -v
+python3 -m unittest tests.test_srt_backfill -v
 python3 tests/check_yt_dl_live.py
 ```
 
@@ -191,7 +215,8 @@ The download and decode each have a 15-minute timeout. A platform/network error
 fails the check; it is never reported as a passed media verification.
 
 The chezmoi source is `scripts/executable_yt-dl`, installed as executable
-`~/scripts/yt-dl` on GUI-enabled hosts. Run `refresh-config` to apply source
+`~/scripts/yt-dl` on GUI-enabled hosts. `scripts/executable_srt-backfill`
+installs as `~/scripts/srt-backfill`. Run `refresh-config` to apply source
 changes. For direct checkout execution, use `./scripts/executable_yt-dl`.
 The script does not add a shell alias or alter the system PATH.
 

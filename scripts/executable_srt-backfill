@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Fill missing English SRT files beside already-downloaded MKV videos.
+
+Scans a yt-dl output directory for `<stem>.mkv` files whose `<stem>.en.srt` is
+missing or empty, maps each stem to a YouTube video ID through a channel or
+playlist listing (or --id STEM=VIDEOID overrides), and fetches subtitles only.
+Media is never downloaded, merged, or re-verified.
+
+Examples:
+  srt-backfill /mnt/usb-8tb/yt/xqc-vibe-coding --source @xQcOW
+  srt-backfill ~/vids --source 'https://www.youtube.com/@someone/videos' --latest 50
+  srt-backfill ~/vids --id my-video-title=dQw4w9WgXcQ --dry-run
+  srt-backfill ~/vids --source @someone --cookies-from-browser chrome --json
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import unicodedata
+from pathlib import Path
+
+PROG = 'srt-backfill'
+VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}')
+SUBTITLE_SUFFIX = '.en.srt'
+
+
+def emit(text, plain, stream=sys.stdout):
+    """Print human-facing text; callers pass plain-aware labels."""
+    print(text, file=stream, flush=True)
+
+
+def icon(glyph, plain):
+    return '' if plain else glyph + ' '
+
+
+def download_stem(title):
+    """Reproduce yt-dl's title-to-filename rule exactly."""
+    normalized = unicodedata.normalize('NFKD', title).encode('ascii', 'ignore').decode()
+    slug = re.sub(r'[^a-z0-9]+', '-', normalized.lower()).strip('-')[:160].rstrip('-')
+    return slug or 'video'
+
+
+def positive_int(value):
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError('expected a positive integer') from None
+    if number <= 0:
+        raise argparse.ArgumentTypeError('expected a positive integer')
+    return number
+
+
+def source_url(value):
+    """Accept a channel, playlist, or full YouTube URL for the ID listing."""
+    value = value.strip()
+    if re.fullmatch(r'[A-Za-z0-9_-]{11}', value):
+        return f'https://www.youtube.com/watch?v={value}'
+    if value.startswith('@'):
+        return f'https://www.youtube.com/{value}/videos'
+    if value.startswith(('channel/', 'c/', 'user/')):
+        return f'https://www.youtube.com/{value}/videos'
+    if re.match(r'https?://', value):
+        return value
+    raise argparse.ArgumentTypeError(
+        'expected @handle, channel/ID, or a full youtube.com channel/playlist URL')
+
+
+def id_override(value):
+    """Parse one STEM=VIDEOID mapping."""
+    stem, _, video_id = value.partition('=')
+    stem = stem.strip()
+    video_id = video_id.strip()
+    if not stem or not VIDEO_ID.fullmatch(video_id):
+        raise argparse.ArgumentTypeError(
+            'expected STEM=VIDEOID where VIDEOID is 11 characters, for example '
+            'my-video-title=dQw4w9WgXcQ')
+    return stem, video_id
+
+
+def subtitle_ok(path):
+    """True when the sibling SRT exists and has content."""
+    try:
+        return path.stat().st_size > 0
+    except OSError:
+        return False
+
+
+def scan_stems(directory):
+    """Return [(stem, mkv_path)] for every MP4/MKV lacking a usable SRT."""
+    media = sorted(p for p in directory.iterdir() if p.is_file() and p.suffix in ('.mkv', '.mp4'))
+    missing = []
+    for path in media:
+        stem = path.stem
+        if not subtitle_ok(directory / (stem + SUBTITLE_SUFFIX)):
+            missing.append((stem, path))
+    present = len(media) - len(missing)
+    return missing, present
+
+
+def listing_command(source, runtime, latest):
+    command = [
+        'yt-dlp', '--ignore-config', '--flat-playlist', *runtime,
+        '--socket-timeout', '30', '--retries', '3',
+        '--skip-download', '--dump-single-json',
+    ]
+    if latest is not None:
+        command += ['--playlist-end', str(latest)]
+    return command + ['--', source]
+
+
+def match_stems(stems, entries, overrides):
+    """Map stems to video IDs; return (matches, unresolved {stem: reason})."""
+    matches = {}
+    unresolved = {}
+    for stem in stems:
+        if stem in overrides:
+            matches[stem] = overrides[stem]
+    by_slug = {}
+    for entry in entries:
+        entry_id = (entry or {}).get('id') or ''
+        title = (entry or {}).get('title') or ''
+        if not VIDEO_ID.fullmatch(entry_id) or not title:
+            continue
+        slug = download_stem(title)
+        by_slug.setdefault(slug, []).append(entry_id)
+    for stem in stems:
+        if stem in matches:
+            continue
+        ids = by_slug.get(stem)
+        if ids is None:
+            unresolved[stem] = 'no listed video matched this filename'
+        elif len(ids) > 1:
+            unresolved[stem] = 'several listed videos share this slug; use --id'
+        else:
+            matches[stem] = ids[0]
+    return matches, unresolved
+
+
+def subtitle_command(directory, stem, video_id):
+    return [
+        'yt-dlp', '--ignore-config', '--no-playlist', '--skip-download',
+        '--no-write-info-json', '--quiet', '--socket-timeout', '30', '--retries', '3',
+        '--write-subs', '--write-auto-subs', '--sub-langs', 'en',
+        '--convert-subs', 'srt', '--paths', str(directory),
+        '--output', stem + '.%(ext)s',
+        '--', f'https://www.youtube.com/watch?v={video_id}',
+    ]
+
+
+def fetch_one(directory, stem, video_id, runtime, retries, delay, plain):
+    """Fetch one subtitle file with bounded retries on rate limiting."""
+    command = subtitle_command(directory, stem, video_id)
+    command[1:1] = runtime
+    target = directory / (stem + SUBTITLE_SUFFIX)
+    last_error = ''
+    for attempt in range(1, retries + 1):
+        result = subprocess.run(command, capture_output=True, text=True, timeout=600)
+        if result.returncode == 0 and subtitle_ok(target):
+            return {'stem': stem, 'id': video_id, 'status': 'saved',
+                    'path': str(target), 'attempts': attempt}
+        combined = (result.stderr or '') + (result.stdout or '')
+        last_error = last_error_line(combined)
+        if '429' not in combined or attempt == retries:
+            break
+        wait = delay * attempt
+        emit(f'{icon("⏳", plain)}{PROG}: rate limited on {stem}; retrying in {wait}s '
+             f'(attempt {attempt + 1}/{retries})', plain, sys.stderr)
+        time.sleep(wait)
+    return {'stem': stem, 'id': video_id, 'status': 'failed', 'detail': last_error,
+            'attempts': attempt}
+
+
+def last_error_line(output):
+    """Pick the shortest decisive diagnostic line from yt-dlp output."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    for line in reversed(lines):
+        if line.startswith('ERROR:'):
+            return line
+    return lines[-1] if lines else 'yt-dlp produced no subtitle file'
+
+
+def fetch_listing(source, runtime, latest, plain):
+    """List source entries, returning [] with a warning on benign failures."""
+    try:
+        result = subprocess.run(listing_command(source, runtime, latest),
+                               capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError(f'listing failed: {error}') from None
+    if result.returncode:
+        raise RuntimeError('listing failed: ' + last_error_line(result.stderr or result.stdout))
+    try:
+        info = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError('listing returned unparsable JSON') from None
+    entries = info.get('entries') or []
+    reported = info.get('playlist_count')
+    if reported is not None and latest is not None:
+        reported = min(reported, latest)
+    if reported is not None and reported != len(entries):
+        emit(f'{icon("⚠️", plain)}{PROG}: listing has {len(entries)} of {reported} entries; '
+             'results may be incomplete', plain, sys.stderr)
+    return entries
+
+
+def runtime_flags(cookies):
+    flags = ['--js-runtimes', 'node'] if shutil.which('node') else []
+    if cookies:
+        flags += ['--cookies-from-browser', cookies]
+    return flags
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description='Fill missing English SRT files beside existing yt-dl media. '
+                    'Only subtitles are fetched; media is never downloaded.',
+        epilog='Exit codes: 0 ok, 2 usage or invalid input, 3 unresolved stems or '
+               'fetch failures, 130 interrupted.',
+    )
+    parser.add_argument('directory', nargs='?', default='.',
+                        help='directory holding <stem>.mkv files (default: current directory)')
+    parser.add_argument('--source', type=source_url, metavar='URL',
+                        help='channel or playlist whose titles map filenames to video IDs')
+    parser.add_argument('--latest', type=positive_int, metavar='N', default=30,
+                        help='list only the newest N source entries (default: 30)')
+    parser.add_argument('--all', action='store_true',
+                        help='list the whole source instead of the newest 30 entries')
+    parser.add_argument('--id', dest='overrides', action='append', default=[],
+                        type=id_override, metavar='STEM=VIDEOID',
+                        help='map one filename stem to a video ID directly (repeatable)')
+    parser.add_argument('--cookies-from-browser', metavar='BROWSER',
+                        help='read YouTube cookies from this browser profile (for example chrome)')
+    parser.add_argument('--retries', type=positive_int, default=3, metavar='N',
+                        help='attempts per subtitle fetch when rate limited (default: 3)')
+    parser.add_argument('--retry-delay', type=positive_int, default=30, metavar='SECONDS',
+                        help='base delay between rate-limited retries (default: 30)')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='report planned work without calling yt-dlp')
+    parser.add_argument('--json', action='store_true',
+                        help='print one JSON object to stdout instead of text')
+    parser.add_argument('--plain', action='store_true',
+                        help='disable emoji glyphs in human output')
+    parser.add_argument('--quiet', action='store_true',
+                        help='suppress progress lines; keep the summary and errors')
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    plain = args.plain
+    jout = {'directory': None, 'present': 0, 'missing': [], 'saved': [], 'failed': [],
+            'unresolved': {}}
+    directory = Path(args.directory).expanduser()
+    if not directory.is_dir():
+        print(f'{PROG}: not a directory: {directory}', file=sys.stderr)
+        return 2
+    directory = directory.resolve()
+    jout['directory'] = str(directory)
+    try:
+        missing, present = scan_stems(directory)
+    except OSError as error:
+        print(f'{PROG}: cannot read {directory}: {error}', file=sys.stderr)
+        return 2
+    jout['present'] = present
+    jout['missing'] = [stem for stem, _ in missing]
+    if not missing:
+        finish(args, jout, present=present, saved=[], failed=[], unresolved={})
+        return 0
+    if args.dry_run:
+        for stem, _ in missing:
+            if not args.quiet:
+                emit(f'{icon("📝", plain)}{PROG}: would fetch subtitles for {stem}', plain, sys.stderr)
+        finish(args, jout, present=present, saved=[], failed=[], unresolved={}, dry=True)
+        return 0
+    if not args.source and not args.overrides:
+        print(f'{PROG}: {len(missing)} video(s) lack English SRT; '
+              'pass --source or --id to resolve them', file=sys.stderr)
+        return 2
+    if not shutil.which('yt-dlp'):
+        print(f'{PROG}: missing yt-dlp; install it and ensure it is on PATH', file=sys.stderr)
+        return 3
+    runtime = runtime_flags(args.cookies_from_browser)
+    overrides = dict(args.overrides)
+    entries = []
+    if args.source:
+        try:
+            entries = fetch_listing(args.source, runtime,
+                                    None if args.all else args.latest, plain)
+        except RuntimeError as error:
+            print(f'{PROG}: {error}', file=sys.stderr)
+            return 3
+    matches, unresolved = match_stems([stem for stem, _ in missing], entries, overrides)
+    saved = []
+    failed = []
+    if not args.quiet:
+        for stem, _ in missing:
+            if stem in matches:
+                emit(f'{icon("🎬", plain)}{PROG}: {stem} -> {matches[stem]}', plain, sys.stderr)
+            else:
+                emit(f'{icon("⚠️", plain)}{PROG}: unresolved {stem}: {unresolved[stem]}',
+                     plain, sys.stderr)
+    for stem, _ in missing:
+        if stem not in matches:
+            continue
+        if not args.quiet:
+            emit(f'{icon("📝", plain)}{PROG}: fetching subtitles for {stem}', plain, sys.stderr)
+        result = fetch_one(directory, stem, matches[stem], runtime,
+                           args.retries, args.retry_delay, plain)
+        if result['status'] == 'saved':
+            saved.append(result)
+            if not args.quiet:
+                emit(f'{icon("✅", plain)}{PROG}: saved {result["path"]}', plain, sys.stderr)
+        else:
+            failed.append(result)
+            emit(f'{icon("❌", plain)}{PROG}: no subtitles for {stem}: {result["detail"]}',
+                 plain, sys.stderr)
+    finish(args, jout, present=present, saved=saved, failed=failed, unresolved=unresolved)
+    return 3 if failed or unresolved else 0
+
+
+def finish(args, jout, present, saved, failed, unresolved, dry=False):
+    """Print the final summary and optional JSON payload."""
+    jout.update(saved=saved, failed=failed, unresolved=unresolved)
+    jout['summary'] = {
+        'present': present, 'saved': len(saved),
+        'failed': len(failed), 'unresolved': len(unresolved), 'dry_run': dry,
+    }
+    if args.json:
+        print(json.dumps(jout, indent=2), flush=True)
+        return
+    plain = args.plain
+    text = (f'{PROG}: {present} already had English SRT, {len(saved)} saved, '
+            f'{len(failed)} failed, {len(unresolved)} unresolved')
+    if dry and not present and not saved:
+        text = f'{PROG}: {len(jout["missing"])} video(s) need English SRT (dry run)'
+    print((icon('✅', plain) if not (failed or unresolved) else icon('⚠️', plain)) + text)
+    for result in saved:
+        print(result['path'])
+
+
+def _run(argv=None):
+    try:
+        return main(argv)
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == '__main__':
+    sys.exit(_run())
