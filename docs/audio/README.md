@@ -18,11 +18,12 @@ The bar volume block shows and adjusts the same hardware-sink master slider as
 5%. Gain above 200% clips any material without headroom before the DAC, so
 keep loud sources near or below 50%.
 
-To drive a speaker from the headphone jack, run `volmix --power`. It first
-restores full ALSA hardware gain, then raises the Master top from 300% to 500%
-software gain (8% per slider point above unity). This mode clips loud material
-sooner, and while it runs the bar block still caps its display at 100%: scroll
-the block once and it drops back to 280% gain.
+To drive a speaker from the headphone jack, run `volmix --power` (default 5x,
+or pass a multiplier/percent: `volmix --power 5`, `--power 3x`, `--power 500%`).
+It first restores full ALSA hardware gain, then raises the Master top from 300%
+to the chosen 150%-1000% software gain (8% per slider point above unity at 5x).
+This mode clips loud material sooner, and while it runs the bar block still caps
+its display at 100%: scroll the block once and it drops back to 280% gain.
 
 **Super+V** runs `~/scripts/volmix`. Master is the physical output and affects
 everything. Desktop is the default output shown on the bar; Spotify bypasses

@@ -193,7 +193,7 @@ class VolmixTest(unittest.TestCase):
         master = {'name': 'Master', 'kind': 'sink', 'sink': volmix.HARDWARE_SINK,
                   'volume': 100, 'mute': False, 'default': False}
         history = {}
-        with mock.patch.object(volmix, 'POWER', True), mock.patch.object(volmix, 'apply') as apply:
+        with mock.patch.object(volmix, 'POWER', 500), mock.patch.object(volmix, 'apply') as apply:
             rows = self.refresh_rows('desk', hw_volume='500%')
             volmix.change(history, master, volume=100)
             self.assertEqual(rows[0]['volume'], 100)
@@ -205,10 +205,22 @@ class VolmixTest(unittest.TestCase):
             self.assertEqual(apply.call_args_list, [mock.call(master, 500, None)])
 
     def test_power_flag_stays_off_by_default(self):
-        self.assertFalse(volmix.POWER)
+        self.assertEqual(volmix.POWER, 0)
         self.assertEqual(volmix.gain_ceiling(), 300)
-        with mock.patch.object(volmix, 'POWER', True):
+        with mock.patch.object(volmix, 'POWER', 500):
             self.assertEqual(volmix.gain_ceiling(), 500)
+
+    def test_power_argument_accepts_multiplier_or_percent(self):
+        parser = __import__('argparse').ArgumentParser()
+        parser.add_argument('--power', nargs='?', const=volmix.POWER_DEFAULT, type=volmix.power_ceiling)
+        self.assertEqual(parser.parse_args(['--power']).power, 500)
+        self.assertEqual(parser.parse_args(['--power', '5']).power, 500)
+        self.assertEqual(parser.parse_args(['--power', '5x']).power, 500)
+        self.assertEqual(parser.parse_args(['--power', '500%']).power, 500)
+        self.assertEqual(parser.parse_args(['--power', '3']).power, 300)
+        for bad in ('0', 'x', '50'):
+            with self.assertRaises(__import__('argparse').ArgumentTypeError):
+                volmix.power_ceiling(bad)
 
     def test_master_slider_50_is_unity_and_100_is_triple_gain(self):
         master = {'name': 'Master', 'kind': 'sink', 'sink': volmix.HARDWARE_SINK,

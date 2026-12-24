@@ -1235,7 +1235,7 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 
 - Action: Note the volume block percentage, scroll the wheel up once on it, then open Super+V and compare Master.
   Expected: Block and volmix Master both rise by 5%; 50% is unity and 100% is 3x software gain (gain above 200% clips material without headroom), and both stay in sync.
-- Action: Run `volmix --power`, raise Master to 100%, then run `pactl get-sink-volume @DEFAULT_SINK@`.
+- Action: Run `volmix --power 5`, raise Master to 100%, then run `pactl get-sink-volume @DEFAULT_SINK@`.
   Expected: Sink gain is 500%; moving Master to 75% gives 300%. ALSA Master is at full hardware gain first, and the bar block still shows at most 100%.
 - Action: Open `volmix` while two apps are playing, then start playback in a third app.
   Expected: Master is the leftmost column, followed by playing apps newest-playback-first, then inactive apps by recency without fixed app pins or rows jumping while playback continues.

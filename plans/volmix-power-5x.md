@@ -3,10 +3,11 @@
 ## Goal
 
 `volmix --power` raises the Master slider top from 300% to 500% software sink
-gain so headphones can drive a line-level speaker louder. Slider mapping stays
-0-100 display with 50% unity; below unity is unchanged. Persistent default
-ceiling stays 300%, so the i3blocks block and plain volmix keep their current
-mapping.
+gain so headphones can drive a line-level speaker louder. An optional value
+accepts a multiplier or percent (`--power 5`, `--power 3x`, `--power 500%`),
+clamped to 150%-1000%. Slider mapping stays 0-100 display with 50% unity; below
+unity is unchanged. Persistent default ceiling stays 300%, so the i3blocks block
+and plain volmix keep their current mapping.
 
 ## Mapping
 
@@ -22,7 +23,7 @@ Failure is ignored; the mixer still opens.
 
 ## Scope
 
-- `scripts/executable_volmix`: `POWER_MAX`, `POWER` flag, `gain_ceiling()` helper,
+- `scripts/executable_volmix`: `POWER_MAX`, `power_ceiling()` parser, `POWER` ceiling, `gain_ceiling()` helper,
   `--power` argument, mapping helpers read the ceiling.
 - `tests/test_volmix.py`: power mapping, inverse, clamp, and `change` cases.
 - `docs/audio/README.md`, `docs/smoke-tests.md`: flag usage and clipping note.

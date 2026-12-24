@@ -15,9 +15,11 @@ STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state') /
 JACK = Path.home() / 'scripts/set-dual-jack-audio'
 STEP = 5
 SINK_MAX = 300
-POWER_MAX = 500
-POWER = False
+POWER_DEFAULT = 500
+POWER_MAX = 1000
+POWER = 0
 UNITY = 50
+POWER_STEP_MIN = 150
 IDLE_MS = 1000
 ANIMATION_MS = 125
 CAVA_BLOCKS = '▁▂▃▄▅▆▇█'
@@ -127,9 +129,22 @@ def refresh(history):
     return rows + app_rows(history, apps)
 
 
+def power_ceiling(value):
+    """Parse --power: '5' or '5x' is a multiplier, '500%' is the gain ceiling."""
+    text = str(value).strip().lower()
+    try:
+        number = float(text[:-1] if text.endswith('%') else text.rstrip('x'))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'expected a power like 5, 5x or 500%, got {value!r}')
+    ceiling = int(number) if text.endswith('%') else int(number * 100)
+    if not UNITY * 2 <= ceiling <= POWER_MAX or ceiling < POWER_STEP_MIN:
+        raise argparse.ArgumentTypeError(f'power must be 1.5x-10x or 150%-1000%, got {value!r}')
+    return ceiling
+
+
 def gain_ceiling():
-    """Software sink gain at 100% slider: 500% in --power mode, else 300%."""
-    return POWER_MAX if POWER else SINK_MAX
+    """Software sink gain at 100% slider: --power ceiling, else 300%."""
+    return POWER or SINK_MAX
 
 
 def sink_volume(volume):
@@ -463,8 +478,9 @@ def main():
     parser = argparse.ArgumentParser(description='🎚️ Per-application volume mixer.')
     parser.add_argument('--plain', action='store_true', help='Use ASCII output')
     parser.add_argument('--list', action='store_true', help='Print the mixer rows once and exit')
-    parser.add_argument('--power', action='store_true',
-                        help='Raise Master gain ceiling to 500%% for louder playback')
+    parser.add_argument('--power', nargs='?', const=POWER_DEFAULT,
+                        type=power_ceiling, metavar='N',
+                        help='Raise Master gain ceiling (5 or 5x, default 5; 500%% max)')
     args = parser.parse_args()
     global POWER
     POWER = args.power
