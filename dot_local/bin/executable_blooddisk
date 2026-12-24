@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""blooddisk - build the local BloodDisk checkout when stale, then launch it.
+
+Why: `blooddisk` is not on PATH and the project binary is only built by hand,
+so a fresh shell fails with "command not found" after `make` was never run.
+This wrapper finds the checkout, finds the Blood 0.0.22 toolchain, rebuilds
+only when sources changed, and then hands the terminal to the app.
+
+Usage:
+  blooddisk                       # build if stale, then open the window
+  blooddisk ~/Downloads           # start with a folder
+  blooddisk --build               # force a rebuild first
+  blooddisk --desktop             # rebuild and refresh the menu launcher
+  blooddisk --dir ~/coding/blooddisk
+  blooddisk --scan /usr/share     # everything after -- goes to BloodDisk
+  blooddisk --json --dry-run      # print the plan as JSON
+
+Options:
+  --dir PATH      checkout folder (default: $BLOODDISK_DIR,
+                  else ~/coding/blooddisk)
+  --blood PATH    Blood compiler (default: $BLOOD, then PATH, then the
+                  newest ~/.blood/toolchains/*/blood)
+  --build         rebuild even when the binary is newer than the sources
+  --desktop       run `make desktop` to refresh the application menu entry
+  --dry-run       print the plan and stop
+  --json          print the plan as JSON instead of plain lines
+  --plain         force glyph-free plain output (default output is plain)
+  --quiet         print nothing except errors
+  -h, --help      show this help and exit 0
+
+Exit codes: 0 ok, 2 usage or invalid input, 3 build or runtime failure,
+130 interrupt.
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+DEFAULT_DIR = Path(os.environ.get("BLOODDISK_DIR") or (Path.home() / "coding" / "blooddisk"))
+TOOLCHAINS = Path.home() / ".blood" / "toolchains"
+LLVM_GLOB = "/usr/lib/llvm-*/bin/clang"
+EXIT_OK, EXIT_USAGE, EXIT_RUNTIME, EXIT_INTERRUPT = 0, 2, 3, 130
+
+
+class UsageError(Exception):
+    """Bad argument or unusable checkout."""
+
+
+def version_key(path: Path) -> tuple[int, ...]:
+    numbers = re.findall(r"\d+", path.parent.name)
+    return tuple(int(n) for n in numbers) or (0,)
+
+
+def find_blood(explicit: str | None) -> Path:
+    if explicit:
+        candidate = Path(explicit).expanduser()
+        if not candidate.is_file():
+            raise UsageError(f"--blood: no compiler at {candidate}")
+        return candidate
+    from_env = os.environ.get("BLOOD")
+    if from_env:
+        candidate = Path(from_env).expanduser()
+        if candidate.is_file():
+            return candidate
+    on_path = shutil.which("blood")
+    if on_path:
+        return Path(on_path)
+    candidates = sorted(TOOLCHAINS.glob("*/blood"), key=version_key, reverse=True)
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise UsageError(
+        "no Blood compiler found; install Blood 0.0.22 from "
+        "https://github.com/anomalyco/blood/releases or pass --blood PATH"
+    )
+
+
+def find_compiler() -> str:
+    """Locate the Clang that `blood link` needs, so the failure is actionable."""
+    explicit = os.environ.get("BLOOD_CC")
+    if explicit:
+        return explicit
+    on_path = shutil.which("clang")
+    if on_path:
+        return on_path
+    for version in range(22, 18, -1):
+        found = shutil.which(f"clang-{version}")
+        if found:
+            return found
+    candidates = sorted((Path(p) for p in glob.glob(LLVM_GLOB)), reverse=True)
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    raise RuntimeError(
+        "no Clang 19+ compiler; Blood needs one to link. Install it with "
+        "`sudo apt install clang-20 lld-20` or set BLOOD_CC to an existing clang"
+    )
+
+
+def resolve_dir(raw: str | None) -> Path:
+    target = Path(raw).expanduser() if raw else DEFAULT_DIR
+    if not target.is_dir():
+        raise UsageError(f"--dir: no folder at {target}")
+    if not (target / "Makefile").is_file() or not (target / "app").is_dir():
+        raise UsageError(f"--dir: {target} is not a BloodDisk checkout (no Makefile/app/)")
+    return target.resolve()
+
+
+def source_paths(project: Path) -> list[Path]:
+    paths = [project / "Makefile", project / "workspace.blood",
+             project / "pkg" / ".blooddisk-generated"]
+    paths += sorted((project / "app").glob("*.blood"))
+    tools = project / "tools"
+    if tools.is_dir():
+        paths += [p for p in tools.rglob("*") if p.is_file()]
+    return [p for p in paths if p.is_file()]
+
+
+def is_stale(project: Path) -> bool:
+    binary = project / "blooddisk"
+    if not binary.is_file():
+        return True
+    newest = max((p.stat().st_mtime for p in source_paths(project)), default=0)
+    return binary.stat().st_mtime < newest
+
+
+def run_make(project: Path, blood: Path, target: str) -> None:
+    command = ["make", "--no-print-directory", target]
+    env = dict(os.environ, BLOOD=str(blood), BLOOD_CC=find_compiler())
+    try:
+        result = subprocess.run(command, cwd=project, env=env, check=False)
+    except FileNotFoundError as error:
+        raise RuntimeError("make not found; install GNU Make") from error
+    except KeyboardInterrupt as error:
+        raise
+    if result.returncode != 0:
+        raise RuntimeError(f"`make {target}` failed with exit {result.returncode}")
+
+
+def print_plan(plan: dict, as_json: bool, quiet: bool) -> None:
+    if quiet:
+        return
+    if as_json:
+        print(json.dumps(plan, sort_keys=True))
+        return
+    print(f"dir: {plan['dir']}")
+    print(f"binary: {plan['binary']} ({plan['state']})")
+    print(f"blood: {plan['blood']}")
+    print(f"cc: {plan['cc']}")
+    print(f"build: {'yes' if plan['build'] else 'no'}")
+    print(f"desktop: {'yes' if plan['desktop'] else 'no'}")
+    print(f"args: {' '.join(plan['args']) or '(none)'}")
+
+
+def _compiler_or_missing() -> str:
+    try:
+        return find_compiler()
+    except RuntimeError:
+        return "missing (see --build error)"
+
+
+def build_plan(args: argparse.Namespace) -> dict:
+    project = resolve_dir(args.dir)
+    blood = find_blood(args.blood)
+    stale = is_stale(project)
+    return {
+        "dir": str(project),
+        "binary": str(project / "blooddisk"),
+        "blood": str(blood),
+        "cc": _compiler_or_missing(),
+        "build": bool(args.build or stale),
+        "desktop": bool(args.desktop),
+        "state": "missing" if not (project / "blooddisk").is_file()
+        else ("stale" if stale else "current"),
+        "args": list(args.app_args),
+    }
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="blooddisk",
+        description="Build the BloodDisk checkout when stale, then launch it.",
+        epilog="Anything after -- is passed to BloodDisk, e.g. "
+               "`blooddisk -- --scan /usr/share`.",
+    )
+    parser.add_argument("--dir", metavar="PATH", help="checkout folder")
+    parser.add_argument("--blood", metavar="PATH", help="Blood compiler")
+    parser.add_argument("--build", action="store_true", help="rebuild even if current")
+    parser.add_argument("--desktop", action="store_true", help="refresh the menu launcher")
+    parser.add_argument("--dry-run", action="store_true", help="print the plan and stop")
+    parser.add_argument("--json", action="store_true", help="print the plan as JSON")
+    parser.add_argument("--plain", action="store_true", help="glyph-free output (default)")
+    parser.add_argument("--quiet", action="store_true", help="only print errors")
+    # Positionals are app arguments too, so `blooddisk ~/Downloads` works.
+    tail: list[str] = []
+    if "--" in argv:
+        index = argv.index("--")
+        argv, tail = argv[:index], argv[index + 1:]
+    known, rest = parser.parse_known_args(argv)
+    for item in rest:
+        if item.startswith("-"):
+            parser.error(f"unknown flag: {item} (pass app flags after --)")
+    known.app_args = rest + tail
+    return known
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    args = parse_args(argv)
+    try:
+        plan = build_plan(args)
+        print_plan(plan, args.json, args.quiet)
+        if args.dry_run:
+            return EXIT_OK
+        project, blood = Path(plan["dir"]), Path(plan["blood"])
+        if args.desktop:
+            run_make(project, blood, "blooddisk")
+            run_make(project, blood, "desktop")
+        elif plan["build"]:
+            run_make(project, blood, "blooddisk")
+        binary = project / "blooddisk"
+        if not binary.is_file() or not os.access(binary, os.X_OK):
+            raise RuntimeError(f"build did not produce an executable at {binary}")
+        if plan["build"] or args.desktop:
+            print(f"built: {binary}", file=sys.stderr)
+        os.execv(str(binary), [str(binary), *args.app_args])
+        return EXIT_OK  # unreachable
+    except UsageError as error:
+        print(f"blooddisk: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    except KeyboardInterrupt:
+        return EXIT_INTERRUPT
+    except RuntimeError as error:
+        print(f"blooddisk: {error}", file=sys.stderr)
+        return EXIT_RUNTIME
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

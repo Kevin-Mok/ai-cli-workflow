@@ -239,6 +239,19 @@ Install the pinned backend into a fresh disposable prefix. These checks inspect 
 - Action: timeout --signal=TERM --kill-after=5s 20s ./scripts/executable_directory-sizes --backend /tmp/directory-sizes-smoke/bin/dust --depth 1 /mnt/usb-8tb/sys-backup/10-06-26.incomplete
   Expected: Run only when a new real probe is explicitly requested. Provisional indexing feedback appears during a long scan. If timed out, exit 124, no completed totals on stdout, and backend stopped/reaped. Reported permission errors return nonzero and withhold totals. Do not interpret progress as completed usage. See [measurements and limitations](directory-sizes.md).
 
+## BloodDisk launch wrapper
+
+`blooddisk` is a build-and-launch wrapper for the checkout at `~/coding/blooddisk`; it rebuilds only when sources are newer than the binary, then execs the app.
+
+- Action: ./dot_local/bin/executable_blooddisk --dry-run
+  Expected: Plain plan naming `dir`, `binary` (`missing` or `current`), `blood`, `cc`, `build` and `desktop`; exit 0 even before anything is built.
+- Action: ./dot_local/bin/executable_blooddisk --build
+  Expected: The app window opens after the rebuild, or the build fails with the `sudo apt install clang-20 lld-20` hint and exit 3; no cryptic `could not start clang`.
+- Action: ./dot_local/bin/executable_blooddisk -- --scan /usr/share/icons
+  Expected: Arguments after `--` reach BloodDisk; the scan prints disk usage without a window.
+- Action: python3 -B tests/test_blooddisk.py
+  Expected: Eleven tests pass, covering help/usage exit codes, JSON plan, glyph-free `--plain`, stale rebuild, current-binary skip, `--desktop` and build failure.
+
 ## Codex Session Search
 
 Run the installed command from any directory; before installation, use
