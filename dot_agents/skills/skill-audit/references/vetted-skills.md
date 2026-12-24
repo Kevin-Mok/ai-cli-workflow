@@ -68,7 +68,7 @@ were not individually ranked and do not create extra rows here.
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
 | existing:cli-output | 4 | 2 | 173 | 3111 | 121 | 8.26 | Unique CLI output UX | 2026-12-14 ai-pace UX miss | none |
 | existing:tui | 4 | 2 | 175 | 4887 | 166 | 6.03 | OpenTUI starter, traps and terminal checks | 2026-12-22 TUI skill request | none |
-| existing:web-handoff | 4 | 2 | 163 | 2109 | 93 | 10.70 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
+| existing:web-handoff | 4 | 2 | 163 | 4378 | 150 | 6.66 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:dark-theme | 4 | 2 | 254 | 5448 | 200 | 5.01 | Owns GitHub dark palette for artifacts | 2026-12-23 user-requested default; every Lavish artifact | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 264 | 5681 | 208 | 4.81 | Unique script engineering contract; task-to-script trigger | 2026-12-19 any-script skill; 2026-12-22 `script` trigger and claim-done checklist | none |
