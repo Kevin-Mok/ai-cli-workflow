@@ -480,7 +480,7 @@ def main():
     parser.add_argument('--list', action='store_true', help='Print the mixer rows once and exit')
     parser.add_argument('--power', nargs='?', const=POWER_DEFAULT,
                         type=power_ceiling, metavar='N',
-                        help='Raise Master gain ceiling (5 or 5x, default 5; 500%% max)')
+                        help='Raise Master gain ceiling (5 or 5x, default 5; 10x max)')
     args = parser.parse_args()
     global POWER
     POWER = args.power
