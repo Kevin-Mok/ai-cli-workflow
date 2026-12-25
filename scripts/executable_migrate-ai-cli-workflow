@@ -447,10 +447,10 @@ def fresh_refresh(args, state):
     # A clean fish process loads only the replacement helpers; no inherited function definitions.
     prefix = args.home / '.config/fish/functions'
     quote = lambda path: "'" + str(path).replace("'", "\\'") + "'"
-    command = ('source ' + quote(prefix / 'cli-message.fish') + '; source ' + quote(prefix / 'refresh-config.fish') +
+    command = ('source ' + quote(prefix / 'cli-message.fish') + '; source ' + quote(prefix / 'refresh-config-chezmoi.fish') +
                '; function chezmoi; command chezmoi --persistent-state ' + quote(args.state_dir / 'chezmoi-state.boltdb') +
                ' --refresh-externals=never $argv; end; function sync-shortcuts; bash ' +
-               quote(args.repo / 'scripts/executable_sync-shortcuts') + '; end; refresh-config')
+               quote(args.repo / 'scripts/executable_sync-shortcuts') + '; end; refresh-config-chezmoi')
     say('Run replacement refresh helper in a fresh fish shell; generated outputs are journaled.', args.plain)
     run(['fish', '--no-config', '-c', command], cwd=args.repo, plain=args.plain)
 
