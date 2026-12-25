@@ -2,7 +2,7 @@
 
 ## Workflow Usage
 
-Same command as before. `rf` now runs the `bchez` program.
+Same command as before. `rf` now runs the [`bmoi`](https://github.com/Kevin-Mok/bmoi) program.
 
 ```fish
 rf                  # settle live and repo files, then reload shortcuts
@@ -11,9 +11,9 @@ rf ~/.Xmodmap-old   # limit the run to one live or repo path
 ```
 
 If a file was edited both live and in the repo, the live file wins and the old
-repo file is saved under `~/.local/state/refresh-config/backups/`.
+repo file is saved under `~/.local/state/bmoi/backups/`.
 
-After changing anything in `tools/bchez/`, run `build-bchez`.
+After changing anything in `~/coding/bmoi`, run `build-bmoi`.
 
 ## Smoke Test
 

@@ -1,5 +1,7 @@
 # bchez: a Blood engine for `refresh-config`
 
+> Finished. Renamed `bmoi` and moved to https://github.com/Kevin-Mok/bmoi; see [bmoi.md](bmoi.md).
+
 Workers: read this file and only the files your shard names. Your shard name is in your brief.
 
 ## On approval

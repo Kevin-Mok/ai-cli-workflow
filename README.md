@@ -820,25 +820,25 @@ layer. Keep machine and identity values private. `refresh-config` copies live ed
    is meant to stay authoritative.
 2. Preview the resulting home-directory diff with
    `chezmoi -S "$PWD" diff`.
-3. Run `refresh-config` (`rf`). It runs `bchez`, a Blood program in
-   `tools/bchez/` that compares and copies the managed files itself and never
+3. Run `refresh-config` (`rf`). It runs [`bmoi`](https://github.com/Kevin-Mok/bmoi),
+   a Blood program that compares and copies the managed files itself and never
    stops on a prompt. `refresh-config --dry-run` shows the plan and writes
    nothing; `refresh-config PATH` limits the run to a live or repo path.
    - If you edited a file in both places, the live file wins. The old repo file
      is saved first in
-     `${XDG_STATE_HOME:-$HOME/.local/state}/refresh-config/backups/run.<ns>/`.
+     `${XDG_STATE_HOME:-$HOME/.local/state}/bmoi/backups/run.<ns>/`.
    - An edit to a file made from a template is merged into the template when it
      merges cleanly. Otherwise both are left alone and reported.
    - Folder permission differences are ignored. Chezmoi run hooks, externals
      and removals are skipped; ordinary files under `~/scripts/` still apply.
    - Of two sources for one target, the `private_` one stays and the other
      moves to the backup folder.
-   - Build or update the program with `build-bchez` after changing its source.
-     It needs Blood in `~/.blood/bin` and `clang-19`. Without `bchez`, or with
+   - Build or update the program with `build-bmoi`, from a checkout in `~/coding/bmoi`.
+     It needs Blood in `~/.blood/bin` and `clang-19`. Without `bmoi`, or with
      `refresh-config --chezmoi`, the older and slower chezmoi path runs.
 4. Apply changes with `chezmoi -S "$PWD" apply` when you want the direct
    chezmoi path instead of the higher-level refresh helper. It may ask about
-   files `bchez` wrote, because those are not in chezmoi's own records.
+   files `bmoi` wrote, because those are not in chezmoi's own records.
 5. Preview the protected daily Git operation with
    `second-brain checkpoint --dry-run`; use `--no-push` only when you
    intentionally want the resulting checkpoint commit to remain local.
@@ -1024,8 +1024,8 @@ The i3 wallpaper shortcuts: Alt+R shuffles the `dark` collection, Alt+L shuffles
 | [`ai-usage`](dot_local/bin/executable_ai-usage) | Show completed model/API running time and session counts per source (OpenCode, Z.ai, OpenCode free, Claude Code) for one local calendar day. | `--date YYYY-MM-DD` picks the day (default today) and `--timezone TZ` an IANA zone (default the machine zone); the window is local midnight to the next local midnight, so DST days are 23 or 25 hours. a Total row sums the sources; excluded-record notes are hidden unless `--details`; `--json` prints window, per-source `sessions`, `duration_seconds`, `total` and `diagnostics`; `--plain` or `CLI_PLAIN=1` prints ASCII. OpenCode counts completed assistant turns created in the window as `time.streamed - time.created` (model output only, tool execution excluded) from `~/.local/share/opencode/opencode.db`, opened read-only; `opencode-go` is OpenCode, `zai-coding-plan` is Z.ai, `-free` models on `opencode` are OpenCode free, anything else shows as `OpenCode (<provider>)`. Claude Code uses `totalAPIDuration` (ms) from the latest `cost-state` in each `~/.claude/projects` transcript and counts the whole transcript on the day of its latest `startTime`; zero or missing totals are excluded with a note and `totalDuration` is never substituted. Incomplete turns are excluded, never estimated. Limits: a Claude session that spans days or resumes later lands on one day, and subagent transcripts have no `cost-state` so they are not counted separately. `--opencode-db` and `--claude-projects` override paths. Read-only; no network. Tests: `python3 -m unittest tests.test_ai_usage`. |
 | [agy-runner](docs/agy-runner.md) | Headless Antigravity CLI (agy) Gemini Helium worker; setup script captures live smoke. | Verifies login/models/usage, bounds timeout, parses json\|stream-json, falls back on errors; defaults gemini-helium-low. |
 | [`fn-budget --kills 35 -d 187`](dot_local/bin/executable_dust-budget) | Plan daily Infinite Kills toward 40 and optionally budget Sprite Dust in the same table. | `-k` or `--kills` takes your current kill count. `-d` or `--dust` takes Sprite Dust in thousands, so `187` means 187,000 and `187d` means 187. `dust-budget 187` still works. `--summary` omits the daily table. `fn-progress 20 -k 7` groups the season deadline, level progress, and a suggested kill pace in one Fish view. The default window runs December 5, 2026 through March 3, 2027 in Toronto. `--as-of YYYY-MM-DD` sets the first budget date, `--cutoff YYYY-MM-DD` sets an exclusive Toronto-midnight override, `--target 25k` keeps a dust reserve, and `--plain` uses ASCII. Requires Python 3.9+ and system time zone data. |
-| `refresh-config [PATH...]` | Settle live and repo files with `bchez`, then reload shortcuts. | `--dry-run` writes nothing; `PATH` limits the run; `--plain` or `CLI_PLAIN=1` prints ASCII; `--chezmoi` as the only argument uses the older chezmoi path. Exit 0 is finished, with any files left alone named; 1 is a failed file; 2 is usage. |
-| [`build-bchez`](scripts/executable_build-bchez) | Build `tools/bchez` and install it as `~/.local/bin/bchez`. | `--dry-run` previews; a failed build leaves the installed program unchanged. Exit 3 is a missing tool. |
+| `refresh-config [PATH...]` | Settle live and repo files with `bmoi`, then reload shortcuts. | `--dry-run` writes nothing; `PATH` limits the run; `--plain` or `CLI_PLAIN=1` prints ASCII; `--chezmoi` as the only argument uses the older chezmoi path. Exit 0 is finished, with any files left alone named; 1 is a failed file; 2 is usage. |
+| [`build-bmoi`](scripts/executable_build-bmoi) | Build the `~/coding/bmoi` checkout and install it as `~/.local/bin/bmoi`. | `--dry-run` previews; a failed build leaves the installed program unchanged. Exit 3 is a missing checkout or tool. |
 | [`./scripts/executable_fix-vps-codex.sh`](docs/fix-vps-codex.md) | Run locally to repair Codex npm permissions on a VPS using SSH keys, without sudo. Reuses compatible Node/npm and verifies a normal update through a second SSH session. | Defaults to `example-user@192.0.2.10`; `--host`, `--port`, and `--identity` override the connection. `--dry-run` reads diagnostics without repair writes or npm execution; `--help` shows prerequisites. Requires remote Linux, Python 3.8+, bash or fish, and an already trusted host key. |
 | `sync-superpowers-release` | Report the retired Superpowers integration; existing upstream files stay untouched. | `--dry-run` and normal invocation are compatibility no-ops. `--help` explains the retirement. |
 | `sync-design-skills` | Refresh only the retained Higgsfield plugin; Impeccable is pinned locally. | `--dry-run` previews the retained external target. `--bootstrap` is a compatibility no-op. `LINUX_CONFIG_SOURCE` selects another checkout. It never authenticates accounts, generates media, spends credits, or upgrades the Higgsfield CLI. |

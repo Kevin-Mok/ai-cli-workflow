@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# build-bmoi: build bmoi from its own checkout and install it to ~/.local/bin/bmoi.
+set -euo pipefail
+usage() {
+  cat <<'USAGE'
+usage: build-bmoi [--dry-run] [-h|--help]
+
+Runs scripts/build in the bmoi checkout (https://github.com/Kevin-Mok/bmoi).
+On the first install it also copies the records of bmoi's old name, bchez, so
+bmoi can tell which side of each file changed.
+  --dry-run  show what would run; change nothing
+Environment: BMOI_SRC (default ~/coding/bmoi), XDG_STATE_HOME
+Exit: 0 installed, 1 build failed, 2 usage, 3 missing checkout or tool
+USAGE
+}
+for a in "$@"; do
+  case "$a" in
+    -h|--help) usage; exit 0 ;;
+    --dry-run) ;;
+    *) printf 'error: unknown option: %s\n' "$a" >&2; usage >&2; exit 2 ;;
+  esac
+done
+src="${BMOI_SRC:-$HOME/coding/bmoi}"
+[ -x "$src/scripts/build" ] || { echo "error: no bmoi checkout at $src. Run: git clone https://github.com/Kevin-Mok/bmoi $src" >&2; exit 3; }
+"$src/scripts/build" "$@"
+[ "${1:-}" != --dry-run ] || exit 0
+state="${XDG_STATE_HOME:-$HOME/.local/state}"
+if [ -f "$state/bchez/state.json" ] && [ ! -e "$state/bmoi/state.json" ]; then
+  mkdir -p "$state/bmoi"
+  cp -p "$state/bchez/state.json" "$state/bmoi/state.json"
+  echo "copied the old bchez records"
+fi

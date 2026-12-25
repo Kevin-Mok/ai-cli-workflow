@@ -23,13 +23,13 @@ with tempfile.TemporaryDirectory() as directory:
     log = root / 'calls'
     abbr = home / '.config/fish/key_abbr.fish'
     abbr.write_text('echo sourced-shortcuts >>"$TEST_LOG"\n')
-    fake_bchez = ('#!/bin/sh\n'
-                  'printf "bchez:%s\\n" "$*" >>"$TEST_LOG"\n'
-                  'printf "bchez-output\\n"\n'
-                  'exit "${TEST_BCHEZ_EXIT:-0}"\n')
+    fake_bmoi = ('#!/bin/sh\n'
+                  'printf "bmoi:%s\\n" "$*" >>"$TEST_LOG"\n'
+                  'printf "bmoi-output\\n"\n'
+                  'exit "${TEST_BMOI_EXIT:-0}"\n')
     fake_shortcuts = '#!/bin/sh\necho sync-shortcuts >>"$TEST_LOG"\n'
-    (bin_dir / 'bchez').write_text(fake_bchez)
-    (bin_dir / 'bchez').chmod(0o755)
+    (bin_dir / 'bmoi').write_text(fake_bmoi)
+    (bin_dir / 'bmoi').chmod(0o755)
     (bin_dir / 'sync-shortcuts').write_text(fake_shortcuts)
     (bin_dir / 'sync-shortcuts').chmod(0o755)
     (legacy_bin / 'sync-shortcuts').write_text(fake_shortcuts)
@@ -46,12 +46,12 @@ with tempfile.TemporaryDirectory() as directory:
     def calls():
         return log.read_text().splitlines()
 
-    # bchez runs by default, fresh shortcuts are not regenerated.
+    # bmoi runs by default, fresh shortcuts are not regenerated.
     fresh = run()
     assert fresh.returncode == 0, fresh
     assert '✅ REFRESH COMPLETE' in fresh.stdout, fresh.stdout
-    assert 'bchez-output' in fresh.stdout, fresh.stdout
-    assert calls() == ['bchez:', 'sourced-shortcuts'], calls()
+    assert 'bmoi-output' in fresh.stdout, fresh.stdout
+    assert calls() == ['bmoi:', 'sourced-shortcuts'], calls()
     assert 'sync-shortcuts' not in calls()
 
     # A newer key file regenerates shortcuts before sourcing them.
@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as directory:
     (home / 'aliases/key_dirs').write_text('zz /tmp/fixture\n')
     stale_input = run()
     assert stale_input.returncode == 0, stale_input.stderr
-    assert calls() == ['bchez:', 'sync-shortcuts', 'sourced-shortcuts'], calls()
+    assert calls() == ['bmoi:', 'sync-shortcuts', 'sourced-shortcuts'], calls()
 
     # A newer shortcut script regenerates shortcuts too.
     (home / 'scripts').mkdir()
@@ -67,28 +67,28 @@ with tempfile.TemporaryDirectory() as directory:
     script.write_text('#!/bin/sh\nexit 0\n')
     stale_script = run()
     assert stale_script.returncode == 0, stale_script.stderr
-    assert calls() == ['bchez:', 'sync-shortcuts', 'sourced-shortcuts'], calls()
+    assert calls() == ['bmoi:', 'sync-shortcuts', 'sourced-shortcuts'], calls()
 
-    # Exit 3 continues: the warning was already printed by bchez.
-    settled = run(TEST_BCHEZ_EXIT='3')
+    # Exit 3 continues: the warning was already printed by bmoi.
+    settled = run(TEST_BMOI_EXIT='3')
     assert settled.returncode == 0, settled.stderr
     assert '✅ REFRESH COMPLETE' in settled.stdout, settled.stdout
 
     for failure in ('1', '2'):
-        stopped = run(TEST_BCHEZ_EXIT=failure)
+        stopped = run(TEST_BMOI_EXIT=failure)
         assert stopped.returncode == int(failure), (failure, stopped)
         assert 'REFRESH COMPLETE' not in stopped.stdout, stopped.stdout
         assert 'sourced-shortcuts' not in calls()
 
-    # Dry run and help stop after bchez; no shortcuts work and no completion line.
+    # Dry run and help stop after bmoi; no shortcuts work and no completion line.
     for flag in ('--dry-run', '--help'):
         stopped_flag = run(flag)
         assert stopped_flag.returncode == 0, stopped_flag.stderr
-        assert calls() == [f'bchez:{flag}'], calls()
+        assert calls() == [f'bmoi:{flag}'], calls()
         assert 'REFRESH COMPLETE' not in stopped_flag.stdout, stopped_flag.stdout
         assert 'sourced-shortcuts' not in calls()
 
-    # --chezmoi as the first argument delegates, with one line, and never runs bchez.
+    # --chezmoi as the first argument delegates, with one line, and never runs bmoi.
     legacy_prefix = 'function refresh-config-chezmoi; echo "chezmoi-path:$argv" >>"$TEST_LOG"; end; '
     delegated = run('--chezmoi', prefix=legacy_prefix)
     assert delegated.returncode == 0, delegated.stderr
@@ -102,17 +102,17 @@ with tempfile.TemporaryDirectory() as directory:
         assert refused.returncode == 2, refused
         assert calls() == [], calls()
 
-    # No bchez on PATH delegates to the chezmoi helper, with one line.
-    no_bchez = run(prefix=legacy_prefix, path=f'{legacy_bin}:/usr/bin:/bin')
-    assert no_bchez.returncode == 0, no_bchez.stderr
+    # No bmoi on PATH delegates to the chezmoi helper, with one line.
+    no_bmoi = run(prefix=legacy_prefix, path=f'{legacy_bin}:/usr/bin:/bin')
+    assert no_bmoi.returncode == 0, no_bmoi.stderr
     assert calls() == ['chezmoi-path:'], calls()
-    assert len(no_bchez.stderr.splitlines()) == 1, no_bchez.stderr
-    assert 'bchez' in no_bchez.stderr.lower() and 'chezmoi' in no_bchez.stderr.lower(), no_bchez.stderr
+    assert len(no_bmoi.stderr.splitlines()) == 1, no_bmoi.stderr
+    assert 'bmoi' in no_bmoi.stderr.lower() and 'chezmoi' in no_bmoi.stderr.lower(), no_bmoi.stderr
 
     # Plain output stays ASCII.
     plain = run(CLI_PLAIN='1')
     assert plain.returncode == 0, plain.stderr
     assert plain.stdout.isascii() and plain.stderr.isascii(), plain
 
-print('✅ bchez refresh wrapper delegation, exit codes, shortcut staleness and plain output verified.')
+print('✅ bmoi refresh wrapper delegation, exit codes, shortcut staleness and plain output verified.')
 PY
