@@ -75,7 +75,8 @@ pub fn parse_managed(json: str, repo: str) -> Vec<Entry> fails { Fault } {
                 match relative {
                     .None => fail Fault { path: target.clone(), what: "entry has no source" },
                     .Some(source) => {
-                        let (kind, exec, owner_only) = parse_name(source)
+                        let parts: Vec<str> = source.split("/")
+                        let (kind, exec, owner_only) = parse_name(parts[parts.len() - 1])
                         out.push(Entry { target: target, source: source, kind: kind, exec: exec, owner_only: owner_only })
                     },
                 }

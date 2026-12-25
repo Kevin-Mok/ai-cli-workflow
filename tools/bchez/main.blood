@@ -41,7 +41,7 @@ priv fn same_bytes(a: Stamp, b: Stamp) -> bool {
 /// Live and repo path are one file, reached through a linked folder or a hard link.
 priv fn same_file(a: Stamp, b: Stamp) -> bool { a.inode != 0 && a.inode == b.inode && a.ctime == b.ctime && a.len == b.len }
 
-priv fn note(mut s: Summary, a: Action, target: str) {
+priv fn tally(mut s: Summary, a: Action, target: str) {
     match a {
         .Import => s.imported.push(target.clone()),
         .MergeTemplate => s.merged.push(target.clone()),
@@ -145,13 +145,13 @@ priv fn settle_changed(pl: Place, e: Entry, old: Record, src: Snapped, live: Sna
         s.kept.push(Fault { path: e.target.clone(), what: why_kept(a, e, pl.repo) })
         return .Some(rec)
     }
-    if pl.dry_run { note(mut s, a, e.target); return .Some(rec) }
+    if pl.dry_run { tally(mut s, a, e.target); return .Some(rec) }
     match act(pl, e, a, want, live, src.stamp, mut r)? {
         .Raced => { return .None },
         .Kept => { s.kept.push(Fault { path: e.target.clone(), what: why_kept(a, e, pl.repo) }); return .Some(rec) },
         .Done => {},
     }
-    note(mut s, a, e.target)
+    tally(mut s, a, e.target)
     let src2 = snap_source("${pl.repo}/${e.source}", e.kind, no_stamp(), 0)?
     let live2 = snap_live("${pl.home}/${e.target}", no_stamp(), 0)?
     rec.last = live2.snap.hash.clone()
@@ -219,6 +219,15 @@ priv fn refresh(home: str, state_dir: str, run_dir: str, o: Options, started: i6
         paths.push(full)
     }
     let r = Rendered { bytes: Map.new() }
+    let unknown: Vec<str> = []
+    for e in entries {
+        if !(e.kind is .Template) || !selected(e, home, pl.repo, paths) { continue }
+        let known = if records.lookup(e.target) is .Some(w) { same_config && !w.rendered.is_empty() } else { false }
+        if !known { unknown.push(e.target.clone()) }
+    }
+    // Together, because one call each is slow. If one fails, each is tried alone and reported below.
+    let batch: Vec<Vec<u8>> = try { render(home, unknown)? } catch { Fault { .. } => [] }
+    for i in 0..batch.len() { r.bytes.insert(unknown[i].clone(), batch[i].clone()) }
     let next: Vec<Record> = []
     for e in entries {
         let was = records.lookup(e.target)

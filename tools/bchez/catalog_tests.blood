@@ -260,3 +260,11 @@ test "chezmoi failures become exit codes, never its error text" {
         assert !render_fault.what.contains("SECRET")
     }
 }
+
+test "parse_managed reads attributes from the file name, not its folders" {
+    let json = "{\"d/x\":{\"sourceRelative\":\"private_dot_d/executable_private_x\",\"sourceAbsolute\":\"/r/private_dot_d/executable_private_x\"},\"d/y\":{\"sourceRelative\":\"private_dot_d/y.tmpl\",\"sourceAbsolute\":\"/r/private_dot_d/y.tmpl\"}}"
+    let got = parse_managed(json, "/r")?
+    assert got.len() == 2
+    assert got[0].exec && got[0].owner_only && got[0].kind == .File
+    assert !got[1].owner_only && got[1].kind == .Template
+}
