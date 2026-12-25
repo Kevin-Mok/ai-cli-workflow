@@ -149,7 +149,7 @@ The existing binary, service configuration and live dotfiles stay in place durin
 
 ### December 24 remove-chezmoi result
 
-- Deleted `.chezmoiignore`, `.chezmoiexternal.toml.tmpl`, `dot_config/fish/functions/refresh-config-chezmoi.fish`, the five `run_` originals, and `tests/test_refresh_config_function.sh`. Removed the live function leftover and its allowlist line; the allowlist is 1,196.
+- Deleted `.chezmoiignore`, `.chezmoiexternal.toml.tmpl`, `dot_config/fish/functions/refresh-config-chezmoi.fish`, the five `run_` originals, and `tests/test_refresh_config_function.sh`. Removed the live function leftover and its allowlist line; the allowlist is 1,197 entries.
 - `refresh-config` has no `--chezmoi` path. `rf --chezmoi` now exits 2 from bmoi. A missing bmoi names `build-bmoi`.
 - Converted `setup-design-skills-timer` (plain target mapping, `bmoi` apply), `setup-second-brain-state` (repo fish config), `fm-verify-keys` (hint), `sync-vetted-skills` (constant source list) and the Termux usage text.
 - `setup-st.sh` keeps `chezmoi execute-template` because `dot_config/st/config.def.h.tmpl` is an excluded template with `{{ if eq .chezmoi.hostname ... }}`.
