@@ -763,7 +763,6 @@
 "dot_config/fish/functions/wc-pdf.fish"
 "dot_config/fish/functions/wget-all.fish"
 "dot_config/fish/functions/wget-name.fish"
-"dot_config/fish/spotifyvis.bak\nabbr sv serve"
 "dot_config/i3blocks/i3blocks-4k.conf"
 "dot_config/i3blocks/i3blocks-display.conf"
 "dot_config/i3blocks/scripts/executable_4k_status"
