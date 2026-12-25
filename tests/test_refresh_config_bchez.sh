@@ -90,11 +90,17 @@ with tempfile.TemporaryDirectory() as directory:
 
     # --chezmoi as the first argument delegates, with one line, and never runs bchez.
     legacy_prefix = 'function refresh-config-chezmoi; echo "chezmoi-path:$argv" >>"$TEST_LOG"; end; '
-    delegated = run('--chezmoi --dry-run', prefix=legacy_prefix)
+    delegated = run('--chezmoi', prefix=legacy_prefix)
     assert delegated.returncode == 0, delegated.stderr
-    assert calls() == ['chezmoi-path:--dry-run'], calls()
+    assert calls() == ['chezmoi-path:'], calls()
     assert len(delegated.stderr.splitlines()) == 1, delegated.stderr
     assert 'chezmoi' in delegated.stderr.lower(), delegated.stderr
+
+    # The chezmoi path takes no arguments, so a dry run must be refused, not run for real.
+    for refused in (run('--chezmoi --dry-run', prefix=legacy_prefix),
+                    run('--dry-run', prefix=legacy_prefix, path=f'{legacy_bin}:/usr/bin:/bin')):
+        assert refused.returncode == 2, refused
+        assert calls() == [], calls()
 
     # No bchez on PATH delegates to the chezmoi helper, with one line.
     no_bchez = run(prefix=legacy_prefix, path=f'{legacy_bin}:/usr/bin:/bin')

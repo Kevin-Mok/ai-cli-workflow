@@ -1,13 +1,20 @@
 function refresh-config
     # Settle repo/live drift with bchez, then regenerate and source shortcuts.
-    if test (count $argv) -gt 0; and test "$argv[1]" = --chezmoi
-        cli-message 🔄 'Using the chezmoi refresh path (--chezmoi)' >&2
-        refresh-config-chezmoi $argv[2..-1]
-        return $status
+    set -l why ''
+    if test "$argv[1]" = --chezmoi
+        set why 'Using the chezmoi refresh path (--chezmoi)'
+        set -e argv[1]
+    else if not command -sq bchez
+        set why 'bchez is not on PATH; using the chezmoi refresh path'
     end
-    if not command -sq bchez
-        cli-message 🔄 'bchez is not on PATH; using the chezmoi refresh path' >&2
-        refresh-config-chezmoi $argv
+    if test -n "$why"
+        # That path ignores arguments, so --dry-run would write for real.
+        if test (count $argv) -gt 0
+            cli-message ❌ "The chezmoi refresh path takes no arguments: $argv. Run build-bchez first" >&2
+            return 2
+        end
+        cli-message 🔄 "$why" >&2
+        refresh-config-chezmoi
         return $status
     end
     bchez $argv
