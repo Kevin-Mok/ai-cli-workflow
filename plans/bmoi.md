@@ -96,7 +96,7 @@ Other sessions' uncommitted files, and the uncommitted `opencode.json` import.
 - [x] `flatten-templates` (managed files only)
 - [x] `plain-catalog`: bmoi `fa4aaf5`, 94 unit and 59 end-to-end tests pass, installed and live.
 - [x] `setup-script`: `scripts/executable_setup-dotfiles`, run by hand after the first sync. Real run exit 0 at 22:49.
-- [ ] `auto-sync`
+- [x] `auto-sync`: `bmoi watch` and `bmoi-watch.service` are live; probes and service test pass.
 - [ ] `remove-chezmoi`
 
 ## December 24 preflight review
@@ -136,3 +136,11 @@ The existing binary, service configuration and live dotfiles stay in place durin
 - `refresh-config` links Claude skills only when a file under `~/.agents/skills` is newer than `~/.local/state/bmoi/link-claude-skills.stamp`. A refresh takes about 0.3 s, or 1.0 s when it links.
 - The five `run_` originals and `.chezmoiexternal.toml.tmpl` are untouched until step 6.
 - Open nit: `run_onchange` reports a missing input only when it is the last one.
+
+### December 24 auto-sync result
+
+- bmoi `3f7bb0a`: `bmoi watch` scans every second, waits 300 ms of quiet, syncs under the state lock, reloads `sync-paths` and refuses token-shaped live edits.
+- `bmoi-watch.service` is enabled, linger is on, and a 30-second health timer restarts a hung watcher through `~/scripts/bmoi-watch-healthcheck`.
+- Live probes with a throwaway listed file: repo edit to live 0.44 s; live edit to repo 1.37 s; both edited kept the live one and backed up the repo copy; a branch switch changed nothing live; ten quick saves ended matching; idle CPU 0.74%.
+- `systemd-service.py test` passed every row: crash restart, no crash loop, healthy after restart, restart from `systemctl`, enabled, linger, health timer armed.
+- The first install armed a shell health command the tool ran as a broken command array; a tracked probe script replaced it. See the [incident](../docs/postmortem/2026-12-24-bmoi-watch-health-command.md).

@@ -13,3 +13,5 @@ Kevin confirmed the 417 migration exclusions. The eight managed templates are no
 The plain catalog is live. bmoi `fa4aaf5` passed 94 unit and 59 end-to-end tests on the manager's own run, and a scoped live refresh exited 0 without changing bytes. One dry run refused to start with a missing-folder message it should not print. It did not reproduce in 2,780 runs and has its own [incident](../../docs/postmortem/2026-12-24-bmoi-oneoff-missing-repo-argument.md). Next is the setup script, then the watcher.
 
 The setup script is live. `scripts/executable_setup-dotfiles` ran for real with exit 0, and `refresh-config` now links Claude skills only when a skill file changed. Next is the watcher.
+
+The watcher is live. `bmoi-watch.service` syncs both directions in about a second, pauses off main, and a 30-second health probe restarts a hung watcher. Idle CPU is 0.74%. The first health command was a shell string the systemd tool ran as a broken array; a tracked probe script replaced it. Next is step 6, `remove-chezmoi`.
