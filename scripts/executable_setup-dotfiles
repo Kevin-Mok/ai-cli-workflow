@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# setup-dotfiles: set up this checkout by hand, without chezmoi.
+# Runs the ordinary scripts under scripts/setup/ in order, then clones or fast-forwards
+# the Higgsfield plugin repo the way .chezmoiexternal.toml.tmpl used to.
+set -euo pipefail
+usage() {
+  cat <<'USAGE'
+usage: setup-dotfiles [--dry-run] [--plain] [-h|--help]
+
+Runs the tracked setup scripts from this checkout, then clones or updates
+~/.codex/plugins/higgsfield. Run after the first bmoi sync when the
+skills-update timer units are installed.
+  --dry-run  show what would run; change nothing
+  --plain    no emoji in the headings
+Environment: XDG_STATE_HOME (default ~/.local/state)
+Exit: 0 set up, 1 a step failed, 2 usage, 3 a required tool is missing
+USAGE
+}
+dry=0
+plain=${CLI_PLAIN:-0}
+for a in "$@"; do
+  case "$a" in
+    -h|--help) usage; exit 0 ;;
+    --dry-run) dry=1 ;;
+    --plain) plain=1 ;;
+    *) printf 'error: unknown option: %s\n' "$a" >&2; usage >&2; exit 2 ;;
+  esac
+done
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+scripts="$repo/scripts/setup"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/setup-dotfiles"
+say() { # glyph words
+  if [ "$plain" = 1 ]; then printf '%s\n' "$2" >&2
+  else printf '%s %s\n' "$1" "$2" >&2; fi
+}
+for tool in bash git sha256sum; do
+  command -v "$tool" >/dev/null || { say '❌' "$tool is required"; exit 3; }
+done
+
+run_always() { # name description
+  local name=$1 description=$2 file="$scripts/$1.sh"
+  [ -f "$file" ] || { say '❌' "missing $file"; exit 1; }
+  say '🔄' "$description"
+  if [ "$dry" = 1 ]; then say '·' "would run $file"; return 0; fi
+  if ! bash "$file"; then say '❌' "$description failed"; exit 1; fi
+}
+
+run_onchange() { # name description input...
+  local name=$1 description=$2
+  shift 2
+  local file="$scripts/$name.sh"
+  [ -f "$file" ] || { say '❌' "missing $file"; exit 1; }
+  local material hash saved="$state_dir/$name.sha256"
+  if ! material=$(sha256sum "$file"; for input in "$@"; do sha256sum "$repo/$input"; done); then
+    say '❌' "cannot hash the inputs for $name"
+    exit 1
+  fi
+  hash=$(printf '%s\n' "$material" | sha256sum | cut -d' ' -f1)
+  if [ -f "$saved" ] && [ "$(cat "$saved")" = "$hash" ]; then
+    say '✅' "$description (unchanged)"
+    return 0
+  fi
+  say '🔄' "$description"
+  if [ "$dry" = 1 ]; then say '·' "would run $file --force"; return 0; fi
+  if ! bash "$file" --force; then say '❌' "$description failed"; exit 1; fi
+  mkdir -p "$state_dir"
+  printf '%s\n' "$hash" >"$saved.tmp"
+  mv -f "$saved.tmp" "$saved"
+}
+
+run_always install-claude-skills 'link Claude skills'
+run_always link-agents 'link harness instruction files'
+run_onchange install-claude-plugins 'install Claude plugins and skills timer' scripts/executable_claude-plugins-sync dot_config/systemd/user/skills-update.timer
+run_onchange install-codex-ponytail-plugin 'install Ponytail Codex plugin'
+run_onchange install-context-mode 'install Context Mode'
+
+higgsfield="$HOME/.codex/plugins/higgsfield"
+higgsfield_url="https://github.com/higgsfield-ai/skills.git"
+say '📦' 'Higgsfield plugin repo'
+if [ ! -e "$higgsfield" ]; then
+  if [ "$dry" = 1 ]; then say '·' "would clone $higgsfield_url into $higgsfield"; else
+    mkdir -p "$(dirname "$higgsfield")"
+    git clone -- "$higgsfield_url" "$higgsfield"
+  fi
+elif [ ! -d "$higgsfield/.git" ]; then
+  say '❌' "$higgsfield exists but is not a git checkout; move it aside"
+  exit 1
+else
+  fetched="$higgsfield/.git/FETCH_HEAD"
+  if [ -f "$fetched" ] && [ -z "$(find "$fetched" -mmin +1440 -print -quit)" ]; then
+    say '✅' 'updated within the last 24 hours'
+  elif [ "$dry" = 1 ]; then say '·' "would run git -C $higgsfield pull --ff-only"; else
+    git -C "$higgsfield" pull --ff-only
+  fi
+fi
+say '✅' 'setup-dotfiles complete'

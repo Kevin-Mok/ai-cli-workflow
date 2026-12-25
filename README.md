@@ -740,6 +740,13 @@ chezmoi -S "$PWD" diff
 chezmoi -S "$PWD" apply
 ```
 
+After the first sync, a new install runs its plugin and linking steps from this
+checkout instead of chezmoi run scripts or externals:
+`scripts/executable_setup-dotfiles` (add `--dry-run` to preview). It links
+Claude skills and the harness instruction files, installs the Claude plugins,
+the Ponytail Codex plugin and Context Mode, and clones or fast-forwards the
+Higgsfield plugin repo under `~/.codex/plugins/higgsfield`.
+
 The approved skill cull retires the Superpowers installer and discovery link.
 Existing home-directory copies and timers require the explicit cleanup described
 in [managed design skills](docs/design-skills.md#retired-integrations-and-existing-hosts).

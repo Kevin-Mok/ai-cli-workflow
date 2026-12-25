@@ -28,6 +28,31 @@ function refresh-config
                 return 0
         end
     end
+    # The old chezmoi run_after hook did this after every real apply. link-claude-skills
+    # costs ~0.7 s, so now it runs only when a skill is newer than its stamp.
+    set -l link_skills "$HOME/scripts/link-claude-skills"
+    set -l link_stamp "$HOME/.local/state/bmoi/link-claude-skills.stamp"
+    set -l skills_root "$HOME/.agents/skills"
+    set -l skills_newer 0
+    if test ! -e "$link_stamp"
+        set skills_newer 1
+    else if test -d "$skills_root"
+        set -l candidate (find "$skills_root" -newer "$link_stamp" -print -quit 2>/dev/null | string collect)
+        if test -n "$candidate"
+            set skills_newer 1
+        end
+    end
+    if test $skills_newer -eq 1
+        if test -x "$link_skills"
+            cli-message 🔄 '[start] link claude skills' >&2
+            "$link_skills"
+            or return $status
+            mkdir -p (dirname "$link_stamp")
+            touch "$link_stamp"
+        else
+            cli-message ⚠️ "link-claude-skills not found at $link_skills" >&2
+        end
+    end
     set -l abbr_file $HOME/.config/fish/key_abbr.fish
     set -l shortcuts_stale 0
     for input in $HOME/aliases/key_dirs $HOME/aliases/key_files $HOME/aliases/key_aliases $HOME/scripts/sync-shortcuts

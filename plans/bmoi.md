@@ -95,7 +95,7 @@ Other sessions' uncommitted files, and the uncommitted `opencode.json` import.
 - [x] `rename-bmoi`: public repo created, a fresh clone builds, 98 unit and 31 end-to-end tests pass. The copy of the old records is done by `build-bmoi`, not by the program, so the public code knows nothing of its old name.
 - [x] `flatten-templates` (managed files only)
 - [x] `plain-catalog`: bmoi `fa4aaf5`, 94 unit and 59 end-to-end tests pass, installed and live.
-- [ ] `setup-script`
+- [x] `setup-script`: `scripts/executable_setup-dotfiles`, run by hand after the first sync. Real run exit 0 at 22:49.
 - [ ] `auto-sync`
 - [ ] `remove-chezmoi`
 
@@ -128,3 +128,11 @@ The existing binary, service configuration and live dotfiles stay in place durin
 - Decisions: a `sync-paths` file with no path lines is refused with exit 1. `~/.config/bmoi/config.toml` is a live file only; it is not tracked and not in the allowlist.
 - Rollback: stop any watcher, restore the two files in `~/.local/state/bmoi/rollback/20261224T2235-plain-catalog/` (`bmoi-0b9ba17` and `state.json.pre-plain-catalog`), or revert `fa4aaf5` and run `build-bmoi`.
 - Open: one dry run ignored `--repo` and refused to sync. The cause is unknown and it did not reproduce in 2,780 runs. See the [incident](../docs/postmortem/2026-12-24-bmoi-oneoff-missing-repo-argument.md).
+
+### December 24 setup-script result
+
+- `scripts/executable_setup-dotfiles` runs five plain scripts under `scripts/setup/`, then updates the Higgsfield repo. The first real run exited 0 in 65 s. The second skipped the three unchanged steps.
+- The synced copies under `~/scripts` are the executable ones. Git tracks `executable_` files as `100644`, so the new code calls `~/scripts/link-claude-skills` and `~/scripts/claude-plugins-sync` and falls back to `bash` on the checkout copy.
+- `refresh-config` links Claude skills only when a file under `~/.agents/skills` is newer than `~/.local/state/bmoi/link-claude-skills.stamp`. A refresh takes about 0.3 s, or 1.0 s when it links.
+- The five `run_` originals and `.chezmoiexternal.toml.tmpl` are untouched until step 6.
+- Open nit: `run_onchange` reports a missing input only when it is the last one.

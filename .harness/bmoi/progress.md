@@ -11,3 +11,5 @@ Resume from [the plan](../../plans/bmoi.md) and [preflight evidence](checks.md).
 Kevin confirmed the 417 migration exclusions. The eight managed templates are now plain files. An exact allowlist of 1,195 paths excludes the preserved targets and 29 ignored benchmark artifacts. Next, test the plain catalog in isolation. Never apply the old renderer to live files during comparison.
 
 The plain catalog is live. bmoi `fa4aaf5` passed 94 unit and 59 end-to-end tests on the manager's own run, and a scoped live refresh exited 0 without changing bytes. One dry run refused to start with a missing-folder message it should not print. It did not reproduce in 2,780 runs and has its own [incident](../../docs/postmortem/2026-12-24-bmoi-oneoff-missing-repo-argument.md). Next is the setup script, then the watcher.
+
+The setup script is live. `scripts/executable_setup-dotfiles` ran for real with exit 0, and `refresh-config` now links Claude skills only when a skill file changed. Next is the watcher.
