@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-EXTERNALS = REPO_ROOT / ".chezmoiexternal.toml.tmpl"
+SETUP_DOTFILES = REPO_ROOT / "scripts" / "executable_setup-dotfiles"
 HELPER = REPO_ROOT / "scripts" / "executable_sync-design-skills"
 SERVICE = REPO_ROOT / "dot_config" / "systemd" / "user" / "design-skills-sync.service"
 TIMER = REPO_ROOT / "dot_config" / "systemd" / "user" / "design-skills-sync.timer"
@@ -29,17 +29,13 @@ OMITTED = {
 
 class DesignSkillSourcesTest(unittest.TestCase):
     def test_only_higgsfield_remains_an_external_design_source(self) -> None:
-        externals = EXTERNALS.read_text(encoding="utf-8")
-        self.assertNotIn("impeccable", externals)
+        setup = SETUP_DOTFILES.read_text(encoding="utf-8")
+        self.assertNotIn("impeccable", setup)
         self.assertFalse((REPO_ROOT / "dot_codex/skills/symlink_impeccable.tmpl").exists())
-
-        plugin = '[".codex/plugins/higgsfield"]'
-        self.assertIn(plugin, externals)
-        plugin_block = externals[externals.index(plugin) :]
-        self.assertIn('type = "git-repo"', plugin_block)
-        self.assertIn('url = "https://github.com/higgsfield-ai/skills.git"', plugin_block)
-        self.assertIn('refreshPeriod = "24h"', plugin_block)
-        self.assertIn('args = ["--ff-only"]', plugin_block)
+        self.assertIn('higgsfield_url="https://github.com/higgsfield-ai/skills.git"', setup)
+        self.assertIn('higgsfield="$HOME/.codex/plugins/higgsfield"', setup)
+        self.assertIn("pull --ff-only", setup)
+        self.assertIn("-mmin +1440", setup)
 
     def test_pinned_shared_impeccable_keeps_explicit_invocation_and_runtime_boundary(self) -> None:
         skill = (IMPECCABLE / "SKILL.md").read_text(encoding="utf-8")
@@ -85,9 +81,9 @@ class DesignSkillSourcesTest(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_culled_externals_and_exposure_templates_are_not_managed(self) -> None:
-        externals = EXTERNALS.read_text(encoding="utf-8")
+        setup = SETUP_DOTFILES.read_text(encoding="utf-8")
         for source in ("21st", "review-animations", "scroll-world"):
-            self.assertNotIn(f'".codex/skills/upstreams/{source}"', externals)
+            self.assertNotIn(f".codex/skills/upstreams/{source}", setup)
         for slug in (
             "21st-ai", "21st-cli-use", "21st-design-sync", "21st-registry",
             "review-animations", "scroll-world",

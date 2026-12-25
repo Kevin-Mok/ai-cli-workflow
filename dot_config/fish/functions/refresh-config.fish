@@ -1,21 +1,8 @@
 function refresh-config
-    # Settle repo/live drift with bmoi, then regenerate and source shortcuts.
-    set -l why ''
-    if test "$argv[1]" = --chezmoi
-        set why 'Using the chezmoi refresh path (--chezmoi)'
-        set -e argv[1]
-    else if not command -sq bmoi
-        set why 'bmoi is not on PATH; using the chezmoi refresh path'
-    end
-    if test -n "$why"
-        # That path ignores arguments, so --dry-run would write for real.
-        if test (count $argv) -gt 0
-            cli-message ❌ "The chezmoi refresh path takes no arguments: $argv. Run build-bmoi first" >&2
-            return 2
-        end
-        cli-message 🔄 "$why" >&2
-        refresh-config-chezmoi
-        return $status
+    # Settle repo/live drift with bmoi, link skills when stale, then reload shortcuts.
+    if not command -sq bmoi
+        cli-message ❌ 'bmoi is not on PATH; run build-bmoi first' >&2
+        return 2
     end
     bmoi $argv
     set -l bmoi_status $status
@@ -29,7 +16,7 @@ function refresh-config
         end
     end
     # The old chezmoi run_after hook did this after every real apply. The helper is silent
-    # when fresh, so a refresh pays for the find but not the 0.7 s link run.
+    # when fresh, so a refresh pays for the find but not the link run.
     set -l link_if_stale "$HOME/linux-config/scripts/executable_link-claude-skills-if-stale"
     if test -x "$HOME/scripts/link-claude-skills"
         "$link_if_stale"

@@ -2,7 +2,8 @@
 
 ## Workflow Usage
 
-Same command as before. `rf` now runs the [`bmoi`](https://github.com/Kevin-Mok/bmoi) program.
+Same command as before. `rf` now runs the [`bmoi`](https://github.com/Kevin-Mok/bmoi) program,
+the only sync path; chezmoi and `~/.config/chezmoi` stay installed as the rollback copy.
 
 ```fish
 rf                  # settle live and repo files, then reload shortcuts

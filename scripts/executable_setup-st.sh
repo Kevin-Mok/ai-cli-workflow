@@ -60,6 +60,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+# Renders an excluded template: dot_config/st/config.def.h.tmpl still has chezmoi
+# constructs, so this script keeps chezmoi for now (follow-up to flatten it).
 if ! command -v chezmoi >/dev/null 2>&1; then
   printf '%schezmoi is required to render %s\n' "$(cli_emoji '❌')" "$template_path" >&2
   exit 1

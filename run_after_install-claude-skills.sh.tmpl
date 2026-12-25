@@ -1,6 +1,0 @@
-#!/bin/bash
-# Mirror ~/.agents/skills into ~/.claude/skills; logic lives in the tracked script so
-# the daily skills-update timer runs the same code.
-# script: {{ include "scripts/executable_link-claude-skills" | sha256sum }}
-set -euo pipefail
-exec "{{ .chezmoi.homeDir }}/scripts/link-claude-skills"

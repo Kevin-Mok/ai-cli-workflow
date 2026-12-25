@@ -1,9 +1,0 @@
-{{ if not (get . "migrationOffline" | default false) }}
-[".codex/plugins/higgsfield"]
-    type = "git-repo"
-    url = "https://github.com/higgsfield-ai/skills.git"
-    refreshPeriod = "24h"
-    [".codex/plugins/higgsfield".pull]
-        args = ["--ff-only"]
-
-{{ end }}

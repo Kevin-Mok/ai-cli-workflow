@@ -16,3 +16,6 @@ These results cover the existing installation and the public program at `0b9ba17
 | The service survives a crash, a restart and a logout | Verified | `systemd-service.py test` all rows PASS; UnitFileState=enabled, Linger=yes. |
 | Idle CPU stays under 1% | Verified | 0.74% over 60 s of `CPUUsageNSec` with a 1,197-file catalog. |
 | A hung watcher is restarted by the health probe | Verified | Probe exits 0 fresh and 1 stale; the 30 s health timer does not restart a healthy unit. |
+| Setup and refresh run without chezmoi | Verified | `refresh-config` has no fallback and `rf --chezmoi` exits 2 from bmoi; a missing bmoi names `build-bmoi`; `setup-dotfiles` runs the plain scripts. |
+| Seven helper scripts still call chezmoi | Open | `setup-second-brain-timer`, `setup-second-brain-sessions-timer`, `second_brain/paths.py`, `second_brain/config_snapshot.py`, `sync-design-skills`, `skills-update`, `migrate-ai-cli-workflow`, plus `setup-st.sh` for an excluded template. Listed in `plans/bmoi.md`; chezmoi stays installed for rollback. |
+| The vetted-skills calibration matches the live inventory | Open | `tests/test_vetted_skills.py` fails on committed drift (114 rows against 112 expected) and live Higgsfield skills missing from the snapshot. Not caused by this migration. |

@@ -717,7 +717,7 @@ and [the smoke checklist](docs/smoke-tests.md#local-pre-commit-privacy-gate).
 
 ## Install And Bootstrap
 
-The minimum bootstrap path is `git` plus `chezmoi`.
+The minimum bootstrap path is `git` plus the [`bmoi`](https://github.com/Kevin-Mok/bmoi) binary built by `build-bmoi`.
 
 If you want to use the repo's local AI operating layer, install OpenAI's
 Codex CLI separately first and make sure the real `codex` binary is on
@@ -733,11 +733,10 @@ launcher expects: a local Graphiti checkout and Neo4j reachable on
 git clone https://github.com/example-user/dotfiles.git
 cd ai-cli-dotfiles
 
-# Preview what this repo would write into $HOME
-chezmoi -S "$PWD" diff
-
-# Apply the tracked source state from this clone
-chezmoi -S "$PWD" apply
+# Build and install bmoi from its own checkout, then preview and apply
+build-bmoi
+refresh-config --dry-run
+refresh-config
 ```
 
 After the first sync, a new install runs its plugin and linking steps from this
@@ -754,6 +753,14 @@ follow-ups after a changed sync. Its 30-second health timer runs
 `~/.local/state/bmoi/watch.heartbeat`) and restarts a hung watcher. After the
 unit is installed, enable it with
 `systemctl --user enable --now bmoi-watch.service`.
+
+Remaining chezmoi callers (not converted in this step): `scripts/executable_setup-second-brain-timer`,
+`scripts/executable_setup-second-brain-sessions-timer`, `scripts/second_brain/paths.py`,
+`scripts/second_brain/config_snapshot.py`, `scripts/executable_sync-design-skills`,
+`scripts/executable_skills-update`, `scripts/executable_install-ethernet-watchdog`
+(if it calls chezmoi), `scripts/executable_migrate-ai-cli-workflow`, and
+`scripts/executable_setup-st.sh`, which renders the excluded
+`dot_config/st/config.def.h.tmpl`.
 
 The approved skill cull retires the Superpowers installer and discovery link.
 Existing home-directory copies and timers require the explicit cleanup described
@@ -833,21 +840,22 @@ layer. Keep machine and identity values private. `refresh-config` copies live ed
 
 1. Edit the tracked source files in this repo when the repo-managed copy
    is meant to stay authoritative.
-2. Preview the resulting home-directory diff with
-   `chezmoi -S "$PWD" diff`.
+2. Preview the plan with `refresh-config --dry-run` (`rf --dry-run`).
 3. Run `refresh-config` (`rf`). It runs [`bmoi`](https://github.com/Kevin-Mok/bmoi),
-   a Blood program that compares and copies the managed files itself and never
-   stops on a prompt. `refresh-config --dry-run` shows the plan and writes
-   nothing; `refresh-config PATH` limits the run to a live or repo path.
+   the only sync path: a Blood program that compares and copies the listed files
+   itself and never stops on a prompt. `refresh-config PATH` limits the run to a
+   live or repo path.
    - If you edited a file in both places, the live file wins. The old repo file
      is saved first in
      `${XDG_STATE_HOME:-$HOME/.local/state}/bmoi/backups/run.<ns>/`.
-   - An edit to a file made from a template is merged into the template when it
-     merges cleanly. Otherwise both are left alone and reported.
-   - Folder permission differences are ignored. Chezmoi run hooks, externals
-     and removals are skipped; ordinary files under `~/scripts/` still apply.
-   - Of two sources for one target, the `private_` one stays and the other
-     moves to the backup folder.
+   - Template files are refused by the allowlist; no template is rendered.
+   - Folder permission differences are ignored, and bmoi runs no hooks, externals
+     or removals.
+   - A duplicate target, an unsupported attribute or a credential-shaped live
+     edit is reported and left alone.
+
+`chezmoi` and `~/.config/chezmoi` stay installed only as the rollback copy;
+nothing in the normal refresh path calls them.
    - Build or update the program with `build-bmoi`, from a checkout in `~/coding/bmoi`.
      It needs Blood in `~/.blood/bin` and `clang-19`. Without `bmoi`, or with
      `refresh-config --chezmoi`, the older and slower chezmoi path runs.

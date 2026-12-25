@@ -54,7 +54,7 @@ def check_fm_plan_review():
     if os.path.isfile(FM_PLAN_REVIEW) and os.access(FM_PLAN_REVIEW, os.X_OK):
         say("✅", f"fm-plan-review installed at {FM_PLAN_REVIEW}")
         return True
-    say("❌", f"Missing {FM_PLAN_REVIEW}; run: chezmoi apply ~/.local/bin/fm-plan-review")
+    say("❌", f"Missing {FM_PLAN_REVIEW}; run: refresh-config")
     return False
 
 

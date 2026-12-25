@@ -14,6 +14,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = 'dot_agents/skills/skill-audit/references/vetted-skills.md'
+# Step 6 removed the run_ installers and the externals template; these tracked
+# files carry the same source list and keep the legacy scope names.
+LEGACY_INSTALLERS = {
+    'run_after_install-claude-skills.sh.tmpl': ROOT / 'scripts' / 'executable_link-claude-skills',
+    'run_onchange_after_install-claude-plugins.sh.tmpl': ROOT / 'scripts' / 'setup' / 'install-claude-plugins.sh',
+    'run_onchange_after_install-codex-ponytail-plugin.sh.tmpl': ROOT / 'scripts' / 'setup' / 'install-codex-ponytail-plugin.sh',
+}
+EXTERNAL_TARGETS = ('.codex/plugins/higgsfield',)
 FRONTMATTER = runpy.run_path(str(ROOT / 'scripts/trim-benchmark'))['description_and_body']
 
 
@@ -46,11 +54,17 @@ def collect(root, home):
             scopes.append(scope)
 
     installer_files = sorted(root.glob('run_*install*'))
-    installers = {path.name: path.read_text() for path in installer_files if path.is_file()}
+    if installer_files:
+        installers = {path.name: path.read_text() for path in installer_files if path.is_file()}
+    elif root.resolve() == ROOT:
+        installers = {name: path.read_text() for name, path in LEGACY_INSTALLERS.items()
+                      if path.is_file()}
+    else:
+        installers = {}
     mirror = [name for name, text in installers.items()
               if '.agents/skills' in text and '.claude/skills' in text]
     # Claude-only plugin set; listed and governed in docs/claude-plugins.md.
-    claude_plugins = [name for name, text in installers.items() if '/scripts/claude-plugins-sync' in text]
+    claude_plugins = [name for name, text in installers.items() if 'claude-plugins-sync' in text]
     for name, text in installers.items():
         if name in claude_plugins:
             continue
@@ -66,19 +80,25 @@ def collect(root, home):
                 add(path, identity, 'installer:' + installer, True, 'repo')
 
     external_file = root / '.chezmoiexternal.toml.tmpl'
+    targets = []
     if external_file.exists():
         text = '\n'.join(line for line in external_file.read_text().splitlines()
                          if not line.strip().startswith('{{'))
-        for target, config in tomllib.loads(text).items():
-            if config.get('type') != 'git-repo' or 'skills' not in target and 'plugins' not in target:
-                continue
-            package = Path(target).name
-            files = skill_files(home / target)
-            if not files:
-                raise ValueError(f'external:{package}: configured source unavailable; inventory cannot be proven')
-            for path in files:
-                add(path, f'external:{package}:{path.parent.name}',
-                    'external:' + package, True, 'external')
+        targets = [target for target, config in tomllib.loads(text).items()
+                   if config.get('type') == 'git-repo'
+                   and ('skills' in target or 'plugins' in target)]
+    elif root.resolve() == ROOT:
+        targets = list(EXTERNAL_TARGETS)
+    else:
+        targets = []
+    for target in targets:
+        package = Path(target).name
+        files = skill_files(home / target)
+        if not files:
+            raise ValueError(f'external:{package}: configured source unavailable; inventory cannot be proven')
+        for path in files:
+            add(path, f'external:{package}:{path.parent.name}',
+                'external:' + package, True, 'external')
 
     for template in sorted((root / 'dot_codex/skills').glob('symlink_*.tmpl')):
         target = template.read_text().strip()

@@ -97,7 +97,9 @@ Other sessions' uncommitted files, and the uncommitted `opencode.json` import.
 - [x] `plain-catalog`: bmoi `fa4aaf5`, 94 unit and 59 end-to-end tests pass, installed and live.
 - [x] `setup-script`: `scripts/executable_setup-dotfiles`, run by hand after the first sync. Real run exit 0 at 22:49.
 - [x] `auto-sync`: `bmoi watch` and `bmoi-watch.service` are live; probes and service test pass.
-- [ ] `remove-chezmoi`
+- [x] `remove-chezmoi` (files, fallback and docs): the five run scripts, `.chezmoiignore`,
+  `.chezmoiexternal.toml.tmpl` and the chezmoi fish fallback are gone; `bmoi` is the only
+  sync path and chezmoi stays only as rollback. Unconverted callers are listed in README.
 
 ## December 24 preflight review
 
@@ -144,3 +146,12 @@ The existing binary, service configuration and live dotfiles stay in place durin
 - Live probes with a throwaway listed file: repo edit to live 0.44 s; live edit to repo 1.37 s; both edited kept the live one and backed up the repo copy; a branch switch changed nothing live; ten quick saves ended matching; idle CPU 0.74%.
 - `systemd-service.py test` passed every row: crash restart, no crash loop, healthy after restart, restart from `systemctl`, enabled, linger, health timer armed.
 - The first install armed a shell health command the tool ran as a broken command array; a tracked probe script replaced it. See the [incident](../docs/postmortem/2026-12-24-bmoi-watch-health-command.md).
+
+### December 24 remove-chezmoi result
+
+- Deleted `.chezmoiignore`, `.chezmoiexternal.toml.tmpl`, `dot_config/fish/functions/refresh-config-chezmoi.fish`, the five `run_` originals, and `tests/test_refresh_config_function.sh`. Removed the live function leftover and its allowlist line; the allowlist is 1,196.
+- `refresh-config` has no `--chezmoi` path. `rf --chezmoi` now exits 2 from bmoi. A missing bmoi names `build-bmoi`.
+- Converted `setup-design-skills-timer` (plain target mapping, `bmoi` apply), `setup-second-brain-state` (repo fish config), `fm-verify-keys` (hint), `sync-vetted-skills` (constant source list) and the Termux usage text.
+- `setup-st.sh` keeps `chezmoi execute-template` because `dot_config/st/config.def.h.tmpl` is an excluded template with `{{ if eq .chezmoi.hostname ... }}`.
+- Follow-ups that still call chezmoi: `setup-second-brain-timer`, `setup-second-brain-sessions-timer`, `second_brain/paths.py`, `second_brain/config_snapshot.py`, `sync-design-skills`, `skills-update`, `migrate-ai-cli-workflow`, and the `install-ethernet-watchdog` mention.
+- Unrelated drift: `tests/test_vetted_skills.py` fails on calibration and live-inventory drift (114 rows against 112 expected, a date, and Higgsfield skills missing from the snapshot). Not caused by this step; it needs a calibration pass.

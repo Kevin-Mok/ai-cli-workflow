@@ -15,3 +15,5 @@ The plain catalog is live. bmoi `fa4aaf5` passed 94 unit and 59 end-to-end tests
 The setup script is live. `scripts/executable_setup-dotfiles` ran for real with exit 0, and `refresh-config` now links Claude skills only when a skill file changed. Next is the watcher.
 
 The watcher is live. `bmoi-watch.service` syncs both directions in about a second, pauses off main, and a 30-second health probe restarts a hung watcher. Idle CPU is 0.74%. The first health command was a shell string the systemd tool ran as a broken array; a tracked probe script replaced it. Next is step 6, `remove-chezmoi`.
+
+Step 6 removed the chezmoi refresh path: the ignore file, externals template, the chezmoi refresh function, the five run scripts and their test are gone, and `refresh-config` no longer has a fallback. Four callers were converted. Seven helpers still call chezmoi and stay as a documented follow-up; chezmoi and `~/.config/chezmoi` stay installed for rollback. The migration plan is complete.

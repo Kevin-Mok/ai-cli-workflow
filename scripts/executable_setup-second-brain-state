@@ -79,11 +79,9 @@ if [[ "$write_shell_config" == true ]]; then
     done
 
     fish_config="$HOME/.config/fish/config.fish"
-    if command -v chezmoi >/dev/null 2>&1; then
-        chezmoi_fish_config="$(chezmoi source-path ~/.config/fish/config.fish 2>/dev/null || true)"
-        if [[ -n "$chezmoi_fish_config" && -f "$chezmoi_fish_config" ]]; then
-            fish_config="$chezmoi_fish_config"
-        fi
+    repo_fish_config="$HOME/linux-config/dot_config/fish/config.fish"
+    if [[ -f "$repo_fish_config" ]]; then
+        fish_config="$repo_fish_config"
     fi
 
     mkdir -p "${fish_config%/*}"

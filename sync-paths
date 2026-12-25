@@ -715,7 +715,6 @@
 "dot_config/fish/functions/qalc-update.fish"
 "dot_config/fish/functions/readlink-cp.fish"
 "dot_config/fish/functions/redshift-set.fish"
-"dot_config/fish/functions/refresh-config-chezmoi.fish"
 "dot_config/fish/functions/refresh-config-task.fish"
 "dot_config/fish/functions/refresh-config.fish"
 "dot_config/fish/functions/reminder.fish"

@@ -176,11 +176,7 @@ def _validate_source_path(source_root: Path, source: Path, expected: Path) -> No
 
 
 def _source_for(source_root: Path, target: Path) -> Path:
-    completed = _run(
-        ("chezmoi", "-S", str(source_root), "source-path", str(target)),
-        "chezmoi managed source resolution failed",
-    )
-    source = Path(completed.stdout.strip()).expanduser()
+    source = source_root / SOURCE_RELATIVE_PATHS[target.name]
     expected = source_root / SOURCE_RELATIVE_PATHS[target.name]
     try:
         metadata = source.lstat()
@@ -262,8 +258,8 @@ def _best_effort_disable() -> None:
 def _enable() -> None:
     source, targets, sources = _validate_sources()
     _run(
-        ("chezmoi", "-S", str(source), "apply", "--parent-dirs", *(str(path) for path in targets)),
-        "chezmoi managed target apply failed",
+        ("bmoi", *(str(path) for path in targets)),
+        "bmoi managed target apply failed",
     )
     _validate_installed_targets(targets, sources)
     _verify_installed_units(targets)

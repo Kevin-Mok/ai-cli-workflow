@@ -23,7 +23,7 @@ Options:
   --host HOST       SSH host (or set TERMUX_HOST; required)
   --port PORT       SSH port (default: 8022)
   --user USER       SSH user (default: u0_a417)
-  --skip-lc         Do not update linux-config / run chezmoi apply
+  --skip-lc         Do not update linux-config / run refresh-config
   --skip-opencode   Do not install OpenCode
   --skip-claude     Do not install Claude Code
   --plain           ASCII output instead of emojis

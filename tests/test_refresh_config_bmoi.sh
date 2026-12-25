@@ -88,26 +88,12 @@ with tempfile.TemporaryDirectory() as directory:
         assert 'REFRESH COMPLETE' not in stopped_flag.stdout, stopped_flag.stdout
         assert 'sourced-shortcuts' not in calls()
 
-    # --chezmoi as the first argument delegates, with one line, and never runs bmoi.
-    legacy_prefix = 'function refresh-config-chezmoi; echo "chezmoi-path:$argv" >>"$TEST_LOG"; end; '
-    delegated = run('--chezmoi', prefix=legacy_prefix)
-    assert delegated.returncode == 0, delegated.stderr
-    assert calls() == ['chezmoi-path:'], calls()
-    assert len(delegated.stderr.splitlines()) == 1, delegated.stderr
-    assert 'chezmoi' in delegated.stderr.lower(), delegated.stderr
-
-    # The chezmoi path takes no arguments, so a dry run must be refused, not run for real.
-    for refused in (run('--chezmoi --dry-run', prefix=legacy_prefix),
-                    run('--dry-run', prefix=legacy_prefix, path=f'{legacy_bin}:/usr/bin:/bin')):
-        assert refused.returncode == 2, refused
-        assert calls() == [], calls()
-
-    # No bmoi on PATH delegates to the chezmoi helper, with one line.
-    no_bmoi = run(prefix=legacy_prefix, path=f'{legacy_bin}:/usr/bin:/bin')
-    assert no_bmoi.returncode == 0, no_bmoi.stderr
-    assert calls() == ['chezmoi-path:'], calls()
-    assert len(no_bmoi.stderr.splitlines()) == 1, no_bmoi.stderr
-    assert 'bmoi' in no_bmoi.stderr.lower() and 'chezmoi' in no_bmoi.stderr.lower(), no_bmoi.stderr
+    # No bmoi on PATH stops with a clear message naming build-bmoi.
+    no_bmoi = run(path=f'{legacy_bin}:/usr/bin:/bin')
+    assert no_bmoi.returncode == 2, no_bmoi
+    assert 'build-bmoi' in no_bmoi.stderr, no_bmoi.stderr
+    assert 'chezmoi' not in no_bmoi.stderr.lower(), no_bmoi.stderr
+    assert calls() == [], calls()
 
     # Plain output stays ASCII.
     plain = run(CLI_PLAIN='1')
