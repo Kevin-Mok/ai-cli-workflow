@@ -65,11 +65,11 @@ fi
     unreadable_cwd = root / 'unreadable-cwd'
     unreadable_cwd.mkdir()
     (unreadable_cwd / 'pathlib.py').write_text('raise OSError(5, "Input/output error")\n')
-    isolated = run('refresh-config', cwd=unreadable_cwd)
+    isolated = run('refresh-config-chezmoi', cwd=unreadable_cwd)
     assert isolated.returncode == 0, isolated.stderr
     assert 'REFRESH COMPLETE' in isolated.stdout, isolated.stdout
     for invalid_source in ('', '.', str(root / 'missing-source'), str(source) + '\n' + str(source)):
-        bad_source = run('refresh-config', TEST_SOURCE_OUTPUT=invalid_source)
+        bad_source = run('refresh-config-chezmoi', TEST_SOURCE_OUTPUT=invalid_source)
         assert bad_source.returncode != 0, 'invalid successful source-path output must stop refresh'
         assert 'source directory' in bad_source.stderr.lower(), bad_source.stderr
         assert 'chezmoi:status' not in log.read_text()
@@ -79,15 +79,15 @@ fi
     private = mime_dir / 'private_mimeapps.list'
     private.write_text('[Default Applications]\ntext/plain=editor.desktop;\n')
     ordinary.write_bytes(private.read_bytes())
-    unsafe_backup = run('refresh-config', XDG_STATE_HOME=str(source / 'state'))
+    unsafe_backup = run('refresh-config-chezmoi', XDG_STATE_HOME=str(source / 'state'))
     assert unsafe_backup.returncode != 0, 'backup must not become managed source content'
     assert ordinary.exists() and private.exists()
     assert not list(source.rglob('mimeapps.*/mimeapps.list'))
     state_alias = root / 'state-alias'
     state_alias.symlink_to(source, target_is_directory=True)
-    alias_backup = run('refresh-config', XDG_STATE_HOME=str(state_alias))
+    alias_backup = run('refresh-config-chezmoi', XDG_STATE_HOME=str(state_alias))
     assert alias_backup.returncode != 0 and ordinary.exists() and private.exists()
-    recovered = run('refresh-config')
+    recovered = run('refresh-config-chezmoi')
     assert recovered.returncode == 0, recovered.stderr
     assert not ordinary.exists(), 'identical ordinary duplicate must leave the source tree'
     assert private.read_text().endswith('text/plain=editor.desktop;\n')
@@ -96,7 +96,7 @@ fi
     assert backups[0].parent.stat().st_mode & 0o777 == 0o700
     assert 'duplicate MIME source' in recovered.stderr and str(backups[0]) in recovered.stderr
     ordinary.write_text('different local association\n')
-    conflict = run('refresh-config')
+    conflict = run('refresh-config-chezmoi')
     assert conflict.returncode != 0
     assert ordinary.read_text() == 'different local association\n'
     assert private.read_bytes() == backups[0].read_bytes()
@@ -104,12 +104,12 @@ fi
     assert 'differ' in conflict.stderr.lower(), conflict.stderr
     ordinary.unlink()
     ordinary.symlink_to(private)
-    unsafe = run('refresh-config')
+    unsafe = run('refresh-config-chezmoi')
     assert unsafe.returncode != 0 and ordinary.is_symlink()
     assert 'chezmoi:apply' not in log.read_text()
     ordinary.unlink()
     private.unlink()
-    for entrypoint in ('refresh-config', 'refresh-config-task'):
+    for entrypoint in ('refresh-config-chezmoi',):
         result = run(entrypoint)
         assert result.returncode == 0, result.stderr
         assert 'REFRESH COMPLETE' in result.stdout, result.stdout
@@ -130,7 +130,7 @@ fi
         assert 'private.txt' not in failed.stderr, failed.stderr
         plain = run(entrypoint, CLI_PLAIN='1')
         assert plain.returncode == 0 and plain.stdout.isascii() and plain.stderr.isascii(), plain
-    slow = run('refresh-config', TEST_SLOW_APPLY='1')
+    slow = run('refresh-config-chezmoi', TEST_SLOW_APPLY='1')
     assert slow.returncode == 0, slow.stderr
     assert 'elapsed 10s' in slow.stderr, slow.stderr
     assert 'PRIVATE-LIVE-VALUE' not in slow.stderr
@@ -175,7 +175,7 @@ fi
     launcher.chmod(0o755)
     shutil.copy(bin_dir / 'sync-shortcuts', real_bin / 'sync-shortcuts')
     real_refresh = subprocess.run([fish, '--no-config', '-c',
-        f"set -p fish_function_path '{repo}/dot_config/fish/functions'; refresh-config"],
+        f"set -p fish_function_path '{repo}/dot_config/fish/functions'; refresh-config-chezmoi"],
         env=dict(os.environ, HOME=str(live), PATH=f'{real_bin}:{os.environ["PATH"]}',
                  TEST_LOG=str(root / 'real-calls'), TEST_REAL_SOURCE=str(real_source),
                  XDG_STATE_HOME=str(root / 'real-state')),
