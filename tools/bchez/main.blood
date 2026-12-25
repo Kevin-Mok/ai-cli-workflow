@@ -58,6 +58,25 @@ priv fn why_kept(a: Action, e: Entry, repo: str) -> str {
     }
 }
 
+/// The backup folder, owner-only because backups can hold private values.
+priv fn open_run_dir(dir: str) needs { std.sys.Fs } fails { Fault } {
+    try {
+        std.sys.Fs.make_dir_all(std.path.parent(dir) ?? "/")?
+        std.sys.Fs.create_dir_mode(dir, 0o700u32)?
+    } catch {
+        std.sys.IoError { kind: std.sys.IoKind.Exists, .. } => {},
+        std.sys.IoError { path, .. } => fail Fault { path: path, what: "cannot make the backup folder" },
+    }
+}
+
+/// Drops merge scratch files, then the folder itself when no backup was made in it.
+priv fn tidy_run_dir(dir: str) needs { std.sys.Fs } {
+    let _ = try std.sys.Fs.remove("$dir/merge.base")
+    let _ = try std.sys.Fs.remove("$dir/merge.candidate")
+    let left = try { std.sys.Fs.list(dir)?.len() } catch { std.sys.IoError { .. } => 1 }
+    if left == 0 { let _ = try std.sys.Fs.remove_tree(dir) }
+}
+
 /// The bytes `e` should have live.
 priv fn wanted_bytes(pl: Place, e: Entry, want: Snap, mut r: Rendered) -> Vec<u8> needs { std.sys.Fs, std.sys.Process } fails { Fault } {
     match e.kind {
@@ -75,6 +94,7 @@ priv fn wanted_bytes(pl: Place, e: Entry, want: Snap, mut r: Rendered) -> Vec<u8
 
 priv fn act(pl: Place, e: Entry, a: Action, want: Snap, seen: Snapped, seen_source: Stamp, mut r: Rendered) -> Outcome
     needs { std.sys.Fs, std.sys.Process, std.os.Libc } fails { Fault } {
+    if a is .Import || a is .MergeTemplate { open_run_dir(pl.run_dir)? }
     match a {
         .WriteLive => { let b = wanted_bytes(pl, e, want, mut r)?; write_live(pl.home, e, b, seen.stamp)? },
         .FixMode => fix_mode(pl.home, e, seen.stamp)?,
@@ -149,6 +169,7 @@ priv fn catalog_of(pl: Place, sources: Vec<str>) -> Vec<Entry> needs { std.sys.F
         .Err(f) => {
             let extra = duplicates(sources)
             if pl.dry_run || extra.is_empty() { fail f }
+            open_run_dir(pl.run_dir)?
             for d in extra {
                 backup(pl.repo, d, pl.run_dir)?
                 try { std.sys.Fs.remove("${pl.repo}/$d")? } catch { x => fail main_fault(x) }
@@ -224,6 +245,7 @@ priv fn refresh(home: str, state_dir: str, run_dir: str, o: Options, started: i6
         } catch { f => { s.failed.push(f); next.push(before.clone()) } }
     }
     if !o.dry_run {
+        tidy_run_dir(run_dir)
         save_state(pl.state_path, State { version: STATE_VERSION, saved_at: started, source_dir: pl.repo.clone(), config_key: ck, tree_key: tk, entries: entries, records: next })?
     }
     s

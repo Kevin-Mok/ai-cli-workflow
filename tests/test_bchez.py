@@ -363,6 +363,8 @@ def test_row9_template_render_mismatch_is_left_alone(sandbox, bchez):
     assert source.read_text() == before
     assert live.read_text() == "os = {{ .chezmoi.os }}\n"
     assert LEFT_ALONE in proc.stdout and "template" in proc.stdout.lower()
+    assert not list((sandbox.state / "refresh-config" / "backups").glob("run.*")), \
+        "a refused merge must not leave a folder behind on every run"
 
 
 # Row 10: live was edited.
@@ -379,6 +381,8 @@ def test_row10_live_edit_is_imported_with_backup_and_no_rename(sandbox, bchez):
     assert live.read_text() == "live edit\n"
     assert any(path.read_bytes() == b"repo version\n" for path in sandbox.backups()), \
         "the replaced repo bytes must be backed up"
+    run_dir, = (sandbox.state / "refresh-config" / "backups").glob("run.*")
+    assert mode_of(run_dir) == 0o700
 
 
 # Empty leftover source folder from a culled skill.
