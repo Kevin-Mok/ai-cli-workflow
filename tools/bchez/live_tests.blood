@@ -196,3 +196,20 @@ test "fix_mode races on a missing live file and leaves it missing" {
         assert !std.sys.Fs.exists(path)?
     }
 }
+
+test "write_live makes a link for a link entry, replaces an old link, and never writes its text as a file" {
+    provide { std.sys.SystemFs, std.os.Libc } {
+        let root: str = std.os.temp_dir("/tmp", "live_link")?
+        defer { let _ = try { std.os.remove_all(root)?; 0i32 } catch { std.os.Errno { .. } => 0i32 } }
+        let e = Entry { target: "sub/link", source: "sub/symlink_link", kind: .Link, exec: false, owner_only: false }
+        let path = std.path.join(root, "sub/link")
+        assert write_live(root, e, std.bytes.of_str("first target"), no_stamp())? == .Done
+        assert std.sys.Fs.read_link(path)? == "first target"
+        let seen = snap_live(path, no_stamp(), 0)?
+        assert write_live(root, e, std.bytes.of_str("second"), seen.stamp)? == .Done
+        assert std.sys.Fs.read_link(path)? == "second"
+        assert write_live(root, e, std.bytes.of_str("third"), seen.stamp)? == .Raced
+        assert std.sys.Fs.read_link(path)? == "second"
+        assert std.sys.Fs.list(std.path.join(root, "sub"))?.len() == 1
+    }
+}

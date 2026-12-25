@@ -29,7 +29,7 @@ pub fn selected(e: Entry, home: str, repo: str, paths: Vec<str>) -> bool {
 }
 
 /// Whether a stamp still describes the same bytes.
-priv fn same_stamp(a: Stamp, b: Stamp) -> bool {
+priv fn same_bytes(a: Stamp, b: Stamp) -> bool {
     a.hash == b.hash && a.len == b.len && a.mtime == b.mtime && a.ctime == b.ctime && a.inode == b.inode
 }
 
@@ -98,7 +98,7 @@ priv fn settle_changed(pl: Place, e: Entry, old: Record, src: Snapped, live: Sna
     let rendered: str = ""
     if e.kind is .Template && want.len > 0 {
         rendered = old.rendered.clone()
-        if rendered.is_empty() || !same_stamp(src.stamp, old.source) { rendered = hex_digest(wanted_bytes(pl, e, want, mut r)?) }
+        if rendered.is_empty() || !same_bytes(src.stamp, old.source) { rendered = hex_digest(wanted_bytes(pl, e, want, mut r)?) }
         want.hash = rendered.clone()
     }
     let a = decide(e, want, live.snap, old.last)

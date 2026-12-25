@@ -10,11 +10,13 @@ pub fn write_live(home: str, e: Entry, bytes: [u8], seen: Stamp) -> Outcome need
             if seen.inode != 0u64 { return .Raced }
         },
         std.Option.Some { value: st } => {
-            if seen.inode == 0u64 || !(st.kind is std.sys.FileKind.File) || !same_stamp(st, seen) {
+            let expected: bool = if e.kind is .Link { st.kind is std.sys.FileKind.Symlink } else { st.kind is std.sys.FileKind.File }
+            if seen.inode == 0u64 || !expected || !same_stamp(st, seen) {
                 return .Raced
             }
         },
     }
+    if e.kind is .Link { return write_link(path, bytes)? }
     let wanted: u32 = match now {
         std.Option.Some { value: st } => wanted_mode((st.mode & 4095u16).to_u32(), e),
         std.Option.None {} => new_mode(e),
@@ -77,6 +79,24 @@ pub fn fix_mode(home: str, e: Entry, seen: Stamp) -> Outcome needs { std.sys.Fs,
         std.sys.set_file_mode(fd, wanted)?
     } catch {
         std.sys.IoError { .. } => fail Fault { path: path, what: "cannot set the live file mode" },
+    }
+    .Done
+}
+
+/// Points `path` at the link text in `bytes`, through a sibling link so `path` is never absent.
+priv fn write_link(path: str, bytes: [u8]) -> Outcome needs { std.sys.Fs } fails { Fault } {
+    let text: str = std.text.from_utf8_slice(bytes) catch {
+        std.Malformed { .. } => fail Fault { path: path.clone(), what: "link text is not UTF-8" },
+    }
+    ensure_parent(path)?
+    let staged: str = "$path.bchez-link"
+    // Left over if an earlier run was killed between the two steps below.
+    let _ = try std.sys.Fs.remove(staged)
+    try {
+        std.sys.Fs.symlink(text, staged)?
+        std.sys.Fs.rename(staged, path)?
+    } catch {
+        std.sys.IoError { .. } => fail Fault { path: path.clone(), what: "cannot write the link" },
     }
     .Done
 }
