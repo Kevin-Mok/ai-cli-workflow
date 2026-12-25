@@ -976,6 +976,7 @@
 "scripts/executable_audit-public-history"
 "scripts/executable_backup-pc"
 "scripts/executable_bmoi-watch"
+"scripts/executable_bmoi-watch-healthcheck"
 "scripts/executable_build-bmoi"
 "scripts/executable_build-title-spinner-font"
 "scripts/executable_change-sink"

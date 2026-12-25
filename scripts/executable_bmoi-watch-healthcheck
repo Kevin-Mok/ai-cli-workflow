@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Exit 0 when bmoi's watch heartbeat is present and at most 60 seconds old.
+set -uo pipefail
+heartbeat="${XDG_STATE_HOME:-$HOME/.local/state}/bmoi/watch.heartbeat"
+[ -f "$heartbeat" ] && [ -r "$heartbeat" ] || exit 1
+age=$(( $(date +%s) - $(stat -c %Y "$heartbeat") ))
+[ "$age" -le 60 ] || exit 1
+exit 0

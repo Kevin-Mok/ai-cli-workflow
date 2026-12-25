@@ -3,7 +3,7 @@ Description=bmoi-watch service
 After=network-online.target
 # Never give up restarting: a clean exit or a crash must both come back.
 StartLimitIntervalSec=0
-# health-check: f=$HOME/.local/state/bmoi/watch.heartbeat; [ -f "$f" ] && [ $(( $(date +%s) - $(stat -c %Y "$f") )) -le 60 ]
+# health-check: /home/kevin/scripts/bmoi-watch-healthcheck
 # health-interval: 30
 
 [Service]

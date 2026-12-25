@@ -16,6 +16,7 @@ if [ ! -x "$link" ]; then
     echo "link-claude-skills not found at $link" >&2
     exit 0
 fi
+printf '🔄 [start] link claude skills\n' >&2
 "$link"
 status=$?
 [ "$status" = 0 ] || exit "$status"

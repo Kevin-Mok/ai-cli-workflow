@@ -32,7 +32,6 @@ function refresh-config
     # when fresh, so a refresh pays for the find but not the 0.7 s link run.
     set -l link_if_stale "$HOME/linux-config/scripts/executable_link-claude-skills-if-stale"
     if test -x "$HOME/scripts/link-claude-skills"
-        cli-message 🔄 '[start] link claude skills' >&2
         "$link_if_stale"
         or return $status
     else
