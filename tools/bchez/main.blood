@@ -7,7 +7,7 @@ priv struct Place { home: str, repo: str, run_dir: str, state_path: str, dry_run
 /// Rendered templates by target, filled on demand: each chezmoi call costs about half a second.
 priv struct Rendered { bytes: Map<str, Vec<u8>> }
 
-priv fn io_fault(e: std.sys.IoError) -> Fault { Fault { path: e.path.clone(), what: "${e.kind}" } }
+priv fn main_fault(e: std.sys.IoError) -> Fault { Fault { path: e.path.clone(), what: "${e.kind}" } }
 
 /// Whether `full` is `root` or inside it.
 priv fn within(full: str, root: str) -> bool { full == root || full.starts_with("$root/") }
@@ -15,7 +15,7 @@ priv fn within(full: str, root: str) -> bool { full == root || full.starts_with(
 /// A `PATH` argument as an absolute path. The working directory is read only for a relative one.
 priv fn absolute(p: str) -> str needs { std.sys.Fs } fails { Fault } {
     if p.starts_with("/") { return std.path.normalize(p) }
-    let cwd = try { std.sys.Fs.resolve(".")? } catch { e => fail io_fault(e) }
+    let cwd = try { std.sys.Fs.resolve(".")? } catch { e => fail main_fault(e) }
     std.path.normalize(std.path.join(cwd, p))
 }
 
@@ -64,7 +64,7 @@ priv fn wanted_bytes(pl: Place, e: Entry, want: Snap, mut r: Rendered) -> Vec<u8
             r.bytes.insert(e.target.clone(), one.clone())
             one
         },
-        _ => try { std.sys.Fs.read("${pl.repo}/${e.source}")? } catch { x => fail io_fault(x) },
+        _ => try { std.sys.Fs.read("${pl.repo}/${e.source}")? } catch { x => fail main_fault(x) },
     }
 }
 
@@ -138,7 +138,7 @@ priv fn catalog_of(pl: Place, sources: Vec<str>) -> Vec<Entry> needs { std.sys.F
             if pl.dry_run || extra.is_empty() { fail f }
             for d in extra {
                 backup(pl.repo, d, pl.run_dir)?
-                try { std.sys.Fs.remove("${pl.repo}/$d")? } catch { x => fail io_fault(x) }
+                try { std.sys.Fs.remove("${pl.repo}/$d")? } catch { x => fail main_fault(x) }
             }
             managed(pl.home, pl.repo)?
         },
