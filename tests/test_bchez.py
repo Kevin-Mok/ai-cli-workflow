@@ -28,7 +28,7 @@ UPDATED = "updated"
 SAVED = "saved"
 MERGED = "merged"
 LEFT_ALONE = "left alone"
-CHECKED = "files checked in"
+CHECKED = " checked in "
 
 
 @pytest.fixture(scope="session")
@@ -255,6 +255,37 @@ def test_row5_symlink_with_different_content_is_left_alone(sandbox, bchez):
     expect(proc, 3)
     assert link.is_symlink() and target.read_text() == "other bytes\n"
     assert LEFT_ALONE in proc.stdout
+
+
+def test_symlink_source_is_created_and_updated_as_a_link(sandbox, bchez):
+    source = sandbox.source("symlink_dot_link", "first-target\n")
+    expect(sandbox.run(bchez), 0)
+    assert os.readlink(sandbox.live(".link")) == "first-target"
+    source.write_text("second-target\n")
+    expect(sandbox.run(bchez), 0)
+    assert os.readlink(sandbox.live(".link")) == "second-target"
+    assert source.read_text() == "second-target\n"
+
+
+def test_link_chezmoi_wrote_is_not_a_live_edit(sandbox, bchez):
+    """chezmoi records a hash of a link's text, so the first run must convert it."""
+    source = sandbox.source("symlink_dot_link", "old-target\n")
+    subprocess.run(["chezmoi", "apply", "--no-tty"], env=sandbox.env(), cwd=sandbox.home, check=True)
+    assert os.readlink(sandbox.live(".link")) == "old-target"
+    source.write_text("new-target\n")
+    expect(sandbox.run(bchez), 0)
+    assert os.readlink(sandbox.live(".link")) == "new-target"
+    assert source.read_text() == "new-target\n"
+
+
+def test_live_link_edit_is_imported_as_link_text(sandbox, bchez):
+    source = sandbox.source("symlink_dot_link", "repo-target\n")
+    expect(sandbox.run(bchez), 0)
+    sandbox.live(".link").unlink()
+    sandbox.live(".link").symlink_to("live-target")
+    expect(sandbox.run(bchez), 0)
+    assert not source.is_symlink() and source.read_text().strip() == "live-target"
+    assert os.readlink(sandbox.live(".link")) == "live-target"
 
 
 # Row 6: same content, mode settled.

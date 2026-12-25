@@ -28,6 +28,11 @@ pub fn selected(e: Entry, home: str, repo: str, paths: Vec<str>) -> bool {
     false
 }
 
+priv fn any_selected(entries: Vec<Entry>, home: str, repo: str, full: str) -> bool {
+    for e in entries { if selected(e, home, repo, [full.clone()]) { return true } }
+    false
+}
+
 /// Whether a stamp still describes the same bytes.
 priv fn same_bytes(a: Stamp, b: Stamp) -> bool {
     a.hash == b.hash && a.len == b.len && a.mtime == b.mtime && a.ctime == b.ctime && a.inode == b.inode
@@ -101,9 +106,15 @@ priv fn settle_changed(pl: Place, e: Entry, old: Record, src: Snapped, live: Sna
         if rendered.is_empty() || !same_bytes(src.stamp, old.source) { rendered = hex_digest(wanted_bytes(pl, e, want, mut r)?) }
         want.hash = rendered.clone()
     }
+    // A live link to a file with the wanted bytes is already right. A dead link reads as different.
+    let now = live.snap.clone()
+    if now.live is .Link && want.live is .File {
+        let through = try { std.sys.Fs.read("${pl.home}/${e.target}")? } catch { std.sys.IoError { .. } => [] }
+        if hex_digest(through) == want.hash { now.hash = want.hash.clone() }
+    }
     // chezmoi's own records hold a hash of a link's text; snapshots hold the text.
     let known = if e.kind is .Link && old.last == hex_digest(std.bytes.of_str(live.snap.hash)) { live.snap.hash.clone() } else { old.last.clone() }
-    let a = decide(e, want, live.snap, known)
+    let a = decide(e, want, now, known)
     let last = match a {
         .Same => if want.len == 0 { old.last.clone() } else { live.snap.hash.clone() },
         _ => old.last.clone(),
@@ -178,8 +189,11 @@ priv fn refresh(home: str, state_dir: str, run_dir: str, o: Options, started: i6
     let paths: Vec<str> = []
     for p in o.paths {
         let full = absolute(p)?
-        let hit = false
-        for e in entries { if selected(e, home, pl.repo, [full.clone()]) { hit = true; break } }
+        let hit = any_selected(entries, home, pl.repo, full)
+        if !hit && !p.starts_with("/") {
+            full = std.path.normalize(std.path.join(pl.repo, p))
+            hit = any_selected(entries, home, pl.repo, full)
+        }
         if !hit { s.failed.push(Fault { path: p.clone(), what: "not managed by chezmoi" }) }
         paths.push(full)
     }
