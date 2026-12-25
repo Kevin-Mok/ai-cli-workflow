@@ -101,7 +101,9 @@ priv fn settle_changed(pl: Place, e: Entry, old: Record, src: Snapped, live: Sna
         if rendered.is_empty() || !same_bytes(src.stamp, old.source) { rendered = hex_digest(wanted_bytes(pl, e, want, mut r)?) }
         want.hash = rendered.clone()
     }
-    let a = decide(e, want, live.snap, old.last)
+    // chezmoi's own records hold a hash of a link's text; snapshots hold the text.
+    let known = if e.kind is .Link && old.last == hex_digest(std.bytes.of_str(live.snap.hash)) { live.snap.hash.clone() } else { old.last.clone() }
+    let a = decide(e, want, live.snap, known)
     let last = match a {
         .Same => if want.len == 0 { old.last.clone() } else { live.snap.hash.clone() },
         _ => old.last.clone(),
