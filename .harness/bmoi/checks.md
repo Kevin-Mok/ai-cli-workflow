@@ -8,4 +8,7 @@ These results cover the existing installation and the public program at `0b9ba17
 | The former build script is recoverable | Verified | `git show bb477d36^:scripts/executable_build-bchez` reads its tracked contents. Any local-only edits remain unknown. |
 | Managed file templates match live files | Verified | All eight entries from the files and symlinks catalog matched both render methods and live bytes. Scoped `refresh-config --dry-run --plain` checked eight files and exited 0. |
 | The sample differences are active sync conflicts | Rejected | All three belong to the 417 exclusions. Scoped dry runs returned 1 for unmanaged targets. |
-| A plain catalog and watcher can safely replace this installation | Open | Catalog equivalence, protection of private targets and watcher checks remain outstanding. |
+| The plain catalog lists only `sync-paths` and needs no `chezmoi` | Verified | bmoi `fa4aaf5`: `blood test` 94 pass and pytest 59 pass with no `chezmoi` on `PATH`. The installed build's dry-run checked 1,195 files and exited 0. |
+| An unsafe, duplicate, templated, header-only or unknown-attribute entry is refused | Verified | Unit and end-to-end tests name the file and line. |
+| Records from the previous build still count as baselines | Verified | Unit and end-to-end tests load a state whose records carry `rendered`. The scoped live run kept 1,195 records. |
+| The watcher can safely replace the manual refresh | Open | Not built. Lock, pause, restart and idle-cost checks remain. |

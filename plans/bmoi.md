@@ -94,7 +94,7 @@ Other sessions' uncommitted files, and the uncommitted `opencode.json` import.
 
 - [x] `rename-bmoi`: public repo created, a fresh clone builds, 98 unit and 31 end-to-end tests pass. The copy of the old records is done by `build-bmoi`, not by the program, so the public code knows nothing of its old name.
 - [x] `flatten-templates` (managed files only)
-- [ ] `plain-catalog`
+- [x] `plain-catalog`: bmoi `fa4aaf5`, 94 unit and 59 end-to-end tests pass, installed and live.
 - [ ] `setup-script`
 - [ ] `auto-sync`
 - [ ] `remove-chezmoi`
@@ -119,3 +119,12 @@ The existing binary, service configuration and live dotfiles stay in place durin
 - `.gitignore` gained one line, `!/dot_claude/CLAUDE.md`, so the flattened public Claude instructions remain trackable; the existing `CLAUDE.md` rule still ignores generated blocks.
 - Step 3 parser contract: first line a JSON object requiring `default: deny`; every later line a JSON string source-relative path; only listed paths sync.
 - A temporary verification script failed before the change and passed all 46 checks after it, covering excluded-template hashes, render hashes, live hashes, allowlist set equality against `chezmoi managed`, and the gitignore exception.
+
+### December 24 plain-catalog result
+
+- bmoi `fa4aaf5` is pushed: 94 unit and 59 end-to-end tests pass with no `chezmoi` on `PATH`. See [checks](../.harness/bmoi/checks.md).
+- Installed at 22:34 with `build-bmoi`. A scoped live `refresh-config --plain ~/.Xresources` exited 0 and changed no bytes. The full dry-run checks 1,195 files, exits 0 and writes nothing.
+- The state file now holds 1,195 records in the new format. Records from the previous build still load, which unit and end-to-end tests now pin.
+- Decisions: a `sync-paths` file with no path lines is refused with exit 1. `~/.config/bmoi/config.toml` is a live file only; it is not tracked and not in the allowlist.
+- Rollback: stop any watcher, restore the two files in `~/.local/state/bmoi/rollback/20261224T2235-plain-catalog/` (`bmoi-0b9ba17` and `state.json.pre-plain-catalog`), or revert `fa4aaf5` and run `build-bmoi`.
+- Open: one dry run ignored `--repo` and refused to sync. The cause is unknown and it did not reproduce in 2,780 runs. See the [incident](../docs/postmortem/2026-12-24-bmoi-oneoff-missing-repo-argument.md).
