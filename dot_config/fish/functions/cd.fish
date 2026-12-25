@@ -46,13 +46,10 @@ function cd --description "Change directory"
         set -g __fish_cd_direction prev
 
 		set -U last_dir $PWD
-        {{ if (not (eq .linux_os "termux")) }}
+        
         # lsd -a
         lsd -F --group-dirs first
-        {{ else }}
-        # ls -a
-        ls
-        {{ end }}
+        
     end
 
     return $cd_status

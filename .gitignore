@@ -43,6 +43,8 @@ session.jsonl
 
 # claude-mem writes an auto-generated context block into CLAUDE.md per directory.
 CLAUDE.md
+# The public Claude instructions dotfile is tracked, not generated.
+!/dot_claude/CLAUDE.md
 
 # Raw session transcripts kept for local reference only.
 /docs/dot-transcripts/

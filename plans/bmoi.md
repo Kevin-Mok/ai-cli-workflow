@@ -65,7 +65,7 @@ Today `rf` runs `bchez`, which still calls chezmoi to list files, render about 2
    - Update `AGENTS.md`, `README.md`, `docs/user/refresh-config-testing.md`, `tasks/lessons.md` and affected tests. Save this plan as `plans/bmoi.md`.
    - Leave the chezmoi program and `~/.config/chezmoi` installed. They hold the private values and are the way back.
 
-I do this myself, in order. The steps depend on each other, so workers would not help.
+Use one eco worker in sequence. The December 24 managed-only decision below supersedes the earlier directions to remove excluded templates.
 
 Program changes in steps 3 and 5 are committed and pushed in `bmoi`; dotfile, `rf` and service changes in `linux-config`.
 
@@ -93,8 +93,29 @@ Other sessions' uncommitted files, and the uncommitted `opencode.json` import.
 ## Progress
 
 - [x] `rename-bmoi`: public repo created, a fresh clone builds, 98 unit and 31 end-to-end tests pass. The copy of the old records is done by `build-bmoi`, not by the program, so the public code knows nothing of its old name.
-- [ ] `flatten-templates`
+- [x] `flatten-templates` (managed files only)
 - [ ] `plain-catalog`
 - [ ] `setup-script`
 - [ ] `auto-sync`
 - [ ] `remove-chezmoi`
+
+## December 24 preflight review
+
+- [x] Verified the old build script in Git and the public build from a fresh clone. See [checks](../.harness/bmoi/checks.md).
+- [x] Compared managed file templates with the live files without writing them. All eight matched. The [incident report](../docs/postmortem/2026-12-24-bmoi-preflight.md) explains why the three handoff examples failed.
+- [x] Kevin confirmed that all 417 preserved targets stay excluded. Only managed files may migrate. Keep the fifteen excluded templates outside the sync path and leave their live copies untouched. Use an explicit allowlist to prevent accidental imports.
+
+The old catalog returned 1,224 files and links under the proposed roots, including 32 ignored by Git. Compare target sets using JSON and NUL-delimited Git paths. One tracked name contains a newline. A scan for direct home-folder references in managed live scripts and config found no dependency on the six directories to be dropped. Check generated and indirect paths before enabling watch.
+
+The existing binary, service configuration and live dotfiles stay in place during the review. The separate incident records and OpenCode changes remain outside this milestone.
+
+### Managed template verification
+
+- Flattened only the eight managed templates whose render already equalled the live file: `dot_Xresources`, `dot_claude/CLAUDE.md`, `dot_config/chezmoi/chezmoi-template.toml`, `dot_config/fish/functions/cd.fish`, `dot_config/i3blocks/i3blocks-4k.conf`, `dot_local/share/applications/vesktop.desktop`, `scripts/executable_xmodmap-custom`, `txt/exclude-dirs-backup.txt`.
+- At this step the other 19 templates, including the three private mail/calendar ones, are untouched and hash-identical to before. Live copies of the eight are untouched and still byte-identical.
+- `sync-paths` is an exact JSONL allowlist. Line 1 is `{"default":"deny","format":"exact-allowlist","exclude_preserved_targets":417}`; the 1,195 following lines are JSON-escaped, sorted source-relative managed paths (files and symlinks) under `dot_*`, `private_dot_calcurse`, `scripts`, and `txt`.
+- Allowlist reconciliation: 1,224 managed files and links under the four roots minus 29 Git-ignored benchmark workspace files that carry live host/tailnet/path data. The three safe generated `CLAUDE.md` blocks stay included. Default deny keeps all 417 preserved targets out, and the list contains no `.tmpl` or private mail/calendar/SSH/age paths.
+- `aliases` has no managed entries, so it is absent from the allowlist despite the earlier root list.
+- `.gitignore` gained one line, `!/dot_claude/CLAUDE.md`, so the flattened public Claude instructions remain trackable; the existing `CLAUDE.md` rule still ignores generated blocks.
+- Step 3 parser contract: first line a JSON object requiring `default: deny`; every later line a JSON string source-relative path; only listed paths sync.
+- A temporary verification script failed before the change and passed all 46 checks after it, covering excluded-template hashes, render hashes, live hashes, allowlist set equality against `chezmoi managed`, and the gitignore exception.

@@ -1,4 +1,4 @@
-@{{ .chezmoi.homeDir }}/linux-config/dot_codex/AGENTS.md
+@/home/kevin/linux-config/dot_codex/AGENTS.md
 
 ## Flat-rate model stack (2026-12-13)
 

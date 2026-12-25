@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Vesktop
-Exec="{{ .chezmoi.homeDir }}/.local/bin/vesktop" %U
+Exec="/home/kevin/.local/bin/vesktop" %U
 Terminal=false
 Type=Application
 Icon=vesktop
