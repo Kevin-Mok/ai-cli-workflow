@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run link-claude-skills only when its sources changed, then refresh the stamp.
+# Silent when fresh; exits with the link script's status on failure.
+set -uo pipefail
+skills_root="$HOME/.agents/skills"
+stamp="$HOME/.local/state/bmoi/link-claude-skills.stamp"
+link="$HOME/scripts/link-claude-skills"
+stale=0
+if [ ! -e "$stamp" ]; then
+    stale=1
+elif [ -d "$skills_root" ] && [ -n "$(find "$skills_root" -newer "$stamp" -print -quit 2>/dev/null)" ]; then
+    stale=1
+fi
+[ "$stale" = 1 ] || exit 0
+if [ ! -x "$link" ]; then
+    echo "link-claude-skills not found at $link" >&2
+    exit 0
+fi
+"$link"
+status=$?
+[ "$status" = 0 ] || exit "$status"
+mkdir -p "$(dirname "$stamp")"
+touch "$stamp"
+exit 0

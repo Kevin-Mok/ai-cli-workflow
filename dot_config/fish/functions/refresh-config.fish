@@ -28,30 +28,15 @@ function refresh-config
                 return 0
         end
     end
-    # The old chezmoi run_after hook did this after every real apply. link-claude-skills
-    # costs ~0.7 s, so now it runs only when a skill is newer than its stamp.
-    set -l link_skills "$HOME/scripts/link-claude-skills"
-    set -l link_stamp "$HOME/.local/state/bmoi/link-claude-skills.stamp"
-    set -l skills_root "$HOME/.agents/skills"
-    set -l skills_newer 0
-    if test ! -e "$link_stamp"
-        set skills_newer 1
-    else if test -d "$skills_root"
-        set -l candidate (find "$skills_root" -newer "$link_stamp" -print -quit 2>/dev/null | string collect)
-        if test -n "$candidate"
-            set skills_newer 1
-        end
-    end
-    if test $skills_newer -eq 1
-        if test -x "$link_skills"
-            cli-message 🔄 '[start] link claude skills' >&2
-            "$link_skills"
-            or return $status
-            mkdir -p (dirname "$link_stamp")
-            touch "$link_stamp"
-        else
-            cli-message ⚠️ "link-claude-skills not found at $link_skills" >&2
-        end
+    # The old chezmoi run_after hook did this after every real apply. The helper is silent
+    # when fresh, so a refresh pays for the find but not the 0.7 s link run.
+    set -l link_if_stale "$HOME/linux-config/scripts/executable_link-claude-skills-if-stale"
+    if test -x "$HOME/scripts/link-claude-skills"
+        cli-message 🔄 '[start] link claude skills' >&2
+        "$link_if_stale"
+        or return $status
+    else
+        cli-message ⚠️ "link-claude-skills not found at $HOME/scripts/link-claude-skills" >&2
     end
     set -l abbr_file $HOME/.config/fish/key_abbr.fish
     set -l shortcuts_stale 0

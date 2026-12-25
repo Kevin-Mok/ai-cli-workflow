@@ -747,6 +747,13 @@ Claude skills and the harness instruction files, installs the Claude plugins,
 the Ponytail Codex plugin and Context Mode, and clones or fast-forwards the
 Higgsfield plugin repo under `~/.codex/plugins/higgsfield`.
 
+The tracked `dot_config/systemd/user/bmoi-watch.service` runs
+`bmoi watch --plain` in the background and adds the skill and shortcut
+follow-ups after a changed sync. Its 30-second health timer reads
+`~/.local/state/bmoi/watch.heartbeat` and restarts a hung watcher. After the
+unit is installed, enable it with
+`systemctl --user enable --now bmoi-watch.service`.
+
 The approved skill cull retires the Superpowers installer and discovery link.
 Existing home-directory copies and timers require the explicit cleanup described
 in [managed design skills](docs/design-skills.md#retired-integrations-and-existing-hosts).

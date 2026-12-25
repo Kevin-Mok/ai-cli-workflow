@@ -1,0 +1,20 @@
+[Unit]
+Description=bmoi-watch service
+After=network-online.target
+# Never give up restarting: a clean exit or a crash must both come back.
+StartLimitIntervalSec=0
+# health-check: f=$HOME/.local/state/bmoi/watch.heartbeat; [ -f "$f" ] && [ $(( $(date +%s) - $(stat -c %Y "$f") )) -le 60 ]
+# health-interval: 30
+
+[Service]
+Type=simple
+ExecStart=%h/scripts/bmoi-watch
+Restart=always
+RestartSec=10
+Environment=PATH=%h/.local/bin:%h/.bun/bin:%h/.opencode/bin:/usr/local/bin:/usr/bin:/bin
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

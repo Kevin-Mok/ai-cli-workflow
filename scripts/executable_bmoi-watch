@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# bmoi-watch: run the watcher with both streams merged and add the refresh follow-ups.
+# bmoi watch prints its lines on stderr; they pass through unchanged.
+set -uo pipefail
+followups() {
+    "$HOME/scripts/link-claude-skills-if-stale"
+    local abbr="$HOME/.config/fish/key_abbr.fish"
+    local stale=0 input
+    for input in "$HOME/aliases/key_dirs" "$HOME/aliases/key_files" \
+                   "$HOME/aliases/key_aliases" "$HOME/scripts/sync-shortcuts"; do
+        [ -e "$input" ] || continue
+        if [ ! -e "$abbr" ] || [ "$input" -nt "$abbr" ]; then
+            stale=1
+            break
+        fi
+    done
+    if [ "$stale" = 1 ]; then
+        if [ -x "$HOME/scripts/sync-shortcuts" ]; then
+            "$HOME/scripts/sync-shortcuts"
+        elif command -v sync-shortcuts >/dev/null 2>&1; then
+            sync-shortcuts
+        fi
+    fi
+}
+changed=0
+coproc BMOI { exec "$HOME/.local/bin/bmoi" watch --plain 2>&1; }
+child=$BMOI_PID
+trap 'kill -TERM "$child" 2>/dev/null' TERM INT
+exec 3<&"${BMOI[0]}"
+while IFS= read -r line <&3; do
+    printf '%s\n' "$line"
+    case "$line" in
+        updated\ *|imported\ *|saved\ *) changed=1 ;;
+        *" files checked in "*)
+            if [ "$changed" = 1 ]; then followups; fi
+            changed=0
+            ;;
+    esac
+done
+wait "$child"
+status=$?
+exit "$status"
