@@ -104,7 +104,7 @@ class DesignSkillRefreshHelperTest(unittest.TestCase):
         self.bin.mkdir()
         self.log = self.root / "calls.log"
         self.log.touch()
-        self._write_fake("chezmoi")
+        self._write_fake("git")
         self._write_fake("npx")
         self.env = {
             **os.environ,
@@ -137,19 +137,13 @@ class DesignSkillRefreshHelperTest(unittest.TestCase):
     def calls(self) -> list[str]:
         return self.log.read_text(encoding="utf-8").splitlines()
 
-    def test_dry_run_refreshes_only_retained_sources(self) -> None:
+    def test_dry_run_plans_a_clone_without_running_git(self) -> None:
         completed = self.run_helper("--dry-run")
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIn("Design skill refresh preview complete.", completed.stdout)
-        self.assertEqual(len(self.calls()), 1)
-        self.assertIn("chezmoi -S", self.calls()[0])
-        self.assertIn("apply --refresh-externals -v -n", self.calls()[0])
-        self.assertTrue(self.calls()[0].endswith(
-            f"{self.home}/.codex/plugins/higgsfield"
-        ))
-        self.assertNotIn("impeccable", self.calls()[0])
-        self.assertNotIn("npx", self.calls()[0])
+        self.assertIn("would clone", completed.stdout)
+        self.assertEqual(self.calls(), [])
 
     def test_legacy_bootstrap_is_a_noop_without_network(self) -> None:
         completed = self.run_helper("--bootstrap")
@@ -167,13 +161,17 @@ class DesignSkillRefreshHelperTest(unittest.TestCase):
         upstream.mkdir(parents=True)
         (upstream / "marker").write_text("legacy upstream")
 
+        plugin = self.home / ".codex" / "plugins" / "higgsfield"
+        plugin.mkdir(parents=True)
+        (plugin / ".git").mkdir()
+
         completed = self.run_helper()
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIn("Design skills refreshed.", completed.stdout)
         self.assertEqual(len(self.calls()), 1)
-        self.assertIn("chezmoi -S", self.calls()[0])
-        self.assertIn("apply --refresh-externals -v", self.calls()[0])
+        self.assertIn("pull --ff-only", self.calls()[0])
+        self.assertIn(f"-C {plugin}", self.calls()[0])
         self.assertNotIn("npx", "\n".join(self.calls()))
         self.assertNotIn("impeccable", "\n".join(self.calls()))
         self.assertEqual((skill / "SKILL.md").read_text(), "explicit-only marker")

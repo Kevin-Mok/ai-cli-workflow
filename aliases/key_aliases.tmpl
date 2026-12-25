@@ -14,7 +14,7 @@ hst "history"
 nfth "printf '\033c' && neofetch"
 fi "fish"
 # reload urxvt
-ru "xrdb ~/.Xresources && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs /home/example/scripts/apply-pywal-theme > /dev/null"
+ru "xrdb ~/.Xresources && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme > /dev/null"
 
 dua "du -ah --apparent-size | sort -h"
 # list file sizes in megabytes with depth 1
@@ -45,9 +45,9 @@ rf "bmoi"
 # nvt "nvidia-settings --assign CurrentMetaMode='DVI-I-1: nvidia-auto-select +0+0 {ForceCompositionPipeline=On}, HDMI-0: nvidia-auto-select +3840+0 {ForceCompositionPipeline=On}'"
 
 xra "xrandr --auto"
-xrs "/home/example/scripts/apply-desktop-display-layout"
-xrn "xrandr --output HDMI-0 --rotate normal && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs /home/example/scripts/apply-pywal-theme > /dev/null" 
-xrr "xrandr --output HDMI-0 --rotate right && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs /home/example/scripts/apply-pywal-theme > /dev/null" 
+xrs "{{ .chezmoi.homeDir }}/scripts/apply-desktop-display-layout"
+xrn "xrandr --output HDMI-0 --rotate normal && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme > /dev/null" 
+xrr "xrandr --output HDMI-0 --rotate right && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme > /dev/null" 
 
 {{ if eq .chezmoi.hostname "x1-carbon" }}
 xro "xrandr --output HDMI2 --off" 
@@ -374,7 +374,7 @@ mst "sudo rm ~/st/config.h && sudo bear make -C ~/st install"
 # mst "sudo ~/st/make-st.sh"
 
 mlf2 "sudo mount /dev/sdc1 /mnt/usb-8tb"
-bkuh "sudo rsync -PraAX --exclude-from='/home/example/txt/exclude-dirs-backup-full.txt' /home '/mnt/usb-8tb/arch-2/full'"
+bkuh "sudo rsync -PraAX --exclude-from='{{ .chezmoi.homeDir }}/txt/exclude-dirs-backup-full.txt' /home '/mnt/usb-8tb/arch-2/full'"
 
 kgpg "kill -9 gpg-agent && gpg-agent"
 
@@ -563,7 +563,7 @@ usn "usernames --num 20"
 vmd "vimdiff"
 # wg "wego"
 ytd "youtube-dl"
-wal "/home/example/scripts/apply-pywal-theme"
+wal "{{ .chezmoi.homeDir }}/scripts/apply-pywal-theme"
 wc "wc -l"
 wcw "wc -w"
 wch "weechat"
@@ -913,7 +913,7 @@ upip "pip list --outdated --format=freeze | grep -v '^\-e' | cut -d = -f 1  | xa
 ureq "pip freeze > requirements.txt"
 
 # show last history scan
-hlg "psql -U postgres -d spotifyvis -a -f /home/example/coding/spotify-lib-vis/src/scripts/queries/history.sql | rg 2021 | tac"
+hlg "psql -U postgres -d spotifyvis -a -f {{ .chezmoi.homeDir }}/coding/spotify-lib-vis/src/scripts/queries/history.sql | rg 2021 | tac"
 slg "tail -n 5 $spv_dir/src/api/management/commands/update-history.log"
 # scan history
 # hs "$spv_dir/src/update-history.sh && cat $spv_dir/src/api/management/commands/update-history.log | tail -n 1"
@@ -1091,7 +1091,7 @@ wob "watch -n60 'lsd -lF --group-dirs first --size short 2020*.mkv'"
 #fnpr "t timeline FNProgress | sed -n '2p'"
 fnu "sxiv ~/Documents/fortnite/pics/maps/upgrade.png &"
 fnl "python /mnt/linux-files-3/fortnite/show-level.py"
-fnlb "\"/home/example/Applications/FNLB-2.0.7_6423046683f1eabd58f9282992f7dae6.AppImage\" --no-sandbox"
+fnlb "\"{{ .chezmoi.homeDir }}/Applications/FNLB-2.0.7_6423046683f1eabd58f9282992f7dae6.AppImage\" --no-sandbox"
 
 mip "ifuse /mnt/ipad"
 #umip "fusermount -u /mnt/ipad"
@@ -1101,7 +1101,7 @@ ofa "lsof | grep '101APPLE'"
 
 ttrtk "timetrace report -s 2023-04-20 -p totk"
 
-cpsdv "cp * /home/example/Documents/stardew-valley-sdv-saves/hevintales"
+cpsdv "cp * {{ .chezmoi.homeDir }}/Documents/stardew-valley-sdv-saves/hevintales"
 
 # rclh "rclone copy --progress hevin:/ ."
 
@@ -1293,7 +1293,7 @@ mvpr "mvn clean package -DskipTests && ./server-control.sh start"
 
 mk "make"
 mb4 "make before-pr"
-mbc "make build-cli && scp build/_output/bin/kogito $WORK_LAPTOP_IP:/home/example/go/bin"
+mbc "make build-cli && scp build/_output/bin/kogito $WORK_LAPTOP_IP:{{ .chezmoi.homeDir }}/go/bin"
 mc "make clean"
 mct "make clean test"
 # mi "make install"

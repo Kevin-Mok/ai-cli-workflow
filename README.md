@@ -25,11 +25,11 @@ setup. Private notes, account data and raw session records stay outside this rep
 
 | Layer | Repo evidence | Why chosen |
 | --- | --- | --- |
-| `chezmoi` | [`dot_config/chezmoi/chezmoi-template.toml.tmpl`](dot_config/chezmoi/chezmoi-template.toml.tmpl) | Keeps the environment reproducible across machines instead of trapping setup inside one laptop. |
+| `bmoi` | [`sync-paths`](sync-paths) and [`scripts/build`](scripts/build) | One placement engine for bootstrap and ongoing sync: renders the tracked `.tmpl` files and keeps the repo and live files in step, so no chezmoi step is needed. |
 | Codex CLI and tracked config | [`dot_codex/config.toml`](dot_codex/config.toml) | Versions model, reasoning, trust, MCP, and session defaults so new Codex panes start from repo policy instead of memory. |
 | AGENTS instruction chain | [`dot_codex/AGENTS.md`](dot_codex/AGENTS.md), with compact [`AGENTS.md`](AGENTS.md) and [`AGENTS.repo.md`](AGENTS.repo.md) routing layers | Keeps one inspectable policy body for planning, verification, commit hygiene, and docs sync instead of loading duplicated instructions. |
 | Claude Code global config | [`dot_claude/CLAUDE.md`](dot_claude/CLAUDE.md.tmpl) and [`dot_claude/settings.json`](dot_claude/settings.json) | Wires `dot_codex/AGENTS.md` into Claude Code globally via `@path` import so both Codex and Claude share the same behavioral baseline without a separate copy. |
-| Local skills | [`dot_agents/skills/`](dot_agents/skills/) and [`dot_agents/skills/README.md`](dot_agents/skills/README.md) | Packages recurring jobs into reusable local capabilities shared across Codex (`~/.agents/skills/`) and Claude Code (`~/.claude/skills/<name>/` directory symlinks) via a post-apply chezmoi script. |
+| Local skills | [`dot_agents/skills/`](dot_agents/skills/) and [`dot_agents/skills/README.md`](dot_agents/skills/README.md) | Packages recurring jobs into reusable local capabilities shared across Codex (`~/.agents/skills/`) and Claude Code (`~/.claude/skills/<name>/` directory symlinks) via a post-apply link step. |
 | Ponytail Codex plugin | [`run_onchange_after_install-codex-ponytail-plugin.sh.tmpl`](run_onchange_after_install-codex-ponytail-plugin.sh.tmpl) and [`dot_codex/config.toml`](dot_codex/config.toml) | Installs [Ponytail](https://github.com/DietrichGebert/ponytail) (pinned to `v5.2.0`) so Codex prefers the smallest correct change and gets `ponytail-review`/`ponytail-audit` skills; trust its hooks once via `/hooks`. |
 | Graphiti MCP with Neo4j | [`dot_codex/config.toml`](dot_codex/config.toml), [`scripts/executable_codex`](scripts/executable_codex), and [`docs/graphiti-mcp-codex.md`](docs/graphiti-mcp-codex.md) | Adds a retrievable memory layer for multi-session work where provenance and evolving context matter. |
 | Shell and terminal tooling | [`dot_config/fish/config.fish.tmpl`](dot_config/fish/config.fish.tmpl), [`dot_tmux.conf`](dot_tmux.conf), [`dot_config/st/config.def.h.tmpl`](dot_config/st/config.def.h.tmpl), [`dot_config/kitty/kitty.conf`](dot_config/kitty/kitty.conf), and [`dot_config/i3/config.tmpl`](dot_config/i3/config.tmpl) | Optimizes for terminal-first execution and multiple parallel panes, with `kitty` as the default terminal, `st` kept ready as the low-friction alternate, and tmux handling the heavier session workflow. |
@@ -48,7 +48,7 @@ setup. Private notes, account data and raw session records stay outside this rep
 - [Install And Bootstrap](#install-and-bootstrap)
 - [Day-to-Day Use](#day-to-day-use)
 - [Core Command Reference](#core-command-reference)
-- [Reproducibility Through Chezmoi](#reproducibility-through-chezmoi)
+- [Reproducibility Through bmoi](#reproducibility-through-bmoi)
 - [Rest Of Repo](#rest-of-repo)
 - [License](#license)
 
@@ -730,13 +730,17 @@ launcher expects: a local Graphiti checkout and Neo4j reachable on
 `localhost:7687`.
 
 ```bash
-git clone https://github.com/example-user/dotfiles.git
-cd ai-cli-dotfiles
+curl -fsSL https://raw.githubusercontent.com/Kevin-Mok/bmoi/main/scripts/install | bash
+```
 
-# Build and install bmoi from its own checkout, then preview and apply
-build-bmoi
-refresh-config --dry-run
-refresh-config
+The installer clones this repo and `bmoi`, builds the binary, writes the local
+`[data]`, and bootstraps with `bmoi --adopt`. Without it:
+
+```bash
+git clone https://github.com/Kevin-Mok/ai-cli-workflow ~/linux-config
+git clone https://github.com/Kevin-Mok/bmoi ~/coding/bmoi
+~/coding/bmoi/scripts/build
+bmoi --repo ~/linux-config --adopt
 ```
 
 After the first sync, a new install runs its plugin and linking steps from this
@@ -754,13 +758,13 @@ follow-ups after a changed sync. Its 30-second health timer runs
 unit is installed, enable it with
 `systemctl --user enable --now bmoi-watch.service`.
 
-Remaining chezmoi callers (not converted in this step): `scripts/executable_setup-second-brain-timer`,
-`scripts/executable_setup-second-brain-sessions-timer`, `scripts/second_brain/paths.py`,
-`scripts/second_brain/config_snapshot.py`, `scripts/executable_sync-design-skills`,
-`scripts/executable_skills-update`, `scripts/executable_install-ethernet-watchdog`
-(if it calls chezmoi), `scripts/executable_migrate-ai-cli-workflow`, and
-`scripts/executable_setup-st.sh`, which renders the excluded
-`dot_config/st/config.def.h.tmpl`.
+Bootstrap and ongoing sync no longer call `chezmoi`: `bmoi` renders the `.tmpl`
+entries and `refresh-config` runs it. A few one-time setup helpers still read
+`chezmoi source-path` when run by hand (`scripts/executable_setup-second-brain-timer`,
+`scripts/executable_setup-second-brain-sessions-timer`, `scripts/executable_setup-st.sh`,
+`scripts/executable_skills-update`, `scripts/executable_setup-design-skills-timer`,
+`scripts/sync-vetted-skills`, and the archived `scripts/executable_migrate-ai-cli-workflow`);
+they fall back safely when `chezmoi` is absent or are documented as manual steps.
 
 The approved skill cull retires the Superpowers installer and discovery link.
 Existing home-directory copies and timers require the explicit cleanup described
@@ -1037,9 +1041,8 @@ The i3 wallpaper shortcuts: Alt+R shuffles the `dark` collection, Alt+L shuffles
 
 | Command | When to use it | Flags and options that matter |
 | --- | --- | --- |
-| `chezmoi -S "$PWD" diff` | Preview what the checked-out source tree would change in `$HOME`. | `-S` / `--source` points chezmoi at this clone instead of the default source directory. `--reverse` flips the diff direction when you need the comparison the other way around. |
-| `chezmoi -S "$PWD" apply -n -v` | Dry-run an apply with extra detail before touching files in `$HOME`. | `-S` / `--source` uses this repo as the source state. `-n` / `--dry-run` previews changes without writing them. `-v` / `--verbose` prints more detail. |
-| `chezmoi -S "$PWD" apply` | Apply the tracked source state from this clone into `$HOME`. | `-S` / `--source` uses this repo as the source state. `-P` / `--parent-dirs` is useful when you apply a nested target and also want its parent directories handled. |
+| `bmoi --repo "$PWD" --dry-run --plain` | Preview what this clone would change in `$HOME`. | Prints every planned write, render and backup; changes nothing. |
+| `bmoi --repo "$PWD"` | Settle the tracked source state into `$HOME`. | Templates are rendered with the `[data]` table in `~/.config/bmoi/config.toml`; `--adopt` is only for a first copy. |
 | [`blooddisk-update`](dot_local/bin/executable_blooddisk-update) | Update BloodDisk from its newest or a pinned release archive into `~/.local/opt/blooddisk-linux-x86_64`. | Downloads the release archive and `.sha256` file, verifies the digest before extracting, and swaps the install in one rename (the previous folder is restored if the swap fails). `--version 0.3.0` pins a release, `--install PATH` or `BLOODDISK_RELEASE_DIR` moves the install, `--archive PATH` reuses a local download with its `--checksum`. `--desktop` refreshes the menu entry; the app launches only in a terminal unless `--run` or `--no-run` decides. `--json`, `--plain` (or `CLI_PLAIN=1`), `--quiet` and `--dry-run` shape output. Exit 2 is usage or invalid input, 3 is runtime failure. Tests: `python3 -B tests/test_blooddisk_update.py`. |
 | [`serve-web`](dot_local/bin/executable_serve-web) | Start any local web project on a free port, or adopt the wrapper in a new app. | `serve-web` serves `out/`, `dist/`, `build/`, `public/` or the project root, else runs the `dev` script on the chosen port; it scans up to 50 ports from `--port`/`PORT`/`SERVE_WEB_PORT` (default 3000) and prints the URL it used. It binds `0.0.0.0` and prints the loopback `Open` URL plus a verified `Phone (tailnet)` URL by default; `--no-tailscale` (or a loopback `--host`) turns the phone line off. `serve-web --init` installs `scripts/serve.mjs` and wires `pnpm dev`/`pnpm start` (idempotent, indent-preserving, refuses another project's wrapper without `--force`); `--dry-run` plans, `--strict-port` fails on a busy port, `--tailscale-serve` also runs `tailscale serve --bg <port>` and prints the HTTPS URL. `--json`/`--plain` shape output. Exit 2 is usage, 3 is runtime or child failure. |
 | [`codex-search`](docs/codex-session-search.md) | Search decoded local Codex conversations across directories, print snippets and resume commands, or select a session to resume. Installed from `scripts/executable_codex-search`; fish abbreviations `csg` (search) and `crg` (recent picker). | `--recent` lists newest 20 sessions without a pattern or model calls; `--recent --pick` opens available metadata before full archive indexing, then adds usable sessions in the background and ranks them by AI priority. Pending dialogue stays unknown/stale and defers recap generation; Ctrl-G remembers a request until ready. Malformed archive records do not flood the picker; `--details` exposes diagnostics. Guardian/session changes refresh automatically. `--sort priority\|recent` selects the order; picking defaults to priority, listing to recent. Priority is urgent/actionable/unknown/waiting/complete with activity ties; the preview explains its reason and freshness. `--summary-count N` sets the automatic newest-session window (default 20, 0 disables it); Ctrl-G requests a selected recap. `--summary-model MODEL` overrides the configured model; `--no-summaries` prohibits all generation. `-i` ignores case; `-F` uses literal text; `--all-text` adds tool calls/output; `--pick` uses optional fzf and browses all matches. Terminal output defaults to 20 compact results; `--details` shows full blocks; `--limit N` caps printing (0 means all). Pipes default to all full blocks without ANSI; `NO_COLOR` disables terminal color; `--plain` also uses ASCII printed decoration and ASCII borders in the recent picker. `--rebuild-index` reparses sources; `--clear-cache` deletes this Codex home's private index. `CODEX_HOME` selects sessions, `XDG_CACHE_HOME` selects cache storage; `--help`, `-h` or no arguments show usage and examples. Requires Python 3.11+ and rg for pattern search, fzf (tested 0.44.1) for recent picking, and compatible Codex with login for recaps; no sudo to run. |
@@ -1047,7 +1050,7 @@ The i3 wallpaper shortcuts: Alt+R shuffles the `dark` collection, Alt+L shuffles
 | [`ai-usage`](dot_local/bin/executable_ai-usage) | Show completed model/API running time and session counts per source (OpenCode, Z.ai, OpenCode free, Claude Code) for one local calendar day. | `--date YYYY-MM-DD` picks the day (default today) and `--timezone TZ` an IANA zone (default the machine zone); the window is local midnight to the next local midnight, so DST days are 23 or 25 hours. a Total row sums the sources; excluded-record notes are hidden unless `--details`; `--json` prints window, per-source `sessions`, `duration_seconds`, `total` and `diagnostics`; `--plain` or `CLI_PLAIN=1` prints ASCII. OpenCode counts completed assistant turns created in the window as `time.streamed - time.created` (model output only, tool execution excluded) from `~/.local/share/opencode/opencode.db`, opened read-only; `opencode-go` is OpenCode, `zai-coding-plan` is Z.ai, `-free` models on `opencode` are OpenCode free, anything else shows as `OpenCode (<provider>)`. Claude Code uses `totalAPIDuration` (ms) from the latest `cost-state` in each `~/.claude/projects` transcript and counts the whole transcript on the day of its latest `startTime`; zero or missing totals are excluded with a note and `totalDuration` is never substituted. Incomplete turns are excluded, never estimated. Limits: a Claude session that spans days or resumes later lands on one day, and subagent transcripts have no `cost-state` so they are not counted separately. `--opencode-db` and `--claude-projects` override paths. Read-only; no network. Tests: `python3 -m unittest tests.test_ai_usage`. |
 | [agy-runner](docs/agy-runner.md) | Headless Antigravity CLI (agy) Gemini Helium worker; setup script captures live smoke. | Verifies login/models/usage, bounds timeout, parses json\|stream-json, falls back on errors; defaults gemini-helium-low. |
 | [`fn-budget --kills 35 -d 187`](dot_local/bin/executable_dust-budget) | Plan daily Infinite Kills toward 40 and optionally budget Sprite Dust in the same table. | `-k` or `--kills` takes your current kill count. `-d` or `--dust` takes Sprite Dust in thousands, so `187` means 187,000 and `187d` means 187. `dust-budget 187` still works. `--summary` omits the daily table. `fn-progress 20 -k 7` groups the season deadline, level progress, and a suggested kill pace in one Fish view. The default window runs December 5, 2026 through March 3, 2027 in Toronto. `--as-of YYYY-MM-DD` sets the first budget date, `--cutoff YYYY-MM-DD` sets an exclusive Toronto-midnight override, `--target 25k` keeps a dust reserve, and `--plain` uses ASCII. Requires Python 3.9+ and system time zone data. |
-| `refresh-config [PATH...]` | Settle live and repo files with `bmoi`, then reload shortcuts. | `--dry-run` writes nothing; `PATH` limits the run; `--plain` or `CLI_PLAIN=1` prints ASCII; `--chezmoi` as the only argument uses the older chezmoi path. Exit 0 is finished, with any files left alone named; 1 is a failed file; 2 is usage. |
+| `refresh-config [PATH...]` | Settle live and repo files with `bmoi`, then reload shortcuts. | `--dry-run` writes nothing; `PATH` limits the run; `--plain` or `CLI_PLAIN=1` prints ASCII; `--adopt` seeds a first copy; rendering happens inside bmoi. Exit 0 is finished, with any files left alone named; 1 is a failed file; 2 is usage. |
 | [`build-bmoi`](scripts/executable_build-bmoi) | Build the `~/coding/bmoi` checkout and install it as `~/.local/bin/bmoi`. | `--dry-run` previews; a failed build leaves the installed program unchanged. Exit 3 is a missing checkout or tool. |
 | [`./scripts/executable_fix-vps-codex.sh`](docs/fix-vps-codex.md) | Run locally to repair Codex npm permissions on a VPS using SSH keys, without sudo. Reuses compatible Node/npm and verifies a normal update through a second SSH session. | Defaults to `example-user@192.0.2.10`; `--host`, `--port`, and `--identity` override the connection. `--dry-run` reads diagnostics without repair writes or npm execution; `--help` shows prerequisites. Requires remote Linux, Python 3.8+, bash or fish, and an already trusted host key. |
 | `sync-superpowers-release` | Report the retired Superpowers integration; existing upstream files stay untouched. | `--dry-run` and normal invocation are compatibility no-ops. `--help` explains the retirement. |
@@ -1117,16 +1120,16 @@ frames across the join. FFmpeg can exit successfully while incompatible video
 time bases collapse later video frames into a fraction of a second; see the
 [Logic and iPhone join incident](docs/postmortem/2026-09-28-logic-1377-stream-copy-freeze.md).
 
-## Reproducibility Through Chezmoi
+## Reproducibility Through bmoi
 
 The productivity gain is not trapped inside one laptop.
 
-This repo is `chezmoi`-managed, which means the environment itself is
-tracked as source state and can be applied back into `$HOME` through the
-standard `chezmoi` workflow. The same files that shape the Codex
-workflow, including AGENTS documents, Codex config, skills, aliases,
-templates, and supporting dotfiles, are part of a reproducible setup
-rather than fragile local state.
+This repo is `bmoi`-managed, which means the environment itself is
+tracked as source state and can be applied back into `$HOME` through
+`bmoi --adopt` on a fresh machine and `bmoi` from then on. The same files
+that shape the Codex workflow, including AGENTS documents, Codex config,
+skills, aliases, templates, and supporting dotfiles, are part of a
+reproducible setup rather than fragile local state.
 
 That means the workflow is portable when the setup changes, and the
 leverage is inspectable because you can see exactly which instructions,
@@ -1135,8 +1138,8 @@ defaults, packaged skills, and plans are doing the work.
 Typical commands are still the usual ones:
 
 ```bash
-chezmoi -S "$PWD" diff
-chezmoi -S "$PWD" apply
+bmoi --repo "$PWD" --dry-run
+bmoi --repo "$PWD" --adopt   # first copy on a fresh machine only
 ```
 
 The difference is what is being reproduced. It is not only shell
@@ -1695,9 +1698,9 @@ this.
   wallpaper shuffling, `dmenu` helpers, audio sink changes, pass
   integration, backups, package installation, and small terminal
   utilities.
-- [`dot_config/chezmoi/chezmoi-template.toml.tmpl`](dot_config/chezmoi/chezmoi-template.toml.tmpl)
-  is the host-data entrypoint for machine-specific toggles that feed
-  template logic across the repo.
+- `~/.config/bmoi/config.toml` is the machine-local entrypoint: the
+  `repo` path plus the `[data]` values (host, GUI, mail, calendar) that
+  feed template rendering across the repo.
 
 That broader dotfiles surface is still substantial, but the README stays
 centered on the AI-assisted engineering workflow because that is the

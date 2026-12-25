@@ -23,7 +23,7 @@ abbr da "cd /mnt/ipad/DCIM/102APPLE"
 abbr ncy "nvim ~/Documents/journal/hobbies/courtyard-drop.md"
 abbr njt "nvim ~/Documents/journal/todo/24/2.md"
 
-abbr rsn "rsync -e 'ssh -p 399' -r . 192.0.2.10:/home/example/hevin/art -acvv"
+abbr rsn "rsync -e 'ssh -p 399' -r . 192.0.2.10:{{ .chezmoi.homeDir }}/hevin/art -acvv"
 
 # ]]] personal #
 
@@ -58,9 +58,9 @@ set -x GPG_TTY (tty)
 set -U fish_greeting
 
 {{ if eq .chezmoi.hostname "nzxt" }}
-set -U spv_dir "/home/example/coding/spotify-lib-vis"
-set -U mfs_dir "/home/example/coding/mf-site"
-source /home/example/coding/spotify-lib-vis/src/scripts/api-keys-fish.sh
+set -U spv_dir "{{ .chezmoi.homeDir }}/coding/spotify-lib-vis"
+set -U mfs_dir "{{ .chezmoi.homeDir }}/coding/mf-site"
+source {{ .chezmoi.homeDir }}/coding/spotify-lib-vis/src/scripts/api-keys-fish.sh
 abbr hum "cd $mfs_dir && hugo serve -D --disableFastRender"
 {{ end }}#]]]
 
@@ -77,7 +77,7 @@ set -Ux ANDROID_HOME $HOME/Android/Sdk
 set -gx CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN 1
 set --export BUN_INSTALL "$HOME/.bun"
 set -x PATH $PATH ~/.local/bin ~/scripts ~/scripts/colors $GOPATH/bin ~/.minetest/minetest/bin ~/.gem/ruby/*/bin ~/.yarn/bin ~/.linuxbrew/bin ~/.fnm/current/bin ~/.nimble/bin ~/miniconda3/bin $ANDROID_HOME/platform-tools $ANDROID_HOME/emulator $BUN_INSTALL/bin ~/.maestro/bin
-set -gx PATH "/home/example/.local/share/fnm/node-versions/v22.15.0/installation/bin" $PATH
+set -gx PATH "{{ .chezmoi.homeDir }}/.local/share/fnm/node-versions/v22.15.0/installation/bin" $PATH
 set -x PKG_CONFIG_PATH $PKG_CONFIG_PATH /usr/lib/pkgconfig
 set -Ux PATH $PATH 
 
@@ -96,7 +96,7 @@ set -x PATH $JAVA_HOME/bin $PATH
 # ]]] Java #
 
 # pnpm
-set -gx PNPM_HOME "/home/example/.local/share/pnpm"
+set -gx PNPM_HOME "{{ .chezmoi.homeDir }}/.local/share/pnpm"
 if not string match -q -- $PNPM_HOME $PATH
   set -gx PATH "$PNPM_HOME" $PATH
 end
@@ -155,7 +155,7 @@ set -x FULLNODE_API_INFO wss://api.chain.love
 
 set -x IPAD_IMG 55
 
-#source /home/example/coding/aws.fish
+#source {{ .chezmoi.homeDir }}/coding/aws.fish
 
 set -x LIBVIRT_DEFAULT_URI qemu:///system
 
@@ -164,8 +164,8 @@ set --erase DB_NAME
 #set -x NODE_OPTIONS '--loader ts-node/esm'
 #set NODE_OPTIONS '--loader ts-node/esm'
 
-set -x OPENCLAW_CONFIG_PATH /home/example/coding/openclaw/.openclaw-dev/openclaw.json
-set -x OPENCLAW_STATE_DIR /home/example/coding/openclaw/.openclaw-dev
+set -x OPENCLAW_CONFIG_PATH {{ .chezmoi.homeDir }}/coding/openclaw/.openclaw-dev/openclaw.json
+set -x OPENCLAW_STATE_DIR {{ .chezmoi.homeDir }}/coding/openclaw/.openclaw-dev
 # Archived API-key usage (2026-12-16): no pay-as-you-go keys in the active
 # workflow. Uncomment this block to restore OpenClaw's OPENAI_API_KEY loading.
 # if command -sq pass
@@ -197,7 +197,7 @@ status --is-interactive; and test (count $last_dir) -gt 0; and begin; test "$PWD
 bind \ce edit_command_buffer
 bind \cr forward-word
 
-# chezmoi apply
+# bmoi sync
 {{ if not (eq .linux_os "termux") }}
   ~/scripts/sync-shortcuts
 {{ end }}
@@ -213,7 +213,7 @@ abbr ab "abbr"
 abbr abe "abbr -e"
 abbr hm "history merge"
 abbr hs "history search --show-time"
-# abbr rfc "chezmoi apply && source ~/.config/fish/config.fish"
+# abbr rfc "bmoi # abbr rfc "chezmoi apply && source ~/.config/fish/config.fish"# abbr rfc "chezmoi apply && source ~/.config/fish/config.fish" source ~/.config/fish/config.fish"
 abbr f. "cd .."
 abbr f.. "cd ../.."
 abbr hsm "history merge"
@@ -376,8 +376,8 @@ abbr awsti "aws ec2 stop-instances --instance-ids"
 
 # task sync > /dev/null 2>&1
 
-source /home/example/.config/fish/key_abbr.fish > /dev/null
-cat /home/example/.cache/wal/sequences
+source {{ .chezmoi.homeDir }}/.config/fish/key_abbr.fish > /dev/null
+cat {{ .chezmoi.homeDir }}/.cache/wal/sequences
 # ~/scripts/xmodmap-custom
 
 #ssh-add ~/.ssh/ai16z-test.pem > /dev/null
@@ -386,19 +386,19 @@ cat /home/example/.cache/wal/sequences
 
 # >>> conda initialize >>>
 # !! Contents within this block are managed by 'conda init' !!
-#if test -f /home/example/miniconda3/bin/conda
-    #eval /home/example/miniconda3/bin/conda "shell.fish" "hook" $argv | source
+#if test -f {{ .chezmoi.homeDir }}/miniconda3/bin/conda
+    #eval {{ .chezmoi.homeDir }}/miniconda3/bin/conda "shell.fish" "hook" $argv | source
 #else
-    #if test -f "/home/example/miniconda3/etc/fish/conf.d/conda.fish"
-        #. "/home/example/miniconda3/etc/fish/conf.d/conda.fish"
+    #if test -f "{{ .chezmoi.homeDir }}/miniconda3/etc/fish/conf.d/conda.fish"
+        #. "{{ .chezmoi.homeDir }}/miniconda3/etc/fish/conf.d/conda.fish"
     #else
-        #set -x PATH "/home/example/miniconda3/bin" $PATH
+        #set -x PATH "{{ .chezmoi.homeDir }}/miniconda3/bin" $PATH
     #end
 #end
 # <<< conda initialize <<<
 
 # Second Brain private state
-set -gx XDG_STATE_HOME "/home/example/.local/state"
+set -gx XDG_STATE_HOME "{{ .chezmoi.homeDir }}/.local/state"
 
 # Signal terminal watchdog that this shell finished startup and can accept input.
 if set -q XDG_RUNTIME_DIR; and isatty 0

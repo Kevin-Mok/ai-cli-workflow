@@ -26,30 +26,35 @@ case "${1:-}" in
   *) echo "$(cli_emoji '❌')sync-design-skills: unknown option: $1" >&2; usage >&2; exit 2 ;;
 esac
 
-source_dir="${LINUX_CONFIG_SOURCE:-$HOME/linux-config}"
-if [[ ! -d "$source_dir" ]]; then
-  echo "$(cli_emoji '❌')sync-design-skills: source directory not found: $source_dir" >&2
+if [[ "$mode" == bootstrap ]]; then
+  echo "$(cli_emoji '✅')bmoi owns placement; no separate bootstrap is needed."
+  exit 0
+fi
+
+plugin="$HOME/.codex/plugins/higgsfield"
+plugin_url="https://github.com/higgsfield-ai/skills.git"
+
+if [[ ! -e "$plugin" ]]; then
+  if [[ "$mode" == dry-run ]]; then
+    echo "$(cli_emoji '·')would clone $plugin_url into $plugin"
+    echo "$(cli_emoji '✅')Design skill refresh preview complete."
+    exit 0
+  fi
+  mkdir -p "$(dirname "$plugin")"
+  echo "$(cli_emoji '🔄')cloning $plugin_url"
+  git clone -- "$plugin_url" "$plugin"
+elif [[ ! -d "$plugin/.git" ]]; then
+  echo "$(cli_emoji '❌')sync-design-skills: $plugin exists but is not a git checkout; move it aside" >&2
   exit 1
 fi
 
-if [[ "$mode" == bootstrap ]]; then
-  echo "$(cli_emoji '✅')Design sources use chezmoi; no separate bootstrap is needed."
-  exit 0
-fi
-
-targets=(
-  "$HOME/.codex/plugins/higgsfield"
-)
-apply_args=(-S "$source_dir" apply --refresh-externals -v)
 if [[ "$mode" == dry-run ]]; then
-  apply_args+=(-n)
-fi
-echo "$(cli_emoji '🔄')Refreshing managed design sources; chezmoi will report each operation."
-chezmoi "${apply_args[@]}" "${targets[@]}"
-
-if [[ "$mode" == dry-run ]]; then
+  echo "$(cli_emoji '·')would fast-forward $plugin"
   echo "$(cli_emoji '✅')Design skill refresh preview complete."
   exit 0
 fi
+
+echo "$(cli_emoji '🔄')fast-forwarding $plugin"
+git -C "$plugin" pull --ff-only
 
 echo "$(cli_emoji 'ℹ️')Design skills refreshed. Restart agent sessions to load updates."

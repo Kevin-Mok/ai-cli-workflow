@@ -34,20 +34,20 @@ color=#cbe4ff
 #label=HERO 
 ##CHAIN=solana
 ##PAIR=B4Vwozy1FGtp8SELXSXydWSzavPUGnJ77DURV2k4MhUV
-#command=/home/example/.config/i3blocks/scripts/dexscreener abstract 0x3771b51b5a705338fa19702f249afcaa94b0cd8c
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/dexscreener abstract 0x3771b51b5a705338fa19702f249afcaa94b0cd8c
 #interval=5
 
 #[kraken]
 #label=BTC 
 ##TICKER=BTCUSDC
-##command=/home/example/.config/i3blocks/scripts/kraken BTCUSDC
-#command=/home/example/.config/i3blocks/scripts/kraken BTCUSDC
+##command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/kraken BTCUSDC
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/kraken BTCUSDC
 #interval=30
 
 #[kraken]
 #label=ETH 
 ##TICKER=ETHUSDC
-#command=/home/example/.config/i3blocks/scripts/kraken ETHUSDC
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/kraken ETHUSDC
 #interval=30
 
 ## [ticker]
@@ -58,7 +58,7 @@ color=#cbe4ff
 #[kraken]
 #label=SOL 
 ##TICKER=SOLUSD
-#command=/home/example/.config/i3blocks/scripts/kraken SOLUSD
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/kraken SOLUSD
 #interval=30
 
 # [kraken]
@@ -70,35 +70,35 @@ color=#cbe4ff
 #label=PIXL 
 ##CHAIN=ethereum
 ##PAIR=0x31c0ba10e4e12be6cdceb612e5e829d977532bfc
-#command=/home/example/.config/i3blocks/scripts/dexscreener ethereum 0x31c0ba10e4e12be6cdceb612e5e829d977532bfc
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/dexscreener ethereum 0x31c0ba10e4e12be6cdceb612e5e829d977532bfc
 #interval=30
 
 #[dexscreener]
 #label=PENGU 
 ##CHAIN=solana
 ##PAIR=B4Vwozy1FGtp8SELXSXydWSzavPUGnJ77DURV2k4MhUV
-#command=/home/example/.config/i3blocks/scripts/dexscreener solana B4Vwozy1FGtp8SELXSXydWSzavPUGnJ77DURV2k4MhUV
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/dexscreener solana B4Vwozy1FGtp8SELXSXydWSzavPUGnJ77DURV2k4MhUV
 #interval=5
 
 #[dexscreener-fdv]
 #label=TRUMP 
-#command=/home/example/.config/i3blocks/scripts/dexscreener-fdv solana a8nphpcjqtqhdquk35uj9hy2ysgxfkczgunwvkd3k7vc
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/dexscreener-fdv solana a8nphpcjqtqhdquk35uj9hy2ysgxfkczgunwvkd3k7vc
 #interval=30
 
 #[dexscreener]
 #label=ANIME 
-#command=/home/example/.config/i3blocks/scripts/dexscreener arbitrum 0xbbf3209130df7d19356d72eb8a193e2d9ec5c234 
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/dexscreener arbitrum 0xbbf3209130df7d19356d72eb8a193e2d9ec5c234 
 #interval=30
 
 #[dexscreener]
 #label=TRUMP 
-#command=/home/example/.config/i3blocks/scripts/dexscreener solana a8nphpcjqtqhdquk35uj9hy2ysgxfkczgunwvkd3k7vc
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/dexscreener solana a8nphpcjqtqhdquk35uj9hy2ysgxfkczgunwvkd3k7vc
 #interval=30
 
 #[kraken]
 #label=AVAX 
 ##TICKER=AVAXUSD
-#command=/home/example/.config/i3blocks/scripts/kraken AVAXUSD
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/kraken AVAXUSD
 #interval=30
 
 #[dexscreener]
@@ -109,7 +109,7 @@ color=#cbe4ff
 
 #[ticker]
 #label=GOOG 
-#command=/home/example/.config/i3blocks/scripts/ticker GOOG
+#command={{ .chezmoi.homeDir }}/.config/i3blocks/scripts/ticker GOOG
 #interval=30
 
 # [ticker]

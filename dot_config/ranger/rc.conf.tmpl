@@ -683,10 +683,10 @@ map rr source ~/.config/ranger/rc.conf
 
 #  backgrounds [[[ # 
 
-# map w shell /home/example/scripts/apply-pywal-theme %f && sudo ~/st/make-st.sh
-map w shell /home/example/scripts/apply-pywal-theme %f
-map bd shell mv %f /home/example/Pictures/Backgrounds/dark
-map bl shell mv %f /home/example/Pictures/Backgrounds/light
+# map w shell {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme %f && sudo ~/st/make-st.sh
+map w shell {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme %f
+map bd shell mv %f {{ .chezmoi.homeDir }}/Pictures/Backgrounds/dark
+map bl shell mv %f {{ .chezmoi.homeDir }}/Pictures/Backgrounds/light
 # map be shell mv %f editing
 # map bn shell mv %f non-editing
 

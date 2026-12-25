@@ -3,10 +3,10 @@
 set $term kitty
 #set $term gnome-terminal
 # set $term kitty
-set $term_alt /home/example/scripts/st-terminal
+set $term_alt {{ .chezmoi.homeDir }}/scripts/st-terminal
 {{ if eq .chezmoi.hostname "x1-carbon" }}
 set $term kitty
-set $term_alt /home/example/scripts/st-terminal
+set $term_alt {{ .chezmoi.homeDir }}/scripts/st-terminal
 # set $term_alt urxvt
 #exec dunst
 exec /usr/lib/notification-daemon-1.0/notification-daemon
@@ -14,8 +14,8 @@ exec compton
 exec imwheel
 exec numlockx on
 exec xbacklight -set 10
-# exec /home/example/scripts/apply-pywal-theme "$(/home/example/scripts/shuffler \"/home/example/Pictures/Backgrounds/dark\")"
-exec /home/example/scripts/apply-pywal-theme $(/home/example/scripts/shuffler "$HOME/Pictures/Backgrounds/dark")
+# exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$({{ .chezmoi.homeDir }}/scripts/shuffler \"{{ .chezmoi.homeDir }}/Pictures/Backgrounds/dark\")"
+exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme $({{ .chezmoi.homeDir }}/scripts/shuffler "$HOME/Pictures/Backgrounds/dark")
 {{ end }}
 # exec xrdb ~/.Xresources && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs wal -i > /dev/null
 # exec --no-startup-id i3-msg 'workspace $ws1; exec $term'
@@ -25,8 +25,8 @@ exec --no-startup-id i3-msg workspace $ws1
 exec --no-startup-id $browser
 exec --no-startup-id vesktop
 #exec --no-startup-id i3-msg 'workspace $ws6; exec signal-desktop'
-exec --no-startup-id /home/example/scripts/speechnotes-dictation --prewarm
-exec --no-startup-id /home/example/scripts/ubuntu-start
+exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/speechnotes-dictation --prewarm
+exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/ubuntu-start
 # Supervised media conveyor queries idle without changing existing lock or suspend behavior.
 exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/media-screensaver service
 # Capture this graphical session's i3 socket, including after an i3 restart.
@@ -49,9 +49,9 @@ set $browser "google-chrome"
 #set $browser_secondary "google-chrome-stable"
 # set $browser "chromium"
 set $browser_secondary "firefox"
-set $scripts_path /home/example/scripts
+set $scripts_path {{ .chezmoi.homeDir }}/scripts
 # Path to the hands-free voice tooling repo (contains voice.sh).
-set $hands_free_tools "/home/example/coding/hands-free-tools"
+set $hands_free_tools "{{ .chezmoi.homeDir }}/coding/hands-free-tools"
 set $sch_dir "$HOME/Documents/School"
 
 #  app shortcuts [[[ # 
@@ -65,7 +65,7 @@ bindsym Control+Shift+Return exec $term
 bindsym Control+$mod+Return exec $term_alt
 # bindsym Control+$mod+Return exec st
 # PROTIP: You can also dynamically set dmenu's colors this way:
-bindsym Mod4+Return exec /home/example/scripts/dmenu-history -nb "$fg" -nf "$bg" -sb "$bg" -sf "$fg"
+bindsym Mod4+Return exec {{ .chezmoi.homeDir }}/scripts/dmenu-history -nb "$fg" -nf "$bg" -sb "$bg" -sf "$fg"
 # bindsym Mod4+Return exec dmenu_run -nb "$fg" -nf "$bg" -sb "$bg" -sf "$fg"
 # bindsym Mod4+Return exec dmenu_run
 # There also is the (new) i3-dmenu-desktop which only displays applications
@@ -76,9 +76,9 @@ bindsym Mod4+Return exec /home/example/scripts/dmenu-history -nb "$fg" -nf "$bg"
 # bindsym Mod4+c exec $browser
 # bindsym Mod4+$mod+c exec chatterino
 #bindsym Mod4+c exec chatterino
-bindsym Mod4+c exec "$term -e sh -lc 'cd /home/example/linux-config && exec /home/example/.local/share/fnm/node-versions/v22.15.0/installation/bin/node /home/example/.local/share/fnm/node-versions/v22.15.0/installation/lib/node_modules/@openai/codex/bin/codex.js --no-alt-screen'"
+bindsym Mod4+c exec "$term -e sh -lc 'cd {{ .chezmoi.homeDir }}/linux-config && exec {{ .chezmoi.homeDir }}/.local/share/fnm/node-versions/v22.15.0/installation/bin/node {{ .chezmoi.homeDir }}/.local/share/fnm/node-versions/v22.15.0/installation/lib/node_modules/@openai/codex/bin/codex.js --no-alt-screen'"
 bindsym Mod4+$mod+c exec $browser
-# bindsym Mod4+e exec notify-send "HPS Word Count" "$(pdftotext /home/example/school/latex-notes/hps/essay.pdf - | wc -w)"
+# bindsym Mod4+e exec notify-send "HPS Word Count" "$(pdftotext {{ .chezmoi.homeDir }}/school/latex-notes/hps/essay.pdf - | wc -w)"
 # bindsym Mod4+e exec emacs
 # bindsym Mod4+e exec ~/scripts/twem
 # bindsym Mod4+f exec firefox
@@ -118,7 +118,7 @@ bindsym Mod4+u exec $type_delay_cmd && xdotool type user@example.invalid'
 # bindsym Mod4+$mod+u exec pass -c uoft/acorn
 # bindsym Mod4+w exec notify-send "watson status" "$(watson status)"
 # bindsym Mod4+$mod+w exec notify-send "watson stop" "$(watson status && watson stop)"
-bindsym Control+Mod4+w exec $term -e nvim /home/example/.config/watson/state.tmp
+bindsym Control+Mod4+w exec $term -e nvim {{ .chezmoi.homeDir }}/.config/watson/state.tmp
 # bindsym Mod4+x exec $swex
 bindsym Control+$mod+x exec $type_delay_cmd && xdotool type 'http://codm.ataraxy.tk/'
 bindsym Mod4+z exec cliqz
@@ -127,13 +127,13 @@ bindsym Mod4+z exec cliqz
 #  screenshot [[[ # 
 
 set $screenshot_folder "{{ .chezmoi.homeDir }}/Pictures/screenshots/desktop/unsorted"
-set $scripts_path /home/example/scripts
+set $scripts_path {{ .chezmoi.homeDir }}/scripts
 {{ if .ext_kb }}
 # bindsym Mod4+x exec ~/scripts/xmodmap-custom
 bindsym Mod4+x exec notify-send "xmodmap" "$(~/scripts/xmodmap-custom)"
-# bindsym Mod4+e exec notify-send "HPS Word Count" "$(pdftotext /home/example/school/latex-notes/hps/essay.pdf - | wc -w)"
+# bindsym Mod4+e exec notify-send "HPS Word Count" "$(pdftotext {{ .chezmoi.homeDir }}/school/latex-notes/hps/essay.pdf - | wc -w)"
  #bindsym Print --release exec "scrot -s $screenshot_folder/screenshot-$(date +%F_%T).png -e 'xclip -selection c -t image/png < $f'"
-#bindsym Print --release exec --no-startup-id scrot -s "/home/example/Pictures/screenshots/desktop/unsorted/screenshot-$(date +%F_%T).png" -e 'xclip -selection c -t image/png < $f'
+#bindsym Print --release exec --no-startup-id scrot -s "{{ .chezmoi.homeDir }}/Pictures/screenshots/desktop/unsorted/screenshot-$(date +%F_%T).png" -e 'xclip -selection c -t image/png < $f'
 bindsym Print --release exec --no-startup-id ~/scripts/i3-screenshot region
 bindsym Control+Print --release exec --no-startup-id ~/scripts/i3-screenshot window
 {{ else }}
@@ -353,20 +353,20 @@ bindsym Control+$mod+a floating enable; resize set 400px 150px; move absolute po
 
 #  backgrounds [[[ # 
 
-set $make_st_script "/home/example/st/make-st.sh"
+set $make_st_script "{{ .chezmoi.homeDir }}/st/make-st.sh"
 # test
 
 {{ if eq .chezmoi.hostname "x1-carbon" }}
-bindsym Control+Shift+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dark light -n 1)")" && $make_st_script
-bindsym Control+Shift+w exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
+bindsym Control+Shift+q exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dark light -n 1)")" && $make_st_script
+bindsym Control+Shift+w exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
 bindsym Control+$mod+z exec feh --bg-fill ~/Pictures/Backgrounds/dim/black.jpg
 {{ else }}
-bindsym Control+$mod+q exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dark light -n 1)")" && $make_st_script
-bindsym Control+$mod+w exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
+bindsym Control+$mod+q exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/$(shuf -e dark light -n 1)")" && $make_st_script
+bindsym Control+$mod+w exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
 {{ end }}
-bindsym $mod+r exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/dark")" && $make_st_script
-bindsym $mod+l exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/light")" && $make_st_script
-bindsym Control+$mod+y exec /home/example/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
+bindsym $mod+r exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/dark")" && $make_st_script
+bindsym $mod+l exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds/light")" && $make_st_script
+bindsym Control+$mod+y exec {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$($scripts_path/shuffler -i "$HOME/Pictures/Backgrounds")" && $make_st_script
 
 #  ]]] backgrounds # 
 
@@ -610,7 +610,7 @@ bindsym $mod+period exec --no-startup-id /home/kevin/scripts/i3-titlebar-font up
 bindsym $mod+comma exec --no-startup-id /home/kevin/scripts/i3-titlebar-font down
 bindsym $mod+Shift+t exec --no-startup-id /home/kevin/scripts/i3-titlebar-font reset
 # bindsym $mod+Control+r reload
-bindsym $mod+Control+u exec xrdb ~/.Xresources && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs /home/example/scripts/apply-pywal-theme > /dev/null
+bindsym $mod+Control+u exec xrdb ~/.Xresources && grep wallpaper ~/.cache/wal/colors.sh | cut -d\' -f2 | xargs {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme > /dev/null
 
 # exit i3 (logs you out of your X session)
 bindsym Control+$mod+s exec systemctl suspend
@@ -781,7 +781,7 @@ bindsym Mod4+Pause exec ~/scripts/twem
 
 #  voice dictation [[[ #
 # Menu/right app key triggers the floating Speechnotes dictation helper.
-bindsym Menu exec --no-startup-id /home/example/scripts/speechnotes-dictation
+bindsym Menu exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/speechnotes-dictation
 # Keychron Q11 M2 can be remapped to Print for region screenshots via scrot.
 # Pause toggles nerd-dictation via voice.sh.
 # Log any issues but never trigger i3's nagbar.

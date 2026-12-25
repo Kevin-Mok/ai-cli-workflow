@@ -1,5 +1,5 @@
 xrandr --setprovideroutputsource modesetting NVIDIA-0
-/home/example/scripts/apply-desktop-display-layout
+{{ .chezmoi.homeDir }}/scripts/apply-desktop-display-layout
 # [[ -f ~/.Xresources ]] && xrdb -merge ~/.Xresources
 [[ -f ~/.Xresources ]] && xrdb ~/.Xresources
 # xrandr --auto
@@ -12,7 +12,7 @@ xmodmap ~/tmp/.Xmodmap-laptop
 # redshift -O 2000
 ~/scripts/redshift-control set 3000
 xset r rate $XSET_DELAY $XSET_RATE
-# exec /home/example/Downloads/dwm/reload-dwm.sh
+# exec {{ .chezmoi.homeDir }}/Downloads/dwm/reload-dwm.sh
 
 # dunst &
 /usr/lib/notification-daemon-1.0/notification-daemon &
@@ -22,9 +22,9 @@ numlockx on &
 #start-pulseaudio-x11 &
 #sudo alsa force-reload
 
-# /home/example/scripts/apply-pywal-theme "$(/home/example/scripts/shuffler \"$HOME/Pictures/Backgrounds/dim/non-editing\")" && /home/example/st/make-st.sh &
-# /home/example/scripts/apply-pywal-theme $(/home/example/scripts/shuffler "$HOME/Pictures/Backgrounds/dim/non-editing") &
-/home/example/scripts/apply-pywal-theme $(/home/example/scripts/shuffler "$HOME/Pictures/Backgrounds/dim/editing") &
+# {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme "$({{ .chezmoi.homeDir }}/scripts/shuffler \"$HOME/Pictures/Backgrounds/dim/non-editing\")" && {{ .chezmoi.homeDir }}/st/make-st.sh &
+# {{ .chezmoi.homeDir }}/scripts/apply-pywal-theme $({{ .chezmoi.homeDir }}/scripts/shuffler "$HOME/Pictures/Backgrounds/dim/non-editing") &
+{{ .chezmoi.homeDir }}/scripts/apply-pywal-theme $({{ .chezmoi.homeDir }}/scripts/shuffler "$HOME/Pictures/Backgrounds/dim/editing") &
 
 # # Statusbar loop
 # while true; do
@@ -32,7 +32,7 @@ numlockx on &
    # sleep 1m    # Update time every minute
 # done &
 
-# # wal -i $(/home/example/scripts/shuffler "$HOME/Pictures/Backgrounds/dim/non-editing") &
+# # wal -i $({{ .chezmoi.homeDir }}/scripts/shuffler "$HOME/Pictures/Backgrounds/dim/non-editing") &
 # wal -i "$HOME/Pictures/Backgrounds/dim/editing/captain-marvel.jpg" &
 # exec dwm
 
