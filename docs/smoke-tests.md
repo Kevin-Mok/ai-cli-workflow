@@ -252,6 +252,21 @@ Install the pinned backend into a fresh disposable prefix. These checks inspect 
 - Action: python3 -B tests/test_blooddisk.py
   Expected: Eleven tests pass, covering help/usage exit codes, JSON plan, glyph-free `--plain`, stale rebuild, current-binary skip, `--desktop` and build failure.
 
+## BloodDisk release updater
+
+`blooddisk-update` downloads a BloodDisk release archive and its SHA-256 file, verifies the digest, extracts into a staging folder beside the install, swaps it into `~/.local/opt/blooddisk-linux-x86_64` (override with `--install` or `BLOODDISK_RELEASE_DIR`), and launches the app in a terminal. `--archive` uses an already downloaded archive and its `.sha256` file.
+
+- Action: ./dot_local/bin/executable_blooddisk-update --help
+  Expected: Usage naming `blooddisk-update`, flag descriptions, exit status 0; no download starts.
+- Action: ./dot_local/bin/executable_blooddisk-update --dry-run --plain
+  Expected: Glyph-free plan with `repo`, `release`, `source`, `install` and `previous`, then a dry-run line; nothing is downloaded or replaced.
+- Action: ./dot_local/bin/executable_blooddisk-update --no-run
+  Expected: "Downloading", "Verifying SHA-256", "Extracting" and "installed" progress; the install folder holds an executable `blooddisk` and the release `README.txt`; no app window opens. A checksum mismatch stops before extraction with exit 3.
+- Action: ~/.local/opt/blooddisk-linux-x86_64/blooddisk --scan /usr/share/icons
+  Expected: The installed release binary scans and prints disk usage without a window.
+- Action: python3 -B tests/test_blooddisk_update.py
+  Expected: Eighteen offline tests pass, covering help/usage exit codes, checksum parsing and mismatch, install/update JSON, previous-version reporting, `--plain` without glyphs, `--desktop`, launch argument forwarding and unsafe archive rejection.
+
 ## Codex Session Search
 
 Run the installed command from any directory; before installation, use

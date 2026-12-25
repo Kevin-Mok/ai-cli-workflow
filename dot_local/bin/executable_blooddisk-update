@@ -1,0 +1,502 @@
+#!/usr/bin/env python3
+"""blooddisk-update - install or update BloodDisk from a verified release archive.
+
+Why: the manual update flow (download the archive and its checksum, run
+`sha256sum --check`, extract, `cd`, `./blooddisk`) leaves half-verified
+downloads and stale installs. This helper downloads the newest release, checks
+SHA-256 before anything is extracted, swaps the install folder in one rename,
+and launches the app.
+
+Usage:
+  blooddisk-update                       # update latest, then launch in a terminal
+  blooddisk-update --version 0.3.0       # install a pinned release
+  blooddisk-update --no-run              # update only
+  blooddisk-update --desktop             # also refresh the application menu entry
+  blooddisk-update --archive ~/Downloads/blooddisk-linux-x86_64.tar.gz
+  blooddisk-update --install ~/apps/blooddisk --dry-run --json
+  blooddisk-update -- --scan /usr/share  # app arguments, passed at launch
+
+The default install folder is ~/.local/opt/blooddisk-linux-x86_64. The
+download is checked against the release's .sha256 file, extracted into a
+staging folder beside the install, then renamed into place. A failed update
+restores the previous folder.
+
+Options:
+  --version VERSION  release to install, e.g. 0.3.0 (default: latest)
+  --install PATH     install folder (default: $BLOODDISK_RELEASE_DIR, else
+                     ~/.local/opt/blooddisk-linux-x86_64)
+  --repo OWNER/NAME  GitHub repository (default: $BLOODDISK_REPO, else
+                     TibixDev/blooddisk)
+  --archive PATH     use a local archive instead of downloading one
+  --checksum PATH    checksum file for --archive (default: ARCHIVE.sha256)
+  --desktop          run tools/desktop to refresh the application menu entry
+  --run              launch even when stdout is not a terminal
+  --no-run           never launch
+  --dry-run          print the plan and stop
+  --json             print one JSON object on stdout
+  --plain            glyph-free ASCII output (also CLI_PLAIN=1)
+  --quiet            print only errors
+  -h, --help         show this help and exit 0
+
+Exit codes: 0 ok, 2 usage or invalid input, 3 runtime failure, 130 interrupt.
+
+Requires Python 3.9+ and network access unless --archive is used.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+NAME = "blooddisk-linux-x86_64"
+ARCHIVE_NAME = f"{NAME}.tar.gz"
+CHECKSUM_NAME = f"{ARCHIVE_NAME}.sha256"
+DEFAULT_REPO = os.environ.get("BLOODDISK_REPO") or "TibixDev/blooddisk"
+DEFAULT_INSTALL = Path(os.environ.get("BLOODDISK_RELEASE_DIR") or
+                       (Path.home() / ".local" / "opt" / NAME))
+RELEASE_BASE = "https://github.com/{repo}/releases"
+EXIT_OK, EXIT_USAGE, EXIT_RUNTIME, EXIT_INTERRUPT = 0, 2, 3, 130
+CHUNK = 256 * 1024
+USER_AGENT = "blooddisk-update (github.com/TibixDev/blooddisk)"
+
+
+class UsageError(Exception):
+    """Bad argument or unusable input file."""
+
+
+class Reporter:
+    """Human output that never pollutes --json stdout."""
+
+    def __init__(self, plain: bool, quiet: bool, as_json: bool):
+        self.plain = plain
+        self.quiet = quiet
+        self.as_json = as_json
+        self.show_progress = sys.stderr.isatty() and not quiet
+
+    def message(self, emoji: str, text: str) -> None:
+        if self.quiet:
+            return
+        stream = sys.stderr if self.as_json else sys.stdout
+        prefix = "" if self.plain else f"{emoji} "
+        print(prefix + text, file=stream)
+
+    def activity(self, emoji: str, text: str) -> None:
+        if self.quiet:
+            return
+        prefix = "" if self.plain else f"{emoji} "
+        print(prefix + text, file=sys.stderr)
+
+    def field(self, label: str, value: str) -> None:
+        if self.quiet:
+            return
+        stream = sys.stderr if self.as_json else sys.stdout
+        print(f"   {label:<9} {value}", file=stream)
+
+
+def size_text(count: int) -> str:
+    if count >= 1024 * 1024:
+        return f"{count / (1024 * 1024):.1f} MiB"
+    return f"{count / 1024:.1f} KiB"
+
+
+def time_text(seconds: float) -> str:
+    return f"{seconds:.1f}s"
+
+
+def parse_checksum(text: str) -> tuple[str, str]:
+    """Return (lowercase digest, listed filename) from a sha256sum-style file."""
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 1)
+        if len(parts) != 2 or not re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
+            raise UsageError(f"bad checksum line: {line!r}")
+        return parts[0].lower(), parts[1].strip().lstrip("*").strip()
+    raise UsageError("checksum file is empty")
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(CHUNK), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def release_version(root: Path) -> str | None:
+    readme = root / "README.txt"
+    if not readme.is_file():
+        return None
+    match = re.search(r"BloodDisk (\d+\.\d+\.\d+)", readme.read_text(errors="replace"))
+    return match.group(1) if match else None
+
+
+def check_install_target(install: Path) -> None:
+    if (install / "Makefile").is_file() and (install / "app").is_dir():
+        raise UsageError(f"--install: refusing to replace the BloodDisk checkout at {install}")
+    if not install.exists():
+        return
+    if not install.is_dir():
+        raise UsageError(f"--install: {install} exists but is not a folder")
+    if not any(install.iterdir()):
+        return
+    if not (install / "blooddisk").is_file() and not (install / "README.txt").is_file():
+        raise UsageError(
+            f"--install: {install} is not a BloodDisk install; "
+            "move it aside or choose another folder with --install")
+
+
+def download(url: str, destination: Path, reporter: Reporter) -> int:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    started = time.monotonic()
+    written = 0
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response, \
+                destination.open("wb") as handle:
+            header = response.headers.get("Content-Length")
+            total = int(header) if header and header.isdigit() else None
+            last_report = started
+            while True:
+                chunk = response.read(CHUNK)
+                if not chunk:
+                    break
+                handle.write(chunk)
+                written += len(chunk)
+                now = time.monotonic()
+                if reporter.show_progress and now - last_report >= 0.4:
+                    last_report = now
+                    progress(reporter, written, total, now - started)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"download failed for {url}: HTTP {error.code}") from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"download failed for {url}: {error.reason}") from error
+    except OSError as error:
+        raise RuntimeError(f"could not write {destination}: {error}") from error
+    if reporter.show_progress:
+        progress(reporter, written, written, time.monotonic() - started, final=True)
+    return written
+
+
+def progress(reporter: Reporter, done: int, total: int | None, elapsed: float,
+             final: bool = False) -> None:
+    if total:
+        line = f"   {done * 100 // total:>3}%  {size_text(done)} / {size_text(total)}  {time_text(elapsed)}"
+    else:
+        line = f"   {size_text(done)}  {time_text(elapsed)}"
+    print("\r" + line, end="\n" if final else "", file=sys.stderr, flush=True)
+
+
+def extract_release(archive: Path, destination: Path) -> Path:
+    """Extract a release archive after checking every member path."""
+    try:
+        tar_file = tarfile.open(archive, "r:gz")
+    except (tarfile.TarError, OSError) as error:
+        raise RuntimeError(f"could not read {archive}: {error}") from error
+    with tar_file:
+        members = tar_file.getmembers()
+        for member in members:
+            name = member.name
+            if name.startswith("/") or ".." in Path(name).parts:
+                raise RuntimeError(f"unsafe archive member: {name}")
+            if member.isdev() or member.isfifo():
+                raise RuntimeError(f"unsafe archive member: {name} (not a regular file)")
+        roots = {Path(member.name).parts[0] for member in members if member.name}
+        if roots != {NAME}:
+            found = ", ".join(sorted(roots)) or "nothing"
+            raise RuntimeError(f"archive root must be {NAME}, found {found}")
+        try:
+            tar_file.extractall(destination, filter="data")
+        except TypeError:  # Python < 3.12 without the data filter
+            tar_file.extractall(destination)
+        except (tarfile.TarError, OSError) as error:
+            raise RuntimeError(f"could not extract {archive}: {error}") from error
+    root = destination / NAME
+    binary = root / "blooddisk"
+    if not root.is_dir() or not binary.is_file():
+        raise RuntimeError(f"archive is missing {NAME}/blooddisk")
+    if not os.access(binary, os.X_OK):
+        raise RuntimeError(f"archive member {NAME}/blooddisk is not executable")
+    return root
+
+
+def replace_install(staged: Path, install: Path) -> None:
+    """Swap the staged folder into place, restoring the old one on failure."""
+    backup = None
+    if install.exists():
+        backup = install.parent / f".{install.name}.previous-{os.getpid()}"
+        os.rename(install, backup)
+    try:
+        os.rename(staged, install)
+    except OSError as error:
+        if backup is not None and not install.exists():
+            os.rename(backup, install)
+        raise RuntimeError(f"could not move the new install into {install}: {error}") from error
+    if backup is not None:
+        shutil.rmtree(backup, ignore_errors=True)
+
+
+def refresh_desktop(install: Path) -> None:
+    script = install / "tools" / "desktop"
+    if not script.is_file():
+        raise RuntimeError(f"this release has no tools/desktop; BloodDisk {install} is installed")
+    result = subprocess.run([str(script)], cwd=install, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"tools/desktop failed with exit {result.returncode}; "
+            "BloodDisk is installed, rerun it to refresh the menu entry")
+
+
+def source_urls(repo: str, version: str | None) -> tuple[str, str]:
+    if version:
+        base = f"{RELEASE_BASE.format(repo=repo)}/download/v{version}"
+    else:
+        base = f"{RELEASE_BASE.format(repo=repo)}/latest/download"
+    return f"{base}/{ARCHIVE_NAME}", f"{base}/{CHECKSUM_NAME}"
+
+
+def resolve_inputs(args: argparse.Namespace) -> dict:
+    raw_install = args.install or DEFAULT_INSTALL
+    install = Path(os.path.abspath(Path(raw_install).expanduser()))
+    if install.parent == install:
+        raise UsageError(f"--install: {install} cannot be the file system root")
+    check_install_target(install)
+    previous = release_version(install) if install.is_dir() else None
+    if args.archive:
+        archive = Path(os.path.abspath(Path(args.archive).expanduser()))
+        if not archive.is_file():
+            raise UsageError(f"--archive: no file at {archive}")
+        checksum = Path(os.path.abspath(Path(args.checksum).expanduser())) if args.checksum \
+            else Path(f"{archive}.sha256")
+        if not checksum.is_file():
+            raise UsageError(f"--checksum: no file at {checksum}")
+        source = str(archive)
+        checksum_source = str(checksum)
+        archive_url = checksum_url = None
+    else:
+        archive_url, checksum_url = source_urls(args.repo, args.version)
+        source, checksum_source = archive_url, checksum_url
+        archive = checksum = None
+    return {
+        "install": install,
+        "previous": previous,
+        "archive": archive,
+        "checksum": checksum,
+        "source": source,
+        "checksum_source": checksum_source,
+        "archive_url": archive_url,
+        "checksum_url": checksum_url,
+    }
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="blooddisk-update",
+        description="Install or update BloodDisk from its published release archive.",
+        epilog="App arguments go after --, e.g. "
+               "`blooddisk-update -- --scan /usr/share`.",
+        allow_abbrev=False,
+    )
+    parser.add_argument("--version", metavar="VERSION", help="release to install (default: latest)")
+    parser.add_argument("--install", metavar="PATH", help="install folder")
+    parser.add_argument("--repo", metavar="OWNER/NAME", help="GitHub repository")
+    parser.add_argument("--archive", metavar="PATH", help="local release archive")
+    parser.add_argument("--checksum", metavar="PATH", help="checksum file for --archive")
+    parser.add_argument("--desktop", action="store_true", help="refresh the menu entry")
+    parser.add_argument("--run", action="store_true", help="launch even without a terminal")
+    parser.add_argument("--no-run", action="store_true", help="never launch")
+    parser.add_argument("--dry-run", action="store_true", help="print the plan and stop")
+    parser.add_argument("--json", action="store_true", help="print one JSON object")
+    parser.add_argument("--plain", action="store_true", help="glyph-free ASCII output")
+    parser.add_argument("--quiet", action="store_true", help="print only errors")
+
+    tail: list[str] = []
+    if "--" in argv:
+        index = argv.index("--")
+        argv, tail = argv[:index], argv[index + 1:]
+    options, rest = parser.parse_known_args(argv)
+    if options.run and options.no_run:
+        parser.error("--run and --no-run cannot be used together")
+    for item in rest:
+        if item.startswith("-"):
+            parser.error(f"unknown flag: {item} (pass app flags after --)")
+        parser.error(f"unexpected argument: {item}")
+    if options.repo and not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", options.repo):
+        parser.error(f"--repo: expected OWNER/NAME, got {options.repo!r}")
+    if options.version:
+        match = re.fullmatch(r"v?([0-9]+\.[0-9]+\.[0-9]+)", options.version.strip())
+        if not match:
+            parser.error(f"--version: expected a release like 0.3.0, got {options.version!r}")
+        options.version = match.group(1)
+    options.repo = options.repo or DEFAULT_REPO
+    options.app_args = rest + tail
+    return options
+
+
+def print_plan(reporter: Reporter, args: argparse.Namespace, resolved: dict) -> None:
+    release = f"v{args.version}" if args.version else "latest"
+    previous = resolved["previous"]
+    if not args.json:
+        reporter.message("\U0001F9B8", f"blooddisk-update  {time.strftime('%a %Y-%m-%d %H:%M')}")
+        print(file=sys.stdout)
+    reporter.field("repo", args.repo)
+    reporter.field("release", release)
+    reporter.field("source", resolved["source"])
+    reporter.field("install", str(resolved["install"]))
+    reporter.field("previous", previous or "none (fresh install)")
+
+
+def execute(args: argparse.Namespace, reporter: Reporter, resolved: dict) -> int:
+    install: Path = resolved["install"]
+    started = time.monotonic()
+    try:
+        install.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise RuntimeError(f"could not create {install.parent}: {error}") from error
+    try:
+        workdir = Path(tempfile.mkdtemp(prefix=f".{NAME}-update-", dir=install.parent))
+    except OSError as error:
+        raise RuntimeError(f"could not write in {install.parent}: {error}") from error
+    try:
+        if resolved["archive"] is not None:
+            archive = resolved["archive"]
+            checksum_text = Path(resolved["checksum"]).read_text(errors="replace")
+            reporter.message("\U0001F4C2", f"Using local archive {archive}")
+            size = archive.stat().st_size
+        else:
+            archive = workdir / ARCHIVE_NAME
+            reporter.message("\u2B07\uFE0F", f"Downloading {ARCHIVE_NAME}")
+            size = download(resolved["archive_url"], archive, reporter)
+            reporter.field("download", f"{size_text(size)} in {time_text(time.monotonic() - started)}")
+            checksum_text = fetch_text(resolved["checksum_url"])
+        reporter.message("\U0001F510", "Verifying SHA-256")
+        expected, listed = parse_checksum(checksum_text)
+        actual = sha256_file(archive)
+        if actual != expected:
+            raise RuntimeError(
+                f"SHA-256 mismatch for {resolved['source']}: "
+                f"expected {expected}, got {actual} (listed as {listed})")
+        reporter.field("sha256", actual)
+        reporter.message("\U0001F4E6", "Extracting")
+        root = extract_release(archive, workdir)
+        version = release_version(root)
+        if resolved["previous"]:
+            reporter.activity("\u26A0\uFE0F", f"Replacing BloodDisk {resolved['previous']}")
+        replace_install(root, install)
+        if args.desktop:
+            reporter.message("\U0001F5A5\uFE0F", "Refreshing the application menu entry")
+            refresh_desktop(install)
+        elapsed = time.monotonic() - started
+        reporter.message("\u2705", f"BloodDisk {version or 'release'} installed in {time_text(elapsed)}")
+        reporter.field("install", str(install))
+        launching = should_launch(args)
+        report_json(args, reporter, resolved, size, actual, version, launching)
+        launch(args, install, reporter, launching)
+        return EXIT_OK
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def fetch_text(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"download failed for {url}: HTTP {error.code}") from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"download failed for {url}: {error.reason}") from error
+
+
+def should_launch(args: argparse.Namespace) -> bool:
+    if args.no_run or args.dry_run:
+        return False
+    if args.run:
+        return True
+    return not args.json and not args.quiet and sys.stdout.isatty()
+
+
+def launch(args: argparse.Namespace, install: Path, reporter: Reporter, launching: bool) -> None:
+    if not launching:
+        return
+    binary = install / "blooddisk"
+    reporter.message("\U0001F680", "Launching BloodDisk")
+    try:
+        os.execv(str(binary), [str(binary), *args.app_args])
+    except OSError as error:
+        raise RuntimeError(f"could not launch {binary}: {error}") from error
+
+
+def json_payload(args: argparse.Namespace, resolved: dict, *, size: int | None = None,
+                 digest: str | None = None, version: str | None = None,
+                 launched: bool = False, dry_run: bool = False) -> dict:
+    return {
+        "ok": True,
+        "repo": args.repo,
+        "requested": args.version or "latest",
+        "version": version,
+        "previous": resolved["previous"],
+        "source": resolved["source"],
+        "checksum": resolved["checksum_source"],
+        "sha256": digest,
+        "bytes": size,
+        "install": str(resolved["install"]),
+        "desktop": args.desktop,
+        "launched": launched,
+        "app_args": args.app_args,
+        "dry_run": dry_run,
+    }
+
+
+def report_json(args: argparse.Namespace, reporter: Reporter, resolved: dict, size: int,
+                digest: str, version: str | None, launched: bool) -> None:
+    if not args.json:
+        return
+    print(json.dumps(json_payload(
+        args, resolved, size=size, digest=digest, version=version, launched=launched),
+        sort_keys=True))
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    try:
+        args = parse_args(argv)
+    except SystemExit as exit_request:
+        return int(exit_request.code)
+    plain = args.plain or os.environ.get("CLI_PLAIN") == "1"
+    reporter = Reporter(plain=plain, quiet=args.quiet, as_json=args.json)
+    try:
+        resolved = resolve_inputs(args)
+        print_plan(reporter, args, resolved)
+        if args.dry_run:
+            reporter.message("\u2139\uFE0F", "Dry run: nothing downloaded or changed")
+            if args.json:
+                print(json.dumps(json_payload(args, resolved, dry_run=True), sort_keys=True))
+            return EXIT_OK
+        return execute(args, reporter, resolved)
+    except UsageError as error:
+        prefix = "" if plain else "\u274C "
+        print(f"{prefix}blooddisk-update: {error}", file=sys.stderr)
+        return EXIT_USAGE
+    except KeyboardInterrupt:
+        return EXIT_INTERRUPT
+    except RuntimeError as error:
+        prefix = "" if plain else "\u274C "
+        print(f"{prefix}blooddisk-update: {error}", file=sys.stderr)
+        return EXIT_RUNTIME
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
