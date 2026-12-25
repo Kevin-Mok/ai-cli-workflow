@@ -20,7 +20,9 @@ priv fn after_prefix(s: str, p: str) -> str {
 /// chezmoi attributes `bchez` does not apply: the live file is left alone and reported.
 priv fn is_unsupported_name(s: str) -> bool {
     s.starts_with("readonly_") || s.starts_with("encrypted_") || s.starts_with("empty_")
-        || s.starts_with("run_") || s.starts_with("remove_")
+        || s.starts_with("run_") || s.starts_with("remove_") || s.starts_with("modify_")
+        || s.starts_with("create_") || s.starts_with("exact_") || s.starts_with("external_")
+        || s.ends_with(".literal")
 }
 
 /// Reads every attribute left to right. Supported: `dot_ private_ executable_ symlink_ .tmpl`.
@@ -63,7 +65,10 @@ priv fn parse_attrs(base: str) -> Parsed {
     } else {
         false
     };
-    let kind: Kind = if template {
+    // A templated link has no single right answer here: its rendered text is a target, not content.
+    let kind: Kind = if template && link {
+        Kind.Unsupported
+    } else if template {
         Kind.Template
     } else if link {
         Kind.Link
@@ -164,11 +169,12 @@ pub fn tree_key(repo: str, sources: Vec<str>) -> str needs { std.sys.Fs } fails 
     buf.push_str("\n");
     buf.push_str(text_or_empty(std.path.join(repo, ".chezmoiignore"))?);
     buf.push_str("\n");
-    let dirs: Vec<str> = Vec.new();
+    let seen: Set<str> = Set.new();
     for s in sources {
         let parent: str = dir_of(s);
-        if !parent.is_empty() && !dirs.contains(parent.clone()) { dirs.push(parent) };
+        if !parent.is_empty() { let _ = seen.insert(parent) };
     }
+    let dirs: Vec<str> = seen.items_view().to_vec();
     dirs.sort();
     for d in dirs {
         let ignore: str = std.path.join(std.path.join(repo, d), ".chezmoiignore");

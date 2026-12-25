@@ -31,12 +31,12 @@ test "parse_name reads symlink_ as a link" {
     assert kind == Kind.Link && exec == false && owner_only == false;
 }
 
-test "parse_name reads a .tmpl suffix as a template, and a link template is a template" {
+test "parse_name reads a .tmpl suffix as a template, and a link template is unsupported" {
     let (kind, _, _): (Kind, bool, bool) = parse_name("x.tmpl");
     assert kind == Kind.Template;
     let (link_kind, _, _): (Kind, bool, bool) = parse_name("symlink_x.tmpl");
-    // A rendered symlink is a template first: its output decides the link target.
-    assert link_kind == Kind.Template;
+    // Its rendered text is a link target; writing it as content would replace the link.
+    assert link_kind == Kind.Unsupported;
 }
 
 test "parse_name reads every supported attribute in one name" {
@@ -227,4 +227,11 @@ test "duplicates keeps the first sorted name when no duplicate is private_" {
 test "duplicates finds nothing when every target is unique" {
     let sources: Vec<str> = ["a", "b", "dir/c"];
     assert duplicates(sources).len() == 0u64;
+}
+
+test "attributes that would destroy a live file are unsupported" {
+    for name in ["modify_dot_x", "create_dot_x", "exact_x", "external_x", "symlink_dot_x.tmpl", "dot_x.literal"] {
+        let (kind, _, _) = bchez.parse_name(name)
+        assert kind == .Unsupported
+    }
 }
