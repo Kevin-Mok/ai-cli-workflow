@@ -40,7 +40,7 @@ those four had no release archive at the time.
 | `diff -u` | 6.10 ms | 5.86 ms | 2.11 ms | 1.71 ms | **2.89×** | 10/10 |
 | `fd -t f '*.md'` | 8.82 ms | 8.16 ms | 3.60 ms | 3.34 ms | **2.45×** | 8/8 |
 | `rg -n blood` | 15.61 ms | 14.00 ms | 8.93 ms | 8.10 ms | **1.75×** | 8/8 |
-| `jq '.formulae\|length'` | 202.72 ms | 200.09 ms | 148.79 ms | 145.18 ms | **1.36×** | 8/8 |
+| `jq` | 202.72 ms | 200.09 ms | 148.79 ms | 145.18 ms | **1.36×** | 8/8 |
 | `sha256sum` | 91.36 ms | 88.22 ms | 85.03 ms | 83.34 ms | **1.07×** | 8/8 |
 | `wc -l` | 7.62 ms | 7.44 ms | 7.26 ms | 6.37 ms | **1.05×** | 8/8 |
 
