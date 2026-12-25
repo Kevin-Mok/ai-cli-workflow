@@ -157,11 +157,11 @@ For the first eight, files are `tools/bchez/<file>.blood` and `<file>_tests.bloo
   - `tools/bchez/`: `package.blood` (entry `bchez.main`, toolchain `0.0.22`, no dependencies), `types.blood`, stubs, and `check`, modelled on `~/coding/ranger-blood/scripts/check`
   - `scripts/executable_build-bchez`: builds `--release` with `BLOOD_CC=clang-19`, then moves the result over `~/.local/bin/bchez`. Has `--help` and `--dry-run`
   - `.chezmoiignore` gains `tools/`; `.gitignore` gains `/tools/bchez/.blood/`
-- [ ] Claude: create the 10 worktrees, start all 10 workers
-- [ ] Claude, meanwhile: `main.blood`. Lock, load, scan, decide, act, save, print. `Raced` triggers one more pass. One file's failure is recorded and the rest continue. Duplicates are moved to the backup only after `managed` fails, then it retries once
-- [ ] Claude: for each branch, rerun its done-check, read the diff, merge, rerun all `bchez` tests. One retry per shard, then Claude finishes it. `fish-cutover` merges last
-- [ ] Claude: `python3 -m pytest -q tests/test_bchez.py` passes with none skipped
-- [ ] Claude: live acceptance, then docs, then push. Remove the 10 worktrees and branches
+- [x] Claude: create the 10 worktrees, start all 10 workers
+- [x] Claude, meanwhile: `main.blood`. Lock, load, scan, decide, act, save, print. `Raced` triggers one more pass. One file's failure is recorded and the rest continue. Duplicates are moved to the backup only after `managed` fails, then it retries once
+- [x] Claude: for each branch, rerun its done-check, read the diff, merge, rerun all `bchez` tests. One retry per shard, then Claude finishes it. `fish-cutover` merges last
+- [x] Claude: `python3 -m pytest -q tests/test_bchez.py` passes with none skipped
+- [x] Claude: live acceptance, then docs, then push. Remove the 10 worktrees and branches
 
 **Docs:** `README.md` (lines 817-835 and 1020), `tasks/lessons.md`, and the 2026-12-24 postmortem once its own session has committed it. In `AGENTS.md`, replace "scoped `chezmoi apply`" with `refresh-config PATH`, after the `skill-audit` gate passes. Files `bchez` writes are not in chezmoi's own records, so a bare `chezmoi apply` can prompt again. Check: `python3 -m pytest -q tests/test_ai_workflow_contract.py`.
 
@@ -229,3 +229,22 @@ Facts found, for the contract:
 - `tools/bchez/check` on a probe test: PASS, exit 0. `blood build --release`: exit 0, about 1 s.
 - `hex_digest`, `parse_managed`, `HELP`, `STATE_VERSION` and `no_stamp` were added to the contract, and `managed` also takes the repo path.
 - `merge_template` renders its candidate by writing it to a 0600 file in `run_dir` and running `sh -c 'exec chezmoi execute-template < "$1"' sh FILE`.
+
+### 2026-12-24 19:40, built, installed and live
+
+- Ten eco shards merged. Review fixes: destructive attributes (`modify_`, `create_`, templated links), link entries, chezmoi's hashed link records, attributes read from the file name only, and `--dry-run` refused on the chezmoi path, which ignores it.
+- `blood test`: 98 passed. `tests/test_bchez.py`: 31 passed, none skipped. Both refresh-config shell tests: exit 0.
+- Dry run on the real home listed the same 7 files as `chezmoi status`. Its one import, `reasoningEffort` in `opencode.json`, was read first.
+- First live run: 2.4 s, no prompt. `opencode.json` kept its name. A 0700 `~/.local/share/applications` was kept. A live edit was imported, backed up and undone.
+
+| Run, 10 each | Median | Limit |
+|---|---|---|
+| `bchez`, nothing changed | 0.082 s | 0.15 s |
+| `refresh-config`, nothing changed | 0.461 s | 0.5 s |
+| `refresh-config`, one repo file edited | 0.535 s | 0.5 s, missed |
+| `refresh-config`, one file added | 1.508 s | 1.5 s, missed |
+
+The `refresh-config` rows include 0.42 s of fish startup, which an open shell does not pay.
+
+- Failing before this work and left alone: 3 tests in `tests/test_cli_emoji_fish.py`, 2 in `tests/test_ai_workflow_contract.py`.
+- Open: the 2026-12-24 postmortem is another session's uncommitted file, so it does not mention `bchez` yet.
