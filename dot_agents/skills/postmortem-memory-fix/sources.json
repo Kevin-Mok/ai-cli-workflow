@@ -18271,6 +18271,15 @@
     "local-bitty-default-entry-silent-exit"
    ],
    "decision": "New general rule: a display-conditional default entry must not be assumed silent, and every build/install smoke of the binary must clear DISPLAY. Registered as local-bitty-default-entry-silent-exit with runtime verification."
+  },
+  {
+   "sha256": "00469daffd3c89730f9984074b1c0738c668828d9aca00142b5889f26a2e571c",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-26-staged-foreign-rename-published.md"
+   ],
+   "reviewed_on": "2026-12-26",
+   "findings": [],
+   "decision": "No new general rule. This is shared-checkout commit discipline: the index is shared state, so read git diff --cached --stat before committing and use the pathspec form git commit -- <paths>. Recorded in tasks/lessons.md; the premature rename publication is reported to the owner rather than reverted unilaterally."
   }
  ],
  "review": {
