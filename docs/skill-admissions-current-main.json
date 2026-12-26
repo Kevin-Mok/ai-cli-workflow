@@ -365,6 +365,30 @@
       ],
       "privacy_scope": "Public sources; sanitized aggregates only.",
       "checks": "public"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "orch-eco",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 1,
+      "description_bytes": 186,
+      "body_bytes": 3174,
+      "description_tokens": 46.5,
+      "body_tokens": 793.5,
+      "weighted_cost": 125.85,
+      "score": 7.151370679380215,
+      "evidence": "2026-12-25 explicit request for an `orch-eco N` orchestrator skill that fans out exactly N 1214 eco subagents and never implements a shard itself.",
+      "distinct": "Owns explicit-N eco fan-out with an orchestrator-only role; handoff-sa runs plan cards sequentially by default and xqc-swarm lets the orchestrator code.",
+      "case_ids": [
+        "orch-eco-swarm"
+      ],
+      "precedents": [
+        "existing:handoff-sa",
+        "existing:plan",
+        "existing:metaprompt-run"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [

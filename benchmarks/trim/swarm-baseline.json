@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "116b76956eaf09bc7ebf5adbedeb8bd4b6741bc50b9e7651a882905473638e60",
-  "catalog_sha256": "0e8d7e477111ef04a2eb6511307838aa95c86b84bd95579cceb355bb25184ed8",
-  "case_count": 80,
-  "exact_matches": 72,
-  "exact_match_accuracy": 0.9,
-  "micro_precision": 0.9402985074626866,
-  "micro_recall": 0.9402985074626866,
-  "micro_f1": 0.9402985074626865,
+  "cases_sha256": "8fb1fb4605bc6d5ada047ac7ec56a2a591d64a3d14344e36b1eaba18943dd0eb",
+  "catalog_sha256": "e5fcce05b6fdb79cd45a0ddb079bde9ad6a4c0979697ba11cb10bcc7d8d0cdf7",
+  "case_count": 81,
+  "exact_matches": 73,
+  "exact_match_accuracy": 0.9012345679012346,
+  "micro_precision": 0.9411764705882353,
+  "micro_recall": 0.9411764705882353,
+  "micro_f1": 0.9411764705882353,
   "per_case": [
     {
       "id": "brand-kit",
@@ -330,9 +330,15 @@
     {
       "id": "systemd-service-live",
       "exact_match": true
+    },
+    {
+      "id": "orch-eco-swarm",
+      "exact_match": true
     }
   ],
   "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
-  "gate_errors": [],
+  "gate_errors": [
+    "case set differs from frozen baseline"
+  ],
   "baseline_accuracy": 0.9
 }

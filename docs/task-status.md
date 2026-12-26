@@ -580,3 +580,11 @@ This document records delivery milestones and verification for completed reposit
 - Verified: extracted crate byte-identical to this repository before new commits; 111 tests pass in a fresh GitHub clone; installed binary built from `~/coding/ai-pace-rust`; live reload rebuilt and swapped the running process.
 - Known: `gen.py --check` and `gen_write.py --check` report drift that predates the move (Python `ai-pace` changed in `a107e8b7`). The warm table benchmark measured 54.6 ms against a 50 ms budget on a busy machine; old and new binaries timed the same.
 - Rollback: revert this commit and run the restored `scripts/executable_ai-pace-rust-build`.
+
+## orch-eco orchestrator skill — feat(orch-eco): fan out N eco subagents under an orchestrator-only role
+
+- Complete: new `orch-eco` skill (explicit N, `opendesign/deepseek-v4.1-flash-eco` workers, orchestrator never implements a shard), admission PASS at 186B description / 3174B body, frozen case `orch-eco-swarm`, vetted inventory entry, `sync-paths` registration, live `~/.agents` copy and `~/.claude` link.
+- Verified: 7/7 admission tests pass; trigger eval 73/81 with gate PASS; two eco smoke shards ran and returned real reports; repo and live `SKILL.md` both 3397B.
+- Unverified: no 3+ writer orch-eco run yet; model selection is proven only in OpenCode.
+- Rollback: revert the commit, remove `~/.agents/skills/orch-eco` and its `~/.claude` symlink, then rerun `refresh-config`.
+- Delivery: focused commit and push to `origin/main`; pre-existing dirty and untracked work excluded.

@@ -483,6 +483,7 @@
 "dot_agents/skills/next-tasks/agents/openai.yaml"
 "dot_agents/skills/night/SKILL.md"
 "dot_agents/skills/night/references/next-card.md"
+"dot_agents/skills/orch-eco/SKILL.md"
 "dot_agents/skills/personal-context/agents/openai.yaml"
 "dot_agents/skills/personal-context/references/explicit-conversation.md"
 "dot_agents/skills/plan-metaprompt/SKILL.md"

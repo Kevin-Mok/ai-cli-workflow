@@ -2405,6 +2405,15 @@ Do not use real credentials for this check.
 - Action: In a scratch repo, send `swarm add a test to a.py and to b.py` (two writer shards).
   Expected: Each writer works in its own `.worktrees/<shard>` on a `swarm/<shard>` branch, no `git stash` is used, the coordinator merges one branch at a time with tests after each, then `git worktree list` shows only the main checkout.
 
+## orch-eco explicit-N fan-out
+
+- Action: In an OpenCode session with 3 independent read-only audit shards, send `orch-eco 3 map scripts/, tests/ and dot_config/i3blocks/`.
+  Expected: The skill loads, a 3-row shard table appears, all 3 subagents launch together on `opendesign/deepseek-v4.1-flash-eco`, and each report carries status, commands with exit codes and risks.
+- Action: Send `orch-eco 4` for a task with only 2 independent shards.
+  Expected: Only 2 workers spawn and the report states why N was reduced; no filler agent.
+- Action: In a harness that cannot choose a subagent model, send `orch-eco 2 <task>`.
+  Expected: The agent stops and says eco cannot be selected; it substitutes no other model and runs no shards.
+
 ## OpenCode DeepSeek V4.1 Flash daily driver and pacing
 
 - Action: Run `jq . ~/.config/opencode/opencode.json`, then inspect the `oc`, `ocd`, `ocf`, `ocm`, `ock`, `ocp`, and `ocz` abbreviations in a fresh Fish shell.

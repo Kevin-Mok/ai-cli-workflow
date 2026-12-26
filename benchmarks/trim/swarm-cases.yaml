@@ -529,6 +529,13 @@
       "expected": [
         "systemd-service"
       ]
+    },
+    {
+      "id": "orch-eco-swarm",
+      "prompt": "orch-eco 8 orchestrate eight eco subagents across the audit shards",
+      "expected": [
+        "orch-eco"
+      ]
     }
   ]
 }

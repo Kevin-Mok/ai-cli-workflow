@@ -648,6 +648,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:orch-eco": {
+      "candidate": "repo:orch-eco",
+      "description": "Use for `orch-eco N`, \"orch-eco swarm\" or \"N ecos\": the current session becomes orchestrator of N 1214-eco subagents, fans out, verifies each report, and never implements a shard itself.",
+      "description_sha256": "2af681afda58207f663af2076e602a35a7ffc27d9a8ea2ce9489e5faa388fd9f",
+      "job": "Orchestrate a user-sized fan-out of eco subagents without implementing a shard.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:personal-context": {
       "candidate": "existing:personal-context",
       "description": "Use automatically for personal or cross-project development/design choices: direction, scope, architecture, tooling, milestones or collaboration; explicit $personal-context discussions of motivations, tastes, goals and working experiences. Skip mechanical work.",
@@ -1794,6 +1804,12 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "PASS",
       "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
       "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
+      "description_basis": "detected public skill frontmatter"
+    },
+    "repo:orch-eco": {
+      "verdict": "PASS",
+      "job": "Orchestrate a user-sized fan-out of eco subagents without implementing a shard.",
+      "description": "Use for `orch-eco N`, \"orch-eco swarm\" or \"N ecos\": the current session becomes orchestrator of N 1214-eco subagents, fans out, verifies each report, and never implements a shard itself.",
       "description_basis": "detected public skill frontmatter"
     },
     "repo:hallmark": {
