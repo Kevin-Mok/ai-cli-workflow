@@ -1179,9 +1179,12 @@ this.
   version, source commit and tag in `~/.local/state/blood-cli/manifest/`, and
   writes `~/.config/fish/conf.d/blood-cli.fish`, which routes the classic
   commands that tool replaces and falls back to the classic binary when the
-  Blood tool fails. Every app from the `dev` branch is enabled with tag `dev`,
-  and `blood-cli-update.timer` reruns `blood-cli update` at 08:00 daily, which
-  pulls `origin/dev` into its own worktree and rebuilds the enabled tools.
+  Blood tool fails. Every app from the `dev` branch that builds is enabled with
+  tag `dev`, and `blood-cli-update.timer` reruns `blood-cli update` at 08:00
+  daily, which pulls `origin/dev` into its own worktree and rebuilds the enabled
+  tools. `bterm` is the one exception: its dev link step needs the HarfBuzz,
+  FreeType and Fontconfig development libraries, so it stays out until that
+  resolves.
   `blood-cli status` shows the table, `disable TOOL...` drops one, `revert`
   returns to the classic commands, `revert --purge` deletes the builds too, and
   `catalog` lists every tool and what it replaces.
