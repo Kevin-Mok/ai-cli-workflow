@@ -1,12 +1,12 @@
 ---
 name: orch-eco
-description: Use for `orch-eco N`, "orch-eco swarm" or "N ecos": the current session becomes orchestrator of N 1214-eco subagents, fans out, verifies each report, and never implements a shard itself.
+description: Use for `orch-eco N`, "orch-eco swarm" (max 3) or "orch-eco zerg" (10x): the current session becomes orchestrator of eco subagents, fans out, verifies each report, and never implements a shard itself.
 ---
 
 # orch-eco
 
-`orch-eco 7 <task>` / `orch-eco` on the current task means: fan out N workers,
-stay the orchestrator. The current session scopes, briefs, verifies and merges.
+`orch-eco <task>` / `orch-eco N <task>` means: fan out workers, stay the
+orchestrator. The current session scopes, briefs, verifies and merges.
 Workers do the implementation on `opendesign/deepseek-v4.1-flash-eco` (1214 eco).
 
 ## The split
@@ -19,15 +19,20 @@ Workers do the implementation on `opendesign/deepseek-v4.1-flash-eco` (1214 eco)
 
 ## Sizing N
 
-- N comes from the user. `orch-eco` with no number means 3.
+- `orch-eco` alone means 1 worker: this eco orchestrator plus one eco worker.
+  Add a second only when two shards are truly independent.
+- `orch-eco swarm` caps at 3. Three is the parallel-speed ceiling worth paying
+  for; past 3 the machine slows faster than the split gains.
+- `orch-eco zerg` is 10x swarm: 30 workers, clamped by the machine cap.
+- Explicit `orch-eco N` is N, also clamped at 20.
+- Machine cap is 20 eco workers total. Count CLI eco workers with
+  `pgrep -fc '^opencode run -m opendesign/'`; subagents spawned inside this
+  harness share its process, so `pgrep` cannot see them and you count those
+  yourself. Clamp N and say why.
 - Eco is the whole point, so pass the exact model id
   `opendesign/deepseek-v4.1-flash-eco` to each worker. If this harness cannot
   choose a subagent model, say so and stop; do not silently substitute another
   model or the normal free-first `sa` fallback.
-- Cap is 10, and it is machine-wide: CLI eco workers already running count. Subagents
-  spawned inside this harness share its process, so `pgrep` cannot see them; count
-  those yourself. `pgrep -fc '^opencode run -m opendesign/'` covers other CLI runs.
-  Clamp N and say why.
 - N cannot exceed real independent shards. Spawn `min(N, ready shards)` and
   report the difference; a filler agent burns tokens and produces nothing.
 - Above 5 workers, workers run only their focused done-check. You run the full

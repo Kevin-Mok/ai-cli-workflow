@@ -2407,10 +2407,14 @@ Do not use real credentials for this check.
 
 ## orch-eco explicit-N fan-out
 
-- Action: In an OpenCode session with 3 independent read-only audit shards, send `orch-eco 3 map scripts/, tests/ and dot_config/i3blocks/`.
-  Expected: The skill loads, a 3-row shard table appears, all 3 subagents launch together on `opendesign/deepseek-v4.1-flash-eco`, and each report carries status, commands with exit codes and risks.
+- Action: In an OpenCode session with 3 independent read-only audit shards, send `orch-eco swarm map scripts/, tests/ and dot_config/i3blocks/`.
+  Expected: The skill loads, a 3-row shard table appears, exactly 3 subagents launch together on `opendesign/deepseek-v4.1-flash-eco`, and each report carries status, commands with exit codes and risks.
+- Action: Send `orch-eco` alone for a task with 2 independent shards.
+  Expected: One eco worker spawns for one shard; the other shard is dropped or done later, and no second worker appears without independence.
 - Action: Send `orch-eco 4` for a task with only 2 independent shards.
   Expected: Only 2 workers spawn and the report states why N was reduced; no filler agent.
+- Action: Send `orch-eco zerg` on a task with many independent shards.
+  Expected: The agent targets 30 workers, clamps to 20 minus any eco workers already running, and states the clamp.
 - Action: In a harness that cannot choose a subagent model, send `orch-eco 2 <task>`.
   Expected: The agent stops and says eco cannot be selected; it substitutes no other model and runs no shards.
 

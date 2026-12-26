@@ -588,3 +588,11 @@ This document records delivery milestones and verification for completed reposit
 - Unverified: no 3+ writer orch-eco run yet; model selection is proven only in OpenCode.
 - Rollback: revert the commit, remove `~/.agents/skills/orch-eco` and its `~/.claude` symlink, then rerun `refresh-config`.
 - Delivery: focused commit and push to `origin/main`; pre-existing dirty and untracked work excluded.
+
+## orch-eco sizing retune — feat(orch-eco): default one worker, swarm 3, zerg 30, cap 20
+
+- Complete: default `orch-eco` now spawns 1 eco worker under this eco orchestrator; `swarm` caps at 3; `zerg` is 10x swarm (30) clamped by a new 20-worker machine cap; explicit N still allowed, also clamped at 20.
+- Verified: admission ledger refreshed at 200B description / 3473B body (cost 136.825, score 6.578); 7/7 admission tests and trigger gate PASS; live copy reapplied from source.
+- Unverified: no real `swarm` or `zerg` run yet; the 20-worker cap is enforced by counting rules, not by an external limiter.
+- Rollback: revert this commit, remove the live `~/.agents/skills/orch-eco` copy and its `~/.claude` link, then rerun `refresh-config`.
+- Delivery: focused commit and push to `origin/main`; pre-existing dirty and untracked work excluded.
