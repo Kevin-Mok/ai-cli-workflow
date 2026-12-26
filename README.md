@@ -127,9 +127,9 @@ high-leverage properties:
   chezmoi-managed `~/.agents/system-design/` reference pack for
   ExampleProject-style architecture, coding, UI, source-lineage, Knowledge
   Base, and education-platform decisions.
-- README sync is manual-only: explicitly request the versioned `readme`
-  skill to review public docs for alignment with setup, usage, command flags,
-  repo positioning, and real screenshots.
+- README and public-GitHub launch work is manual-only: explicitly request the
+  versioned `gh-publish` skill to audit public docs, write the README hook and
+  About line, set topics, and capture real screenshots.
 - Non-trivial work is expected to move through tracked plans instead of
   disappearing into chat scrollback.
 - Kevin uses [native Firstmate with Codex](docs/firstmate.md): run Codex in
@@ -213,10 +213,11 @@ setup and validation workflow lives in
 
 ### 3. Reusable Local Skills
 
-<img src="assets/readme-skill.png" alt="The tracked readme skill source rendered in a terminal: frontmatter, screenshot capture step and outcome states" width="88%">
+<img src="assets/readme-skill.png" alt="The tracked README launch skill source rendered in a terminal before its gh-publish rename" width="88%">
 
-The tracked `readme` skill source, rendered from this repo: one inspectable
-file per recurring job, versioned beside its references.
+The tracked README launch skill source, rendered from this repo before its
+`gh-publish` rename: one inspectable file per recurring job, versioned beside
+its references.
 
 [`dot_agents/skills/`](dot_agents/skills/) turns repeated prompting into
 reusable capabilities shared across Codex and Claude Code. Each skill is
@@ -388,11 +389,11 @@ Representative highlights:
   `personal-context-sync` commits eligible context changes, rebases onto its
   tracked upstream, and pushes; runtime `.context.lock` and `cache/` files stay
   ignored. A `personal-context-sync.timer` user timer runs the sync hourly.
-- [`readme`](dot_agents/skills/readme/SKILL.md)
-  checks install, usage, command flags, stack rationale, and recruiter-facing
-  value on explicit request, and captures 2-3 real screenshots into `assets/`
-  when the repo has a visible surface. It never runs automatically before
-  commits or pushes.
+- [`gh-publish`](dot_agents/skills/gh-publish/SKILL.md)
+  audits install, usage, command flags and stack rationale, writes the README
+  hook and a catchy About line, sets precise topics and prepares the social
+  preview, and captures 2-3 real screenshots into `assets/` when the repo has a
+  visible surface. It never runs automatically before commits or pushes.
 
 This category matters because it makes repository knowledge,
 documentation quality, and output discipline persistent instead of

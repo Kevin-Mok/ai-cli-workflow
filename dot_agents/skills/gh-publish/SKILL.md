@@ -1,101 +1,118 @@
 ---
-name: readme
-description: Use only when explicitly asked for a readme audit or README screenshots.
+name: gh-publish
+description: Use when making a repository look impressive on GitHub: launch-ready README, catchy About description, precise topics, real screenshots, social preview, badges, homepage and release surface. Also audits an existing README for truth and presentation. Not for deploying the app or building a marketing site.
 ---
 
-# Readme
+# GitHub publish
 
-When explicitly requested, keep the root `README.md` aligned with the repository
-and visually convincing. Focus on truthfulness, recruiter-first information
-hierarchy, runnable onboarding, repo-based tech-stack explanation, a consolidated
-recruiter-facing hook, and real screenshots of the product. Read the contract,
-compare README claims with the actual files and commands, repair or report each
-gap, and capture the images that sell the repo.
+Turn a repository into something worth starring on first scroll. One workflow
+covers the public GitHub surfaces: README, About, topics, social preview,
+homepage and release. Every sentence must survive a stranger clicking through.
 
-## Quick Start
+## Start
 
-1. Read `references/readme-contract.md`.
-2. Inspect the root `README.md` and the files the current change touches.
-3. Verify whether the README still matches the repository and recruiter-readability bar.
-4. Capture 2-3 real screenshots when the repo has a visible surface
-   (`references/screenshots.md`).
-5. If any issue is fixable now, return `update_in_same_change` and include safe README repairs in the matching commit.
-6. Return `blocked` only for the README repair when it cannot safely be included; report the finding and continue eligible commits.
+1. Confirm repo identity, owner, visibility and audience:
+   `gh repo view --json nameWithOwner,visibility,description,repositoryTopics,homepageUrl,url`.
+   Ask when the target repo, visibility or audience is ambiguous.
+2. Read tracked evidence: root `README.md`, manifests, scripts, docs, `--help`
+   output and existing `assets/`. Prefer tracked files over memory.
+3. Run the repo's privacy gate before making anything public or capturing images:
+   no tokens, keys, `.env` files, emails, private URLs, internal paths, customer
+   data or unrelated private work in the README, images or topics.
+4. Decide which surfaces the repo can honestly support. A backend with no visible
+   output gets no screenshots, not a fabricated one.
 
-## Outcome States
+## README as the landing page
 
-- `pass_no_change`: README is accurate, illustrated where the repo has a surface, and passes the recruiter-first gate.
-- `update_in_same_change`: README can be made compliant in the same change and must be edited alongside the scope change.
-- `blocked`: the README repair cannot safely enter scope; report it while continuing eligible commits.
+Default order unless the user asks for operator-first:
 
-A repo with no capturable surface keeps `pass_no_change` and reports
-`capture: unavailable (<reason>)`. A repo with a surface and no screenshots
-reports `capture: missing` and returns `update_in_same_change`.
+1. Title, one-line pitch, hero image.
+2. Hook: at least two sentences (about 35+ words) answering what this is, who
+   benefits and why it matters. Specific beats clever.
+3. Proof next to the claim: screenshot, recording or terminal capture.
+4. Quickstart with only commands you actually ran or verified against `--help`.
+5. What it does and how it works.
+6. Tech stack and why each layer was chosen.
+7. Configuration, flags, limits and known risks.
+8. License.
 
-## Workflow
+Rules:
 
-1. Determine whether the gate applies.
-   - Run only on explicit user request; README edits, public-interface changes, commits and pushes do not trigger this skill automatically.
-   - Resolve skill metadata from repo-local `dot_agents/skills/readme`, then repo-local `.agents/skills/readme`, then `$HOME/.agents/skills/readme` (or `README_SKILL_DIR` when explicitly set).
-2. Ground every README claim in repo evidence.
-   - Read the relevant config, skills, scripts, docs, and existing README sections.
-   - Prefer tracked files over memory.
-3. Audit the front-of-file hierarchy before checking coverage.
-   - Default to a recruiter-first structure unless the user explicitly asks for a different order.
-   - Require a substantive opening hook: at least two sentences (or short paragraph), and at least ~35 words.
-   - The opening must explicitly answer: What is this repo, who benefits, and why it matters.
-   - Recruiter-facing value should be consolidated near the top and not repeatedly scattered across distant sections.
-   - Surface proof early: the hero screenshot, the opening hook, and `Tech Stack And Why Chosen` should appear before setup-heavy sections.
-   - Move `Quick Start`, `How to run`, dense command blocks, and other setup-heavy content later by default.
-   - If the README has top-level `Quick Start`, `Install`, `Setup`, `How to run`, or a major fenced code block before the hero, the opening hook, and `Tech Stack And Why Chosen`, the README is stale unless operator-first ordering was explicitly requested.
-   - Treat these as stale even if technically correct:
-     - generic one-line intros
-     - recruiter-facing value duplicated in multiple distant sections
-     - stack rationale buried below setup blocks
-     - a feature/browse section used as the opening hook substitute
-     - a text-only README for a repo with a visible UI, TUI or desktop surface
-4. Capture or verify screenshots before reporting on them.
-   - Follow `references/screenshots.md`: capture real states, prefer 2-3, keep one hero plus proof.
-   - Never fabricate, mock up, or retouch product state; never capture secrets or private data.
-   - Store images as `assets/<kebab-name>.<ext>` and reference them relatively.
-   - Report `capture: unavailable (<reason>)` when no surface can be reached; never invent one.
-5. Check required coverage from `references/readme-contract.md`.
-   - install/bootstrap
-   - day-to-day use
-   - core command flags or options for README-documented entrypoints
-   - repo-based tech stack and rationale
-   - recruiter-facing value consolidated into the opening hook
-   - real screenshot proof when a surface exists
-6. Verify commands and flags before documenting them.
-   - Use local `--help`, usage output, or script source.
-   - If a command has no meaningful flags to explain, state that directly in the README.
-7. Keep the tech stack section grounded in the repo.
-   - Center it on repo-evidenced layers: `chezmoi`, Codex CLI/config, AGENTS chain, local skills, Graphiti MCP/Neo4j, terminal tooling, and Python/Bash automation.
-   - Pair each layer with one concise "why chosen" rationale.
-8. Choose the final outcome state:
-   - `pass_no_change`: no issues and capture not missing.
-   - `update_in_same_change`: any fixable README issue is present.
-   - `blocked`: README repair cannot safely enter this scope; continue other eligible commits.
+- The first screen must answer "what is this and why care" before install steps.
+- Badges only for live signal: CI status, latest release, license. Skip vanity
+  star, visitor and "made with" badges.
+- One image per claim, 2-3 total, strongest first. Follow
+  `references/screenshots.md`; never mock or retouch product state.
+- Relative, tracked image paths with real alt text. No leading `/` or absolute paths.
+- Add a table of contents only when the README is genuinely long.
+- Inline links, no detached footnote blocks.
+- Preserve unrelated user edits; touch only the presentation work.
 
-## Default Order
+Full readiness gate: `references/readme-contract.md`.
 
-Prefer this order unless the user explicitly asks for another order:
+## Catchy About
 
-1. Title, hero screenshot, plus longer opening hook
-2. `Tech Stack And Why Chosen`
-3. Optional architecture/implementation snapshot
-4. Proof screenshots next to the workflow they illustrate
-5. Install, bootstrap, day-to-day commands, and deeper operator docs
+The About line is a search result, a share card and a first impression at once.
 
-## Commit Flow Rules
+- GitHub limit is 350 characters; aim for 60-140. One line works.
+- Formula: verb + concrete object + distinct outcome, for a named user.
+  Bad: "A modern, blazingly fast tool for managing your dotfiles seamlessly."
+  Good: "One command turns a fresh Arch box into my full desktop: dotfiles,
+  terminal, editor and AI tooling."
+  Bad: "AI-powered workflow automation platform."
+  Good: "My AI CLI workflow: shared instructions, skills and gates across Codex,
+  Claude Code and OpenCode."
+- Specific nouns beat adjectives. One differentiator. Numbers only when true.
+- Ban unless literally true: "blazingly fast", "next-gen", "seamless",
+  "empowers", "leverages", "game-changing", "revolutionary", "AI-powered".
+- Draft three candidates, choose one, and set it after ownership is clear:
+  `gh repo edit --description "..."` then verify
+  `gh repo view --json description`.
 
-- This audit is manual-only; commit and push workflows do not require it.
-- Never fabricate recruiter copy, installation steps, tech-stack claims, CLI flags, or screenshots.
-- If `README.md` contains unrelated dirty work, include only safely separable in-scope repairs. Report any remaining README conflict without blocking other eligible work.
+## Topics
 
-## Output Contract
+- 8-12 precise, lowercase, hyphenated. Mix language, domain, technique, platform,
+  integration and outcome; all must be true of the repo.
+- No jokes, unrelated trending tags, duplicate near-synonyms or spaces.
+- Read existing topics first:
+  `gh api repos/{owner}/{repo}/topics --jq '.names[]'`.
+- Add and remove deliberately:
+  `gh repo edit --add-topic dotfiles --add-topic chezmoi --remove-topic wrong`.
+- Verify the final list from the API, not from memory.
 
-When the state is not `pass_no_change`, list each issue as:
-- `coverage`, `hierarchy`, or `capture`
-- the specific stale section/claim or missing image
-- line/evidence that triggered the mismatch
+## Social preview
+
+GitHub has no API for the repository social preview image, so this surface is a
+generated asset plus a manual handoff.
+
+- Produce a 1280x640 PNG under 1 MB that still reads at 400 px wide: repo name,
+  the one-line pitch and the strongest real visual. Large text, no tiny details.
+- Store it at `assets/social-preview.png` (or `.github/social-preview.png`) and
+  verify dimensions before handing it over.
+- Print the exact path and the manual steps: repository Settings, General,
+  Social preview, Edit, Upload. Do not report it as live until the user confirms.
+- Capture or compose from real product state. A designed title card may use the
+  repo's own typography, colors and logo; never fake a product screenshot.
+
+## Homepage and release
+
+- Set a homepage only when a public demo works right now: check it answers with
+  200 and real content. Then `gh repo edit --homepage https://...` and verify
+  `homepageUrl`.
+- Create a release only when requested or when the repo has a real first version.
+  Tag from the manifest version, then write notes: what it does, how to install,
+  known limits. Use `gh release create`.
+- Never change visibility, archive the repo or delete topics as a side effect of
+  presentation work without explicit confirmation.
+
+## Verify and report
+
+- Run `scripts/readme` where installed, then confirm every image path exists,
+  every link resolves and documented commands still run.
+- Confirm the live metadata:
+  `gh repo view --json description,repositoryTopics,homepageUrl,visibility`.
+- Report, in this order: changed files; the chosen About plus alternates; topics
+  added and removed; assets created; surfaces set by CLI; manual steps left; the
+  exact commands used as evidence.
+- Commit and push only through the repo's normal delivery authorization; this
+  skill never publishes on its own.

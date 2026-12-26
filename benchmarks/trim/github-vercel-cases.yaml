@@ -169,9 +169,9 @@
     },
     {
       "id": "intake-readme",
-      "prompt": "Run readme before committing this documented public command change.",
+      "prompt": "Run gh-publish before publishing this repository change.",
       "expected": [
-        "readme"
+        "gh-publish"
       ]
     },
     {

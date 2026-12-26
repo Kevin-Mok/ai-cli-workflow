@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: linux-config-launch
+expected_outcome: |
+  A launch-ready README with a real hero and hook, a specific About line under
+  the GitHub limit, a precise topic set, a 1280x640 social preview asset, and
+  honest reporting of the manual upload step.

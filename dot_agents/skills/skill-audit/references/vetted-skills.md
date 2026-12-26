@@ -63,7 +63,7 @@ were not individually ranked and do not create extra rows here.
 | existing:tailscale-preview | 4 | 2 | 322 | 5384 | 215 | 4.65 | Owns phone/LAN preview | 2026-12-21 card preview | none |
 | existing:malicious-skill-check | 4 | 2 | 210 | 1725 | 96 | 10.46 | Owns hostile-skill triage | 2026-12-21 LeaderboardCoup protection; 22 scanner tests | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
-| existing:readme | 4 | 2 | 72 | 5930 | 166.3 | 6.02 | README audit plus real screenshots | 2026-12-23 rename and screenshot capture; L110/F109; public READMEs | none |
+| existing:gh-publish | 4 | 2 | 305 | 5493 | 213.6 | 4.68 | Owns public GitHub launch surfaces | 2026-12-26 user request; README audit and screenshots merged in; L110/F109 | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
 | existing:cli-output | 4 | 2 | 173 | 3111 | 121 | 8.26 | Unique CLI output UX | 2026-12-14 ai-pace UX miss | none |
@@ -184,6 +184,7 @@ KEEP until the approved replacement actually lands.
 
 | ID / name | Value | Uniq | Desc chars | Body B | Cost tok | Score | Why | Evidence | Survivor |
 | existing:long-task-harness | 2 | 0 | 366 | 3556 | 180 | 2.22 | Fold acceptance criteria into handoff | L12/F7; overlapping long-task workflow | existing:context-handoff |
+| existing:readme | 4 | 2 | 72 | 5930 | 166.3 | 6.02 | Former README audit name; merged into the launch skill | 2026-12-23 rename and screenshot capture; L110/F109; public READMEs | existing:gh-publish |
 | existing:commit-plan | 1 | 0 | 344 | 7734 | 279 | 0.72 | Fold planning-only branch into survivor | L0/X1; superseded planning workflow | existing:commit-plan-push |
 | existing:teach-impeccable | 2 | 0 | 149 | 3037 | 113 | 3.53 | Setup behavior folded into UI generator | L7/M2; setup in 5 frontend repos | existing:frontend-design |
 | existing:impeccable | 4 | 2 | 896 | 12510 | 536 | 1.86 | Current umbrella; pending same-slot swap | L10/M0; frontend; setup in 5 repos | pr-38:impeccable |
@@ -728,11 +729,11 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:readme": {
-      "candidate": "existing:readme",
-      "description": "Use only when explicitly asked for a readme audit or README screenshots.",
-      "description_sha256": "93fddd809593ecbf89e34355b478760f2ef8fc43edd96d595afa1162f60e9acc",
-      "job": "Keep public README usage and recruiter presentation accurate, and capture real screenshots for repos with a visible surface.",
+    "repo:gh-publish": {
+      "candidate": "existing:gh-publish",
+      "description": "Use when making a repository look impressive on GitHub: launch-ready README, catchy About description, precise topics, real screenshots, social preview, badges, homepage and release surface. Also audits an existing README for truth and presentation. Not for deploying the app or building a marketing site.",
+      "description_sha256": "7aebaa875154d49055b9fce2af19fba806fe90892214f103778f9a37cfcea7c0",
+      "job": "Own public GitHub launch surfaces: README truth, About, topics, screenshots and social preview.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
