@@ -951,6 +951,7 @@
 "scripts/backup-pc-progress.py"
 "scripts/backup-pc-sync.py"
 "scripts/backup-pc-vm-check"
+"scripts/executable_blood-cli"
 "scripts/codex_notification_source.py"
 "scripts/codex_search_index.py"
 "scripts/codex_search_recaps.py"

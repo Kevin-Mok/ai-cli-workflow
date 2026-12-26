@@ -1,0 +1,308 @@
+#!/usr/bin/env bash
+# blood-cli: opt in to individual Blood CLI drop-ins, and off again.
+#
+# Nothing is routed by default. `enable TOOL` builds that tool from the Blood
+# checkout, records the build (commit, version, tag) and writes a fish conf.d
+# fragment that sends only those classic commands to the Blood binary. Its
+# functions fall back to the classic binary when the Blood tool fails, and
+# `disable`/`revert` removes the routing again.
+#
+# Usage:
+#   blood-cli status [--json] [--plain]
+#   blood-cli enable TOOL... [--tag NAME] [--dry-run]
+#   blood-cli disable TOOL...|--all [--dry-run]
+#   blood-cli revert [--purge]          # disable everything, optionally delete builds
+#   blood-cli build TOOL [TOOL...] [--tag NAME] [--force]
+#   blood-cli catalog [--plain]
+#   blood-cli -h|--help, -V|--version
+#
+# Environment:
+#   BLOOD_CLI_SRC     Blood checkout (default ~/coding/blood)
+#   BLOOD_CLI_STATE   state folder (default ~/.local/state/blood-cli)
+#   BLOOD_CLI_BIN     build folder (default ~/.local/share/blood-cli/bin)
+#   BLOOD_CLI_CONF    generated fish fragment (default ~/.config/fish/conf.d/blood-cli.fish)
+#   BLOOD_CLI_SETTINGS  settings file (default ~/.config/blood-cli/settings)
+#
+# Exit codes: 0 ok, 1 build or write failed, 2 usage, 3 missing checkout or tool.
+set -uo pipefail
+
+version='1.0.0'
+plain=0
+json=0
+dry=0
+purge=0
+force=0
+tag='dev'
+action=''
+args=()
+
+src=${BLOOD_CLI_SRC:-$HOME/coding/blood}
+state=${BLOOD_CLI_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/blood-cli}
+bin_dir=${BLOOD_CLI_BIN:-$HOME/.local/share/blood-cli/bin}
+conf=${BLOOD_CLI_CONF:-$HOME/.config/fish/conf.d/blood-cli.fish}
+settings=${BLOOD_CLI_SETTINGS:-$HOME/.config/blood-cli/settings}
+
+# catalog: tool|package dir|entry|classic commands it replaces (comma list)
+catalog=$(cat <<'EOF'
+bawk|bawk2|bawk2.main|awk
+bbat|bbat|bbat.main|cat
+bcsv|bcsv|bcsv.main|
+bdiff|bdiff|bdiff.main|diff
+bdev|bdev|bdev.main|
+bdu|bdu|bdu.main|du
+bfd|bfd|bfd.main|fd
+bfzf|bfzf|bfzf.main|
+bgrep|bgrep|bgrep.main|rg,grep
+bhash|bhash|bhash.main|sha256sum,b3sum
+bjq|bjq|bjq.main|jq
+blood-loc|blood-loc|blood_loc.main|
+blood-sd|blood-sd|blood_sd.main|
+blood-tools|blood-tools|blood_tools.main|
+bmd|bmd|bmd.main|
+bpm|bpm|bpm.main|
+bproto|bproto|bproto.main|
+bsed|bsed|bsed.main|sed
+bsort|bsort|bsort.main|sort
+bsqlite|bsqlite|bsqlitecli.main|
+bterm|bterm|bterm.main|
+btoml|btoml|btoml.main|
+bwc|bwc|bwc.main|wc
+EOF
+)
+
+say() { if [ "$plain" = 1 ] || [ "${TERM:-}" = dumb ] || [ ! -t 1 ]; then printf '%s\n' "$2" >&2; else printf '%s %s\n' "$1" "$2" >&2; fi; }
+die() { say '❌' "$2" >&2; exit "$1"; }
+usage() { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; }
+
+catalog_row() {
+    printf '%s\n' "$catalog" | awk -F'|' -v t="$1" '$1 == t { print; found=1 } END { exit !found }'
+}
+catalog_tools() { printf '%s\n' "$catalog" | cut -d'|' -f1; }
+
+need_checkout() {
+    [ -d "$src/.git" ] || die 3 "no Blood checkout at $src (set BLOOD_CLI_SRC)"
+    [ -x "$HOME/.blood/bin/blood" ] || command -v blood >/dev/null 2>&1 ||
+        die 3 "no Blood compiler (install it under ~/.blood/bin)"
+}
+
+settings_read() { [ -f "$settings" ] && sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$settings" || true; }
+
+manifest_write() { # tool version commit tag replaces
+    mkdir -p "$state/manifest" || die 1 "cannot write $state/manifest"
+    printf 'tool=%s\nversion=%s\ncommit=%s\ntag=%s\nreplaces=%s\nbuilt=%s\n' \
+        "$1" "$2" "$3" "$4" "$5" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$state/manifest/$1"
+}
+
+build_tool() { # tool [--quiet]
+    local row dir entry out replaces commit v bin log rc
+    row=$(catalog_row "$1") || return 1
+    IFS='|' read -r _ dir entry replaces <<<"$row"
+    out=$bin_dir/$1
+    commit=$(git -C "$src" rev-parse --short=12 HEAD 2>/dev/null) || die 3 "$src is not a git checkout"
+    mkdir -p "$bin_dir" || die 1 "cannot write $bin_dir"
+    log=$state/build-$1.log
+    mkdir -p "$state" || die 1 "cannot write $state"
+    [ "$dry" = 1 ] && { say '·' "would build $1 from $entry at $commit -> $out"; return 0; }
+    say '🔨' "building $1 from $entry (blood $commit)…"
+    ( cd "$src" && PATH="$HOME/.blood/bin:$PATH" blood build "$entry" -o "$out" ) >"$log" 2>&1
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        say '❌' "build failed for $1; log: $log"
+        return 1
+    fi
+    chmod 755 "$out" 2>/dev/null
+    v=$("$out" --version 2>&1 | head -1)
+    [ -n "$v" ] || v='unknown'
+    manifest_write "$1" "$v" "$commit" "$tag" "$replaces"
+    say '✅' "built $1: $v [tag $tag]"
+}
+
+settings_add() {
+    local tool=$1 line
+    mkdir -p "$(dirname "$settings")" || return 1
+    touch "$settings"
+    line="$tool $tag"
+    if settings_read | awk -v t="$tool" '$1 == t { found=1 } END { exit !found }'; then
+        # keep the entry, refresh only its tag
+        local tmp; tmp=$(mktemp) || return 1
+        awk -v t="$tool" -v tag="$tag" '{ if ($1 == t) print $1, tag; else print }' "$settings" >"$tmp"
+        mv "$tmp" "$settings"
+    else
+        printf '%s\n' "$line" >>"$settings"
+    fi
+}
+
+settings_drop() { # tool|--all
+    [ -f "$settings" ] || return 0
+    local tmp; tmp=$(mktemp) || return 1
+    if [ "$1" = '--all' ]; then
+        printf '# blood-cli: no tool is routed; add one with: blood-cli enable TOOL\n' >"$settings"
+    else
+        awk -v t="$1" '$1 != t' "$settings" >"$tmp" && mv "$tmp" "$settings"
+    fi
+}
+
+write_conf() {
+    local enabled t funcs='' pathline
+    enabled=$(settings_read | awk '{ print $1 }')
+    mkdir -p "$(dirname "$conf")" || die 1 "cannot write $conf"
+    if [ "$dry" = 1 ]; then
+        say '·' "would write $conf for: $(printf '%s ' $enabled)"
+        return 0
+    fi
+    {
+        printf '# blood-cli: generated file, do not edit.\n'
+        printf '# Route only the Blood tools you enabled. Remove with: blood-cli revert\n'
+        printf '# Enable more with: blood-cli enable TOOL...   See: blood-cli status\n\n'
+        printf 'if test -d "%s"\n    fish_add_path --global --prepend "%s"\nend\n' "$bin_dir" "$bin_dir"
+    } >"$conf"
+    for t in $enabled; do
+        catalog_row "$t" >/dev/null 2>&1 || continue
+        IFS='|' read -r _ _ _ replaces <<<"$(catalog_row "$t")"
+        [ -n "$replaces" ] || continue
+        for c in ${replaces//,/ }; do
+            echo "" >>"$conf"
+            if [ "$c" = diff ] || [ "$c" = grep ] || [ "$c" = rg ]; then
+                cat >>"$conf" <<EOF
+function $c --wraps $c --description '$c: $t (blood-cli), then classic $c'
+    if command -sq $t
+        command $t$([ "$c" = grep ] && printf ' -n') \$argv
+        set -l rc \$status
+        if test \$rc -eq 0 -o \$rc -eq 1
+            return \$rc
+        end
+        command $c \$argv
+        return
+    end
+    command $c \$argv
+end
+EOF
+            else
+                cat >>"$conf" <<EOF
+function $c --wraps $c --description '$c: $t (blood-cli), then classic $c'
+    if command -sq $t
+        command $t$([ "$c" = sha256sum ] && printf ' --sha256') \$argv
+        set -l rc \$status
+        if test \$rc -ne 0
+            command $c \$argv
+            return
+        end
+        return 0
+    end
+    command $c \$argv
+end
+EOF
+            fi
+        done
+    done
+    say '⚙️' "routed: $(printf '%s ' $enabled)"
+}
+
+status_table() {
+    local enabled t m
+    enabled=$(settings_read | awk '{ print $1 }' | tr '\n' ' ')
+    if [ "$json" = 1 ]; then
+        printf '{"settings":"%s","src":"%s"}\n' "$settings" "$src"
+        return 0
+    fi
+    printf '%-12s %-8s %-10s %-22s %-8s %s\n' TOOL ENABLED TAG BINARY VERSION COMMIT
+    for t in $(catalog_tools); do
+        m=$state/manifest/$t
+        [ -f "$m" ] || continue
+        local ver commit mtag
+        ver=$(sed -n 's/^version=//p' "$m")
+        commit=$(sed -n 's/^commit=//p' "$m")
+        mtag=$(sed -n 's/^tag=//p' "$m")
+        local on
+        case " $enabled " in *" $t "*) on=yes ;; *) on=no ;; esac
+        printf '%-12s %-8s %-10s %-22s %-8s %s\n' "$t" "$on" "$mtag" "$bin_dir/$t" "${ver:0:22}" "$commit"
+    done
+}
+
+do_build() {
+    need_checkout
+    local t
+    for t in "$@"; do
+        catalog_row "$t" >/dev/null 2>&1 || die 2 "unknown tool '$t' (see blood-cli catalog)"
+        build_tool "$t" || exit 1
+    done
+}
+
+parse() {
+    while [ $# -gt 0 ]; do
+        case $1 in
+            -h|--help) usage; exit 0 ;;
+            -V|--version) printf 'blood-cli %s\n' "$version"; exit 0 ;;
+            --plain) plain=1 ;;
+            --json) json=1 ;;
+            --dry-run) dry=1 ;;
+            --purge) purge=1 ;;
+            --force) force=1 ;;
+            --all) args+=(--all) ;;
+            --tag)
+                [ $# -ge 2 ] || die 2 "--tag needs a name"
+                tag=$2; shift ;;
+            -*)
+                die 2 "unknown option '$1' (see blood-cli -h)" ;;
+            *) if [ -z "$action" ]; then action=$1; else args+=("$1"); fi ;;
+        esac
+        shift
+    done
+}
+
+rules_ok() {
+    [ -n "$action" ] || { usage >&2; exit 2; }
+    case $action in
+        status|catalog)
+            [ ${#args[@]} -eq 0 ] || die 2 "$action takes no arguments" ;;
+        build|enable)
+            [ ${#args[@]} -ge 1 ] || die 2 "$action needs at least one tool" ;;
+        disable)
+            [ ${#args[@]} -ge 1 ] || die 2 "disable needs a tool or --all" ;;
+        revert) ;;
+        *) die 2 "unknown command '$action' (see blood-cli -h)" ;;
+    esac
+}
+
+run() {
+    case $action in
+        catalog)
+            printf '%-12s %-22s %s\n' TOOL BLOOD-ENTRY REPLACES
+            printf '%s\n' "$catalog" | awk -F'|' '{ printf "%-12s %-22s %s\n", $1, $3, $4 }' ;;
+        status) status_table ;;
+        build) do_build "${args[@]}"; write_conf ;;
+        enable)
+            for t in "${args[@]}"; do
+                catalog_row "$t" >/dev/null 2>&1 || die 2 "unknown tool '$t' (see blood-cli catalog)"
+            done
+            do_build "${args[@]}" || exit 1
+            if [ "$dry" = 1 ]; then
+                say '·' "would enable: ${args[*]} [tag $tag]"
+            else
+                for t in "${args[@]}"; do settings_add "$t" || die 1 "cannot write $settings"; done
+            fi
+            write_conf ;;
+        disable)
+            if [ "$dry" = 1 ]; then
+                say '·' "would disable: ${args[*]}"
+            elif [ "${args[0]}" = '--all' ]; then
+                settings_drop --all
+            else
+                for t in "${args[@]}"; do settings_drop "$t" || die 1 "cannot write $settings"; done
+            fi
+            write_conf ;;
+        revert)
+            settings_drop --all
+            if [ "$dry" = 1 ]; then
+                say '·' "would clear $settings and remove $conf"
+            else
+                rm -f "$conf"
+                [ "$purge" = 1 ] && rm -rf "$bin_dir" "$state/manifest"
+                say '✅' "reverted to the classic commands$([ "$purge" = 1 ] && echo ' and deleted the builds')"
+            fi ;;
+    esac
+}
+
+parse "$@"
+rules_ok
+run
