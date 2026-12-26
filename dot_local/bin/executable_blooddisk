@@ -11,13 +11,13 @@ Usage:
   blooddisk ~/Downloads           # start with a folder
   blooddisk --build               # force a rebuild first
   blooddisk --desktop             # rebuild and refresh the menu launcher
-  blooddisk --dir ~/coding/blooddisk
+  blooddisk --dir ~/coding/blood/blooddisk
   blooddisk --scan /usr/share     # everything after -- goes to BloodDisk
   blooddisk --json --dry-run      # print the plan as JSON
 
 Options:
   --dir PATH      checkout folder (default: $BLOODDISK_DIR,
-                  else ~/coding/blooddisk)
+                  else ~/coding/blood/blooddisk)
   --blood PATH    Blood compiler (default: $BLOOD, then PATH, then the
                   newest ~/.blood/toolchains/*/blood)
   --build         rebuild even when the binary is newer than the sources
@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_DIR = Path(os.environ.get("BLOODDISK_DIR") or (Path.home() / "coding" / "blooddisk"))
+DEFAULT_DIR = Path(os.environ.get("BLOODDISK_DIR") or (Path.home() / "coding" / "blood" / "blooddisk"))
 TOOLCHAINS = Path.home() / ".blood" / "toolchains"
 LLVM_GLOB = "/usr/lib/llvm-*/bin/clang"
 EXIT_OK, EXIT_USAGE, EXIT_RUNTIME, EXIT_INTERRUPT = 0, 2, 3, 130

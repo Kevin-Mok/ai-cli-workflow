@@ -19,8 +19,8 @@ Today `rf` runs `bchez`, which still calls chezmoi to list files, render about 2
 
 | Repo | Holds |
 |---|---|
-| `Kevin-Mok/bmoi`, public, MIT, checkout `~/coding/bmoi` | The Blood program, its tests, build script, example service file, README |
-| `linux-config`, as now | Dotfiles, `sync-paths`, the `rf` fish function, the live service file, `build-bmoi` (builds from `~/coding/bmoi`) |
+| `Kevin-Mok/bmoi`, public, MIT, checkout `~/coding/blood/bmoi` | The Blood program, its tests, build script, example service file, README |
+| `linux-config`, as now | Dotfiles, `sync-paths`, the `rf` fish function, the live service file, `build-bmoi` (builds from `~/coding/blood/bmoi`) |
 
 `bmoi` has nothing about Kevin's machine built in. It reads the dotfiles folder from `--repo`, then `~/.config/bmoi/config.toml`, and fails with a clear message if neither is set.
 
@@ -33,7 +33,7 @@ Today `rf` runs `bchez`, which still calls chezmoi to list files, render about 2
 ## Steps, one commit each
 
 1. **`rename-bmoi`**
-   - Create `~/coding/bmoi` with **fresh history**, not a copy of `linux-config` history. Copy in `tools/bchez/*` and `tests/test_bchez.py`, and rename the package, messages and tests.
+   - Create `~/coding/blood/bmoi` with **fresh history**, not a copy of `linux-config` history. Copy in `tools/bchez/*` and `tests/test_bchez.py`, and rename the package, messages and tests.
    - Add `README.md` (what it does, what it does not do, install, that Blood is pre-alpha), `LICENSE`, and a credit to chezmoi for the file-naming scheme.
    - Replace personal paths and examples in code and tests. Run the privacy check and read the full file list **before** creating the public repo. Then create it and push `main`. Its `origin` is the new repo; `linux-config`'s `origin` does not change.
    - In `linux-config`: `build-bchez` becomes `build-bmoi`, `rf` calls `bmoi`, and `tools/bchez` and its test are deleted once the new repo builds from a fresh clone.

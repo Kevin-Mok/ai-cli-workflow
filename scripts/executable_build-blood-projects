@@ -21,12 +21,12 @@
 #             3 finished, but one or more projects failed.
 #
 # Environment:
-#   BLOOD_PROJECTS_ROOT  where the checkouts live (default ~/coding)
+#   BLOOD_PROJECTS_ROOT  where the checkouts live (default ~/coding/blood)
 #   BLOOD_PROJECTS_PREFIX install root (default ~/.local)
 #   BLOOD_PROJECTS_KEEP_GOING 1 (default) keeps building after a failure
 set -uo pipefail
 
-root=${BLOOD_PROJECTS_ROOT:-$HOME/coding}
+root=${BLOOD_PROJECTS_ROOT:-$HOME/coding/blood}
 prefix=${BLOOD_PROJECTS_PREFIX:-$HOME/.local}
 plain=${CLI_PLAIN:-0}
 dry=0
@@ -49,7 +49,7 @@ bitty|bitty|scripts/build+install|~/.local/bin/bitty
 bring|bring|scripts/install|~/.local/bin/bring
 bssh|bssh|blood build+copy|~/.local/bin/bssh,~/.local/bin/bsshd
 bvid|bvid|pkg fetch+build|~/.local/bin/bvid
-banger|ranger-blood|scripts/install|~/.local/bin/banger,~/.local/bin/banger-gui
+banger|banger|scripts/install|~/.local/bin/banger,~/.local/bin/banger-gui
 blooddisk|blooddisk|make|~/.local/bin/blooddisk (wrapper)
 brash|brash|blood build (probe)|not installed yet
 EOF

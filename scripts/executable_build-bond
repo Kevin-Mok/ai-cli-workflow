@@ -8,7 +8,7 @@ usage: build-bond [--dry-run] [-h|--help]
 Runs scripts/build in the bond checkout (https://github.com/Kevin-Mok/bond), which
 compiles it with Blood and installs it as ~/.local/bin/bond.
   --dry-run  show what would run; change nothing
-Environment: BOND_SRC (default ~/coding/bond), BOND_DEST, BLOOD_CC, BLOOD_TOOLCHAIN
+Environment: BOND_SRC (default ~/coding/blood/bond), BOND_DEST, BLOOD_CC, BLOOD_TOOLCHAIN
 Exit: 0 installed, 1 build failed, 2 usage, 3 missing checkout or tool
 USAGE
 }
@@ -19,6 +19,6 @@ for a in "$@"; do
     *) printf 'error: unknown option: %s\n' "$a" >&2; usage >&2; exit 2 ;;
   esac
 done
-src="${BOND_SRC:-$HOME/coding/bond}"
+src="${BOND_SRC:-$HOME/coding/blood/bond}"
 [ -x "$src/scripts/build" ] || { echo "error: no bond checkout at $src. Run: git clone https://github.com/Kevin-Mok/bond $src" >&2; exit 3; }
 "$src/scripts/build" "$@"

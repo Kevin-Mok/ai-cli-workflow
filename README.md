@@ -746,8 +746,8 @@ The installer clones this repo and `bmoi`, builds the binary, writes the local
 
 ```bash
 git clone https://github.com/Kevin-Mok/ai-cli-workflow ~/linux-config
-git clone https://github.com/Kevin-Mok/bmoi ~/coding/bmoi
-~/coding/bmoi/scripts/build
+git clone https://github.com/Kevin-Mok/bmoi ~/coding/blood/bmoi
+~/coding/blood/bmoi/scripts/build
 bmoi --repo ~/linux-config --adopt
 ```
 
@@ -868,7 +868,7 @@ layer. Keep machine and identity values private. `refresh-config` copies live ed
 
 `chezmoi` and `~/.config/chezmoi` stay installed only as the rollback copy;
 nothing in the normal refresh path calls them.
-   - Build or update the program with `build-bmoi`, from a checkout in `~/coding/bmoi`.
+   - Build or update the program with `build-bmoi`, from a checkout in `~/coding/blood/bmoi`.
      It needs Blood in `~/.blood/bin` and `clang-19`. Without `bmoi`, or with
      `refresh-config --chezmoi`, the older and slower chezmoi path runs.
 4. Apply changes with `chezmoi -S "$PWD" apply` when you want the direct
@@ -1060,8 +1060,8 @@ The i3 wallpaper shortcuts: Alt+R shuffles the `dark` collection, Alt+L shuffles
 | [agy-runner](docs/agy-runner.md) | Headless Antigravity CLI (agy) Gemini Helium worker; setup script captures live smoke. | Verifies login/models/usage, bounds timeout, parses json\|stream-json, falls back on errors; defaults gemini-helium-low. |
 | [`fn-budget --kills 35 -d 187`](dot_local/bin/executable_dust-budget) | Plan daily Infinite Kills toward 40 and optionally budget Sprite Dust in the same table. | `-k` or `--kills` takes your current kill count. `-d` or `--dust` takes Sprite Dust in thousands, so `187` means 187,000 and `187d` means 187. `dust-budget 187` still works. `--summary` omits the daily table. `fn-progress 20 -k 7` groups the season deadline, level progress, and a suggested kill pace in one Fish view. The default window runs December 5, 2026 through March 3, 2027 in Toronto. `--as-of YYYY-MM-DD` sets the first budget date, `--cutoff YYYY-MM-DD` sets an exclusive Toronto-midnight override, `--target 25k` keeps a dust reserve, and `--plain` uses ASCII. Requires Python 3.9+ and system time zone data. |
 | `refresh-config [PATH...]` | Settle live and repo files with `bmoi`, then reload shortcuts. | `--dry-run` writes nothing; `PATH` limits the run; `--plain` or `CLI_PLAIN=1` prints ASCII; `--adopt` seeds a first copy; rendering happens inside bmoi. Exit 0 is finished, with any files left alone named; 1 is a failed file; 2 is usage. |
-| [`build-bmoi`](scripts/executable_build-bmoi) | Build the `~/coding/bmoi` checkout and install it as `~/.local/bin/bmoi`. | `--dry-run` previews; a failed build leaves the installed program unchanged. Exit 3 is a missing checkout or tool. |
-| [`build-bond`](scripts/executable_build-bond) | Build the `~/coding/bond` checkout and install it as `~/.local/bin/bond`. | Same flags and exit codes as `build-bmoi`; `BOND_SRC` moves the checkout. |
+| [`build-bmoi`](scripts/executable_build-bmoi) | Build the `~/coding/blood/bmoi` checkout and install it as `~/.local/bin/bmoi`. | `--dry-run` previews; a failed build leaves the installed program unchanged. Exit 3 is a missing checkout or tool. |
+| [`build-bond`](scripts/executable_build-bond) | Build the `~/coding/blood/bond` checkout and install it as `~/.local/bin/bond`. | Same flags and exit codes as `build-bmoi`; `BOND_SRC` moves the checkout. |
 | [`./scripts/executable_fix-vps-codex.sh`](docs/fix-vps-codex.md) | Run locally to repair Codex npm permissions on a VPS using SSH keys, without sudo. Reuses compatible Node/npm and verifies a normal update through a second SSH session. | Defaults to `example-user@192.0.2.10`; `--host`, `--port`, and `--identity` override the connection. `--dry-run` reads diagnostics without repair writes or npm execution; `--help` shows prerequisites. Requires remote Linux, Python 3.8+, bash or fish, and an already trusted host key. |
 | `sync-superpowers-release` | Report the retired Superpowers integration; existing upstream files stay untouched. | `--dry-run` and normal invocation are compatibility no-ops. `--help` explains the retirement. |
 | `sync-design-skills` | Refresh only the retained Higgsfield plugin; Impeccable is pinned locally. | `--dry-run` previews the retained external target. `--bootstrap` is a compatibility no-op. `LINUX_CONFIG_SOURCE` selects another checkout. It never authenticates accounts, generates media, spends credits, or upgrades the Higgsfield CLI. |
@@ -1176,7 +1176,7 @@ this.
   Fish after installing or removing `bls` to refresh the abbreviations.
   Plain `ls`, Bash and Zsh stay unchanged. Startup restores silently.
 - [`scripts/executable_blood-cli`](scripts/executable_blood-cli) builds and
-  routes the Blood CLI drop-ins from `~/coding/blood`, and switches them off
+  routes the Blood CLI drop-ins from `~/coding/blood/blood-code`, and switches them off
   again. `blood-cli enable TOOL... --tag NAME` builds a tool, records its
   version, source commit and tag in `~/.local/state/blood-cli/manifest/`, and
   writes `~/.config/fish/conf.d/blood-cli.fish`, which routes the classic

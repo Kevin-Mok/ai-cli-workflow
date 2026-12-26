@@ -14,7 +14,7 @@ rf ~/.Xmodmap-old   # limit the run to one live or repo path
 If a file was edited both live and in the repo, the live file wins and the old
 repo file is saved under `~/.local/state/bmoi/backups/`.
 
-After changing anything in `~/coding/bmoi`, run `build-bmoi`.
+After changing anything in `~/coding/blood/bmoi`, run `build-bmoi`.
 
 ## Smoke Test
 

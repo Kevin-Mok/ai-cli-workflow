@@ -241,7 +241,7 @@ Install the pinned backend into a fresh disposable prefix. These checks inspect 
 
 ## BloodDisk launch wrapper
 
-`blooddisk` is a build-and-launch wrapper for the checkout at `~/coding/blooddisk`; it rebuilds only when sources are newer than the binary, then execs the app.
+`blooddisk` is a build-and-launch wrapper for the checkout at `~/coding/blood/blooddisk`; it rebuilds only when sources are newer than the binary, then execs the app.
 
 - Action: ./dot_local/bin/executable_blooddisk --dry-run
   Expected: Plain plan naming `dir`, `binary` (`missing` or `current`), `blood`, `cc`, `build` and `desktop`; exit 0 even before anything is built.

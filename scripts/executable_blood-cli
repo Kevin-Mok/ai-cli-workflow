@@ -19,7 +19,7 @@
 #   blood-cli -h|--help, -V|--version
 #
 # Environment:
-#   BLOOD_CLI_SRC     Blood checkout (default ~/coding/blood)
+#   BLOOD_CLI_SRC     Blood checkout (default ~/coding/blood/blood-code)
 #   BLOOD_CLI_STATE   state folder (default ~/.local/state/blood-cli)
 #   BLOOD_CLI_BIN     build folder (default ~/.local/share/blood-cli/bin)
 #   BLOOD_CLI_CONF    generated fish fragment (default ~/.config/fish/conf.d/blood-cli.fish)
@@ -38,7 +38,7 @@ tag='dev'
 action=''
 args=()
 
-src=${BLOOD_CLI_SRC:-$HOME/coding/blood}
+src=${BLOOD_CLI_SRC:-$HOME/coding/blood/blood-code}
 state=${BLOOD_CLI_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/blood-cli}
 bin_dir=${BLOOD_CLI_BIN:-$HOME/.local/share/blood-cli/bin}
 build_src=$src

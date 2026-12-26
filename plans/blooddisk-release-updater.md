@@ -58,7 +58,7 @@ mismatched checksum or unsafe archive stops before anything is replaced.
 
 - A release archive with a bad digest must never be extracted: verified before
   `tarfile` runs.
-- Replacing a non-BloodDisk folder or the `~/coding/blooddisk` checkout is
+- Replacing a non-BloodDisk folder or the `~/coding/blood/blooddisk` checkout is
   refused, so a stale `--install` cannot delete source.
 - Rollback: the previous folder is restored if the swap fails; the Git change is
   one new script plus tests and docs.

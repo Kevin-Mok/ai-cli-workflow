@@ -5,7 +5,7 @@
 #
 # Usage:
 #   blood-build                 build the Blood project around this directory
-#   blood-build NAME            build ~/coding/NAME
+#   blood-build NAME            build ~/coding/blood/NAME
 #   blood-build PATH            build that checkout
 #   blood-build --all           every buildable project; failures do not stop it
 #   blood-build --list          show the catalog and what is skipped
@@ -25,7 +25,7 @@
 #   -h, --help          show this help
 #
 # Environment:
-#   BLOOD_PROJECTS_ROOT   where the checkouts live (default ~/coding)
+#   BLOOD_PROJECTS_ROOT   where the checkouts live (default ~/coding/blood)
 #   BLOOD                 Blood compiler (default ~/.blood/bin/blood, else PATH)
 #   BLOOD_CC              C compiler (default clang-19, then clang)
 #   BLOOD_TOOLCHAIN       override the pin read from workspace.blood / package.blood
@@ -36,7 +36,7 @@
 set -uo pipefail
 
 prog=blood-build
-root=${BLOOD_PROJECTS_ROOT:-$HOME/coding}
+root=${BLOOD_PROJECTS_ROOT:-$HOME/coding/blood}
 log_dir=${BLOOD_BUILD_LOG_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/blood-build/logs}
 plain=${CLI_PLAIN:-0}
 json=0
@@ -67,11 +67,11 @@ bitty|bitty|bitty
 bring|bring|bring
 bssh|bssh|bssh
 bvid|bvid|bvid
-banger|ranger-blood|banger
+banger|banger|banger
 bls|bls|bls
 brash|brash|brash
 blooddisk|blooddisk|blooddisk
-blood|blood|blood
+blood|blood-code|blood
 EOF
 )
 skipped='bond blooddisk-fork vid-backend-blood'
