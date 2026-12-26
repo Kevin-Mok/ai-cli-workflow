@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+"""🌐 Check that a domain resolves to the expected IP and serves correct HTTPS.
+
+Verifies, in one pass:
+  • DNS answers from public resolvers (Cloudflare and Google by default) and
+    from the machine's own resolver, so a stale local or router cache is visible.
+  • Every public answer matches --expect-ip when given.
+  • HTTPS status code, TLS verification and certificate (issuer, hostname, expiry).
+  • http -> https redirect and HSTS header.
+
+Usage:
+  domain-check blood.kevin-mok.com --expect-ip server-ip
+  domain-check blood.kevin-mok.com --expect-ip server-ip --json
+  domain-check kevin-mok.com --dns-server resolver-host --plain
+  domain-check example.com --details
+
+Exit codes: 0 all checks pass (warnings allowed), 2 usage or invalid input,
+3 a check failed, 130 interrupt. Requires curl and dig (dnsutils); no sudo.
+"""
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import argparse
+import ipaddress
+import json
+import os
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import time
+
+PROG = 'domain-check'
+DEFAULT_DNS_SERVERS = ('dns.google', 'one.one.one.one')
+DEFAULT_TIMEOUT = 10
+DEFAULT_STATUS = 200
+MIN_CERT_DAYS = 14
+MIN_HSTS_SECONDS = 31536000
+
+OK, WARN, FAIL = 'ok', 'warn', 'fail'
+
+
+@dataclass
+class Check:
+    """One named result row."""
+    group: str
+    name: str
+    status: str
+    detail: str
+    raw: list = field(default_factory=list)
+
+
+class ReportError(Exception):
+    """A problem the user can fix; printed as 'error: ...' with exit status 2."""
+
+
+def decorate(glyph, text, plain):
+    return text if plain else f'{glyph} {text}'
+
+
+def is_plain(argv):
+    return '--plain' in argv or os.environ.get('CLI_PLAIN') == '1'
+
+
+def use_color(stream, plain):
+    return stream.isatty() and not plain and not os.environ.get('NO_COLOR')
+
+
+def paint(code, text, color):
+    return f'\033[{code}m{text}\033[0m' if color else text
+
+
+def run(cmd, timeout):
+    """Run a command and return (returncode, stdout, stderr) as text."""
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout, check=False)
+        return proc.returncode, proc.stdout, proc.stderr
+    except subprocess.TimeoutExpired:
+        return 124, '', f'timed out after {timeout}s'
+    except OSError as exc:
+        return 127, '', str(exc)
+
+
+def dig_ips(server, domain, timeout):
+    """Return (ips, raw_lines) for A and AAAA from one resolver."""
+    ips = []
+    raw = []
+    for rtype in ('A', 'AAAA'):
+        cmd = ['dig', '+short', f'+time={timeout}', '+tries=2', f'@{server}', domain, rtype]
+        rc, out, err = run(cmd, timeout + 5)
+        raw.append(f'dig @{server} {domain} {rtype} -> rc={rc} {out.strip()!r}')
+        if rc == 0:
+            ips.extend(line.strip() for line in out.splitlines() if line.strip())
+        elif err.strip():
+            raise ReportError(f'dig failed for {server}: {err.strip()}')
+    return sorted(set(ips)), raw
+
+
+def system_ips(domain):
+    """Resolve through the machine's own stack (systemd-resolved, /etc/hosts)."""
+    try:
+        infos = socket.getaddrinfo(domain, None, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as exc:
+        return [], f'no answer: {exc.strerror or exc}'
+    ips = sorted({info[4][0] for info in infos})
+    return ips, ', '.join(ips) if ips else 'no answer'
+
+
+def curl_https(domain, timeout):
+    """Return (code, verify_result, remote_ip, headers) for the HTTPS URL."""
+    fmt = '%{http_code}\\n%{ssl_verify_result}\\n%{remote_ip}'
+    url = f'https://{domain}/'
+    rc, out, err = run(['curl', '-sS', '--max-time', str(timeout), '-D', '-',
+                        '-o', '/dev/null', '-w', fmt, url], timeout + 5)
+    if rc != 0:
+        raise ReportError(f'curl failed for {url}: {err.strip() or f"exit {rc}"}')
+    body, _, tail = out.partition('\r\n\r\n')
+    tail = tail.strip() or out
+    fields = tail.splitlines()[-3:]
+    headers = {}
+    for line in body.splitlines():
+        if ':' in line and not line.startswith('HTTP/'):
+            key, value = line.split(':', 1)
+            headers[key.strip().lower()] = value.strip()
+    code, verify, remote = (fields + ['', '', ''])[:3]
+    return code.strip(), verify.strip(), remote.strip(), headers
+
+
+def http_redirect(domain, timeout):
+    """Return (status_line, location) for the plain-HTTP URL."""
+    url = f'http://{domain}/'
+    rc, out, err = run(['curl', '-sSI', '--max-time', str(timeout), url], timeout + 5)
+    if rc != 0:
+        raise ReportError(f'curl failed for {url}: {err.strip() or f"exit {rc}"}')
+    status = out.splitlines()[0].strip() if out.strip() else 'no response'
+    location = ''
+    for line in out.splitlines():
+        if line.lower().startswith('location:'):
+            location = line.split(':', 1)[1].strip()
+    return status, location
+
+
+def cert_info(domain, ip, timeout):
+    """Return the peer certificate dict after full verification."""
+    ctx = ssl.create_default_context()
+    host = f'[{ip}]' if ':' in ip else ip
+    with socket.create_connection((host, 443), timeout=timeout) as sock:
+        with ctx.wrap_socket(sock, server_hostname=domain) as tls:
+            return tls.getpeercert()
+
+
+def cert_fields(cert):
+    """Pick issuer CN, expiry datetime and SAN list from a verified cert."""
+    issuer = {key: value for rdn in cert.get('issuer', ()) for key, value in rdn}
+    sans = [value for kind, value in cert.get('subjectAltName', ()) if kind == 'DNS']
+    not_after = datetime.strptime(cert['notAfter'], '%b %d %H:%M:%S %Y %Z').replace(tzinfo=timezone.utc)
+    organization = issuer.get('organizationName', '')
+    common = issuer.get('commonName', 'unknown')
+    name = f'{organization} ({common})' if organization else common
+    return name, not_after, sans
+
+
+def days_left(when):
+    return (when - datetime.now(timezone.utc)).days
+
+
+def build_checks(domain, expected, servers, timeout, want_status):
+    checks = []
+    public = {}
+    for server in servers:
+        try:
+            ips, raw = dig_ips(server, domain, timeout)
+        except ReportError as exc:
+            checks.append(Check('dns', f'public {server}', FAIL, str(exc)))
+            continue
+        public[server] = ips
+        if not ips:
+            checks.append(Check('dns', f'public {server}', FAIL,
+                                'no A or AAAA answer (NXDOMAIN or empty record)'))
+        else:
+            checks.append(Check('dns', f'public {server}', OK, ', '.join(ips), raw))
+
+    want = set(expected)
+    if want:
+        wrong = {server: ips for server, ips in public.items() if set(ips) != want}
+        if wrong:
+            worst = '; '.join(f'{server} gives {", ".join(ips) or "nothing"}'
+                              for server, ips in wrong.items())
+            checks.append(Check('dns', 'expected ip', FAIL,
+                                f'want {", ".join(sorted(want))}; {worst}'))
+        elif public:
+            checks.append(Check('dns', 'expected ip', OK, ', '.join(sorted(want))))
+
+    ips, detail = system_ips(domain)
+    public_ips = {ip for ips in public.values() for ip in ips}
+    if not ips:
+        checks.append(Check('dns', 'system', FAIL,
+                            f'local resolver has no answer ({detail})'))
+    elif public_ips and set(ips) != public_ips:
+        checks.append(Check('dns', 'system', WARN,
+                            f'{", ".join(ips)} vs public {", ".join(sorted(public_ips))}; '
+                            'stale cache, flush with "sudo resolvectl flush-caches" or wait out the negative TTL'))
+    else:
+        checks.append(Check('dns', 'system', OK, ', '.join(ips)))
+
+    https_ip = next((ip for ip in ips if ':' not in ip), None) or (ips[0] if ips else None)
+    try:
+        code, verify, remote, headers = curl_https(domain, timeout)
+    except ReportError as exc:
+        checks.append(Check('https', 'status', FAIL, str(exc)))
+        return checks
+    remote = remote or https_ip or ''
+    status_ok = code == str(want_status)
+    checks.append(Check('https', 'status', OK if status_ok else FAIL,
+                        f'HTTP {code} (want {want_status}), server {headers.get("server", "?")}, '
+                        f'ip {remote or "?"}'))
+
+    verified = verify == '0'
+    checks.append(Check('https', 'tls', OK if verified else FAIL,
+                        'certificate chain verified' if verified else f'verify result {verify or "missing"}'))
+
+    cert_detail = 'not read'
+    try:
+        cert = cert_info(domain, remote or https_ip, timeout)
+        issuer, expiry, sans = cert_fields(cert)
+        left = days_left(expiry)
+        hostname_ok = domain in sans
+        detail = (f'{issuer}, valid to {expiry:%Y-%m-%d} ({left}d left), '
+                  f'san {", ".join(sans) or "none"}')
+        if not hostname_ok:
+            checks.append(Check('https', 'certificate', FAIL, f'{detail}; {domain} not in SAN'))
+        elif left < 0:
+            checks.append(Check('https', 'certificate', FAIL, f'{detail}; expired'))
+        elif left <= MIN_CERT_DAYS:
+            checks.append(Check('https', 'certificate', WARN, f'{detail}; renew soon'))
+        else:
+            checks.append(Check('https', 'certificate', OK, detail))
+    except (ssl.SSLError, ssl.CertificateError, OSError, ValueError, KeyError) as exc:
+        checks.append(Check('https', 'certificate', FAIL, f'read failed: {exc}'))
+    del cert_detail
+
+    try:
+        status, location = http_redirect(domain, timeout)
+    except ReportError as exc:
+        checks.append(Check('https', 'redirect', FAIL, str(exc)))
+    else:
+        code_http = status.split()[1] if len(status.split()) > 1 else ''
+        if code_http in ('301', '302', '307', '308') and location.startswith('https://'):
+            checks.append(Check('https', 'redirect', OK, f'HTTP {code_http} -> {location}'))
+        elif code_http in ('200', '204'):
+            checks.append(Check('https', 'redirect', WARN,
+                                f'plain HTTP serves {code_http}; no redirect to https'))
+        else:
+            checks.append(Check('https', 'redirect', WARN, f'{status or "no response"}; no https redirect'))
+
+    hsts = headers.get('strict-transport-security', '')
+    max_age = 0
+    for part in hsts.split(';'):
+        part = part.strip()
+        if part.startswith('max-age='):
+            try:
+                max_age = int(part.split('=', 1)[1])
+            except ValueError:
+                max_age = 0
+    if not hsts:
+        checks.append(Check('https', 'hsts', WARN, 'no Strict-Transport-Security header'))
+    elif max_age < MIN_HSTS_SECONDS:
+        checks.append(Check('https', 'hsts', WARN, f'{hsts}; max-age under {MIN_HSTS_SECONDS}'))
+    else:
+        checks.append(Check('https', 'hsts', OK, hsts))
+    return checks
+
+
+GLYPHS = {OK: '✅', WARN: '⚠️', FAIL: '❌'}
+WORDS = {OK: 'PASS', WARN: 'WARN', FAIL: 'FAIL'}
+COLORS = {OK: '32', WARN: '33', FAIL: '31'}
+GROUP_TITLES = {'dns': ('📡', 'DNS'), 'https': ('🔒', 'HTTPS')}
+
+
+def render(checks, domain, plain, color, elapsed):
+    lines = []
+    stamp = datetime.now().strftime('%a %Y-%m-%d %H:%M %Z').strip()
+    if plain:
+        lines.append(f'{PROG}  {domain}  {stamp}')
+    else:
+        lines.append(f'🌐 {PROG}  {paint("1", domain, color)}  {stamp}')
+    for group in ('dns', 'https'):
+        rows = [c for c in checks if c.group == group]
+        if not rows:
+            continue
+        glyph, title = GROUP_TITLES[group]
+        lines.append('')
+        lines.append(f'   {decorate(glyph, title, plain)}')
+        width = max(len(c.name) for c in rows)
+        for row in rows:
+            mark = WORDS[row.status] if plain else GLYPHS[row.status]
+            mark = paint(COLORS[row.status], mark, color)
+            detail = f'  {row.detail}'
+            lines.append(f'     {mark}  {row.name.ljust(width)}{detail}'.rstrip())
+    failed = sum(1 for c in checks if c.status == FAIL)
+    warned = sum(1 for c in checks if c.status == WARN)
+    passed = sum(1 for c in checks if c.status == OK)
+    lines.append('')
+    parts = [f'{passed} passed']
+    if warned:
+        parts.append(f'{warned} warning' + ('' if warned == 1 else 's'))
+    if failed:
+        parts.append(f'{failed} failed')
+    tail = f'{", ".join(parts)}  ({elapsed:.1f}s)'
+    if failed:
+        lines.append(decorate('💥', tail, plain) if not plain else 'RESULT  ' + tail)
+    elif warned:
+        lines.append(decorate('⚠️', tail, plain) if not plain else 'RESULT  ' + tail)
+    else:
+        lines.append(decorate('🎉', tail, plain) if not plain else 'RESULT  ' + tail)
+    return '\n'.join(lines)
+
+
+def as_json(checks, domain, elapsed):
+    payload = {
+        'domain': domain,
+        'ok': not any(c.status == FAIL for c in checks),
+        'elapsed_seconds': round(elapsed, 2),
+        'checks': [{'group': c.group, 'name': c.name, 'status': c.status,
+                    'detail': c.detail} for c in checks],
+    }
+    payload['summary'] = {
+        'passed': sum(1 for c in checks if c.status == OK),
+        'warnings': sum(1 for c in checks if c.status == WARN),
+        'failed': sum(1 for c in checks if c.status == FAIL),
+    }
+    return json.dumps(payload, indent=2)
+
+
+def normalize_domain(value):
+    host = value.strip()
+    if '://' in host:
+        host = host.split('://', 1)[1]
+    host = host.split('/', 1)[0].split('?', 1)[0]
+    if host.startswith('[') and ']' in host:
+        host = host[1:host.index(']')]
+    else:
+        host = host.split(':', 1)[0]
+    if not host or ' ' in host:
+        raise ReportError(f'invalid domain {value!r}; expected a host name like example.com')
+    return host
+
+
+def parse_ips(values):
+    ips = []
+    for value in values:
+        for part in value.split(','):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                ips.append(str(ipaddress.ip_address(part)))
+            except ValueError:
+                raise ReportError(f'invalid --expect-ip value {part!r}; expected an IPv4 or IPv6 address')
+    return ips
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description='Check that a domain resolves to the expected IP and serves correct HTTPS.',
+        epilog='Example: %(prog)s blood.kevin-mok.com --expect-ip server-ip',
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('domain', nargs='?', help='host name to check, for example blood.kevin-mok.com')
+    parser.add_argument('--expect-ip', action='append', default=[],
+                        metavar='IP', help='required answer; repeatable or comma separated')
+    parser.add_argument('--expect-status', type=int, default=DEFAULT_STATUS,
+                        metavar='CODE', help=f'HTTPS status code to expect (default: {DEFAULT_STATUS})')
+    parser.add_argument('--dns-server', action='append', default=[],
+                        metavar='IP', help=f'public resolver; repeatable (default: {", ".join(DEFAULT_DNS_SERVERS)})')
+    parser.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT,
+                        metavar='SECONDS', help=f'network timeout (default: {DEFAULT_TIMEOUT})')
+    parser.add_argument('--details', action='store_true', help='print raw dig output')
+    parser.add_argument('--json', action='store_true', help='print JSON instead of a report')
+    parser.add_argument('--plain', action='store_true',
+                        help='ASCII output without emoji (or set CLI_PLAIN=1)')
+    parser.add_argument('--quiet', action='store_true', help='print nothing; exit status only')
+    return parser
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    plain = is_plain(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not args.domain:
+        print(f'{PROG}: error: missing domain; usage: {PROG} <domain> [options]', file=sys.stderr)
+        return 2
+    try:
+        domain = normalize_domain(args.domain)
+        expected = parse_ips(args.expect_ip)
+        servers = [s.strip() for s in args.dns_server if s.strip()] or list(DEFAULT_DNS_SERVERS)
+        for server in servers:
+            if not server or ' ' in server or server.startswith('-'):
+                raise ReportError(f'invalid --dns-server {server!r}; expected a resolver host name or IP')
+        if args.timeout <= 0:
+            raise ReportError('--timeout must be a positive whole number of seconds')
+        missing = [name for name in ('curl', 'dig') if not shutil.which(name)]
+        if missing:
+            hint = 'sudo apt install dnsutils' if 'dig' in missing else 'sudo apt install curl'
+            print(f'{PROG}: error: missing {", ".join(missing)}; install with: {hint}', file=sys.stderr)
+            return 3
+        started = time.monotonic()
+        checks = build_checks(domain, expected, servers, args.timeout, args.expect_status)
+        elapsed = time.monotonic() - started
+    except ReportError as exc:
+        print(f'{PROG}: error: {exc}', file=sys.stderr)
+        return 2
+
+    failed = any(c.status == FAIL for c in checks)
+    if args.json:
+        print(as_json(checks, domain, elapsed))
+    elif not args.quiet:
+        print(render(checks, domain, plain, use_color(sys.stdout, plain), elapsed))
+        if args.details:
+            for row in checks:
+                for raw in row.raw:
+                    print(f'  [{row.name}] {raw}')
+    return 3 if failed else 0
+
+
+if __name__ == '__main__':
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        print(f'{PROG}: interrupted', file=sys.stderr)
+        raise SystemExit(130)

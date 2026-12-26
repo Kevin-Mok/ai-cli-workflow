@@ -2590,3 +2590,14 @@ Do not use real credentials for this check.
 - **Expected** — The journal for `<name>-healthcheck.service` shows `health check failed: ... ; restarting ...`, the unit gets a new PID, the probe returns its healthy status, and `systemctl --user show <name>-healthcheck.service -p Result --value` reports `success` rather than `failed`.
 - **Action** — Run `systemd-service.py status --name <name> --plain`, and `systemd-service.py install ... --health-interval 0` on an existing install.
 - **Expected** — Status lists `health timer active`, the recorded probe and no journal warnings from before the current start; the interval-0 install disables and removes the timer, health service and probe script and says it did, leaving the unit itself untouched.
+
+## Domain and HTTPS check
+
+- **Action** — Run `domain-check blood.kevin-mok.com --expect-ip <server-ip>` with the address the record should point at.
+- **Expected** — `📡 DNS` lists one row per public resolver, then `expected ip` and `system`, all with the same address and `✅`, then `🔒 HTTPS` lists `status` with the real HTTP code, `tls` as verified, `certificate` with issuer, expiry and days left, `redirect` as `HTTP 301/308 -> https://...` and `hsts`. The run ends with `🎉 N passed (0.6s)` and exits 0.
+- **Action** — Run it again with a deliberately wrong `--expect-ip`, then with a domain whose record is missing.
+- **Expected** — `expected ip` turns `❌` and names what each resolver returned; the missing domain shows `❌ public ... no A or AAAA answer`; both exit 3 without claiming success.
+- **Action** — Right after a DNS record changes, run it on a machine behind a router that has already cached the negative answer.
+- **Expected** — `system` shows `⚠️` with the stale address against the public one and the `sudo resolvectl flush-caches` hint; warnings still exit 0, and only failures exit 3.
+- **Action** — Run `domain-check <domain> --plain` and `domain-check <domain> --json`.
+- **Expected** — `--plain` prints ASCII only with `PASS`/`WARN`/`FAIL` rows; `--json` parses, carries `domain`, `ok`, `checks` and `summary`, and exits 3 when any check failed. `--help` exits 0, an unknown flag exits 2, and a missing domain exits 2 naming the domain.

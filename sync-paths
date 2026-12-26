@@ -876,6 +876,7 @@
 "dot_local/bin/executable_cava"
 "dot_local/bin/executable_claude-usage-notify"
 "dot_local/bin/executable_context-mode"
+"dot_local/bin/executable_domain-check"
 "dot_local/bin/executable_dust-budget"
 "dot_local/bin/executable_fm-firstmate-channels"
 "dot_local/bin/executable_fm-model-router"
