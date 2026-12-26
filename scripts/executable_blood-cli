@@ -13,6 +13,8 @@
 #   blood-cli disable TOOL...|--all [--dry-run]
 #   blood-cli revert [--purge]          # disable everything, optionally delete builds
 #   blood-cli build TOOL [TOOL...] [--tag NAME] [--force]
+#   blood-cli update [--branch NAME] [--tag NAME] [--dry-run]
+#       pull the newest apps and rebuild every enabled tool
 #   blood-cli catalog [--plain]
 #   blood-cli -h|--help, -V|--version
 #
@@ -39,6 +41,8 @@ args=()
 src=${BLOOD_CLI_SRC:-$HOME/coding/blood}
 state=${BLOOD_CLI_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/blood-cli}
 bin_dir=${BLOOD_CLI_BIN:-$HOME/.local/share/blood-cli/bin}
+build_src=$src
+branch=${BLOOD_CLI_BRANCH:-dev}
 conf=${BLOOD_CLI_CONF:-$HOME/.config/fish/conf.d/blood-cli.fish}
 settings=${BLOOD_CLI_SETTINGS:-$HOME/.config/blood-cli/settings}
 
@@ -46,6 +50,7 @@ settings=${BLOOD_CLI_SETTINGS:-$HOME/.config/blood-cli/settings}
 catalog=$(cat <<'EOF'
 bawk|bawk2|bawk2.main|awk
 bbat|bbat|bbat.main|cat
+bbench|bbench|bbench.main|
 bcsv|bcsv|bcsv.main|
 bdiff|bdiff|bdiff.main|diff
 bdev|bdev|bdev.main|
@@ -98,13 +103,13 @@ build_tool() { # tool [--quiet]
     row=$(catalog_row "$1") || return 1
     IFS='|' read -r _ dir entry replaces <<<"$row"
     out=$bin_dir/$1
-    commit=$(git -C "$src" rev-parse --short=12 HEAD 2>/dev/null) || die 3 "$src is not a git checkout"
+    commit=$(git -C "$build_src" rev-parse --short=12 HEAD 2>/dev/null) || die 3 "$build_src is not a git checkout"
     mkdir -p "$bin_dir" || die 1 "cannot write $bin_dir"
     log=$state/build-$1.log
     mkdir -p "$state" || die 1 "cannot write $state"
     [ "$dry" = 1 ] && { say '·' "would build $1 from $entry at $commit -> $out"; return 0; }
     say '🔨' "building $1 from $entry (blood $commit)…"
-    ( cd "$src" && PATH="$HOME/.blood/bin:$PATH" blood build "$entry" -o "$out" ) >"$log" 2>&1
+    ( cd "$build_src" && PATH="$HOME/.blood/bin:$PATH" blood build "$entry" -o "$out" ) >"$log" 2>&1
     rc=$?
     if [ "$rc" -ne 0 ]; then
         say '❌' "build failed for $1; log: $log"
@@ -239,6 +244,9 @@ parse() {
             --purge) purge=1 ;;
             --force) force=1 ;;
             --all) args+=(--all) ;;
+            --branch)
+                [ $# -ge 2 ] || die 2 "--branch needs a name"
+                branch=$2; shift ;;
             --tag)
                 [ $# -ge 2 ] || die 2 "--tag needs a name"
                 tag=$2; shift ;;
@@ -255,6 +263,7 @@ rules_ok() {
     case $action in
         status|catalog)
             [ ${#args[@]} -eq 0 ] || die 2 "$action takes no arguments" ;;
+        update) ;;
         build|enable)
             [ ${#args[@]} -ge 1 ] || die 2 "$action needs at least one tool" ;;
         disable)
@@ -264,12 +273,41 @@ rules_ok() {
     esac
 }
 
+do_update() {
+    local wt=$state/src tools t
+    need_checkout
+    tools=$(settings_read | awk '{ print $1 }')
+    [ -n "$tools" ] || tools=$(catalog_tools)
+    if [ "$dry" = 1 ]; then
+        say '·' "would update $branch and rebuild: $(printf '%s ' $tools)"
+        return 0
+    fi
+    if [ -e "$wt/.git" ]; then
+        git -C "$wt" fetch -q origin "$branch" || die 1 "git fetch failed in $wt"
+        git -C "$wt" checkout -q --detach "origin/$branch" || die 1 "git checkout failed in $wt"
+    else
+        mkdir -p "$state" || die 1 "cannot write $state"
+        git -C "$src" worktree add -q -f --detach "$wt" "origin/$branch" || die 1 "git worktree add failed"
+    fi
+    build_src=$wt
+    [ "$tag" = dev ] && tag=$branch
+    say '🔄' "$branch at $(git -C "$wt" rev-parse --short=12 HEAD)"
+    for t in $tools; do
+        catalog_row "$t" >/dev/null 2>&1 || continue
+        force=1
+        build_tool "$t" || exit 1
+    done
+    write_conf
+    say '✅' "update finished"
+}
+
 run() {
     case $action in
         catalog)
             printf '%-12s %-22s %s\n' TOOL BLOOD-ENTRY REPLACES
             printf '%s\n' "$catalog" | awk -F'|' '{ printf "%-12s %-22s %s\n", $1, $3, $4 }' ;;
         status) status_table ;;
+        update) do_update ;;
         build) do_build "${args[@]}"; write_conf ;;
         enable)
             for t in "${args[@]}"; do

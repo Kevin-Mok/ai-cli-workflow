@@ -1173,17 +1173,18 @@ this.
   listings and the 13 listing abbreviations. It falls back to `lsd`. Reopen
   Fish after installing or removing `bls` to refresh the abbreviations.
   Plain `ls`, Bash and Zsh stay unchanged. Startup restores silently.
-- [`scripts/executable_blood-cli`](scripts/executable_blood-cli) is the opt-in
-  switch for the Blood CLI projects, all of which are in active development.
-  Nothing is routed by default. `blood-cli enable TOOL... --tag stable` builds
-  that tool from `~/coding/blood`, records its version, source commit and tag in
-  `~/.local/state/blood-cli/manifest/`, and writes
-  `~/.config/fish/conf.d/blood-cli.fish`, which routes only those classic
-  commands and falls back to the classic binary when the Blood tool fails.
-  `blood-cli status` shows the table, `blood-cli disable TOOL...` drops one,
-  `blood-cli revert` returns to the classic commands, and `revert --purge`
-  deletes the builds too. `blood-cli catalog` lists every tool and what it
-  replaces.
+- [`scripts/executable_blood-cli`](scripts/executable_blood-cli) builds and
+  routes the Blood CLI drop-ins from `~/coding/blood`, and switches them off
+  again. `blood-cli enable TOOL... --tag NAME` builds a tool, records its
+  version, source commit and tag in `~/.local/state/blood-cli/manifest/`, and
+  writes `~/.config/fish/conf.d/blood-cli.fish`, which routes the classic
+  commands that tool replaces and falls back to the classic binary when the
+  Blood tool fails. Every app from the `dev` branch is enabled with tag `dev`,
+  and `blood-cli-update.timer` reruns `blood-cli update` at 08:00 daily, which
+  pulls `origin/dev` into its own worktree and rebuilds the enabled tools.
+  `blood-cli status` shows the table, `disable TOOL...` drops one, `revert`
+  returns to the classic commands, `revert --purge` deletes the builds too, and
+  `catalog` lists every tool and what it replaces.
 - [`fish-alias`](dot_agents/skills/fish-alias/SKILL.md) accepts an abbreviation
   followed by a command or path: `$fish-alias cbn codex-time burn day` adds
   `cbn "codex-time burn day"` in the existing work section. It previews the

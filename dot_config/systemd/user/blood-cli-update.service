@@ -1,0 +1,12 @@
+[Unit]
+Description=Rebuild the newest Blood CLI drop-ins from the dev branch
+
+[Service]
+Type=oneshot
+ExecStart=%h/scripts/blood-cli update --branch dev --tag dev --plain
+Environment="PATH=%h/.blood/bin:%h/.local/bin:%h/scripts:/usr/local/bin:/usr/bin:/bin"
+UMask=0077
+TimeoutStartSec=45min
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=blood-cli-update

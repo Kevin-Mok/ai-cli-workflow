@@ -1,0 +1,11 @@
+[Unit]
+Description=Update the Blood CLI drop-ins every morning
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+RandomizedDelaySec=10min
+Persistent=true
+Unit=blood-cli-update.service
+
+[Install]
+WantedBy=timers.target
