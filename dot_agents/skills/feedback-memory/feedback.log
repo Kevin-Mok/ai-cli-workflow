@@ -118,3 +118,4 @@
 2026-12-23 - For b-card Windows hand-ins, ship only the emotes and assets the finished card references: prune every unreferenced emoji file and the dev emoji gallery before zipping, so the lean delivery stays as small as possible.
 
 2026-12-23 - Audio at launch: always enable both jacks (front headphones plus rear aux). The login hook must force `set-dual-jack-audio --output both`, never restore a saved speakers-only or headphones-only choice.
+2026-12-25 - For agent headless browsing (scraping, screenshots, HTML/Markdown extraction, browser automation), default to Blood Browser (https://github.com/context-dot-dev/blood-browser): `blood-browser html|markdown|links|screenshot <url>` or `npx -y @context-dot-dev/blood-browser`, with `blood-browser serve --cdp` for Playwright/Puppeteer and `blood-browser mcp` for MCP clients. Fall back to Playwright/Chrome only when it lacks a needed feature (media playback, sites that hard-block non-Chrome clients, Windows).

@@ -400,9 +400,17 @@ fragile session state.
 
 #### Browser And Research
 
+- [Blood Browser](https://github.com/context-dot-dev/blood-browser) is the
+  default agent headless browser: one 26 MB binary with no Chromium, for
+  JavaScript-rendered HTML, clean Markdown, links, extraction, screenshots,
+  PDFs, plus a CDP endpoint for Playwright/Puppeteer and a built-in MCP server.
+  Use `blood-browser html|markdown|screenshot <url>` or
+  `npx -y @context-dot-dev/blood-browser`; `blood-browser serve --cdp` keeps
+  existing Playwright/Puppeteer scripts working.
 - [`playwright`](dot_agents/skills/playwright/SKILL.md) drives real browser
   navigation, screenshots, extraction and UI debugging from the terminal.
-  Load the skill before browser automation or Playwright commands.
+  Load the skill before browser automation or Playwright commands, and fall
+  back to it when Blood Browser lacks a needed feature.
 - [`last30days`](dot_agents/skills/last30days/SKILL.md) researches recent community
   discussion and provides a source health check. Its imported package includes
   local provenance beside the source. Codex built-in imagegen and openai-docs
