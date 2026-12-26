@@ -45,11 +45,12 @@ function cd --description "Change directory"
         set -e dirnext
         set -g __fish_cd_direction prev
 
-		set -U last_dir $PWD
-        
-        # lsd -a
-        lsd -F --group-dirs first
-        
+        set -U last_dir $PWD
+        if command -sq bls
+            command bls -F --group-dirs first
+        else
+            command lsd -F --group-dirs first
+        end
     end
 
     return $cd_status

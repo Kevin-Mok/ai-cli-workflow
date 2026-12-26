@@ -1161,7 +1161,10 @@ this.
   [`aliases/key_files.tmpl`](aliases/key_files.tmpl) form the canonical
   shortcut layer. [`scripts/executable_sync-shortcuts`](scripts/executable_sync-shortcuts)
   regenerates shell aliases, fish abbreviations, and ranger mappings
-  from those sources.
+  from those sources. Fish uses `bls` when installed for automatic directory
+  listings and the 13 listing abbreviations. It falls back to `lsd`. Reopen
+  Fish after installing or removing `bls` to refresh the abbreviations.
+  Plain `ls`, Bash and Zsh stay unchanged. Startup restores silently.
 - [`dot_config/fish/conf.d/blood-tools.fish`](dot_config/fish/conf.d/blood-tools.fish)
   makes the Blood CLI drop-ins the default over the classic commands. It puts
   the `blood-tools` PATH shims for `rg`, `fd`, `du`, `jq` and `awk` first for

@@ -192,7 +192,7 @@ set -U fish_help_browser firefox
 # or are created by a tmux binding that sets FISH_RESTORE_LAST_DIR. Explicit
 # launches keep their own directory: tmux -c, treehouse get, firstmate workers
 # and non-interactive `fish -c`.
-status --is-interactive; and test (count $last_dir) -gt 0; and begin; test "$PWD" = "$HOME"; or set -q FISH_RESTORE_LAST_DIR; or begin; set -q KITTY_WINDOW_ID; and not set -q TMUX; end; end; and timeout 0.5 test -d "$last_dir"; and builtin cd "$last_dir" && ls > /dev/null
+status --is-interactive; and test (count $last_dir) -gt 0; and begin; test "$PWD" = "$HOME"; or set -q FISH_RESTORE_LAST_DIR; or begin; set -q KITTY_WINDOW_ID; and not set -q TMUX; end; end; and timeout 0.5 test -d "$last_dir"; and builtin cd "$last_dir"
 # ]]] last_dir restore #
 bind \ce edit_command_buffer
 bind \cr forward-word

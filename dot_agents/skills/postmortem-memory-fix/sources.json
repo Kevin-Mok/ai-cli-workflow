@@ -18227,6 +18227,15 @@
     "local-fish-abbr-not-callable"
    ],
    "decision": "New finding: a fish abbreviation is input-expansion only and is absent from shells started before the deploy, so a shipped copy-paste command needs an autoloading function or executable, not only the abbreviation."
+  },
+  {
+   "sha256": "1bdda35ec4a1416f54010d0c8a0ffddb7d7fcb1c8ea1fde1a9ab803780018c60",
+   "aliases": [
+    "/home/kevin/coding/bls/docs/postmortem/2026-12-25-blood-build.md"
+   ],
+   "reviewed_on": "2026-12-25",
+   "findings": [],
+   "decision": "No new general rule. Blood type checking, the PTY cleanup check and isolated Fish fixtures cover local implementation errors. Unchanged vendor files still require separate privacy review."
   }
  ],
  "review": {

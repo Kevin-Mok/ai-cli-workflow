@@ -95,9 +95,19 @@ for key, path in rows(files):
     bash.append(f'n{key}={shlex.quote("nvim " + path)} \\')
     fish.append(f'abbr n{key} {fish_quote("nvim " + path)}')
     ranger.append(f'map n{key} shell nvim {path}')
+listings = []
 for key, value in rows(commands, sort=True):
     bash.append(f'{key}={value} \\')
-    fish.append(f'abbr {key} {value}')
+    if re.search(r"\blsd ", value):
+        listings.append(f'abbr {key} {value}')
+    else:
+        fish.append(f'abbr {key} {value}')
+if listings:
+    fish.append('if command -sq bls')
+    fish.extend(re.sub(r"\blsd ", "bls ", line) for line in listings)
+    fish.append('else')
+    fish.extend(listings)
+    fish.append('end')
 Path(alias_path).write_text('# vim: filetype=sh\nalias ' + '\n'.join(bash) + '\n')
 Path(fish_path).write_text('# vim: filetype=sh\n' + '\n'.join(fish) + '\n')
 Path(ranger_path).write_text('\n'.join(ranger) + '\n')
