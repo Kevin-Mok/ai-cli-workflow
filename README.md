@@ -1165,16 +1165,6 @@ this.
   listings and the 13 listing abbreviations. It falls back to `lsd`. Reopen
   Fish after installing or removing `bls` to refresh the abbreviations.
   Plain `ls`, Bash and Zsh stay unchanged. Startup restores silently.
-- [`dot_config/fish/conf.d/blood-tools.fish`](dot_config/fish/conf.d/blood-tools.fish)
-  makes the Blood CLI drop-ins the default over the classic commands. It puts
-  the `blood-tools` PATH shims for `rg`, `fd`, `du`, `jq` and `awk` first for
-  scripts and agents, and defines fish functions for `wc`, `cat`, `grep`, `fd`,
-  `jq`, `awk`, `sed`, `sort`, `diff`, `sha256sum` and `b3sum` so a call that
-  does not expand an abbreviation still reaches the Blood tool. A Blood tool
-  that fails hands the same call to the classic binary; `diff` 1 and `grep` 1
-  are kept. Run `blood-tools shim --all` once to create the shims, and
-  `BLOOD_SHIM_OFF=1` to run the classic binaries; fallbacks are logged in
-  `~/.local/state/blood/shim-fallback.log`.
 - [`fish-alias`](dot_agents/skills/fish-alias/SKILL.md) accepts an abbreviation
   followed by a command or path: `$fish-alias cbn codex-time burn day` adds
   `cbn "codex-time burn day"` in the existing work section. It previews the
