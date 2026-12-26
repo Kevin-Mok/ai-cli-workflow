@@ -953,6 +953,7 @@
 "scripts/backup-pc-progress.py"
 "scripts/backup-pc-sync.py"
 "scripts/backup-pc-vm-check"
+"scripts/executable_blood-build"
 "scripts/executable_blood-cli"
 "scripts/executable_build-blood-projects"
 "scripts/codex_notification_source.py"

@@ -1,0 +1,412 @@
+#!/usr/bin/env bash
+# blood-build: build a Blood project, or every one of them, into the project's
+# own ./build/ folder for local testing. Nothing is installed; the binary stays
+# beside the checkout so you can run it, poke it, and replace it.
+#
+# Usage:
+#   blood-build                 build the Blood project around this directory
+#   blood-build NAME            build ~/coding/NAME
+#   blood-build PATH            build that checkout
+#   blood-build --all           every buildable project; failures do not stop it
+#   blood-build --list          show the catalog and what is skipped
+#   blood-build --dry-run NAME  print the exact commands; change nothing
+#
+# Options:
+#   --all               catalog projects plus any new Blood checkout under the root
+#   --dev               unoptimized build with debug checks (the default)
+#   --release           optimized build
+#   -o PATH             output path (one project only; --all refuses it)
+#   --check             run the built binary once, require a clean exit
+#   --dry-run           print each command; change nothing
+#   --details           print the captured build log for a failure
+#   --plain             ASCII output, no glyphs
+#   --quiet             success lines off; errors stay
+#   --json              one result object on stdout
+#   -h, --help          show this help
+#
+# Environment:
+#   BLOOD_PROJECTS_ROOT   where the checkouts live (default ~/coding)
+#   BLOOD                 Blood compiler (default ~/.blood/bin/blood, else PATH)
+#   BLOOD_CC              C compiler (default clang-19, then clang)
+#   BLOOD_TOOLCHAIN       override the pin read from workspace.blood / package.blood
+#   BLOOD_BUILD_LOG_DIR   build logs (default ~/.local/state/blood-build/logs)
+#
+# Exit codes: 0 every requested build passed, 2 usage or bad input,
+#             3 finished but at least one build failed, 130 interrupted.
+set -uo pipefail
+
+prog=blood-build
+root=${BLOOD_PROJECTS_ROOT:-$HOME/coding}
+log_dir=${BLOOD_BUILD_LOG_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/blood-build/logs}
+plain=${CLI_PLAIN:-0}
+json=0
+quiet=0
+dry=0
+details=0
+check=0
+mode=dev
+mode_flag=--dev
+out_override=''
+do_all=0
+want=()
+specs=()
+pres=()
+built_names=()
+built_outs=()
+built_secs=()
+failed_names=()
+failed_reasons=()
+reason=''
+RESULT_OUT=''
+RESULT_SEC=0
+
+# name|folder|recipe
+catalog=$(cat <<'EOF'
+bmoi|bmoi|bmoi
+bitty|bitty|bitty
+bring|bring|bring
+bssh|bssh|bssh
+bvid|bvid|bvid
+banger|ranger-blood|banger
+bls|bls|bls
+brash|brash|brash
+blooddisk|blooddisk|blooddisk
+blood|blood|blood
+EOF
+)
+skipped='bond blooddisk-fork vid-backend-blood'
+
+say() {
+    local glyph=$1 text=$2
+    if [ "$plain" = 1 ]; then printf '%s\n' "$text" >&2
+    else printf '%s %s\n' "$glyph" "$text" >&2; fi
+}
+usage() { sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; }
+die() { printf '%s\n' "$2" >&2; exit "$1"; }
+
+catalog_row() { printf '%s\n' "$catalog" | awk -F'|' -v n="$1" '$1 == n'; }
+catalog_by_folder() { printf '%s\n' "$catalog" | awk -F'|' -v f="$1" '$2 == f'; }
+catalog_names() { printf '%s\n' "$catalog" | cut -d'|' -f1; }
+
+list_catalog() {
+    local row name folder recipe
+    printf '%-11s %-14s %s\n' PROJECT FOLDER RECIPE
+    while IFS='|' read -r name folder recipe; do
+        printf '%-11s %-14s %s\n' "$name" "$folder" "$recipe"
+    done <<<"$catalog"
+    say '·' "skipped: $skipped"
+}
+
+entry_of() { sed -n 's/.*entry: *"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -1; }
+
+project_root() { # a dir with package/workspace -> the checkout root
+    local d=$1 p
+    p=$(dirname "$d")
+    if [ -f "$d/workspace.blood" ]; then printf '%s' "$d"; return 0; fi
+    if [ -f "$p/workspace.blood" ] || [ -f "$p/src/package.blood" ] || [ -f "$p/package.blood" ]; then
+        printf '%s' "$p"; return 0
+    fi
+    printf '%s' "$d"
+}
+
+detect_here() {
+    local d=$PWD
+    while :; do
+        if [ -f "$d/workspace.blood" ] || [ -f "$d/package.blood" ] || [ -f "$d/src/package.blood" ]; then
+            project_root "$d"; return 0
+        fi
+        [ "$d" = / ] && return 1
+        d=$(dirname "$d")
+    done
+}
+
+name_for_dir() {
+    local dir=$1 row
+    row=$(catalog_by_folder "$(basename "$dir")")
+    if [ -n "$row" ]; then printf '%s' "${row%%|*}"; return 0; fi
+    printf '%s' "$(basename "$dir")"
+}
+
+resolve() { # arg -> "dir|name"; 3 = no such checkout
+    local arg=$1 dir folder row
+    row=$(catalog_row "$arg")
+    if [ -n "$row" ]; then
+        IFS='|' read -r _ folder _ <<<"$row"
+        dir=$root/$folder
+        [ -d "$dir" ] || return 3
+    else
+        case $arg in
+            /*) dir=$arg ;;
+            *) if [ -d "$root/$arg" ]; then dir=$root/$arg; else dir=$arg; fi ;;
+        esac
+        [ -d "$dir" ] || return 3
+        dir=$(cd "$dir" && pwd) || return 3
+        dir=$(project_root "$dir")
+    fi
+    printf '%s|%s' "$dir" "$(name_for_dir "$dir")"
+}
+
+# specs = cwd|entry|base ; pres = cwd|command
+plan_recipe() {
+    local name=$1 dir=$2 pkg entrypkg cwd
+    specs=(); pres=()
+    case $name in
+        bmoi) specs+=("$dir/src||bmoi") ;;
+        bitty) specs+=("$dir|bitty.main|bitty") ;;
+        bring) specs+=("$dir|bring.main|bring") ;;
+        bssh) specs+=("$dir|bssh.main|bssh") ;;
+        bvid) specs+=("$dir|bvid.main|bvid"); pres+=("$dir|blood pkg fetch --frozen") ;;
+        banger) specs+=("$dir|banger.main|banger" "$dir|bangergui.main|bangergui") ;;
+        blooddisk) specs+=("$dir|blooddisk.main|blooddisk"); pres+=("$dir|make setup") ;;
+        bls) specs+=("$dir|bls.main|bls") ;;
+        brash) specs+=("$dir|brash.main|brash") ;;
+        blood) specs+=("$dir|blood.drive.main|blood") ;;
+        *)
+            entrypkg=''
+            for pkg in "$dir/package.blood" "$dir/src/package.blood" "$dir/app/package.blood"; do
+                [ -f "$pkg" ] || continue
+                if [ -n "$(entry_of "$pkg")" ]; then entrypkg=$pkg; break; fi
+            done
+            if [ -z "$entrypkg" ]; then
+                while IFS= read -r pkg; do
+                    if [ -n "$(entry_of "$pkg")" ]; then entrypkg=$pkg; break; fi
+                done < <(find "$dir" -maxdepth 3 -name package.blood \
+                    -not -path '*/.git/*' -not -path '*/pkg/*' -not -path '*/vendor/*' \
+                    -not -path '*/.ref/*' -not -path '*/.worktrees/*' -not -path '*/.blood/*' 2>/dev/null)
+            fi
+            [ -n "$entrypkg" ] || return 3
+            if [ -f "$dir/workspace.blood" ]; then cwd=$dir; else cwd=$(dirname "$entrypkg"); fi
+            specs+=("$cwd|$(entry_of "$entrypkg")|$name")
+            ;;
+    esac
+    return 0
+}
+
+pin_for() {
+    local cwd=$1 dir=$2 pin
+    pin=$(sed -n 's/.*toolchain: *"\([0-9.]*\)".*/\1/p' \
+        "$cwd/workspace.blood" "$cwd/package.blood" \
+        "$dir/workspace.blood" "$dir/package.blood" 2>/dev/null | head -1)
+    printf '%s' "${BLOOD_TOOLCHAIN:-${pin:-0.0.22}}"
+}
+
+spec_out() { # spec dir -> output path
+    local spec=$1 dir=$2 base
+    base=${spec##*|}
+    if [ -n "$out_override" ]; then printf '%s' "$out_override"
+    else printf '%s' "$dir/build/$base"; fi
+}
+
+run_checked() { # cwd log command...
+    local cwd=$1 log=$2
+    shift 2
+    ( cd "$cwd" && PATH="$blood_dir:$PATH" BLOOD_CC="$cc" BLOOD_TOOLCHAIN="$pin" "$@" ) >>"$log" 2>&1
+}
+
+build_one() {
+    local name=$1 dir=$2 cwd entry base out log pin rc started sec check_state spec outs=() secs=()
+    reason=''
+    [ -d "$dir" ] || { reason="no checkout at $dir"; return 3; }
+    plan_recipe "$name" "$dir" || { reason="no package.blood with an entry"; return 3; }
+    cwd=${specs[0]%%|*}
+    pin=$(pin_for "$cwd" "$dir")
+    log=$log_dir/$name.log
+
+    if [ "$dry" = 1 ]; then
+        for spec in "${pres[@]}"; do
+            say '·' "would run in ${spec%%|*}: ${spec#*|}"
+        done
+        for spec in "${specs[@]}"; do
+            IFS='|' read -r cwd entry base <<<"$spec"
+            out=$(spec_out "$spec" "$dir")
+            if [ -n "$entry" ]; then
+                say '·' "would build $name in $cwd: blood build $entry $mode_flag -o $out"
+            else
+                say '·' "would build $name in $cwd: blood build $mode_flag -o $out"
+            fi
+        done
+        RESULT_OUT=$dir/build
+        return 0
+    fi
+
+    mkdir -p "$log_dir" 2>/dev/null || { reason="cannot write $log_dir"; return 3; }
+    : >"$log" 2>/dev/null || { reason="cannot write $log"; return 3; }
+    say '🔨' "building $name in $dir (blood $pin, $mode)"
+
+    for spec in "${pres[@]}"; do
+        IFS='|' read -r cwd entry <<<"$spec"
+        read -r -a words <<<"$entry"
+        say '·' "$entry"
+        if [ "${words[0]:-}" = blood ]; then
+            run_checked "$cwd" "$log" "$blood" "${words[@]:1}"
+        else
+            run_checked "$cwd" "$log" "${words[@]}"
+        fi
+        rc=$?
+        [ "$rc" = 0 ] || { reason="'$entry' failed (exit $rc)"; return 3; }
+    done
+
+    for spec in "${specs[@]}"; do
+        IFS='|' read -r cwd entry base <<<"$spec"
+        out=$(spec_out "$spec" "$dir")
+        mkdir -p "$(dirname "$out")" || { reason="cannot write $(dirname "$out")"; return 3; }
+        started=$(date +%s)
+        if [ -n "$entry" ]; then
+            run_checked "$cwd" "$log" "$blood" build "$entry" "$mode_flag" -o "$out"
+        else
+            run_checked "$cwd" "$log" "$blood" build "$mode_flag" -o "$out"
+        fi
+        rc=$?
+        sec=$(( $(date +%s) - started ))
+        if [ "$rc" -ne 0 ]; then reason="blood build failed (exit $rc)"; return 3; fi
+        [ -x "$out" ] || { reason="build wrote no executable at $out"; return 3; }
+        outs+=("$out"); secs+=("$sec")
+        [ "$quiet" = 1 ] || say '✅' "$name -> $out (${sec}s)"
+    done
+
+    if [ "$check" = 1 ]; then
+        for out in "${outs[@]}"; do
+            if timeout 10 "$out" </dev/null >/dev/null 2>&1; then
+                [ "$quiet" = 1 ] || say '✅' "$out ran and exited cleanly"
+            else
+                reason="built $out but it did not exit cleanly"
+                return 3
+            fi
+        done
+    fi
+    RESULT_OUT=$(IFS=,; printf '%s' "${outs[*]}")
+    RESULT_SEC=0
+    for sec in "${secs[@]}"; do RESULT_SEC=$(( RESULT_SEC + sec )); done
+    return 0
+}
+
+json_built() {
+    local i=$(( ${#built_names[@]} - 1 )) sep=''
+    while [ "$i" -ge 0 ]; do
+        printf '%s{"name":"%s","out":"%s","seconds":%s}' "$sep" \
+            "${built_names[$i]}" "${built_outs[$i]}" "${built_secs[$i]}"
+        sep=,; i=$((i - 1))
+    done
+}
+
+json_failed() {
+    local i=$(( ${#failed_names[@]} - 1 )) sep=''
+    while [ "$i" -ge 0 ]; do
+        printf '%s{"name":"%s","reason":"%s"}' "$sep" \
+            "${failed_names[$i]}" "${failed_reasons[$i]}"
+        sep=,; i=$((i - 1))
+    done
+}
+
+print_json() {
+    local ok=true
+    [ ${#failed_names[@]} -gt 0 ] && ok=false
+    printf '{"tool":"%s","mode":"%s","dry_run":%s,"ok":%s,"built":[%s],"failed":[%s]}\n' \
+        "$prog" "$mode" "$([ "$dry" = 1 ] && echo true || echo false)" "$ok" \
+        "$(json_built)" "$(json_failed)"
+}
+
+# --- arguments -------------------------------------------------------------
+
+while [ $# -gt 0 ]; do
+    case $1 in
+        -h|--help) usage; exit 0 ;;
+        --list) list_catalog; exit 0 ;;
+        --all) do_all=1 ;;
+        --dev) mode=dev; mode_flag=--dev ;;
+        --release) mode=release; mode_flag=--release ;;
+        -o)
+            [ $# -ge 2 ] || die 2 "error: -o needs a path"
+            out_override=$2; shift ;;
+        -o=*) out_override=${1#-o=} ;;
+        --check) check=1 ;;
+        --dry-run) dry=1 ;;
+        --details) details=1 ;;
+        --plain) plain=1 ;;
+        --quiet) quiet=1 ;;
+        --json) json=1 ;;
+        -*) die 2 "error: unknown option '$1' (see $prog --help)" ;;
+        *) want+=("$1") ;;
+    esac
+    shift
+done
+
+[ "${#want[@]}" -le 1 ] || die 2 "error: one project at a time (or --all)"
+[ -z "$out_override" ] || [ "$do_all" = 0 ] || die 2 "error: -o cannot be combined with --all"
+[ -z "$out_override" ] || [ "${#want[@]}" = 1 ] || die 2 "error: -o needs exactly one project"
+
+if [ -n "${BLOOD:-}" ]; then blood=$BLOOD
+elif [ -x "$HOME/.blood/bin/blood" ]; then blood=$HOME/.blood/bin/blood
+else blood=$(command -v blood 2>/dev/null || true); fi
+[ -n "$blood" ] && [ -x "$blood" ] || die 2 "error: no Blood compiler (install it under ~/.blood/bin or set BLOOD)"
+blood_dir=$(dirname "$blood")
+
+cc=${BLOOD_CC:-}
+if [ -z "$cc" ]; then
+    if command -v clang-19 >/dev/null 2>&1; then cc=clang-19
+    elif command -v clang >/dev/null 2>&1; then cc=clang
+    else die 2 "error: no clang (install clang-19 or set BLOOD_CC)"; fi
+fi
+command -v "$cc" >/dev/null 2>&1 || [ -x "$cc" ] || die 2 "error: $cc not found (set BLOOD_CC)"
+
+trap 'printf "interrupted\n" >&2; exit 130' INT
+
+# --- run -------------------------------------------------------------------
+
+targets=()
+if [ "$do_all" = 1 ]; then
+    while IFS= read -r n; do
+        dir=$root/$(catalog_row "$n" | cut -d'|' -f2)
+        if [ -d "$dir" ]; then
+            targets+=("$n|$dir")
+        elif [ "$dry" != 1 ]; then
+            say '·' "$n: no checkout at $dir, skipped"
+        fi
+    done < <(catalog_names)
+    for d in "$root"/*/; do
+        [ -d "$d" ] || continue
+        b=$(basename "$d")
+        case " $(catalog_names | tr '\n' ' ') " in *" $b "*) continue ;; esac
+        [ -n "$(catalog_by_folder "$b")" ] && continue
+        case " $skipped " in *" $b "*) continue ;; esac
+        [ -f "$d/workspace.blood" ] || [ -f "$d/package.blood" ] || [ -f "$d/src/package.blood" ] || continue
+        targets+=("$b|${d%/}")
+    done
+elif [ "${#want[@]}" = 1 ]; then
+    resolved=$(resolve "${want[0]}") || die 2 "error: no Blood project '${want[0]}' (see $prog --list)"
+    targets+=("${resolved##*|}|${resolved%|*}")
+else
+    here=$(detect_here) || die 2 "error: not inside a Blood project; pass a name or --all"
+    targets+=("$(name_for_dir "$here")|$here")
+fi
+
+[ "${#targets[@]}" -gt 0 ] || die 2 "error: no buildable Blood projects found under $root"
+
+failed_any=0
+for target in "${targets[@]}"; do
+    name=${target%%|*}
+    dir=${target#*|}
+    if build_one "$name" "$dir"; then
+        built_names+=("$name")
+        built_outs+=("$RESULT_OUT")
+        built_secs+=("$RESULT_SEC")
+    else
+        failed_any=1
+        failed_names+=("$name")
+        failed_reasons+=("$reason")
+        [ "$dry" = 1 ] || say '❌' "$name failed: $reason (log: $log_dir/$name.log)"
+        [ "$details" = 1 ] && [ -f "$log_dir/$name.log" ] && tail -15 "$log_dir/$name.log" >&2
+    fi
+done
+
+if [ "$json" = 1 ]; then
+    print_json
+elif [ "$dry" = 1 ]; then
+    say '✅' "planned ${#targets[@]} build(s)"
+elif [ "$failed_any" = 0 ]; then
+    [ "$quiet" = 1 ] || say '✅' "built ${#built_names[@]} of ${#targets[@]}"
+else
+    say '⚠️' "built ${#built_names[@]} of ${#targets[@]}; failed: ${failed_names[*]}"
+fi
+[ "$failed_any" = 0 ] || exit 3
+exit 0

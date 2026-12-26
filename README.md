@@ -1195,6 +1195,14 @@ this.
   prints the catalog plus the projects that are not buildable yet. A project
   that fails does not stop the others: the run reports what built and exits 3
   with a list of the failures. `bmoi install --blood-projects` calls it.
+- [`scripts/executable_blood-build`](scripts/executable_blood-build) is the
+  local-testing companion: `blood-build NAME` compiles that checkout into
+  `NAME/build/` (no install), `--all` walks every project, `--dev` is the
+  default and `--release` opts into an optimized build, `--dry-run` prints the
+  commands, and `--json`/`--plain` cover scripts and terminals. It reads each
+  checkout's toolchain pin and keeps going after a failure, exiting 3 with the
+  failures. `bb` and `bb-all` are the fish abbreviations.
+
 - [`fish-alias`](dot_agents/skills/fish-alias/SKILL.md) accepts an abbreviation
   followed by a command or path: `$fish-alias cbn codex-time burn day` adds
   `cbn "codex-time burn day"` in the existing work section. It previews the
