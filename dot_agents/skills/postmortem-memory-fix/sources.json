@@ -9126,6 +9126,30 @@
     "5f9aedd05eb8b9fcadb6a3c8f74856cf4d2ff1e76022c06a9e41de6f2b369d14"
    ],
    "limits_note": null
+  },
+  {
+   "id": "local-bitty-default-entry-silent-exit",
+   "reference": "references/operational-drift.md#local-bitty-default-entry-silent-exit",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Running Bitty on a live X11 desktop exits 0 with no output and no window; only BITTY_SESSION_DEMO_MS=<ms> opens the tiled session.",
+    "scripts/install --check reports 'exited 124 (want 0)' when it smoke-runs the binary with the caller's DISPLAY."
+   ],
+   "applicability": "Terminal entry points that return the headless smoke status whenever a demo variable is unset, so a live display and a missing display are indistinguishable; also any build/install tool that smoke-runs such a binary with an inherited DISPLAY.",
+   "diagnostics": [
+    "Run the binary with DISPLAY set and with env -u DISPLAY: both exiting 0 silently points at an early return that never inspects DISPLAY.",
+    "Read the entry point for the demo-variable branch that returns 0 before any window or shell exists.",
+    "Smoke-run the binary with DISPLAY set; a timeout (exited 124) proves the tool inherits the caller's display."
+   ],
+   "remedy": "Make a usable DISPLAY the interactive default (run until the window closes or the last shell exits), keep the silent exit 0 only when DISPLAY is unset, and exit 3 with one actionable line when a display is set but unreachable. Run every build/install smoke of the binary under env -u DISPLAY. Bitty: app/main.blood, app/session.blood hold_deadline, scripts/build, scripts/install.",
+   "verification": "The pre-change binary failed tests/default_run_check.py with '[fail] Bitty exited before opening a window (0)'. After the change the harness passed three consecutive private-Xvfb runs (window from _NET_WM_PID, interactive Fish on a PTY, XSendEvent-typed proof, silent exit 0 on WM_DELETE_WINDOW, reaped child, headless rc 0 silent, DISPLAY=:404 rc 3 with one line), and the installed binary passed the same check. scripts/build --check and scripts/install --check exit 0 silently with DISPLAY=:1; blood test passed 92 tests with and without a display.",
+   "limitations": "Acceptance is a private Xvfb display, so real-desktop i3/picom focus, transparency and multi-monitor behavior stay manual owner checks. A window failure that is not an unreachable display shares the same message and exit 3. Any other tool that smoke-runs the binary with an inherited DISPLAY would hit the same hang.",
+   "sources": [
+    "e8604da253708004bb0c3cbd02b9f43fe15ce1d4a60c0cd56ab41d8f4f9e874a"
+   ],
+   "limits_note": null
   }
  ],
  "reports": [
@@ -18236,6 +18260,17 @@
    "reviewed_on": "2026-12-25",
    "findings": [],
    "decision": "No new general rule. Blood type checking, the PTY cleanup check and isolated Fish fixtures cover local implementation errors. Unchanged vendor files still require separate privacy review."
+  },
+  {
+   "sha256": "e8604da253708004bb0c3cbd02b9f43fe15ce1d4a60c0cd56ab41d8f4f9e874a",
+   "aliases": [
+    "/home/kevin/coding/blood/bitty/docs/postmortem/2026-12-26-bitty-default-run-exits-silently.md"
+   ],
+   "reviewed_on": "2026-12-26",
+   "findings": [
+    "local-bitty-default-entry-silent-exit"
+   ],
+   "decision": "New general rule: a display-conditional default entry must not be assumed silent, and every build/install smoke of the binary must clear DISPLAY. Registered as local-bitty-default-entry-silent-exit with runtime verification."
   }
  ],
  "review": {
