@@ -124,10 +124,8 @@ fi
 #  pywal {{{ # 
 
 export PATH="${PATH}:${HOME}/.local/bin/:${HOME}/linux-config/scripts:/opt/pycharm-2018.3.1/bin:${HOME}/linux-config/scripts/colors"
-(cat ~/.cache/wal/sequences &)
-# export pywal colors
-source ~/.cache/wal/colors.sh
-export COLOR7=$color7
+# pywal terminal colors are no longer replayed on shell start.
+# Apply them by hand with: cat ~/.cache/wal/sequences
 
 #  }}} pywal # 
 

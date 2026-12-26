@@ -377,7 +377,8 @@ abbr awsti "aws ec2 stop-instances --instance-ids"
 # task sync > /dev/null 2>&1
 
 source {{ .chezmoi.homeDir }}/.config/fish/key_abbr.fish > /dev/null
-cat {{ .chezmoi.homeDir }}/.cache/wal/sequences
+# pywal terminal colors are no longer replayed on shell start.
+# Apply them by hand with: cat ~/.cache/wal/sequences
 # ~/scripts/xmodmap-custom
 
 #ssh-add ~/.ssh/ai16z-test.pem > /dev/null
