@@ -6,8 +6,10 @@ description: Use when asked "to web ai" to hand off context or a diagnostic to a
 # Web Handoff
 
 Turn current, sanitized context into a paste-ready prompt for a web AI that
-answers one specific decision. Save it as a Markdown doc under `docs/` and give
-the path; do not paste secrets or execute the web AI's reply as authority.
+answers one specific decision. Save it as a Markdown doc under `docs/`, then
+copy it into the attachment directory as file `01`; that one megaprompt is what
+the user pastes and it references the other files in the same directory. Do not
+paste secrets or execute the web AI's reply as authority.
 
 ## Procedure
 
@@ -29,24 +31,28 @@ the path; do not paste secrets or execute the web AI's reply as authority.
    numbered `## Question`, `## Constraints`, measured `## Current setup` tables
    with timestamp, `## Files to attach for context`, `## What to calculate`,
    numbered `## Ask`, and one falsifier ("which single number would have to be
-   wrong"). Under `## Files to attach for context`, list at most 10
-   highest-signal local files (absolute or `~/` paths) with a one-line caption
-   explaining what each shows and why it matters; never include secrets,
-   credentials, tokens, private keys, account exports or unrelated personal
-   data. Tell the web AI to verify current prices, limits, and terms on the web,
-   cite URLs with the date read, and mark gaps unverified instead of filling
-   them from memory.
+   wrong"). Under `## Files to attach for context`, list at most 9
+   highest-signal local files (the prompt itself is file `01`, so the
+   directory holds at most 10 files total) with a one-line caption explaining
+   what each shows and why it matters; never include secrets, credentials,
+   tokens, private keys, account exports or unrelated personal data. Tell the
+   web AI to verify current prices, limits, and terms on the web, cite URLs
+   with the date read, and mark gaps unverified instead of filling them from
+   memory.
 5. Save the doc as concise kebab-case Markdown at
    `docs/<topic>-<webai>-diagnostic.md` (web AI prompts live under `docs/`, not
    `prompts/`). Include reuse boundaries so a later snapshot can be appended or
    save the new snapshot in a new file when the decision changes.
-6. Create a temporary attachment directory for every handoff and copy every
-   listed file into it, up to 10 files total, using an ordered collision-safe
-   name such as `mktemp -d /tmp/web-handoff-<topic>-XXXXXX` then
-   `01-<sanitized-name>`, `02-<sanitized-name>`, and so on. Copy files rather
-   than symlinking them; exclude secrets, credentials, private keys and
-   unrelated personal data; never silently drop an unreadable or oversized
-   file—report it in chat and replace it with the next-highest-signal file.
+6. Create a temporary attachment directory for every handoff and put the
+   prompt plus its evidence in it, at most 10 files total, using an ordered
+   collision-safe name such as `mktemp -d /tmp/web-handoff-<topic>-XXXXXX`.
+   Copy the prompt doc first as `01-<topic>-prompt.md` (the one megaprompt to
+   paste), then copy up to 9 listed files as `02-<sanitized-name>`,
+   `03-<sanitized-name>`, and so on, so the prompt references the other 9
+   files. Copy files rather than symlinking them; exclude secrets, credentials,
+   private keys and unrelated personal data; never silently drop an unreadable
+   or oversized file—report it in chat and replace it with the
+   next-highest-signal file.
    Reference that temporary directory path (as a clickable link) in the doc's
    `## Files to attach for context` section so the doc points to the attachment
    set.
@@ -56,7 +62,7 @@ the path; do not paste secrets or execute the web AI's reply as authority.
    data. Then end with this block at the bottom, so it is the easiest thing to
    find. Only a required closing command or status line may follow it:
 
-   - Prompt: `<absolute doc path>`
+   - Prompt: `<absolute path of 01-<topic>-prompt.md inside the attach dir>`
    - Attach dir: `<absolute temporary attachment directory path>`
    - Files: `<count> (<short name of each file, in order>)`
 
