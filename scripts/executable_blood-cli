@@ -99,17 +99,23 @@ manifest_write() { # tool version commit tag replaces
 }
 
 build_tool() { # tool [--quiet]
-    local row dir entry out replaces commit v bin log rc
+    local row dir entry out replaces commit v bin log rc pin
     row=$(catalog_row "$1") || return 1
     IFS='|' read -r _ dir entry replaces <<<"$row"
     out=$bin_dir/$1
     commit=$(git -C "$build_src" rev-parse --short=12 HEAD 2>/dev/null) || die 3 "$build_src is not a git checkout"
+    if [ -x "$out" ] && [ "$force" != 1 ] && grep -qx "commit=$commit" "$state/manifest/$1" 2>/dev/null; then
+        say '·' "$1 already built at $commit"
+        return 0
+    fi
     mkdir -p "$bin_dir" || die 1 "cannot write $bin_dir"
     log=$state/build-$1.log
     mkdir -p "$state" || die 1 "cannot write $state"
     [ "$dry" = 1 ] && { say '·' "would build $1 from $entry at $commit -> $out"; return 0; }
     say '🔨' "building $1 from $entry (blood $commit)…"
-    ( cd "$build_src" && PATH="$HOME/.blood/bin:$PATH" blood build "$entry" -o "$out" ) >"$log" 2>&1
+    local pin
+    pin=$(sed -n 's/.*toolchain: *"\([0-9.]*\)".*/\1/p' "$build_src/workspace.blood" "$build_src/package.blood" 2>/dev/null | head -1)
+    ( cd "$build_src" && PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN="${BLOOD_TOOLCHAIN:-$pin}" blood build "$entry" -o "$out" ) >"$log" 2>&1
     rc=$?
     if [ "$rc" -ne 0 ]; then
         say '❌' "build failed for $1; log: $log"
@@ -277,7 +283,11 @@ do_update() {
     local wt=$state/src tools t
     need_checkout
     tools=$(settings_read | awk '{ print $1 }')
-    [ -n "$tools" ] || tools=$(catalog_tools)
+    if [ -z "$tools" ]; then
+        tools=$(catalog_tools)
+        # first update on a new machine: record every app as enabled
+        [ "$dry" = 1 ] || { for t in $tools; do settings_add "$t" >/dev/null; done; }
+    fi
     if [ "$dry" = 1 ]; then
         say '·' "would update $branch and rebuild: $(printf '%s ' $tools)"
         return 0
@@ -313,13 +323,17 @@ run() {
             for t in "${args[@]}"; do
                 catalog_row "$t" >/dev/null 2>&1 || die 2 "unknown tool '$t' (see blood-cli catalog)"
             done
-            do_build "${args[@]}" || exit 1
+            local ok=() t rc=0
+            for t in "${args[@]}"; do
+                if build_tool "$t"; then ok+=("$t"); else rc=1; fi
+            done
             if [ "$dry" = 1 ]; then
                 say '·' "would enable: ${args[*]} [tag $tag]"
             else
-                for t in "${args[@]}"; do settings_add "$t" || die 1 "cannot write $settings"; done
+                for t in "${ok[@]}"; do settings_add "$t" || die 1 "cannot write $settings"; done
             fi
-            write_conf ;;
+            write_conf
+            [ "$rc" = 1 ] && say '⚠️' "some tools did not build; their logs are in $state" ;;
         disable)
             if [ "$dry" = 1 ]; then
                 say '·' "would disable: ${args[*]}"

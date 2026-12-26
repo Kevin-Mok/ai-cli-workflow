@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# build-blood-projects: build every one of Kevin's Blood projects, in one go or
+# one at a time. Incomplete projects still get a binary when they compile; a
+# failure in one project never stops the others.
+#
+# Usage:
+#   build-blood-projects [--list] [--only NAME...] [--all] [--no-install]
+#                        [--dry-run] [--plain] [--json] [--details]
+#
+# Options:
+#   --list          print the catalog and stop
+#   --all           every buildable project (the default when no --only is given)
+#   --only NAME     one or more projects: repeat the flag or list them after it
+#   --no-install    build only; keep the binary in the project folder
+#   --dry-run       print each command; change nothing
+#   --plain         ASCII output, no glyphs
+#   --json          one machine-readable result object on stdout
+#   --details       print captured build output for failing projects
+#
+# Exit codes: 0 every build succeeded, 1 nothing built, 2 usage,
+#             3 finished, but one or more projects failed.
+#
+# Environment:
+#   BLOOD_PROJECTS_ROOT  where the checkouts live (default ~/coding)
+#   BLOOD_PROJECTS_PREFIX install root (default ~/.local)
+#   BLOOD_PROJECTS_KEEP_GOING 1 (default) keeps building after a failure
+set -uo pipefail
+
+root=${BLOOD_PROJECTS_ROOT:-$HOME/coding}
+prefix=${BLOOD_PROJECTS_PREFIX:-$HOME/.local}
+plain=${CLI_PLAIN:-0}
+dry=0
+json=0
+details=0
+install_it=1
+want=()
+
+say() {
+    local glyph=$1 text=$2
+    if [ "$plain" = 1 ]; then printf '%s\n' "$text" >&2
+    else printf '%s %s\n' "$glyph" "$text" >&2; fi
+}
+usage() { sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; }
+
+# name|folder|what the build does|install target (empty = build only)
+catalog=$(cat <<'EOF'
+bmoi|bmoi|scripts/build|~/.local/bin/bmoi
+bitty|bitty|scripts/build+install|~/.local/bin/bitty
+bring|bring|scripts/install|~/.local/bin/bring
+bssh|bssh|blood build+copy|~/.local/bin/bssh,~/.local/bin/bsshd
+bvid|bvid|pkg fetch+build|~/.local/bin/bvid
+banger|ranger-blood|scripts/install|~/.local/bin/banger,~/.local/bin/banger-gui
+blooddisk|blooddisk|make|~/.local/bin/blooddisk (wrapper)
+brash|brash|blood build (probe)|not installed yet
+EOF
+)
+
+unbuildable=$(cat <<'EOF'
+bond            app/main.blood is a 4-line stub; no installer until the join lands
+blooddisk-fork  Windows preview fork; would replace upstream blooddisk
+vid-backend-blood  superseded by bvid
+bls             empty folder
+EOF
+)
+
+list_catalog() {
+    printf '%-11s %-16s %-24s %s\n' PROJECT FOLDER BUILD INSTALLS
+    printf '%s\n' "$catalog" | awk -F'|' '{ printf "%-11s %-16s %-24s %s\n", $1, $2, $3, $4 }'
+    say '·' 'not buildable yet:'
+    printf '%s\n' "$unbuildable" | sed 's/^/  /'
+}
+
+catalog_row() { printf '%s\n' "$catalog" | awk -F'|' -v n="$1" '$1 == n { print; found=1 } END { exit !found }'; }
+catalog_names() { printf '%s\n' "$catalog" | cut -d'|' -f1; }
+
+run_step() { # dir command...
+    local dir=$1; shift
+    if [ "$dry" = 1 ]; then say '·' "would run in $dir: $*"; return 0; fi
+    say '🔄' "$*"
+    ( cd "$dir" && PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN="${blood_toolchain:-0.0.22}" "$@" )
+}
+
+install_bin() { # src dest
+    if [ "$dry" = 1 ]; then say '·' "would install $1 -> $2"; return 0; fi
+    install -m755 "$1" "$2"
+}
+
+build_one() { # name
+    local name=$1 row path dest dir log rc=0
+    row=$(catalog_row "$name") || return 2
+    IFS='|' read -r _ path _ dest <<<"$row"
+    dir=$root/$path
+    if [ ! -d "$dir" ]; then say '⏭️' "$name: no checkout at $dir"; return 3; fi
+    log=${TMPDIR:-/tmp}/opencode/build-$name.log
+    mkdir -p "$(dirname "$log")"
+    # each checkout names its own toolchain; use it unless the caller overrides
+    blood_toolchain=${BLOOD_PROJECTS_TOOLCHAIN:-$(sed -n 's/.*toolchain: *"\([0-9.]*\)".*/\1/p' \
+        "$dir/workspace.blood" "$dir/package.blood" 2>/dev/null | head -1)}
+    blood_toolchain=${blood_toolchain:-0.0.22}
+    say '🔨' "building $name in $dir (blood $blood_toolchain)"
+    case $name in
+        bmoi)
+            run_step "$dir" env BMOI_DEST="$HOME/.local/bin/bmoi" scripts/build >>"$log" 2>&1; rc=$? ;;
+        bitty)
+            run_step "$dir" scripts/build >>"$log" 2>&1; rc=$?
+            if [ "$rc" = 0 ] && [ "$install_it" = 1 ]; then
+                run_step "$dir" scripts/install --force >>"$log" 2>&1; rc=$?
+            fi ;;
+        bring)
+            run_step "$dir" scripts/install >>"$log" 2>&1; rc=$? ;;
+        bssh)
+            run_step "$dir" env BLOOD_CC="$dir/scripts/cc" blood build bssh.main -o build/bssh >>"$log" 2>&1; rc=$?
+            if [ "$rc" = 0 ]; then
+                cp "$dir/build/bssh" "$dir/build/bsshd" >>"$log" 2>&1; rc=$?
+            fi
+            if [ "$rc" = 0 ] && [ "$install_it" = 1 ]; then
+                install_bin "$dir/build/bssh" "$prefix/bin/bssh" >>"$log" 2>&1; rc=$?
+                install_bin "$dir/build/bsshd" "$prefix/bin/bsshd" >>"$log" 2>&1; rc=$?
+            fi ;;
+        bvid)
+            run_step "$dir" env BLOOD_CC="$dir/scripts/cc" blood pkg fetch --frozen >>"$log" 2>&1; rc=$?
+            if [ "$rc" = 0 ]; then
+                run_step "$dir" env BLOOD_CC="$dir/scripts/cc" blood build bvid.main -o bvid >>"$log" 2>&1; rc=$?
+            fi
+            if [ "$rc" = 0 ] && [ "$install_it" = 1 ]; then
+                install_bin "$dir/bvid" "$prefix/bin/bvid" >>"$log" 2>&1; rc=$?
+            fi ;;
+        banger)
+            run_step "$dir" scripts/install >>"$log" 2>&1; rc=$? ;;
+        blooddisk)
+            run_step "$dir" make >>"$log" 2>&1; rc=$? ;;
+        brash)
+            run_step "$dir" env BLOOD_CC=clang-19 blood build brash.main -o ./brash >>"$log" 2>&1; rc=$? ;;
+    esac
+    if [ "$rc" -ne 0 ]; then
+        say '❌' "$name failed (log: $log)"
+        [ "$details" = 1 ] && tail -15 "$log" >&2
+        return 3
+    fi
+    say '✅' "$name built${dest:+; installs: $dest}"
+    return 0
+}
+
+case_ok=0
+failed=()
+built=()
+count=0
+for a in "$@"; do
+    case $a in
+        -h|--help) usage; exit 0 ;;
+        --list) list_catalog; exit 0 ;;
+        --plain) plain=1 ;;
+        --json) json=1 ;;
+        --dry-run) dry=1 ;;
+        --details) details=1 ;;
+        --no-install) install_it=0 ;;
+        --all) want=($(catalog_names)) ;;
+        --only) ;;
+        -*) printf 'error: unknown option: %s\n' "$a" >&2; usage >&2; exit 2 ;;
+        *) want+=("$a") ;;
+    esac
+done
+
+[ ${#want[@]} -gt 0 ] || want=($(catalog_names))
+
+for name in "${want[@]}"; do
+    if ! catalog_row "$name" >/dev/null 2>&1; then
+        say '❌' "unknown project '$name' (see --list)"
+        failed+=("$name")
+        continue
+    fi
+    count=$((count + 1))
+    if build_one "$name"; then built+=("$name"); else failed+=("$name"); fi
+done
+
+[ "$json" = 1 ] && printf '{"built":%d,"failed":%d,"dry":true}\n' "${#built[@]}" "${#failed[@]}"
+
+if [ ${#failed[@]} -gt 0 ]; then
+    say '⚠️' "built ${#built[@]} of $count; failed: ${failed[*]}"
+    exit 3
+fi
+say '✅' "built ${#built[@]} of $count"
+exit 0

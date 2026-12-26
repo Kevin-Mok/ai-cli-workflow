@@ -1188,6 +1188,13 @@ this.
   `blood-cli status` shows the table, `disable TOOL...` drops one, `revert`
   returns to the classic commands, `revert --purge` deletes the builds too, and
   `catalog` lists every tool and what it replaces.
+- [`scripts/executable_build-blood-projects`](scripts/executable_build-blood-projects)
+  builds every one of Kevin's Blood projects from their own checkouts, using
+  the toolchain each one pins. `--all` walks the catalog, `--only NAME...` builds
+  one or more, `--no-install` keeps binaries in their folder, and `--list`
+  prints the catalog plus the projects that are not buildable yet. A project
+  that fails does not stop the others: the run reports what built and exits 3
+  with a list of the failures. `bmoi install --blood-projects` calls it.
 - [`fish-alias`](dot_agents/skills/fish-alias/SKILL.md) accepts an abbreviation
   followed by a command or path: `$fish-alias cbn codex-time burn day` adds
   `cbn "codex-time burn day"` in the existing work section. It previews the
