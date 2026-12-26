@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+# Make the Blood project skeleton Kevin's projects share. Dry-run by default; --apply writes it.
+set -euo pipefail
+usage() {
+    cat <<'EOF'
+usage: scripts/bootstrap NAME [--root DIR] [--toolchain X.Y.Z] [--native] [--apply]
+  NAME       lowercase package name (a-z, digits, _); project dir and package name
+  --root     directory to create the project in (default: current directory)
+  --toolchain Blood version to pin (default: 0.0.22)
+  --native   also create native/ for a C boundary
+  --apply    write files; without it, print the plan only
+EOF
+}
+case "${1:-}" in -h|--help) usage; exit 0 ;; '') usage >&2; exit 2 ;; esac
+name=$1; shift
+root=$PWD toolchain=0.0.22 native=0 apply=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --root) [ $# -ge 2 ] || { usage >&2; exit 2; }; root=$2; shift 2 ;;
+        --toolchain) [ $# -ge 2 ] || { usage >&2; exit 2; }; toolchain=$2; shift 2 ;;
+        --native) native=1; shift ;;
+        --apply) apply=1; shift ;;
+        *) echo "error: unknown option $1" >&2; usage >&2; exit 2 ;;
+    esac
+done
+[[ $name =~ ^[a-z][a-z0-9_]*$ ]] || { echo "error: NAME must be lowercase letters, digits or _ and start with a letter" >&2; exit 2; }
+[[ $toolchain =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: --toolchain must be X.Y.Z" >&2; exit 2; }
+dir=$root/$name
+[ -e "$dir" ] && { echo "error: $dir already exists; refusing to overwrite" >&2; exit 2; }
+
+files=()
+add() { files+=("$1"); }
+
+add "workspace.blood"
+add "core/package.blood"
+add "core/model.blood"
+add "core/model_tests.blood"
+add "app/package.blood"
+add "app/main.blood"
+add "app/main_tests.blood"
+add "scripts/check"
+add ".gitignore"
+add "README.md"
+if [ "$native" -eq 1 ]; then
+    add "native/package.blood"
+    add "native/shim.blood"
+    add "native/shim_tests.blood"
+    add "native/shim.c"
+fi
+
+if [ "$apply" -eq 0 ]; then
+    echo "plan: create $dir"
+    printf '  %s\n' "${files[@]}"
+    echo "run again with --apply to write"
+    exit 0
+fi
+
+mkdir -p "$dir/core" "$dir/app" "$dir/scripts" "$dir/plans" "$dir/prompts" "$dir/docs"
+[ "$native" -eq 1 ] && mkdir -p "$dir/native"
+
+members='"core", "app"'
+packages='core app'
+[ "$native" -eq 1 ] && members='"core", "native", "app"' && packages='core native app'
+cat > "$dir/workspace.blood" <<EOF
+/// $name: one line on what it is. \`core/\` holds the logic, \`app/\` the entry${native:+, \`native/\` the C boundary}.
+Workspace {
+    toolchain: "$toolchain"
+    members: [$members]
+}
+EOF
+
+cat > "$dir/core/package.blood" <<EOF
+/// \`${name}core\`: testable logic. No drawing code, no C.
+Package {
+    name: "${name}core"
+    version: "0.1.0"
+}
+EOF
+
+cat > "$dir/core/model.blood" <<EOF
+/// The first piece of \`$name\` logic, pure and testable.
+namespace ${name}core
+
+pub fn answer() -> u64 { 42u64 }
+EOF
+
+cat > "$dir/core/model_tests.blood" <<EOF
+/// Tests for \`model.blood\`.
+namespace ${name}core
+
+test "answer is 42" {
+    assert answer() == 42u64
+}
+EOF
+
+cat > "$dir/app/package.blood" <<EOF
+/// \`$name\`: the entry point and wiring.
+Package {
+    name: "$name"
+    version: "0.1.0"
+    entry: "$name.main"
+    deps: [Dep { name: "${name}core" }]
+    ffi: Ffi {}
+}
+EOF
+
+cat > "$dir/app/main.blood" <<EOF
+/// Entry point. Replace the stub with the real wiring.
+namespace $name
+
+pub fn main() -> u8 { 0u8 }
+EOF
+
+cat > "$dir/app/main_tests.blood" <<EOF
+/// Entry tests.
+namespace $name
+
+test "the stub exits zero" {
+    assert true
+}
+EOF
+
+cat > "$dir/scripts/check" <<'EOF'
+#!/usr/bin/env bash
+# Done-check for one source file: type-check, lint, then run its tests.
+set -uo pipefail
+usage() { echo "usage: scripts/check FILE.blood MIN_TESTS   (runs FILE_tests.blood; exit 0 only on PASS)"; }
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+[ $# -eq 2 ] && [[ $2 =~ ^[0-9]+$ ]] || { usage >&2; exit 2; }
+cd "$(dirname "$0")/.." || exit 2
+export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN="${BLOOD_TOOLCHAIN:-TOOLCHAIN_PIN}"
+file=$1 min=$2 tests="${1%.blood}_tests.blood"
+fail() { echo "FAIL $file: $1"; exit 1; }
+[ -f "$file" ] || fail "no such file"
+[ -f "$tests" ] || fail "no test file $tests"
+blood check app || fail "blood check"
+blood lint "$file" || fail "blood lint"
+out=$(timeout 300 blood test "$tests" 2>&1); rc=$?
+printf '%s\n' "$out" | tail -40
+[ $rc -eq 0 ] || fail "blood test exit $rc"
+passed=$(printf '%s\n' "$out" | grep -oE 'passed=[0-9]+' | tail -1 | cut -d= -f2)
+[ "${passed:-0}" -ge "$min" ] || fail "${passed:-0} tests passed, need $min"
+echo "PASS $file $passed tests"
+EOF
+sed -i "s/TOOLCHAIN_PIN/$toolchain/" "$dir/scripts/check"
+sed -i "s/blood check app/blood check $packages/" "$dir/scripts/check"
+chmod +x "$dir/scripts/check"
+
+cat > "$dir/.gitignore" <<'EOF'
+/target/
+/pkg/
+/.blood/
+/.ref/
+/.worktrees/
+EOF
+
+cat > "$dir/README.md" <<EOF
+# $name
+
+**One line on what $name is, written in [Blood](https://github.com/anomalyco/blood).**
+
+Screenshot or result that proves the main claim goes here: \`assets/$name.png\`.
+
+## Tech stack and why chosen
+
+| Layer | Evidence in this repo | Why chosen |
+|---|---|---|
+| Blood $toolchain | \`workspace.blood\` pins the toolchain | Compile-time-clean, no runtime to install |
+
+## Build
+
+Install Blood $toolchain (or use \`~/.blood/bin\`), then:
+
+\`\`\`sh
+export PATH="\$HOME/.blood/bin:\$PATH"
+blood check && blood test && blood build $name.main -o ./$name
+\`\`\`
+
+## Verification
+
+\`\`\`sh
+scripts/check core/model.blood 1
+blood check && blood lint app core
+\`\`\`
+
+## Status and known gaps
+
+Fill this in with what works and what does not. No claim without a measured command.
+EOF
+
+if [ "$native" -eq 1 ]; then
+cat > "$dir/native/package.blood" <<EOF
+/// \`${name}native\`: the only package that talks to C.
+Package {
+    name: "${name}native"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["${name}_*"]
+        linux: Link { c_sources: ["shim.c"] }
+    }
+}
+EOF
+cat > "$dir/native/shim.blood" <<EOF
+/// The C behind \`native/shim.c\`, wrapped so callers never touch raw pointers.
+namespace ${name}native
+
+/// The raw entries. Callers use the wrappers below.
+pub shareable extern service NativeSys {
+    priv fn version() -> i64 = "${name}_version"
+}
+
+pub fn version() -> i64 needs { NativeSys } { NativeSys.version() }
+EOF
+cat > "$dir/native/shim_tests.blood" <<EOF
+namespace ${name}native
+
+test "the native boundary reports its version" {
+    provide { ${name}native.NativeSys } {
+        assert version() == 1i64
+    }
+}
+EOF
+cat > "$dir/native/shim.c" <<EOF
+/* The single C boundary for $name. Keep symbols prefixed and the ABI flat. */
+#include <stdint.h>
+
+int64_t ${name}_version(void) { return 1; }
+EOF
+fi
+
+echo "created $dir"
+printf '  %s\n' "${files[@]}"
+echo "next: fill plans/$name.md, then run scripts/check core/model.blood 1"
