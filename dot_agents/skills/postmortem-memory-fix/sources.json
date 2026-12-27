@@ -9200,6 +9200,60 @@
  ],
  "reports": [
   {
+   "sha256": "149731d653df3387ba39ff1c7bc3feb50430c59949e5645343ff4bb27ac671ef",
+   "aliases": [
+    "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-pty-selection.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The PTY fixture selects the first process explicitly after changing views and after a child exits."
+  },
+  {
+   "sha256": "d2205852a01a3badea28fdce6125b83d39a0740ca867fe0c573c46326d32945b",
+   "aliases": [
+    "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-pinned-layout.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. Inline GPU height is specific to the btop comparison. Both reference variants passed the heading check."
+  },
+  {
+   "sha256": "542e807e0ebe0b962bad74a63695a17d0e0a1db255cf498af257f5866696e7db",
+   "aliases": [
+    "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-truecolor.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The bps custom theme preserves foreground colors and terminal-default surfaces in isolated truecolor PTY tests."
+  },
+  {
+   "sha256": "083e77774018323b380c5598f2a63f655726e1aad5cffd3636f2c112a961a7cb",
+   "aliases": [
+    "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-btop-reference.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. GCC 13 lacks std::ranges::to. The verified release binary has a different revision and no GPU support."
+  },
+  {
+   "sha256": "b2f5d561cfe43d3733c43b56ec54ce69a71fbcff4a11fed85edab4e4b2083c53",
+   "aliases": [
+    "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-install-receipts.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. Bps uses a temporary install directory while preserving the compiler environment. The PTY check passed after the build completed."
+  },
+  {
+   "sha256": "1a8b29277ef9a1e8a932ffba6c4a85e495c997a60ea2141981c609d1581ea3bf",
+   "aliases": [
+    "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-child-exit.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. Fixture-specific readiness and exit waits passed twelve uncached runs and the full bps suite. The transient name was not captured."
+  },
+  {
    "sha256": "71e9f8c88f34f5659ab17aa53fc1d253c61d601dedac99fe5eb13a9c712557eb",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-27-vercel-git-link.md"
