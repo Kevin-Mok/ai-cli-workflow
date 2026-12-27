@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "a52bf0a359d114d335efb58d797130a7064c4d00dd5de54c46c59db5ec370207",
+   "aliases": [
+    "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-ledger-rebase.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The upstream was the direct parent, and a clean clone with copied objects verified the scoped ledger commit."
+  },
+  {
    "sha256": "149731d653df3387ba39ff1c7bc3feb50430c59949e5645343ff4bb27ac671ef",
    "aliases": [
     "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-pty-selection.md"
