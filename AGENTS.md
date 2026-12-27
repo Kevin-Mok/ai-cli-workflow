@@ -202,6 +202,11 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - After changing code that produces a local binary or an installed command, rebuild
   and install it in the same task (e.g. `scripts/build` in bond or bmoi), and
   verify the installed path, so a fix is never left dormant in the checkout.
+- After any Android feature or fix in bssh, rebuild the APK the phone server
+  publishes with `scripts/phone-update --no-device --no-daemon --serve`, so
+  `http://<tailnet-ip>:8080/app-debug.apk` is the new build; a plain
+  `assembleDebug` bakes an empty tailnet host and breaks mobile data. Verify the
+  served download hash matches the local APK.
 - Compare behavior before and after when relevant. Confirm documentation and
   plans match the final implementation, and record exact verification evidence
   and unresolved risks.
