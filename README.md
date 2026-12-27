@@ -1359,6 +1359,11 @@ this.
   or the plugin `options.maxConcurrent` changes the budget, `events.log` shows
   acquires and releases, and a 10-minute waiter fails open rather than hang.
   Run `opencode service restart` after changing it.
+  On Linux with user systemd, run `agent-cpu --install` after refresh.
+  Codex, Claude, OpenCode, Gemini, Grok and Firstmate process trees share
+  80% of logical CPUs rounded down, minimum one. Detection uses process names
+  once per second. Use `agent-cpu --run COMMAND` for immediate inheritance
+  and `agent-cpu --status` to check coverage. Detached work may escape.
   OpenDesign Go-Plus is optional: run `./scripts/setup-opendesign.sh` from the
   repository root, paste the `sk-amr-...` key at the hidden prompt, and the
   script stores it only in untracked `~/.config/opencode/.env.local` (mode 600,

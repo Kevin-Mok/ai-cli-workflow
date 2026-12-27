@@ -2610,3 +2610,10 @@ Do not use real credentials for this check.
 - **Expected** — `last-load.json` names the service PID with `max` 3 by default, and `events.log` shows one `acquire <slot> <session>` line per primary model call followed by a `release` line for the same slot; `title`, `compaction` and `generate` requests add none.
 - **Action** — Set `OPENCODE_MAX_CONCURRENT=1` in the service environment, restart it, and open two sessions that both prompt.
 - **Expected** — The second session waits and logs `waited ...s for slot 0`, only one session streams at a time, and after 10 minutes of waiting the second logs `no slot ... proceeding anyway` and runs rather than hanging.
+
+## Agent CPU guard
+
+- **Action** Run `agent-cpu --status` after starting an agent, then run
+  `agent-cpu --run sh -c 'taskset -pc $$'`.
+- **Expected** After one scan the service reports active with zero outside.
+  On 12 logical CPUs the shell reports 3–11. Desktop processes keep all CPUs.

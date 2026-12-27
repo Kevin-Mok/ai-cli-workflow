@@ -9189,10 +9189,11 @@
     "Compare reboot boundaries in journalctl --list-boots with the last session_part timestamps in ~/.local/share/opencode/opencode.db.",
     "Before calling it OOM, find an OOM kill in that boot; both freezes had none while sar still recorded samples."
    ],
-   "remedy": "Session-concurrency-limit plugin: global filesystem slots cap primary model calls at 3 across all locations (OPENCODE_MAX_CONCURRENT or options.maxConcurrent), released on response, retry, idle, failure or shutdown; dead-holder and 30-minute lease reclamation; 10-minute wait then fail-open. It reduces the parallel-session trigger but does not fix the unproven i3/Xorg stall.",
+   "remedy": "Session-concurrency-limit plugin: global filesystem slots cap primary model calls at 3 across all locations (OPENCODE_MAX_CONCURRENT or options.maxConcurrent), released on response, retry, idle, failure or shutdown; dead-holder and 30-minute lease reclamation; 10-minute wait then fail-open. It reduces the parallel-session trigger but does not fix the unproven i3/Xorg stall. For compiler pressure use agent-cpu --install and verify agent-cpu --status. All 287 observed threads shared nine of twelve CPUs. Polling can miss detached work.",
    "verification": "Unit tests tests/test_session_concurrency_limit.py pass 7/7; the live plugin recorded last-load.json for the service PID with max 3, and events.log showed acquire 0 for the running session followed by release 0 on response. Under full swarm load the freeze outcome is not yet re-tested.",
    "limitations": "No root cause and no capture during a freeze; the second freeze stayed logged by systemd, which argues against a full kernel deadlock, but the first freeze had no such separation.",
    "sources": [
+    "c866aafc75cd1058ebb05a98a94ff5d04d146e065b4ea9435cbe41ceb5d8936c",
     "4671386d57a5ced07efbc7b2220534a3ff7b68a1d16fcac468a8ec90e35761ed"
    ]
   }
@@ -18336,6 +18337,17 @@
     "bond-linux-pointer-ctrl-bit"
    ],
    "decision": "One reusable Blood UI finding: X11 reports a pointer Ctrl as the Cmd bit, so pointer handlers must fold it the way key_press already does."
+  },
+  {
+   "sha256": "c866aafc75cd1058ebb05a98a94ff5d04d146e065b4ea9435cbe41ceb5d8936c",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-27-agent-cpu-pressure.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [
+    "local-blood-parallel-sessions-desktop-freeze"
+   ],
+   "decision": "Live shared affinity verified. CPU pressure supports contention but does not prove the i3bar crash mechanism."
   },
   {
    "sha256": "4671386d57a5ced07efbc7b2220534a3ff7b68a1d16fcac468a8ec90e35761ed",

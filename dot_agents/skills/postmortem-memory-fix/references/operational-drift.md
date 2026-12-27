@@ -926,6 +926,8 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 
 ## local-blood-parallel-sessions-desktop-freeze
 
+For compiler pressure use agent-cpu --install and verify agent-cpu --status. All 287 observed threads shared nine of twelve CPUs. Polling can miss detached work.
+
 - Status: **verified_workaround**; root-cause confidence: **supported**; verification scope: **workaround**.
 - Symptoms: The Linux desktop on `ubuntu-h7` stops responding while many OpenCode sessions run concurrently under `/home/kevin/coding/blood`, forcing a reboot; session parts from several sessions stop within seconds and in-flight work is cut off.
 - Applicability: 2026-12-27 freezes at 11:43:54 and 11:48:42 while 5-13 blood OpenCode sessions ran; 62 GiB RAM, NVIDIA 580.126.20, kernel 6.8.0-155-generic.

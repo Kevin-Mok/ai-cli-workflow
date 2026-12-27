@@ -1,0 +1,10 @@
+[Unit]
+Description=Share a CPU pool across local agent process trees
+
+[Service]
+ExecStart=%h/scripts/agent-cpu --watch
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
