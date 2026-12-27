@@ -8,6 +8,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 ## Patterns
 
+- The Vercel deployment default routes to `repo:github-vercel` for setup and verification.
+
 - Keep distinct jobs with observed use or follow-through; separate commit scopes,
   preference capture, bug lessons, prompt authoring and prompt execution.
 - Cull unused variants covered by an effective umbrella. Large bodies with rare

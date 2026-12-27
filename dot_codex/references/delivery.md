@@ -50,9 +50,12 @@ the preserved rules below before acting; active user/developer instructions gove
   commentary for intermediate milestones and the final response for delivery.
   Preserve the configured push cadence.
 - Single-commit workflows push after the commit passes verification; multi-commit workflows push once after the complete verified series, unless the user explicitly requests another cadence.
-- After pushing a web-app commit, attempt a Vercel deployment when the project
-  is configured for Vercel, then provide the deployed URL. If deployment cannot
-  complete, report the failure and its cause clearly.
+- For GitHub sites on Vercel, check the Git connection before pushing.
+  Use `github-vercel` to link the intended repository and production branch
+  (default `main`). Preserve an explicitly configured alternative.
+  Verify the automatic deployment reached Ready for the pushed SHA and
+  check the live URL. Report missing access or failure. A manual deployment
+  can ship one revision but leaves the Git connection unverified.
 - If an explicitly requested worktree is merged, push `main` after the merge
   succeeds.
 

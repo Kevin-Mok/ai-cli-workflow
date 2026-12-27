@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "71e9f8c88f34f5659ab17aa53fc1d253c61d601dedac99fe5eb13a9c712557eb",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-27-vercel-git-link.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The GitHub–Vercel skill already covers missing app access. The project remains unlinked pending installation."
+  },
+  {
    "sha256": "05c39e1bb1ee99438953de8dca32e070daf0ef5afdd32e07fd3422b94d6ca870",
    "aliases": [
     "/home/kevin/coding/bvid/docs/postmortem/2026-12-24-bvid-verification.md"

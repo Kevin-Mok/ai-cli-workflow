@@ -174,12 +174,11 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
   local work, re-run verification, and only then push. This standing
   authorization covers rebasing unpublished local commits; never force-push or
   discard remote commits instead.
-- Push immediately after every commit by running that fetch-rebase-push cycle,
-  without a separate ask, unless told local-only. Push the configured upstream
-  only when the target is clear.
-- Standing authorization: the agent may always push uncommitted work (commit
-  it first through the scoped flow) and must always push on every commit.
-  Push-on-commit is not optional in this repo.
+- Unless told local-only, commit scoped work and immediately run the
+  fetch-rebase-push cycle after every commit without asking. Push only
+  to a clear, configured upstream.
+- For GitHub sites on Vercel, use `github-vercel` by default to connect
+  automatic production deploys from `main` and verify the pushed SHA.
 - The privacy gate applies only to public repositories. Confirm visibility
   first (`gh repo view` for GitHub, `tea` or the web URL for Gitea); a private
   repository skips the privacy-gate check.
