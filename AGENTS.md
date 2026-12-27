@@ -199,6 +199,9 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - Run the focused regression test plus relevant broader tests, type checks,
   builds, linters, logs, diffs, and manual/runtime checks in proportion to risk.
   A passing partial check does not prove an untested surface.
+- After changing code that produces a local binary or an installed command, rebuild
+  and install it in the same task (e.g. `scripts/build` in bond or bmoi), and
+  verify the installed path, so a fix is never left dormant in the checkout.
 - Compare behavior before and after when relevant. Confirm documentation and
   plans match the final implementation, and record exact verification evidence
   and unresolved risks.
