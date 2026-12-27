@@ -11,13 +11,13 @@ Usage:
   blooddisk ~/Downloads           # start with a folder
   blooddisk --build               # force a rebuild first
   blooddisk --desktop             # rebuild and refresh the menu launcher
-  blooddisk --dir ~/coding/blood/blooddisk
+  blooddisk --dir ~/coding/blood/official/blooddisk
   blooddisk --scan /usr/share     # everything after -- goes to BloodDisk
   blooddisk --json --dry-run      # print the plan as JSON
 
 Options:
   --dir PATH      checkout folder (default: $BLOODDISK_DIR,
-                  else ~/coding/blood/blooddisk)
+                  else ~/coding/blood/blooddisk, then ~/coding/blood/official/blooddisk)
   --blood PATH    Blood compiler (default: $BLOOD, then PATH, then the
                   newest ~/.blood/toolchains/*/blood)
   --build         rebuild even when the binary is newer than the sources
@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_DIR = Path(os.environ.get("BLOODDISK_DIR") or (Path.home() / "coding" / "blood" / "blooddisk"))
+DEFAULT_DIR = Path.home() / "coding/blood/blooddisk"
 TOOLCHAINS = Path.home() / ".blood" / "toolchains"
 LLVM_GLOB = "/usr/lib/llvm-*/bin/clang"
 EXIT_OK, EXIT_USAGE, EXIT_RUNTIME, EXIT_INTERRUPT = 0, 2, 3, 130
@@ -106,7 +106,10 @@ def find_compiler() -> str:
 
 
 def resolve_dir(raw: str | None) -> Path:
+    raw = raw or os.environ.get("BLOODDISK_DIR")
     target = Path(raw).expanduser() if raw else DEFAULT_DIR
+    if not raw and not target.exists():
+        target = DEFAULT_DIR.parent / "official/blooddisk"
     if not target.is_dir():
         raise UsageError(f"--dir: no folder at {target}")
     if not (target / "Makefile").is_file() or not (target / "app").is_dir():

@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "2622a3ed29ec794c615ee8c739d8ccd8d52a60768895c9d084953f7308e024fc",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-27-blooddisk-checkout.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general repair. This local checkout move is covered by the launcher regression test and repo lesson."
+  },
+  {
    "sha256": "60239d57bad68fb431ca65d9eaec4fd6cc783185d00e61b3b8fd139922e4be0f",
    "aliases": [
     "/home/kevin/coding/blood/bouncer/docs/postmortem/2026-12-27-preview-exits.md"

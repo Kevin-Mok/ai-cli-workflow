@@ -82,6 +82,19 @@ class Checkout:
 
 
 class CliTests(unittest.TestCase):
+    def test_default_checkout_after_move(self):
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home) / "coding/blood"
+            folder = "/mnt/phone/Internal shared storage"
+            for parent in (root / "official", root):
+                checkout = Checkout(parent, stale=False)
+                result = run_cli(["--dry-run", "--json", folder], checkout.env({"HOME": home}))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                plan = json.loads(result.stdout)
+                self.assertEqual(plan["dir"], str(checkout.project))
+                self.assertEqual(plan["args"], [folder])
+
+
     def test_help_uses_typed_name_and_exits_zero(self):
         result = run_cli(["--help"])
         self.assertEqual(result.returncode, 0, result.stderr)
