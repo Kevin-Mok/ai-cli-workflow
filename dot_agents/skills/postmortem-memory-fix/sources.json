@@ -9173,6 +9173,28 @@
    "sources": [
     "dc1726d250e54e501304528e87abc80369d690162dcea3ede1724c985b1ddde7"
    ]
+  },
+  {
+   "id": "local-blood-parallel-sessions-desktop-freeze",
+   "reference": "references/operational-drift.md#local-blood-parallel-sessions-desktop-freeze",
+   "status": "unresolved",
+   "confidence": "hypothesis",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Desktop on ubuntu-h7 stops responding while many OpenCode sessions run concurrently under /home/kevin/coding/blood.",
+    "OpenCode session parts in several blood sessions stop within seconds of each other, cutting off in-flight work."
+   ],
+   "applicability": "2026-12-27 freezes at 11:43:54 and 11:48:42 while 5-13 blood OpenCode sessions ran in parallel; 62 GiB RAM, NVIDIA 580.126.20, kernel 6.8.0-155-generic.",
+   "diagnostics": [
+    "Compare reboot boundaries in journalctl --list-boots with the last session_part timestamps in ~/.local/share/opencode/opencode.db.",
+    "Before calling it OOM, find an OOM kill in that boot; both freezes had none while sar still recorded samples."
+   ],
+   "remedy": "None established. Do not automate resume fan-out across many sessions until a cause is known; instrument the next occurrence with a 5 s watchdog recording load, top CPU/RSS processes, GPU state and pressure stall data. Treat the i3/Xorg render-failure flood and X-session restart loop as the display-side suspect, not OpenCode itself.",
+   "verification": "Freeze 1 ended at 11:43:54 after [libi3] surface-error spam that escalated from ~100 to 9328 lines per minute as the session swarm ramped up (706297 lines in the boot); freeze 2 followed repeated X-session restarts at 11:47:06-11:48:19 and stopped all session parts at 11:48:37-11:48:42 right after tools.opencode.session.prompt fanned out six prompts, while systemd, cron and sysstat kept logging until the 12:00:58 reboot with 12 % memory used and no swap activity. Neither boot logged OOM, Xid, GPU hang or hung-task events.",
+   "limitations": "No root cause and no capture during a freeze; the second freeze stayed logged by systemd, which argues against a full kernel deadlock, but the first freeze had no such separation.",
+   "sources": [
+    "60b10fdb4ebda084282d7f67f95eeedb7e95784458641895fb5557aecef725a8"
+   ]
   }
  ],
  "reports": [
@@ -18314,6 +18336,17 @@
     "bond-linux-pointer-ctrl-bit"
    ],
    "decision": "One reusable Blood UI finding: X11 reports a pointer Ctrl as the Cmd bit, so pointer handlers must fold it the way key_press already does."
+  },
+  {
+   "sha256": "60b10fdb4ebda084282d7f67f95eeedb7e95784458641895fb5557aecef725a8",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-27-blood-parallel-session-desktop-freeze.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [
+    "local-blood-parallel-sessions-desktop-freeze"
+   ],
+   "decision": "Material update: the flood counts and repeated X-session restarts narrow the unresolved finding to the i3/Xorg render stack on NVIDIA 580.126.20 triggered by peak blood session concurrency. Still no remedy claimed."
   }
  ],
  "review": {
