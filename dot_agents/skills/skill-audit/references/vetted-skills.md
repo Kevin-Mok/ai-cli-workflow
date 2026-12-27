@@ -84,7 +84,7 @@ were not individually ranked and do not create extra rows here.
 | existing:user-doc | 4 | 2 | 147 | 1971 | 86.0 | 11.62 | Feature-specific testing doc with current-flow usage | 2026-12-20 user-doc skill request | none |
 | existing:recap | 4 | 1 | 308 | 2889 | 149 | 6.03 | Read-only conversation recap distinct from commit summaries | 2026-12-20 recap request | none |
 | existing:vocab-suggestions | 4 | 2 | 229 | 6072 | 209 | 4.78 | Specialist vocabulary named before plan approval | 2026-12-21 vocab-suggestions request | none |
-| existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow | L0/R55; dotfiles | none |
+| existing:fish-alias | 3 | 2 | 160 | 5627 | 180 | 4.43 | Unique shell-shortcut workflow (templates override live files) | L0/R55; dotfiles | none |
 | existing:commit-plan-push | 5 | 1 | 387 | 6193 | 251 | 4.37 | Coherent multi-commit planning survivor | L15/F10/X155; commit splitting | none |
 | existing:metaprompt-run | 4 | 1 | 223 | 8276 | 262 | 3.43 | Adds execution to prompt authoring | L9/X81; prompt-and-run workflow | none |
 | existing:commit-session | 5 | 2 | 435 | 10040 | 359 | 3.34 | Unique session-scoped commits | L54/F31/X149; shared-repo parallel work | none |
