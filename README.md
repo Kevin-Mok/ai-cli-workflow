@@ -822,6 +822,13 @@ The installer backs up `/etc/fstab`, refuses conflicting entries, and enables
 an on-demand boot mount without changing sudo permissions or formatting data.
 An unavailable disk does not block boot; wallpaper still requires it to be connected.
 `ubs` and i3 login apply `~/Pictures/Backgrounds/dark/c4d-gemini.jpeg` through the pywal theme helper.
+The X11 compositor runs as the user unit
+[`compositor.service`](dot_config/systemd/user/compositor.service), so
+`ubuntu-start` restarts it instead of backgrounding picom. Recover a stalled
+compositor with `systemctl --user restart compositor.service`; check it with
+`systemctl --user status compositor.service`. A future compositor replaces
+picom through a `compositor.service.d/override.conf` drop-in. See the
+[2026-12-26 picom abort postmortem](docs/postmortem/2026-12-26-picom-abort-compositor-unit.md).
 `ubuntu-start` also applies a 200 ms keyboard repeat delay and 90 repeats/second
 without needing a Fish shell first. Nonempty `XSET_DELAY` and `XSET_RATE`
 environment values override their respective defaults.
