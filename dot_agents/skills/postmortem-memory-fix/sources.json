@@ -18512,6 +18512,15 @@
    "reviewed_on": "2026-12-27",
    "findings": [],
    "decision": "No new remedy. The load wait exited 143 before testing and the signal source remains unknown."
+  },
+  {
+   "sha256": "b75a585dd589723b9eeaf21ff00ca27040b924d8c68df1f61f65996c1d9e6cef",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-ranking-snapshot.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general fix. The ranking capture used a pinned HTML revision and full-page clip coordinates. No application change was required."
   }
  ],
  "review": {
