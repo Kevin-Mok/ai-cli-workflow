@@ -600,3 +600,7 @@ This document records delivery milestones and verification for completed reposit
 ## feat(fish): point bw at Brightwick
 
 Interactive Space expansion and fish syntax passed. Restore the commented Bloodwork row to roll back.
+
+## Bloodstack brief check
+
+Recorded the verified editor check in incident memory. The brief opened in Neovim after removing an unnecessary quoted expression. No change to the editor or terminal was needed.

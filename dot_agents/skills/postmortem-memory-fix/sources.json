@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "741cb47c2829bb715b066fee5fa54a89ea85218f9174962c0300a301469454e8",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-showcase-brief-check.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new rule. An optional editor probe contained shell interpolation. Removing that expression verified the saved brief in Neovim."
+  },
+  {
    "sha256": "6db973447edc73b643808d56fcfed25a75042eb08262f4ee77d87c083cdce1e6",
    "aliases": [
     "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-pty-refresh.md"
