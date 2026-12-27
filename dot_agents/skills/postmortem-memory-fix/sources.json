@@ -18365,6 +18365,15 @@
    "reviewed_on": "2026-12-27",
    "findings": [],
    "decision": "No reusable product fix. The command runner declined a recursive cleanup trap before execution. Scoped temporary-directory checks passed and the installer regression reuses the existing fixture."
+  },
+  {
+   "sha256": "a8a0d4f0f9a6494651daa4fa3eb1607d13ed290b5e8bb03e7629af88f492b696",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-27-bw-preview.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new remedy. The existing shortcut procedure applies. Slow template rendering was observed without an isolated cause."
   }
  ],
  "review": {

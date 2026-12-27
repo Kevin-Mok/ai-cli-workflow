@@ -596,3 +596,7 @@ This document records delivery milestones and verification for completed reposit
 - Unverified: no real `swarm` or `zerg` run yet; the 20-worker cap is enforced by counting rules, not by an external limiter.
 - Rollback: revert this commit, remove the live `~/.agents/skills/orch-eco` copy and its `~/.claude` link, then rerun `refresh-config`.
 - Delivery: focused commit and push to `origin/main`; pre-existing dirty and untracked work excluded.
+
+## feat(fish): point bw at Brightwick
+
+Interactive Space expansion and fish syntax passed. Restore the commented Bloodwork row to roll back.
