@@ -2551,6 +2551,9 @@ Do not use real credentials for this check.
 
 ## Start a local web app on a free port
 
+- **Action** — From a web project, run `fish --no-config -c 'pns --dry-run --port 4317'` and `bash -lc 'pns --dry-run --port 4317'`.
+- **Expected** — Both resolve the installed executable without abbreviation expansion. They print the same project and port selection as `serve-web --dry-run --port 4317`.
+
 - **Action** — In a web-app directory that already has `out/index.html` (or a `dev` script), run `serve-web --dry-run` and then `serve-web`. With port 3000 busy, the run prints the free port it chose and the URL.
 - **Expected** — The plan names the detected mode (`static` or `dev`), the directory, the port and the URL; the live run serves the app on that port (`curl -s -o /dev/null -w "%{http_code}\n" <url>` returns the app's real status) and stops releasing the port. `serve-web --strict-port` exits 3 with `Port <n> ... already in use` instead of scanning.
 - **Action** — In a new web app, run `serve-web --init --dry-run`, then `serve-web --init`, then `serve-web --init` again.

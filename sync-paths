@@ -902,6 +902,7 @@
 "dot_local/bin/executable_kevin-dialogue"
 "dot_local/bin/executable_pastebin"
 "dot_local/bin/executable_personal-context-sync"
+"dot_local/bin/executable_pns"
 "dot_local/bin/executable_serve-web"
 "dot_local/bin/executable_vesktop"
 "dot_local/bin/executable_zai-plan-doctor"
