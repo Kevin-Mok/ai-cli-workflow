@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "6db973447edc73b643808d56fcfed25a75042eb08262f4ee77d87c083cdce1e6",
+   "aliases": [
+    "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-pty-refresh.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The disposable tmux fixture checks zombie or reaped exit state and disables Bash history. Five consecutive repetitions passed."
+  },
+  {
    "sha256": "a52bf0a359d114d335efb58d797130a7064c4d00dd5de54c46c59db5ec370207",
    "aliases": [
     "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-ledger-rebase.md"
