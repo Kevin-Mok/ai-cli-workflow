@@ -536,6 +536,20 @@
       "expected": [
         "orch-eco"
       ]
+    },
+    {
+      "id": "blood-rewrite-port",
+      "prompt": "Port picom to Blood using the house style.",
+      "expected": [
+        "blood-rewrite"
+      ]
+    },
+    {
+      "id": "login-rescue-ubuntu",
+      "prompt": "My login screen is frozen. Restore the Ubuntu login.",
+      "expected": [
+        "login-rescue"
+      ]
     }
   ]
 }

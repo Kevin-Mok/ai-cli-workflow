@@ -362,3 +362,5 @@
 - 2026-12-24: The systemd-service tool splits `--health-cmd` into one command plus arguments, so a shell string like `f=...; [ ... ]` becomes a broken command array that fails every grace window and restarts the unit. Pass a single tracked probe script path, record it in the unit comment as `# health-check: <path>`, and prove it with `systemd-service.py test` before enabling the timer.
 
 - 2026-12-26: `git add <my files> && git commit` in the shared linux-config checkout also committed another session's already-staged skill rename (`readme` -> `gh-publish`) and pushed it half-finished. The index is shared state: before any commit, read `git diff --cached --stat` and reject paths you do not own, and commit with the pathspec form (`git commit -- <paths>`) so staged entries from other sessions cannot be included.
+
+- 2026-12-27: Add each new managed skill file to `sync-paths` before a scoped refresh. bmoi reads that exact list. Check the live bytes after refresh. See the [login rescue admission](../docs/postmortem/2026-12-27-login-rescue-admission.md).

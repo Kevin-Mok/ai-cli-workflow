@@ -467,6 +467,7 @@
 "dot_agents/skills/last30days/scripts/verify_v3.py"
 "dot_agents/skills/last30days/scripts/watchlist.py"
 "dot_agents/skills/last30days/scripts/x_lane_parity.py"
+"dot_agents/skills/login-rescue/SKILL.md"
 "dot_agents/skills/malicious-skill-check/SKILL.md"
 "dot_agents/skills/malicious-skill-check/references/campaign.md"
 "dot_agents/skills/malicious-skill-check/scripts/scan.py"

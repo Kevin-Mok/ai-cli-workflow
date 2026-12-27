@@ -18347,6 +18347,24 @@
     "local-blood-parallel-sessions-desktop-freeze"
    ],
    "decision": "Material update: added the session-concurrency-limit workaround and live evidence; freeze root cause remains unproven, so the finding stays verified_workaround with hypothesis confidence."
+  },
+  {
+   "sha256": "feec872daa418eb3393466bcda9af246c5fda86fe119008c08d4bc4c4de455ed",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-27-login-rescue-admission.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general finding. The earlier ledger incident covers rule notes and size limits. The exact sync-paths entry and post-refresh checks are recorded in tasks/lessons.md. Admission and activation verified."
+  },
+  {
+   "sha256": "439c405c1287ef5489c629b93af1495f3f4f94599772c27d2bc8a921fffb8a0e",
+   "aliases": [
+    "/home/kevin/coding/blood/bouncer/docs/postmortem/2026-12-27-rescue-installer-check.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No reusable product fix. The command runner declined a recursive cleanup trap before execution. Scoped temporary-directory checks passed and the installer regression reuses the existing fixture."
   }
  ],
  "review": {

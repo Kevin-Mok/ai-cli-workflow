@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "5f7356b7b608015cc6f0b36aa253055816f311b18499a213bfbe30c45b815f39",
-  "catalog_sha256": "110af339835062723305e282b2fe660d4e4aabb5117a9a609cdaf0ce51235ee8",
-  "case_count": 81,
-  "exact_matches": 73,
-  "exact_match_accuracy": 0.9012345679012346,
-  "micro_precision": 0.9411764705882353,
-  "micro_recall": 0.9411764705882353,
-  "micro_f1": 0.9411764705882353,
+  "cases_sha256": "eb7d0ae7f48c4e7e0b39afc1cac550f1b34f02a5dc4e8a3942187935e2dfd630",
+  "catalog_sha256": "a247d2820cbb2351d584c0a86e3c3ff1cf4ff0e73898ee45a011c10d5c09b6ad",
+  "case_count": 83,
+  "exact_matches": 75,
+  "exact_match_accuracy": 0.9036144578313253,
+  "micro_precision": 0.9428571428571428,
+  "micro_recall": 0.9428571428571428,
+  "micro_f1": 0.9428571428571428,
   "per_case": [
     {
       "id": "brand-kit",
@@ -334,11 +334,17 @@
     {
       "id": "orch-eco-swarm",
       "exact_match": true
+    },
+    {
+      "id": "blood-rewrite-port",
+      "exact_match": true
+    },
+    {
+      "id": "login-rescue-ubuntu",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
-  "gate_errors": [
-    "case set differs from frozen baseline"
-  ],
-  "baseline_accuracy": 0.9
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added Blood port and login rescue routing.",
+  "gate_errors": [],
+  "baseline_accuracy": 0.9012345679012346
 }

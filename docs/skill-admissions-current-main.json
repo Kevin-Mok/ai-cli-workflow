@@ -2,6 +2,53 @@
   "schema_version": 1,
   "entries": [
     {
+      "date": "2026-12-23",
+      "name": "dark-theme",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 254,
+      "body_bytes": 5913,
+      "description_tokens": 63.5,
+      "body_tokens": 1478.25,
+      "weighted_cost": 211.325,
+      "score": 4.7320477936827166,
+      "evidence": "2026-12-23 user-requested default palette for every Lavish artifact, dashboard and page.",
+      "distinct": "Owns GitHub dark tokens for artifacts; general frontend generators do not.",
+      "case_ids": [
+        "dark-theme-artifact"
+      ],
+      "precedents": [
+        "existing:frontend-design",
+        "existing:impeccable"
+      ],
+      "checks": "public"
+    },
+    {
+      "date": "2026-12-26",
+      "name": "gh-publish",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 305,
+      "body_bytes": 5493,
+      "description_tokens": 76.25,
+      "body_tokens": 1373.25,
+      "weighted_cost": 213.575,
+      "score": 4.682195949900504,
+      "evidence": "2026-12-26 user request; readme merged; L110/F109 README work",
+      "distinct": "Owns public GitHub launch surfaces; audit and screenshots merged in",
+      "case_ids": [
+        "intake-readme"
+      ],
+      "precedents": [
+        "existing:readme",
+        "existing:gh-prior-repos",
+        "existing:playwright"
+      ],
+      "checks": "public"
+    },
+    {
       "date": "2026-11-01",
       "name": "hallmark",
       "verdict": "PASS",

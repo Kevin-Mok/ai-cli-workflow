@@ -56,6 +56,7 @@ were not individually ranked and do not create extra rows here.
 | existing:postmortem-fix | 1 | 0 | 109 | 340 | 36 | 5.59 | Alias only; duplicate job, kept for short-name resolution | approved alias; alias exception | existing:postmortem-memory-fix |
 | existing:context-handoff | 3 | 1 | 138 | 2654 | 100 | 6.94 | Broader, smaller handoff survivor | L16/F10; long tasks | none |
 | existing:playwright | 4 | 2 | 212 | 3923 | 151 | 6.62 | Effective browser-test workflow | L7/F6; frontend/extension tests; 16 missed loads | none |
+| existing:login-rescue | 3 | 2 | 177 | 535 | 57.625 | 13.88 | Restore GDM or start i3 after checking for an open desktop | Bouncer rescue plan and 16 stubbed command tests | none |
 | existing:systemd-service | 4 | 2 | 253 | 7483 | 250.325 | 4.00 | Owns unit lifecycle, health and crash proof | 2026-12-23 request; real kill -9 restart, health-timer recovery of a hung unit, enable and linger proof | none |
 | existing:morning | 2 | 2 | 258 | 1328 | 97 | 6.14 | Small explicit start-of-day workflow | L1; pairs with overnight workflow | none |
 | existing:metaprompt | 5 | 1 | 224 | 4947 | 179 | 6.12 | Distinct prompt-authoring job | L37; heavy explicit use across repos | none |
@@ -585,6 +586,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
       "description_sha256": "d536265bd0463cd0eb04a9b0d2e438fd1effb119382b61240e1c8c569249fee4",
       "job": "Measure, admit, trim and remove instructions and skills.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:login-rescue": {
+      "candidate": "existing:login-rescue",
+      "description": "Use when the login screen, GDM, bouncer or the desktop session is broken, frozen or missing, or when asked to revert to the Ubuntu login or start i3 directly: runs login-rescue.",
+      "description_sha256": "6fc1fc754dfdc8cdb8ce3edeb40cd387a6590bd82708a77300ee72598b08fa31",
+      "job": "Restore Ubuntu login or start i3 while protecting open desktop sessions.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
