@@ -9150,6 +9150,29 @@
     "e8604da253708004bb0c3cbd02b9f43fe15ce1d4a60c0cd56ab41d8f4f9e874a"
    ],
    "limits_note": null
+  },
+  {
+   "id": "bond-linux-pointer-ctrl-bit",
+   "reference": "references/blood-ui-input.md#bond-linux-pointer-ctrl-bit",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Ctrl+click in Bond's photo grid selects instead of marking.",
+    "Dragging a tile after Ctrl+click offers one text/uri-list entry, so a browser receives one file.",
+    "Ctrl+A and Ctrl+wheel still work because the key path folds ctrl as Mods.cmd."
+   ],
+   "applicability": "Blood apps on X11 whose pointer handlers read Mods.ctrl directly for Ctrl gestures while the key path already uses Mods.cmd.",
+   "diagnostics": [
+    "Log HostEvent.mods or run spike-host --mode buttons for a plain press and a Ctrl press: X11 Ctrl is MOD_PRIMARY, which ui.engine.mac_mods decodes as cmd.",
+    "Compare the app's key_press (ctrl: mods.cmd) with its pointer press handlers."
+   ],
+   "remedy": "Fold the bit once for pointer paths, e.g. ctrl_held(mods) = mods.cmd || mods.ctrl, and use it in tile press actions, raw pointer press decoding and the drag box add flag.",
+   "verification": "Before/after A/B on a private Xvfb with a cooperative XDND target offered b.jpg before and b.jpg plus a.jpg after for two Ctrl+clicks and one drag; a real Chrome drop page received both files.",
+   "limitations": "Only X11 was exercised; the drag box Ctrl add has a unit test but no real-window test. A plain click followed by Ctrl+click marks both by design (mark_picked).",
+   "sources": [
+    "dc1726d250e54e501304528e87abc80369d690162dcea3ede1724c985b1ddde7"
+   ]
   }
  ],
  "reports": [
@@ -18280,6 +18303,17 @@
    "reviewed_on": "2026-12-26",
    "findings": [],
    "decision": "No new general rule. This is shared-checkout commit discipline: the index is shared state, so read git diff --cached --stat before committing and use the pathspec form git commit -- <paths>. Recorded in tasks/lessons.md; the premature rename publication is reported to the owner rather than reverted unilaterally."
+  },
+  {
+   "sha256": "dc1726d250e54e501304528e87abc80369d690162dcea3ede1724c985b1ddde7",
+   "aliases": [
+    "/home/kevin/coding/blood/bond/docs/postmortem/2026-12-26-ctrl-mark-on-linux.md"
+   ],
+   "reviewed_on": "2026-12-26",
+   "findings": [
+    "bond-linux-pointer-ctrl-bit"
+   ],
+   "decision": "One reusable Blood UI finding: X11 reports a pointer Ctrl as the Cmd bit, so pointer handlers must fold it the way key_press already does."
   }
  ],
  "review": {
