@@ -14,10 +14,10 @@ start_command() {
   fi
 }
 
-if command -v picom >/dev/null 2>&1; then
-  if ! command -v pgrep >/dev/null 2>&1 || ! pgrep -x picom >/dev/null 2>&1; then
-    picom &
-  fi
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user import-environment DISPLAY XAUTHORITY
+  systemctl --user reset-failed compositor.service 2>/dev/null
+  systemctl --user restart compositor.service
 fi
 
 if command -v imwheel >/dev/null 2>&1; then

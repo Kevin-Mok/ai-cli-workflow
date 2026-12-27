@@ -833,6 +833,7 @@
 "dot_config/systemd/user/bmoi-watch.service"
 "dot_config/systemd/user/claude-usage-notify.service"
 "dot_config/systemd/user/claude-usage-notify.timer"
+"dot_config/systemd/user/compositor.service"
 "dot_config/systemd/user/design-skills-sync.service"
 "dot_config/systemd/user/design-skills-sync.timer"
 "dot_config/systemd/user/fish-startup-guard.service"

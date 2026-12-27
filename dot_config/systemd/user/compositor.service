@@ -1,0 +1,12 @@
+[Unit]
+Description=X11 compositor (picom; replaceable by drop-in)
+# To swap: add compositor.service.d/override.conf with an empty ExecStart=
+# followed by the new command. It must stay in the foreground, own
+# _NET_WM_CM_S0 and exit non-zero on failure.
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+ExecStart=/usr/bin/picom
+Restart=on-failure
+RestartSec=1
