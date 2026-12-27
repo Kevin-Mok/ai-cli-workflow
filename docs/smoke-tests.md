@@ -2601,3 +2601,12 @@ Do not use real credentials for this check.
 - **Expected** — `system` shows `⚠️` with the stale address against the public one and the `sudo resolvectl flush-caches` hint; warnings still exit 0, and only failures exit 3.
 - **Action** — Run `domain-check <domain> --plain` and `domain-check <domain> --json`.
 - **Expected** — `--plain` prints ASCII only with `PASS`/`WARN`/`FAIL` rows; `--json` parses, carries `domain`, `ok`, `checks` and `summary`, and exits 3 when any check failed. `--help` exits 0, an unknown flag exits 2, and a missing domain exits 2 naming the domain.
+
+## Prove the OpenCode session concurrency cap
+
+- **Action** — Run `python3 -m unittest tests.test_session_concurrency_limit -v` and `bmoi dot_config/opencode/plugins/session-concurrency-limit.js`, then confirm the live copy matches with `cmp`.
+- **Expected** — Seven tests pass, bmoi reports one file checked with exit 0, and `cmp` prints nothing.
+- **Action** — Send one prompt in any OpenCode session, wait for the turn, then read `~/.local/state/opencode/concurrency/`.
+- **Expected** — `last-load.json` names the service PID with `max` 3 by default, and `events.log` shows one `acquire <slot> <session>` line per primary model call followed by a `release` line for the same slot; `title`, `compaction` and `generate` requests add none.
+- **Action** — Set `OPENCODE_MAX_CONCURRENT=1` in the service environment, restart it, and open two sessions that both prompt.
+- **Expected** — The second session waits and logs `waited ...s for slot 0`, only one session streams at a time, and after 10 minutes of waiting the second logs `no slot ... proceeding anyway` and runs rather than hanging.

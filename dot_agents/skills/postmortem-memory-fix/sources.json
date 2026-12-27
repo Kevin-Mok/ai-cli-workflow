@@ -9177,9 +9177,9 @@
   {
    "id": "local-blood-parallel-sessions-desktop-freeze",
    "reference": "references/operational-drift.md#local-blood-parallel-sessions-desktop-freeze",
-   "status": "unresolved",
-   "confidence": "hypothesis",
-   "verification_scope": "runtime",
+   "status": "verified_workaround",
+   "confidence": "supported",
+   "verification_scope": "workaround",
    "symptoms": [
     "Desktop on ubuntu-h7 stops responding while many OpenCode sessions run concurrently under /home/kevin/coding/blood.",
     "OpenCode session parts in several blood sessions stop within seconds of each other, cutting off in-flight work."
@@ -9189,11 +9189,11 @@
     "Compare reboot boundaries in journalctl --list-boots with the last session_part timestamps in ~/.local/share/opencode/opencode.db.",
     "Before calling it OOM, find an OOM kill in that boot; both freezes had none while sar still recorded samples."
    ],
-   "remedy": "None established. Do not automate resume fan-out across many sessions until a cause is known; instrument the next occurrence with a 5 s watchdog recording load, top CPU/RSS processes, GPU state and pressure stall data. Treat the i3/Xorg render-failure flood and X-session restart loop as the display-side suspect, not OpenCode itself.",
-   "verification": "Freeze 1 ended at 11:43:54 after [libi3] surface-error spam that escalated from ~100 to 9328 lines per minute as the session swarm ramped up (706297 lines in the boot); freeze 2 followed repeated X-session restarts at 11:47:06-11:48:19 and stopped all session parts at 11:48:37-11:48:42 right after tools.opencode.session.prompt fanned out six prompts, while systemd, cron and sysstat kept logging until the 12:00:58 reboot with 12 % memory used and no swap activity. Neither boot logged OOM, Xid, GPU hang or hung-task events.",
+   "remedy": "Session-concurrency-limit plugin: global filesystem slots cap primary model calls at 3 across all locations (OPENCODE_MAX_CONCURRENT or options.maxConcurrent), released on response, retry, idle, failure or shutdown; dead-holder and 30-minute lease reclamation; 10-minute wait then fail-open. It reduces the parallel-session trigger but does not fix the unproven i3/Xorg stall.",
+   "verification": "Unit tests tests/test_session_concurrency_limit.py pass 7/7; the live plugin recorded last-load.json for the service PID with max 3, and events.log showed acquire 0 for the running session followed by release 0 on response. Under full swarm load the freeze outcome is not yet re-tested.",
    "limitations": "No root cause and no capture during a freeze; the second freeze stayed logged by systemd, which argues against a full kernel deadlock, but the first freeze had no such separation.",
    "sources": [
-    "60b10fdb4ebda084282d7f67f95eeedb7e95784458641895fb5557aecef725a8"
+    "4671386d57a5ced07efbc7b2220534a3ff7b68a1d16fcac468a8ec90e35761ed"
    ]
   }
  ],
@@ -18338,7 +18338,7 @@
    "decision": "One reusable Blood UI finding: X11 reports a pointer Ctrl as the Cmd bit, so pointer handlers must fold it the way key_press already does."
   },
   {
-   "sha256": "60b10fdb4ebda084282d7f67f95eeedb7e95784458641895fb5557aecef725a8",
+   "sha256": "4671386d57a5ced07efbc7b2220534a3ff7b68a1d16fcac468a8ec90e35761ed",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-27-blood-parallel-session-desktop-freeze.md"
    ],
@@ -18346,7 +18346,7 @@
    "findings": [
     "local-blood-parallel-sessions-desktop-freeze"
    ],
-   "decision": "Material update: the flood counts and repeated X-session restarts narrow the unresolved finding to the i3/Xorg render stack on NVIDIA 580.126.20 triggered by peak blood session concurrency. Still no remedy claimed."
+   "decision": "Material update: added the session-concurrency-limit workaround and live evidence; freeze root cause remains unproven, so the finding stays verified_workaround with hypothesis confidence."
   }
  ],
  "review": {

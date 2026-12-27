@@ -83,6 +83,42 @@ The common trigger is peak concurrency of parallel OpenCode sessions in
 after freeze 1 did not exist during freeze 1, and freeze 1 stopped five
 separate sessions at once.
 
+## Remedy
+
+Implemented 2026-12-27: `dot_config/opencode/plugins/session-concurrency-limit.js`.
+
+- A global budget of 3 sessions (`OPENCODE_MAX_CONCURRENT` or plugin
+  `options.maxConcurrent`) may hold a primary model request at once.
+- Slots are files under `~/.local/state/opencode/concurrency/`, so every plugin
+  instance in every location shares one budget.
+- Acquired before the model dispatch; released on response, retry, session idle,
+  failure or plugin shutdown. `title`, `compaction` and `generate` requests are
+  never throttled.
+- A dead holder PID or a slot older than 30 minutes is reclaimed. A session that
+  waits longer than 10 minutes logs a fail-open line and proceeds, so the cap
+  cannot wedge a prompt permanently.
+- `events.log` keeps the last 32 KiB of acquires, releases and fail-opens;
+  `last-load.json` proves the live plugin PID and budget.
+
+Status: **verified_workaround** for the freeze risk. The cap works; that the
+freeze itself is gone under a full 13-session swarm is unproven until one runs
+again.
+
+Verification on 2026-12-27:
+
+```bash
+python3 -m unittest tests.test_session_concurrency_limit -v   # 7 tests OK
+node --check dot_config/opencode/plugins/session-concurrency-limit.js
+bmoi dot_config/opencode/plugins/session-concurrency-limit.js
+cat ~/.local/state/opencode/concurrency/events.log
+```
+
+Live evidence: `last-load.json` showed the service PID with `max: 3`, and
+`events.log` recorded `acquire 0 ses_d478be759ffeJvjE66cHLR9mmD 0ms` followed by
+`release 0 ... response` three seconds later. Remaining limits: the provider
+stream can continue briefly after the release point, and the display-stack root
+cause (the i3/Xorg restart loop and libi3 render-error flood) is still unproven.
+
 ## Next steps
 
 1. Instrument before the next occurrence. A watchdog that samples every 5 s

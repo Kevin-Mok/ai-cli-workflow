@@ -794,6 +794,7 @@
 "dot_config/opencode/plugins/fm-done-speak.js"
 "dot_config/opencode/plugins/free-flash-failover.js"
 "dot_config/opencode/plugins/opendesign-failover.js"
+"dot_config/opencode/plugins/session-concurrency-limit.js"
 "dot_config/opencode/plugins/session-ownership/package.json"
 "dot_config/opencode/plugins/session-ownership/src/ownership.ts"
 "dot_config/opencode/plugins/session-ownership/src/tui.ts"

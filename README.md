@@ -1353,6 +1353,11 @@ this.
   continues a running top-level session on OpenCode Go DeepSeek Flash 1214
   low (`opencode-go/deepseek-v4.1-flash`, variant `low`). Paid Go exhaustion
   never disables free; set `AI_PACE_FREE_FLASH=off` to force the paid route.
+  `session-concurrency-limit.js` caps how many sessions may hold a primary
+  model request at once (default 3) across every location, using filesystem
+  slots in `~/.local/state/opencode/concurrency/`; `OPENCODE_MAX_CONCURRENT`
+  or the plugin `options.maxConcurrent` changes the budget, `events.log` shows
+  acquires and releases, and a 10-minute waiter fails open rather than hang.
   Run `opencode service restart` after changing it.
   OpenDesign Go-Plus is optional: run `./scripts/setup-opendesign.sh` from the
   repository root, paste the `sk-amr-...` key at the hidden prompt, and the
