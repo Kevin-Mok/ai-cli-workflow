@@ -18386,6 +18386,15 @@
    "reviewed_on": "2026-12-27",
    "findings": [],
    "decision": "No new remedy. The existing shortcut procedure applies. Slow template rendering was observed without an isolated cause."
+  },
+  {
+   "sha256": "ec2ba3e42e6ba0abcdbc96b72dc756688adf80a33381793289ec544c9c656f1f",
+   "aliases": [
+    "/home/kevin/coding/blood/blitzcord/docs/postmortem/2026-12-27-upgrade-wait.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new remedy. The load wait exited 143 before testing and the signal source remains unknown."
   }
  ],
  "review": {

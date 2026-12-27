@@ -822,6 +822,118 @@
       "ip_address"
     ],
     "reason": "Reviewed synthetic privacy/redaction fixtures or environment lookups; no live credential. Any byte edit requires review."
+  },
+  {
+    "path_ref": "17b7f975fc61",
+    "content_sha256": "f66e29e8eca8b0927e89d3c74d3f784ab3b333d793427f21ab0a041634cf7e2c",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "be178e4a1a27",
+    "content_sha256": "c3e2caeab9e6887d98d1153b1385a5ea9dff14cca54214459f8659193c3a53e7",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "33828398fc96",
+    "content_sha256": "59f6111903f0982e16d022299a07790bd0c81fbd11c7560d566588f606703294",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "6bf1008ed075",
+    "content_sha256": "91c538a87b2ebcfa3edfec8c3e0c3a08e08f3f3cc5f3953f20ce73ad8431048a",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "65325696b8f7",
+    "content_sha256": "069706495bf13682042844720a0e1cc1d361bf334a88862a1b11c452e473cf9c",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "1776f66c47fb",
+    "content_sha256": "4e04854f5ebf1a0aac925537a97922c9bcefca7c62aac5a0e9df35accb64e844",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "6dbbc7d198d6",
+    "content_sha256": "e5d82dc95a0ecd4b10708903729751776cb82d3037a8c6ddf389b6e0bc0261d5",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "c12e6737dcc7",
+    "content_sha256": "1d4048de5efb3f3020268c3cdf6ac6213ca3a7c5e9601670633caa04b9267661",
+    "categories": [
+      "credential"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "1e6a81cb2e7e",
+    "content_sha256": "c1bc5ef17217925a272496e195ce63c11a71cf5848ed7c62200a426904aaf4f3",
+    "categories": [
+      "credential"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "09cf83a250b5",
+    "content_sha256": "9590e8c7d3bea67d9603c0b0d12baae9f1c8b90e1e7cc59bfde2f5d4b31af900",
+    "categories": [
+      "credential"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "0c8bb67c83fe",
+    "content_sha256": "658b09ba7e8a108e9bdfb8e163a9420a8317d6bc43388209375bee75be198983",
+    "categories": [
+      "credential"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at a0e39c5. Any byte edit requires review."
+  },
+  {
+    "path_ref": "be178e4a1a27",
+    "content_sha256": "770c4b5d2611db1c41145dc7aeaec8c125ddc2783431a6c5e2977da3990bc98b",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at ddc167f. Any byte edit requires review."
+  },
+  {
+    "path_ref": "6bf1008ed075",
+    "content_sha256": "58132b4e107423fa0a3957151b418b6b8fcbcf2df37d8d654475590cca6c1514",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at ddc167f. Any byte edit requires review."
+  },
+  {
+    "path_ref": "de79cf29f099",
+    "content_sha256": "6c7d974d0ebfe47b75e2436eb9d3011a86db673732671c4e156949da3f230ae6",
+    "categories": [
+      "email"
+    ],
+    "reason": "Reviewed blitzcord Discord engine fixture or source text at 6874c55. Any byte edit requires review."
   }
   ]
 }
