@@ -10,6 +10,13 @@ actual CLI, app, API, or generated artifact and expose an observable result.
 Automated tests, linters, type checks, builds, Git hygiene checks and source-text
 searches run before completion and any commit; do not use them to fill the handoff command list.
 
+## Blood i3 panel on ubuntu-h7
+
+- **Action** — Run `scripts/switch status` in the Blood bar checkout, then change workspace and enter and leave resize mode.
+- **Expected** — One BloodBar dock owns each bottom edge. Focus and mode markers update immediately. The three heights remain 88, 77 and 112 pixels on HDMI-0, DVI-D-0 and DP-2.
+- **Action** — For recovery run `scripts/switch legacy`. After checking the old panels, use `scripts/switch blood` with a qualified binary to return.
+- **Expected** — All three original i3bars return on rollback. Re-enabling restores three docks under a single process. Preserve `~/.config/i3/active-bars.conf` and `~/.config/i3/legacy-bars.conf` on this host.
+
 ## Spotify snap startup cache
 
 - **Action** — Close desktop Spotify. Run `du -sh ~/snap/spotify/common/.cache/spotify` and `~/scripts/spotify-clean --clean-only`, then start Spotify with `Mod4+s` or the fish `spotify` function. With Spotify running, run `~/scripts/spotify-clean --clean-only` again.

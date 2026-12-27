@@ -1670,6 +1670,11 @@ this.
   Successful helper operations show **🌡️ Redshift — 2100 K** (using the applied
   temperature) in Dunst. Rapid adjustments edit the same two-second popup in place;
   missing or failed notifications never fail the temperature change.
+- On the three-monitor ubuntu-h7 desktop, the [i3 template](dot_config/i3/config.tmpl)
+  reads `~/.config/i3/active-bars.conf`. One Blood process refreshes all panels
+  every second. Keep the local active and legacy include files together.
+  See [activation and recovery](plans/blood-i3-bar.md) for the verified switch.
+  Other hosts keep the original i3bar definitions.
 - [`dot_config/i3blocks/`](dot_config/i3blocks/) plus
   [`dot_config/dunst/dunstrc`](dot_config/dunst/dunstrc) and
   [`dot_config/picom/picom.conf`](dot_config/picom/picom.conf) cover the

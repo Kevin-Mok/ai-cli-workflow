@@ -649,6 +649,9 @@ set $focused_ws_text #ffffff
 # Keep wallpaper visible at 20% brightness behind every status bar.
 set $bar_trans cc
 set $main_ws_trans aa
+{{ if eq .chezmoi.hostname "ubuntu-h7" }}
+include ~/.config/i3/active-bars.conf
+{{ else }}
 bar {
   workspace_min_width 0
   strip_workspace_numbers yes
@@ -735,6 +738,7 @@ bar {
   wheel_down_cmd nop
 }
 
+{{ end }}
 #  ]]] 4k middle bar #
 
 #  display bar [[[ # 

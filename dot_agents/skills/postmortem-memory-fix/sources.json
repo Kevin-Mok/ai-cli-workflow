@@ -9236,6 +9236,24 @@
    "decision": "No new general rule. Inline GPU height is specific to the btop comparison. Both reference variants passed the heading check."
   },
   {
+   "aliases": [
+    "/home/kevin/coding/blood/bar/docs/postmortem/2026-12-27-worker-auth.md"
+   ],
+   "sha256": "be0ba68b716c5c008a74d3112637c0a739793baf62b1d98f6e0c65f3463085ee",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new remedy. Isolated OpenCode sessions worked with the configured provider. The existing stale-service guidance covers this route."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bar/docs/postmortem/2026-12-27-docks.md"
+   ],
+   "sha256": "fc642a0208acc487fa958e4448d7a0381e04c3a07dd6cf8573f27fdeac42b538",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No general rule change. The desktop-specific i3 include, dock reservations and socket-scoped rollback are exercised by the bar project’s nested i3 fixture."
+  },
+  {
    "sha256": "542e807e0ebe0b962bad74a63695a17d0e0a1db255cf498af257f5866696e7db",
    "aliases": [
     "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-truecolor.md"
