@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "60239d57bad68fb431ca65d9eaec4fd6cc783185d00e61b3b8fd139922e4be0f",
+   "aliases": [
+    "/home/kevin/coding/blood/bouncer/docs/postmortem/2026-12-27-preview-exits.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new global repair. The bouncer preview regression and local lesson cover window removal, an independent UI timeout and a real fish child. No authentication path changed."
+  },
+  {
    "sha256": "741cb47c2829bb715b066fee5fa54a89ea85218f9174962c0300a301469454e8",
    "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-showcase-brief-check.md"
