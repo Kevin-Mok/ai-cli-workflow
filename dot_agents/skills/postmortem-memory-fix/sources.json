@@ -18586,6 +18586,15 @@
    "decision": "No new remedy. The load wait exited 143 before testing and the signal source remains unknown."
   },
   {
+   "sha256": "da911aac56ce02ec14faeb927e998e8757b928d2d4c9726ea06de4e37bf00004",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-brightwick-embed.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general remedy. The Brightwick poster changes height when activated. Centering the game and focusing the loaded document passed desktop and touch checks."
+  },
+  {
    "sha256": "b75a585dd589723b9eeaf21ff00ca27040b924d8c68df1f61f65996c1d9e6cef",
    "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-ranking-snapshot.md"
