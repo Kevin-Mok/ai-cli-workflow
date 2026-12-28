@@ -9244,6 +9244,15 @@
  ],
  "reports": [
   {
+   "sha256": "dbd3602a92e4c381995206d524c64ccb275ccb99f347412f6796359facae1e2c",
+   "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-aim-speed.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. Bullet measures turn angles before simulation and checks camera direction separately in headless Chrome."
+  },
+  {
    "aliases": [
     "/home/kevin/coding/blood/booker/docs/postmortem/2026-12-28-bootstrap.md"
    ],
