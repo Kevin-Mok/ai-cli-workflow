@@ -9222,6 +9222,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/bite/docs/postmortem/2026-12-28-bar-scroll.md"
+   ],
+   "sha256": "cb8a082fde796b0b4c43b8d8279a998077b2aefcfb102bb25acfa6874fcc7e1f",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No general remedy. Bite specifically exempts BloodBar, covered by direct and i3-framed delivery tests."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/bar/docs/postmortem/2026-12-28-wheel.md"
    ],
    "sha256": "25bb14c104d9d29b9f95fca7caa819893c2e551a5ace241cbe451f7dacdcffd4",
