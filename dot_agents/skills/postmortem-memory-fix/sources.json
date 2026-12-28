@@ -9245,6 +9245,15 @@
  ],
  "reports": [
   {
+   "aliases": [
+    "/home/kevin/coding/blood/burn/docs/postmortem/2026-12-28-burn-bench.md"
+   ],
+   "sha256": "b9917daacda897dc350708f40bfa78f9a4ea0ac4e81ed736c9aca90f71796965",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Verified Burn PTY startup, refresh and timing. The table marker and synchronized frame contract are specific to this dashboard. No new shared remedy."
+  },
+  {
    "sha256": "501e3e79016c30682cd8907cb591dd51017163229a3c0e70ddd9ffd164785c18",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-28-bullet-clone.md"
