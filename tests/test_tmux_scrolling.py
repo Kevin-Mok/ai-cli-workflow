@@ -99,6 +99,27 @@ class MouseScrolling(unittest.TestCase):
         os.close(self.master)
         self.temp.cleanup()
 
+    def test_middle_click_uses_primary_and_respects_app_mouse(self):
+        with subprocess.Popen(["Xvfb", "-displayfd", "1", "-nolisten", "tcp"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as server:
+            try:
+                display = ":" + server.stdout.readline().decode().strip()
+                self.tmux("set-environment", "DISPLAY", display)
+                subprocess.run(["xclip", "-display", display, "-selection", "primary"],
+                               input=b"fresh text", check=True, stderr=subprocess.DEVNULL)
+                self.tmux("set-buffer", "old")
+                self.mouse(1)
+                self.mouse(1, release=True)
+                os.write(self.master, b"\r")
+                self.wait_for(lambda: "INPUT " in self.tmux("capture-pane", "-p"))
+                self.assertIn("INPUT fresh text", self.tmux("capture-pane", "-p"))
+                self.assertEqual(self.tmux("show-buffer"), "old")
+                os.write(self.master, b"a")
+                self.wait_for(lambda: self.fmt("mouse_any_flag") == "1")
+                self.mouse(1)
+                self.assertIn("APP_MOUSE ESC[<1;20;10M", self.tmux("capture-pane", "-p"))
+            finally:
+                server.terminate()
+
     def test_ctrl_a_selects_all_history_and_can_repeat_in_both_copy_tables(self):
         for mode in ("emacs", "vi"):
             self.tmux("set-window-option", "mode-keys", mode)

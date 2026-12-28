@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Apply only the middle-button binding. bmoi does not manage ~/.tmux.conf.
+set -euo pipefail
+cd "$HOME/linux-config"
+fish -c 'refresh-config dot_config/kitty/kitty.conf'
+grep -qx 'copy_on_select clipboard' "$HOME/.config/kitty/kitty.conf"
+binding=$(sed -n '/^# Shell middle-click/,/^}$/p' dot_tmux.conf)
+test -n "$binding"
+if ! grep -q '^bind-key -n MouseDown2Pane ' "$HOME/.tmux.conf"; then
+    printf '\n%s\n' "$binding" >> "$HOME/.tmux.conf"
+fi
+if tmux has-session 2>/dev/null; then
+    printf '%s\n' "$binding" | tmux source-file -
+fi
+for socket in /tmp/kitty-*; do
+    [[ -S $socket && -O $socket ]] || continue
+    kitty @ --to "unix:$socket" load-config
+done

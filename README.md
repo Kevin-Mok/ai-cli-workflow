@@ -812,6 +812,8 @@ Codex CLI.
 
 ## Day-to-Day Use
 
+Native Kitty selections replace both the X11 selection and clipboard. Middle-click in a tmux shell pastes the X11 selection through xclip. Mouse-aware apps keep their own clicks. Run `scripts/executable_apply-terminal-paste` to apply these settings to existing sessions.
+
 In Kitty and tmux, **Ctrl+A** selects all retained text in the active terminal or pane, including offscreen history. **Ctrl+Shift+C** copies it; **Escape** leaves tmux copy mode. Ctrl+A replaces application line-start behavior. History is limited to 50,000 configured lines; existing tmux panes keep their original history limit.
 
 On the i3 desktop, `ubs` (`ubuntu-start`) needs the wallpaper disk mounted at

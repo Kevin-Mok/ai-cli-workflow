@@ -9221,6 +9221,15 @@
  ],
  "reports": [
   {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-28-tmux-paste.md"
+   ],
+   "sha256": "f247ce9387fb82abc6c3bf5151c0791e02789963093a111b9dca181948980a19",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Local Kitty and tmux bindings covered by the mouse regression test. No new general guidance."
+  },
+  {
    "sha256": "c2ead662a2be37aec2a7a344498ee1fc30e27356fc491723c204c2dbf3da7869",
    "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-sound.md"
