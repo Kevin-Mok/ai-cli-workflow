@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "c8786acbbadfeefea15221b7d701a03fd49ae1bec7454d85df140dc0c87f8981",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-wheel.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The passive wheel hold and Chrome draw-count check are specific to the Bloodstack WebGL loop. Physical mouse behavior remains unverified."
+  },
+  {
    "sha256": "e8f5b86f8c2f71c2ff5de8abb195ff54fc108bc018813764ac831c92c6ec397c",
    "aliases": [
     "/home/kevin/coding/blood/official/blooddisk-fork/docs/postmortem/2026-12-27-pixel-scan.md"
