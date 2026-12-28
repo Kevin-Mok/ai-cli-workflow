@@ -9222,6 +9222,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-28-clone-hardlinks.md"
+   ],
+   "sha256": "3a3e7d4c85c334afe0d5e04689f53b8c016d93b3aa2a96c503b22a46d24fe259",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Existing filesystem boundary guidance applies. Git clone with --no-hardlinks verified."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-28-tmux-paste.md"
    ],
    "sha256": "f247ce9387fb82abc6c3bf5151c0791e02789963093a111b9dca181948980a19",
