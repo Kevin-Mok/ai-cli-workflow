@@ -19010,6 +19010,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "The existing filesystem boundary guidance covers this temporary clone. No additional general remedy."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-catalog-focus.md"
+   ],
+   "sha256": "2bdbeb1d8543a3e7d53df65156c519f4e0f3a6390a589df750cef39e95952c15",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "The supplemental Chrome assertion compared a URL hash to a DOM ID. Removing the delimiter verified all 28 targets at both widths. Test-only mismatch covered by the project lesson. No new shared remedy."
   }
  ],
  "review": {
