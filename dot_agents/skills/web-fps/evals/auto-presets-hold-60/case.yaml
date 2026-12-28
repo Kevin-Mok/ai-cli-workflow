@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: auto-presets-hold-60
+expected_outcome: |
+  Four named presets (Low, Medium, High, Epic) plus Auto that change real cost knobs such as particle count, blur/effect work and render buffer scale; Auto steps down when measured delivery misses 60 and only steps up after a sustained clean window with backoff; the selection persists and simulation speed stays constant across levels.

@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "eb7d0ae7f48c4e7e0b39afc1cac550f1b34f02a5dc4e8a3942187935e2dfd630",
-  "catalog_sha256": "a247d2820cbb2351d584c0a86e3c3ff1cf4ff0e73898ee45a011c10d5c09b6ad",
-  "case_count": 83,
-  "exact_matches": 75,
-  "exact_match_accuracy": 0.9036144578313253,
-  "micro_precision": 0.9428571428571428,
-  "micro_recall": 0.9428571428571428,
-  "micro_f1": 0.9428571428571428,
+  "cases_sha256": "887f01b194ac1c9632dfe376b64632f80fc65628b9fdcc5846b2dd2a6f00d3c0",
+  "catalog_sha256": "ee773f11a0a63525709399bb33fa35eb5ec16e9bb56119597f6c39cdf3b4c1e1",
+  "case_count": 84,
+  "exact_matches": 76,
+  "exact_match_accuracy": 0.9047619047619048,
+  "micro_precision": 0.9436619718309859,
+  "micro_recall": 0.9436619718309859,
+  "micro_f1": 0.9436619718309859,
   "per_case": [
     {
       "id": "brand-kit",
@@ -342,9 +342,13 @@
     {
       "id": "login-rescue-ubuntu",
       "exact_match": true
+    },
+    {
+      "id": "web-fps-auto-quality",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added Blood port and login rescue routing.",
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added web-fps FPS and quality routing.",
   "gate_errors": [],
-  "baseline_accuracy": 0.9012345679012346
+  "baseline_accuracy": 0.9036144578313253
 }

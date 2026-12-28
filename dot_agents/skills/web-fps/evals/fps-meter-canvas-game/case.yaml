@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: fps-meter-canvas-game
+expected_outcome: |
+  An FPS readout on the canvas game's HUD that samples delivered requestAnimationFrame timestamps in a short window, reports the rate and internal buffer size, and has a settings toggle persisted safely in localStorage without changing gameplay.

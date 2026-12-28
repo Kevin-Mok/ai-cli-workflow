@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""Apply the web-fps meter and quality scaffold to a plain-HTML site.
+
+Usage:
+  web-fps-apply PATH              # apply (Tier A scaffold or Tier B meter)
+  web-fps-apply PATH --dry-run    # show planned changes, write nothing
+  web-fps-apply PATH --tier b     # force the no-render-loop meter
+  web-fps-apply PATH --json       # machine-readable result
+  web-fps-apply PATH --no-settings # meter only, no quality selector
+
+Idempotent: a site that already carries the managed block is reported, not
+edited twice. Exit codes: 0 success, 2 bad usage/input, 3 runtime failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+BEGIN = "<!-- web-fps:begin"
+END = "<!-- web-fps:end -->"
+SKILL_ASSETS = Path.home() / ".agents/skills/web-fps/assets"
+REPO_ASSETS = Path(__file__).resolve().parent.parent / "dot_agents/skills/web-fps/assets"
+
+BLOCK = """{begin} -->
+<div id="web-fps-meter" role="status" aria-live="off">-- FPS</div>
+{select}<style>
+#web-fps-meter {{
+  position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 2147483000;
+  font: 600 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  color: #c9d1d9; background: transparent; padding: 0;
+  pointer-events: none; user-select: none; text-shadow: 0 1px 2px #000, 0 0 6px #0008;
+}}
+#web-fps-settings {{
+  position: fixed; top: calc(30px + env(safe-area-inset-top)); right: 12px; z-index: 2147483000;
+  font: 500 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #c9d1d9; background: transparent; padding: 0; border: 0;
+}}
+[data-fps-quality="medium"] .fps-blur,
+[data-fps-quality="low"] .fps-blur {{ filter: none !important; backdrop-filter: none !important }}
+[data-fps-quality="medium"] .fps-shadow,
+[data-fps-quality="low"] .fps-shadow {{ box-shadow: none !important }}
+[data-fps-quality="low"] .fps-animate {{ animation: none !important; transition: none !important }}
+[data-fps-quality="low"] .fps-fixed-bg {{ position: absolute !important }}
+@media (prefers-reduced-motion: reduce) {{ [data-fps-quality] .fps-animate {{ animation: none !important }} }}
+</style>
+<script type="module">
+import {{ createPagePerf }} from './web-fps-page.mjs'
+const meter = document.getElementById('web-fps-meter')
+const select = document.getElementById('web-fps-settings')
+const perf = createPagePerf({{ label: meter, select, storageKey: 'web-fps' }})
+const loop = now => {{ perf.tick(now); requestAnimationFrame(loop) }}
+requestAnimationFrame(loop)
+</script>
+{end}"""
+
+TIER_A_BLOCK = """{begin} tier=a -->
+<div id="web-fps-meter" role="status" aria-live="off">-- FPS</div>
+{select}<style>
+#web-fps-meter {{ position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 2147483000;
+  font: 600 11px/1.4 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums;
+  color: #c9d1d9; background: transparent; padding: 0; text-shadow: 0 1px 2px #000, 0 0 6px #0008;
+  pointer-events: none; user-select: none; }}
+#web-fps-settings {{ position: fixed; top: calc(30px + env(safe-area-inset-top)); right: 12px; z-index: 2147483000;
+  font: 500 11px/1.4 ui-monospace, Menlo, monospace; color: #c9d1d9;
+  background: transparent; padding: 0; border: 0; }}
+</style>
+<script type="module">
+import {{ createFrameMeter, createQuality, PRESETS }} from './web-fps.mjs'
+import {{ bindWebFps }} from './web-fps-site.mjs'
+const meter = document.getElementById('web-fps-meter')
+const select = document.getElementById('web-fps-settings')
+bindWebFps({{ meter, select, createFrameMeter, createQuality, PRESETS }})
+</script>
+{end}"""
+
+METER_ONLY_BLOCK = """{begin} meter-only -->
+<div id="web-fps-meter" role="status" aria-live="off">-- FPS</div>
+<style>
+#web-fps-meter {{
+  position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 2147483000;
+  font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums; letter-spacing: .03em;
+  color: #a8a5a0; background: transparent; border: 0; pointer-events: none; user-select: none;
+  text-shadow: 0 1px 2px #000, 0 0 6px #0008;
+}}
+</style>
+<script>
+(() => {{
+  const el = document.getElementById('web-fps-meter')
+  let elapsed = 0, frames = 0, last = 0
+  const loop = now => {{
+    const ms = Math.min(Math.max(0, now - (last || now)), 100)
+    last = now; elapsed += ms; frames++
+    if (elapsed >= 250) {{ el.textContent = Math.round(frames * 1000 / elapsed) + ' FPS'; elapsed = frames = 0 }}
+    requestAnimationFrame(loop)
+  }}
+  requestAnimationFrame(loop)
+}})()
+</script>
+{end}"""
+
+SELECT = """<label id="web-fps-settings-wrap" title="Graphics quality">
+<select id="web-fps-settings" aria-label="Graphics quality">
+<option value="auto">Auto</option><option value="epic">Epic</option>
+<option value="high">High</option><option value="medium">Medium</option>
+<option value="low">Low</option>
+</select></label>
+"""
+
+TIER_A_SITE = """// Managed by web-fps-apply. Map the four levels onto this site's real knobs.
+// The site listens for the `web-fps:level` event (or reads the
+// data-graphics-level attribute) and applies taps/shadows/post itself.
+export function bindWebFps({ meter, select, createFrameMeter, createQuality }) {
+  const quality = createQuality({
+    onLevel(preset, level, overscale) {
+      document.documentElement.dataset.graphicsLevel = preset.name.toLowerCase()
+      document.documentElement.dataset.graphicsOverscale = String(overscale)
+      window.dispatchEvent(new CustomEvent('web-fps:level', { detail: { preset, level, overscale } }))
+    },
+  })
+  const frame = createFrameMeter({ canvas: document.querySelector('canvas') || { width: 0, height: 0 },
+    label: meter, storageKey: 'web-fps.show' })
+  let last = 0
+  const loop = now => {
+    const ms = Math.min(Math.max(0, now - (last || now)), 100); last = now
+    frame.sample(ms)
+    quality.step(ms, select ? select.value : 'auto')
+    requestAnimationFrame(loop)
+  }
+  requestAnimationFrame(loop)
+}
+
+"""
+RENDER_HINTS = re.compile(
+    r"getContext\(\s*['\"](webgl2?|2d)['\"]|requestAnimationFrame\(|new\s+THREE\.WebGLRenderer",
+    re.I,
+)
+SKIP = {"node_modules", ".git", "dist", "build", ".next", ".nuxt", ".output", "coverage", ".worktrees"}
+
+
+def parse(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="web-fps-apply",
+        description="Apply the web-fps meter and quality scaffold to a plain-HTML site.",
+        epilog="Example: web-fps-apply ~/coding/chess-site --dry-run",
+    )
+    parser.add_argument("path", help="site directory")
+    parser.add_argument("--tier", choices=("auto", "a", "b"), default="auto",
+                        help="force a tier instead of detecting it (default: auto)")
+    parser.add_argument("--dry-run", action="store_true", help="print planned edits, write nothing")
+    parser.add_argument("--json", action="store_true", help="print one JSON object")
+    parser.add_argument("--plain", action="store_true", help="no decoration (default output is plain)")
+    parser.add_argument("--no-settings", action="store_true", help="no quality selector, keep Auto")
+    parser.add_argument("--meter-only", action="store_true", help="FPS text only: no selector, no controller, no quality attributes")
+    parser.add_argument("--assets", default=None, help="directory holding the skill assets")
+    return parser.parse_args(argv)
+
+
+def framework(site: Path) -> str:
+    """Detect the build system so generated output is never edited."""
+    pkg = site / "package.json"
+    deps: dict = {}
+    if pkg.is_file():
+        try:
+            data = json.loads(pkg.read_text())
+            deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
+        except (OSError, ValueError):
+            deps = {}
+    if "next" in deps:
+        return "next"
+    if "vite" in deps or "react-scripts" in deps or "astro" in deps:
+        return "vite"
+    if any((site / name).is_file() for name in ("hugo.toml", "config.toml")):
+        return "hugo"
+    if pkg.is_file():
+        return "other"
+    return "plain"
+
+
+MANUAL_HINT = {
+    "next": "app/layout.tsx or src/app/layout.tsx",
+    "hugo": "layouts/partials/",
+    "other": "the framework's root layout or entry component",
+}
+
+
+def find_entry(site: Path) -> Path | None:
+    for candidate in ("index.html", "web/index.html", "static/index.html", "src/index.html"):
+        path = site / candidate
+        if path.is_file():
+            return path
+    for index in sorted(site.glob("*/index.html")):
+        if index.parent.name not in SKIP:
+            return index
+    return None
+
+
+def detect_tier(site: Path, entry: Path) -> str:
+    files = [entry]
+    for suffix in ("js", "mjs", "ts", "tsx", "jsx"):
+        files.extend(list(entry.parent.glob(f"*.{suffix}"))[:20])
+        files.extend(list((entry.parent / "src").glob(f"*.{suffix}"))[:20] if (entry.parent / "src").is_dir() else [])
+    for path in files:
+        try:
+            text = path.read_text(errors="ignore")
+        except OSError:
+            continue
+        if RENDER_HINTS.search(text):
+            return "a"
+    return "b"
+
+
+def assets_dir(override: str | None) -> Path:
+    if override:
+        candidate = Path(override).expanduser()
+        if not (candidate / "web-fps-page.mjs").is_file():
+            raise FileNotFoundError(f"web-fps assets not found in {candidate}")
+        return candidate
+    for candidate in (SKILL_ASSETS, REPO_ASSETS):
+        if (candidate / "web-fps-page.mjs").is_file():
+            return candidate
+    raise FileNotFoundError("web-fps assets not found; pass --assets DIR")
+
+
+def block_for(tier: str, settings: bool, prefix: str = "./", meter_only: bool = False) -> str:
+    if meter_only and tier == "b":
+        return METER_ONLY_BLOCK.format(begin=BEGIN, end=END)
+    template = TIER_A_BLOCK if tier == "a" else BLOCK
+    return (template.format(begin=BEGIN, select=SELECT if settings else "", end=END)
+            .replace("'./web-fps", "'" + prefix + "web-fps"))
+
+
+def apply(site: Path, tier: str | None, dry_run: bool, settings: bool, assets: Path, meter_only: bool = False) -> dict:
+    kind = framework(site)
+    entry = find_entry(site)
+    if kind in ("next", "hugo", "other"):
+        return {"status": "framework", "framework": kind, "tier": "none",
+                "entry": MANUAL_HINT[kind], "actions": [
+                    f"{kind} site: copy assets to public/ and mount the component in "
+                    f"{MANUAL_HINT[kind]} (managed by the framework batch)"]}
+    if not entry:
+        raise ValueError(f"no index.html found under {site}")
+    chosen = tier or detect_tier(site, entry)
+    text = entry.read_text()
+    actions: list[str] = []
+    if (BEGIN + " tier=a") in text:
+        return {"status": "already-applied", "tier": "a", "entry": str(entry), "actions": []}
+    if BEGIN in text:
+        return {"status": "already-applied", "tier": "b", "entry": str(entry), "actions": []}
+    if re.search(r'id=["\'](?:quality|preset|showFps|graphics)["\']', text):
+        return {"status": "existing-controls", "tier": "none", "entry": str(entry), "actions": []}
+
+    asset = "web-fps.mjs" if chosen == "a" else "web-fps-page.mjs"
+    names = ["web-fps.mjs", "web-fps-page.mjs", "web-fps-auto.mjs"] if kind == "vite" else [asset]
+    target_dir = site / "public" if kind == "vite" and (site / "public").is_dir() else entry.parent
+    prefix = "/" if target_dir == site / "public" else "./"
+    for name in names:
+        source = assets / name
+        if not source.is_file():
+            source = REPO_ASSETS / name
+        if not source.is_file():
+            raise FileNotFoundError(f"missing skill asset {name}")
+        target = target_dir / name
+        actions.append(f"copy {name} -> {target}")
+        if not dry_run:
+            shutil.copyfile(source, target)
+    if chosen == "a":
+        scaffold = target_dir / "web-fps-site.mjs"
+        actions.append(f"write scaffold {scaffold}")
+        if not dry_run:
+            scaffold.write_text(TIER_A_SITE)
+
+    block = block_for(chosen, settings, prefix, meter_only)
+    pattern = re.compile(r"</body>\s*</html>", re.I)
+    if pattern.search(text):
+        new_text = pattern.sub(lambda m: block + "\n" + m.group(0), text)
+    elif "</body>" in text.lower():
+        new_text = re.sub(r"</body>", block + "\n</body>", text, count=1, flags=re.I)
+    else:
+        new_text = text + "\n" + block + "\n"
+    actions.append(f"insert managed block before </body> in {entry}")
+    if not dry_run:
+        entry.write_text(new_text)
+    return {"status": "pending", "tier": chosen, "entry": str(entry), "actions": actions}
+
+
+def main(argv=None) -> int:
+    args = parse(argv)
+    site = Path(args.path).expanduser()
+    if not site.is_dir():
+        print(f"web-fps-apply: not a directory: {site}", file=sys.stderr)
+        return 2
+    try:
+        assets = assets_dir(args.assets)
+    except FileNotFoundError as error:
+        print(f"web-fps-apply: {error}", file=sys.stderr)
+        return 2
+    try:
+        result = apply(site, None if args.tier == "auto" else args.tier,
+                       args.dry_run, not args.no_settings, assets, args.meter_only)
+    except (ValueError, FileNotFoundError) as error:
+        print(f"web-fps-apply: {error}", file=sys.stderr)
+        return 2
+    except OSError as error:
+        print(f"web-fps-apply: write failed: {error}", file=sys.stderr)
+        return 3
+    if args.json:
+        print(json.dumps({**result, "dry_run": args.dry_run}, indent=2))
+    else:
+        print(f"{result['status']}  tier={result['tier']}  {result['entry']}")
+        for action in result["actions"]:
+            print(f"  {'would ' if args.dry_run else ''}{action}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

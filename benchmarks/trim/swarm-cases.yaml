@@ -550,6 +550,13 @@
       "expected": [
         "login-rescue"
       ]
+    },
+    {
+      "id": "web-fps-auto-quality",
+      "prompt": "Show FPS and keep my web game stable at 60fps. Auto-detect the right graphics level, then offer low, medium, high and epic presets.",
+      "expected": [
+        "web-fps"
+      ]
     }
   ]
 }

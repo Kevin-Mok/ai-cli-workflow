@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Particle range</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; overflow: hidden }
+  canvas { display: block }
+  #hud { position: fixed; inset: 0; pointer-events: none; padding: 24px }
+  #fire { position: fixed; right: 24px; bottom: 24px; padding: 12px 20px; font: 600 16px system-ui; pointer-events: auto }
+  #score { font-variant-numeric: tabular-nums }
+</style>
+<div id="hud">Score: <span id="score">0</span></div>
+<button id="fire">Fire</button>
+<canvas id="game"></canvas>
+<script src="game.js"></script>
+</html>
