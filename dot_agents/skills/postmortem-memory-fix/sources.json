@@ -19028,6 +19028,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "The supplemental Chrome assertion compared a URL hash to a DOM ID. Removing the delimiter verified all 28 targets at both widths. Test-only mismatch covered by the project lesson. No new shared remedy."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/behold/docs/postmortem/2026-12-28-release-comparison.md"
+   ],
+   "sha256": "5d3d9f287a4bd83140d4c201325ab5712aec53d9a40cddb2827e6761d68e36a6",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Existing path discovery guidance covers the release comparison. Both working directories passed and the check rejected a mismatch. No new general remedy."
   }
  ],
  "review": {
