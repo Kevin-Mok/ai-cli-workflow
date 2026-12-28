@@ -9,3 +9,5 @@ PASS/DENY before adding; v0-5,u0-2; cost=desc/4+body/40; score=(2v+u)/(cost/100)
 Notes: [skill-admissions-notes.md](skill-admissions-notes.md).
 
 PASS · [version-changelog-rule, brightwick-live-rule, vercel-default-rule](skill-admissions-current-main.json)
+
+PASS · [Blink](skill-admissions-gh-publish.md)

@@ -129,7 +129,9 @@ high-leverage properties:
   Base, and education-platform decisions.
 - README and public-GitHub launch work is manual-only: explicitly request the
   versioned `gh-publish` skill to audit public docs, write the README hook and
-  About line, set topics, and capture real screenshots.
+  About line, set topics, and capture real screenshots. For public link previews,
+  build Blink in `~/coding/blood/blink`
+  and use its five-platform audit before and after changes.
 - Non-trivial work is expected to move through tracked plans instead of
   disappearing into chat scrollback.
 - Kevin uses [native Firstmate with Codex](docs/firstmate.md): run Codex in

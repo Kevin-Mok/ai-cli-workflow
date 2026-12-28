@@ -19,3 +19,12 @@ with the same 73/81 exact-set accuracy and an unchanged per-case result.
 The privacy gate, the no-fabrication rule and the settings/manual-step split
 follow the prior README contract: real state only, no secrets, no fake metrics,
 and no publishing beyond the repository's normal delivery authorization.
+
+## Blink review · PASS · 2026-12-28
+
+The requested preview check extends gh-publish. GitHub prior-art search and
+Playwright capture do not trace the metadata behind a shared link. Keep the
+same routing case and precedents above.
+
+- gh-publish V4 U2, description 219 B, body 7442 B, cost 240.8, score 4.15.
+- Chrome preview rule with Blink V4 U2, 165 B, cost 41.25, score 24.24.

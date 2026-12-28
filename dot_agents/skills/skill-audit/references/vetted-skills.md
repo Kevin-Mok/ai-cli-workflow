@@ -70,7 +70,7 @@ were not individually ranked and do not create extra rows here.
 | existing:tailscale-preview | 4 | 2 | 322 | 5384 | 215 | 4.65 | Owns phone/LAN preview | 2026-12-21 card preview | none |
 | existing:malicious-skill-check | 4 | 2 | 210 | 1725 | 96 | 10.46 | Owns hostile-skill triage | 2026-12-21 LeaderboardCoup protection; 22 scanner tests | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
-| existing:gh-publish | 4 | 2 | 305 | 5493 | 213.6 | 4.68 | Owns public GitHub launch surfaces | 2026-12-26 user request; README audit and screenshots merged in; L110/F109 | none |
+| existing:gh-publish | 4 | 2 | 219 | 7442 | 240.8 | 4.15 | Owns public GitHub launch surfaces | 2026-12-26 user request; README audit and screenshots merged in; L110/F109 | none |
 | existing:blood-rewrite | 5 | 2 | 355 | 8703 | 306.33 | 3.92 | Owns Kevin's Blood project layout, port procedure and dev gates | 2026-12-26 picom rewrite request; house style in `/home/kevin/coding/blood` | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
@@ -749,8 +749,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:gh-publish": {
       "candidate": "existing:gh-publish",
-      "description": "Use when making a repository look impressive on GitHub: launch-ready README, catchy About description, precise topics, real screenshots, social preview, badges, homepage and release surface. Also audits an existing README for truth and presentation. Not for deploying the app or building a marketing site.",
-      "description_sha256": "7aebaa875154d49055b9fce2af19fba806fe90892214f103778f9a37cfcea7c0",
+      "description": "Polish a GitHub repository’s README, About, topics, screenshots and release presentation. Create, update or critique its social preview image with feedback at sharing size. Excludes app deployment and marketing sites.",
+      "description_sha256": "4cb61d14db4883375e423a20e9eb5601c23b55290a9b423748d0cdc3dc22e035",
       "job": "Own public GitHub launch surfaces: README truth, About, topics, screenshots and social preview.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",

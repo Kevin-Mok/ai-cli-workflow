@@ -11,9 +11,9 @@ homepage and release. Every sentence must survive a stranger clicking through.
 
 ## Start
 
-For a social preview request, scope the work to the image and its verification.
-Skip unrelated README, metadata and release changes. For feedback alone, review
-the existing image without modifying it.
+For feedback alone, inspect without editing. For image-only work, leave metadata
+alone. For a full launch or link preview refresh, revise both the image and About
+line as needed. Skip unrelated surfaces.
 
 1. Confirm repo identity, owner, visibility and audience:
    `gh repo view --json nameWithOwner,visibility,description,repositoryTopics,homepageUrl,url`.
@@ -53,6 +53,21 @@ Rules:
 - Preserve unrelated user edits; touch only the presentation work.
 
 Full readiness gate: `references/readme-contract.md`.
+
+## Check the shared link
+
+After the privacy check and before edits, run
+`~/coding/blood/blink/target/blink URL --all --audit` on the public repository URL.
+Check the homepage separately if in scope. Compare titles, descriptions, image
+dimensions and fallback sources across platforms. Inspect the served image at
+400 px. If the URL is private or unavailable, review local assets and flag the
+live card as unverified.
+
+Give the image one readable hook. Use the About line to add a concrete payoff
+or proof instead of repeating the headline. GitHub generates the repository
+tags. For an owned site in scope, edit the title, description and image tags
+Blink identifies. After authorized live changes, rerun the same audit and report
+what changed or stayed stale. Blink estimates cards. Platform caches can differ.
 
 ## Catchy About
 
