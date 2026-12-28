@@ -9200,6 +9200,24 @@
  ],
  "reports": [
   {
+   "sha256": "6584b1ecef26a37dd30c9b3bf88da697f3bf5370e4cfdce852fcaca5c9a4fce5",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-footprint-patch.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general remedy. The local filter missed the hunk marker. Content selection and git apply --check verified the isolated patch."
+  },
+  {
+   "sha256": "ffdcee3de86f6dec85d3fd71a1f96960290c559cacd3ed457fd5f33b10ad744d",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-footprint-delivery.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general remedy. Git object copies with --no-hardlinks worked across filesystems. No index repair was needed."
+  },
+  {
    "sha256": "ee35304657e9c59b0927bb977bb21365155abed01261157bb9cf6526f6ba74cf",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-preview-watch.md"
