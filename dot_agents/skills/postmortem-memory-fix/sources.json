@@ -9200,6 +9200,24 @@
  ],
  "reports": [
   {
+   "sha256": "b6daa28b4d5a23760dd572335359fc9eedd71de39f87452c99cfcb50353a0355",
+   "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-integration.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No general fix. Bullet now checks merged symbols, fresh touch controls and tab visibility. The manual Vercel release passed. Git linking and on-screen stalls remain unresolved."
+  },
+  {
+   "sha256": "7e57f70a3357ceca9da44dea607111648297cb08edd4a689ea2dc894b71a3d64",
+   "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-bootstrap.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No general fix. The project dropped an atlas helper and needed its remaining cap UV call inlined. Its ABI and replay checks now exercise both build targets."
+  },
+  {
    "sha256": "a8f9ecf6412836750b7a404f41a793a29e1be112a05e152cbe2bd884514bca4d",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-28-yt-dl-delivery.md"
