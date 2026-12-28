@@ -18995,6 +18995,15 @@
   },
   {
    "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-landing-check.md"
+   ],
+   "sha256": "87b6d3a803a1dac37e0b9d77005933bf8699f64bacad9d7ec05af66169c687ef",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "An isolated Chrome session verified landing and Back. The tab switch was not reproduced. Existing exact-content approval guidance covers the five public DNS and URL fixture files. No new shared remedy."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-28-sidebar-delivery.md"
    ],
    "sha256": "011750c662bfd993cc8ef49eac8ea932253b3d2e79e6bdbccf7d7ab46e4a6521",

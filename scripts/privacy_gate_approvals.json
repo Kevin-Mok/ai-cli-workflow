@@ -942,6 +942,46 @@
         "ip_address"
       ],
       "reason": "Reviewed public BloodDisk build script at 88b9c17. The four-part wgpu-native release tag is a version. Any byte edit requires review."
+    },
+    {
+      "path_ref": "a257e025b2c1",
+      "content_sha256": "a53dc8c7e778739bb1387d77a956bcc3e9387ea98da601d5164e4448ee4641a2",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bloodstack handoff with a public Vercel DNS target at 4ad4da0. Any byte edit requires review."
+    },
+    {
+      "path_ref": "6efc46d0d256",
+      "content_sha256": "d68b74368da9ef346283098fb40a889c5e7e61eaecc814f365ae86ca78f6864a",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bloodstack deployment plan with a public Vercel DNS target at 4ad4da0. Any byte edit requires review."
+    },
+    {
+      "path_ref": "863acc8b725d",
+      "content_sha256": "84d76a8dbd0bb49216bcd0d0134ef0ae2a541162f26b0976fb790e30bfdf50c4",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bloodstack mock DNS responses for the domain check at 4ad4da0. Any byte edit requires review."
+    },
+    {
+      "path_ref": "4c8dd4f4cde1",
+      "content_sha256": "ebe7c881b2246faf2ef9255eaf155b7d74dcb0754d899602f93917f9fc1e59c0",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bloodstack public Vercel A records for the domain check at 4ad4da0. Any byte edit requires review."
+    },
+    {
+      "path_ref": "d59bf3ed5575",
+      "content_sha256": "1ba8c7e4b77001f9f9ddac2a9255541d587476f0d450bd5eac3d66469d6a96ec",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bloodstack synthetic URL rejection tests for local and metadata addresses at 4ad4da0. Any byte edit requires review."
     }
   ]
 }
