@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-helen-talk.md"
+   ],
+   "sha256": "d47cf87c112d1df173d2ffe00966aebf3e17e71bf99c5a8e7a36c1dabd8702c1",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. A game-specific patrol and speaker selection regression is covered by native and Wasm tests."
+  },
+  {
    "sha256": "6584b1ecef26a37dd30c9b3bf88da697f3bf5370e4cfdce852fcaca5c9a4fce5",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-footprint-patch.md"
