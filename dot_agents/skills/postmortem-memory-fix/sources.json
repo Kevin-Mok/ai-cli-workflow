@@ -9244,6 +9244,15 @@
  ],
  "reports": [
   {
+   "sha256": "501e3e79016c30682cd8907cb591dd51017163229a3c0e70ddd9ffd164785c18",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-28-bullet-clone.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Existing filesystem guidance covers the boundary. A shared clone avoided cross-device hard links and preserved the source commit."
+  },
+  {
    "sha256": "dbd3602a92e4c381995206d524c64ccb275ccb99f347412f6796359facae1e2c",
    "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-aim-speed.md"
