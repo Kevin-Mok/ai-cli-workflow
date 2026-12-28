@@ -486,6 +486,30 @@
         "existing:smoke-test-capture"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-28",
+      "name": "vercel-default-rule",
+      "kind": "rule",
+      "verdict": "PASS",
+      "value": 5,
+      "uniqueness": 1,
+      "description_bytes": 105,
+      "body_bytes": 0,
+      "description_tokens": 26.25,
+      "body_tokens": 0,
+      "weighted_cost": 26.25,
+      "score": 41.904762,
+      "evidence": "Explicit request to deploy by default to existing Vercel targets.",
+      "distinct": "Covers specified targets even without GitHub auto-deploys. Brightwick keeps its pinned URL.",
+      "case_ids": [
+        "instructions-edit"
+      ],
+      "precedents": [
+        "existing:commit-session",
+        "existing:smoke-test-capture"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [

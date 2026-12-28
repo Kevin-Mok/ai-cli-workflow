@@ -122,3 +122,4 @@
 2026-12-26 - Always rebuild and install local binaries when their code changes, in the same task, and verify the installed path; never leave a fix dormant in the checkout (e.g. `scripts/build` for bond/bmoi).
 2026-12-27 - For GitHub sites deployed on Vercel, connect the repository by default so pushes to main automatically deploy production. Verify the deployment for the pushed commit.
 2026-12-27 - Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.
+2026-12-28 - Deploy by default when the project already specifies a configured Vercel target. Verify the live deployment.

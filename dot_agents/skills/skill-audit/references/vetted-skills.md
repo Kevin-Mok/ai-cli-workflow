@@ -12,7 +12,7 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Version changelog rule (PASS). Record every version bump, including patches, separately from work summaries and feature guides.
 
-- The Vercel deployment default routes to `repo:github-vercel` for setup and verification.
+- Vercel default rule (PASS). Deploy to specified, configured targets and verify live. Use `repo:github-vercel` for GitHub integration.
 
 - Keep distinct jobs with observed use or follow-through; separate commit scopes,
   preference capture, bug lessons, prompt authoring and prompt execution.

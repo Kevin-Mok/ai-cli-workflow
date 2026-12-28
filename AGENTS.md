@@ -178,6 +178,7 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - Unless told local-only, commit scoped work and immediately run the
   fetch-rebase-push cycle after every commit without asking. Push only
   to a clear, configured upstream.
+- When a project specifies a configured Vercel target, deploy there by default and verify the live build.
 - For GitHub sites on Vercel, use `github-vercel` by default to connect
   automatic production deploys from `main` and verify the pushed SHA.
 - Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.
