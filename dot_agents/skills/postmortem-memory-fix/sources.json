@@ -9224,10 +9224,10 @@
    "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-victory.md"
    ],
-   "sha256": "709b1506162775f53a84c2d72e60dfdd553ed88b77a00b369fcf6e67a3c1a6ca",
+   "sha256": "6511a4061033e2c7bc189a812bca799cda8d697796b251ad64abfd0ae8304666",
    "reviewed_on": "2026-12-28",
    "findings": [],
-   "decision": "No new general remedy. Live Chrome reached victory before changes. The player report remains unresolved and the new keyboard preview is covered separately."
+   "decision": "No new general remedy. Bullet required 25 kills instead of five. The single-wave Chrome regression now verifies the kill count and both restart paths."
   },
   {
    "aliases": [
