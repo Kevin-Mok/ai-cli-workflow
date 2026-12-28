@@ -19055,6 +19055,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "Blood identified an ambiguous literal in the profile SVG. Explicit u64 typing passed build and rendering. Existing language guidance covers it."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/Kevin-Mok/docs/postmortem/2026-12-28-profile-capture.md"
+   ],
+   "sha256": "9fb2aa085f1964dfd5187ef5680172866a1715450b5639401eb98916a2366c7c",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "The existing literal emission guidance covers the temporary capture script. Blood reported the required minimum pin and the profile now uses that workspace pin directly."
   }
  ],
  "review": {
