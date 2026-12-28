@@ -19046,6 +19046,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "Existing path discovery guidance covers the release comparison. Both working directories passed and the check rejected a mismatch. No new general remedy."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/Kevin-Mok/docs/postmortem/2026-12-28-star-radius.md"
+   ],
+   "sha256": "4c28dd3110b3218079961f983d2029125f5fb061c8c6fc989a60f38ea24e892f",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Blood identified an ambiguous literal in the profile SVG. Explicit u64 typing passed build and rendering. Existing language guidance covers it."
   }
  ],
  "review": {
