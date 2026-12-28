@@ -9246,6 +9246,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-credit-link-check.md"
+   ],
+   "sha256": "b23a27f9016c84af9e8fd0ced767fda981c95199b71df272010311bf993ef666",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "The first browser probe lacked a baseline. Input traces and before/after measurements passed for both credits. The project lesson covers this test-only uncertainty. No new shared remedy."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/bump/docs/postmortem/2026-12-28-fleet-pin-refusals.md"
    ],
    "sha256": "9dbe16436da1488a520384148a54e40ca5a33112aac6bacd49040b0ccc6cb347",
