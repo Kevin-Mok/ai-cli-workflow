@@ -1,6 +1,6 @@
 ---
 name: gh-publish
-description: Use when making a repository look impressive on GitHub: launch-ready README, catchy About description, precise topics, real screenshots, social preview, badges, homepage and release surface. Also audits an existing README for truth and presentation. Not for deploying the app or building a marketing site.
+description: Polish a GitHub repository’s README, About, topics, screenshots and release presentation. Create, update or critique its social preview image with feedback at sharing size. Excludes app deployment and marketing sites.
 ---
 
 # GitHub publish
@@ -10,6 +10,10 @@ covers the public GitHub surfaces: README, About, topics, social preview,
 homepage and release. Every sentence must survive a stranger clicking through.
 
 ## Start
+
+For a social preview request, scope the work to the image and its verification.
+Skip unrelated README, metadata and release changes. For feedback alone, review
+the existing image without modifying it.
 
 1. Confirm repo identity, owner, visibility and audience:
    `gh repo view --json nameWithOwner,visibility,description,repositoryTopics,homepageUrl,url`.
@@ -82,17 +86,31 @@ The About line is a search result, a share card and a first impression at once.
 
 ## Social preview
 
-GitHub has no API for the repository social preview image, so this surface is a
-generated asset plus a manual handoff.
+Find the current card in the requested path, repository references,
+`assets/social-preview.png` or `.github/social-preview.png`. Inspect it at full
+size and 400 px wide. Distinguish the tracked image from the one GitHub serves.
+When updating, keep a temporary before copy and reuse the existing path.
+For a new card, default to `assets/social-preview.png`.
 
-- Produce a 1280x640 PNG under 1 MB that still reads at 400 px wide: repo name,
-  the one-line pitch and the strongest real visual. Large text, no tiny details.
-- Store it at `assets/social-preview.png` (or `.github/social-preview.png`) and
-  verify dimensions before handing it over.
-- Print the exact path and the manual steps: repository Settings, General,
-  Social preview, Edit, Upload. Do not report it as live until the user confirms.
-- Capture or compose from real product state. A designed title card may use the
-  repo's own typography, colors and logo; never fake a product screenshot.
+Use the repository name, a concrete one-line benefit and the strongest current
+product visual. Refresh stale captures using [screenshots](references/screenshots.md).
+If there is no visible product surface, use a typographic card in the project's
+own colors. Never invent UI or retouch product output.
+
+Show the proposed image in the reply when supported. Give specific feedback
+based on what survives at 400 px. Identify what works, the biggest obstacle
+and a concrete adjustment. For example, if the heading reads clearly but the
+demo is illegible, recapture a shorter interaction at a larger font. On an
+update, apply the improvement and compare before and after at the same scale.
+Check the final PNG is 1280×640, under 1 MB and free of private details.
+Report what changed and any remaining tradeoff. Apply later user feedback
+to this version and repeat the visual check.
+
+A commit does not update GitHub's Social preview setting. For a new or revised
+card, give the exact PNG path and the route **Settings → General → Social preview → Edit → Upload**.
+Only change the live setting when authorized. Verify the saved image in
+Settings or obtain user confirmation before calling it live. If saving is
+uncertain, check the current state before retrying. Shared links may be cached.
 
 ## Homepage and release
 
@@ -107,12 +125,12 @@ generated asset plus a manual handoff.
 
 ## Verify and report
 
-- Run `scripts/readme` where installed, then confirm every image path exists,
-  every link resolves and documented commands still run.
-- Confirm the live metadata:
+- For a full repository pass, run `scripts/readme` where installed. Check image
+  paths, links and documented commands.
+- Verify changed metadata with
   `gh repo view --json description,repositoryTopics,homepageUrl,visibility`.
-- Report, in this order: changed files; the chosen About plus alternates; topics
-  added and removed; assets created; surfaces set by CLI; manual steps left; the
-  exact commands used as evidence.
-- Commit and push only through the repo's normal delivery authorization; this
+- Report only applicable items in order. Include changed files, the chosen
+  About and alternates, topic additions and removals, assets, live changes,
+  remaining manual steps and exact verification commands.
+- Commit and push only through the repo's normal delivery authorization. This
   skill never publishes on its own.
