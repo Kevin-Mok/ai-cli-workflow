@@ -9221,6 +9221,15 @@
  ],
  "reports": [
   {
+   "sha256": "1468b9c0ed1a8a0cfd0c7f97ae85f7ad05c5acbbc22732f9663074b96d94ae20",
+   "aliases": [
+    "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-vercel-connection.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Existing authentication and deployment guidance applies. Direct CLI deployment reached Ready and served the verified main revision. Native linkage remains pending organization app access. The build now uses Bash instead of diff."
+  },
+  {
    "sha256": "44ade4ddcaa3dde99b21423859e5f9525f08893af6a7bc39a402cde46a00ce82",
    "aliases": [
     "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-fluid.md"
