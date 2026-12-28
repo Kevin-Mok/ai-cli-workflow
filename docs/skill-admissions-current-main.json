@@ -510,6 +510,31 @@
         "existing:smoke-test-capture"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-28",
+      "name": "bullet-live-rule",
+      "kind": "rule",
+      "verdict": "PASS",
+      "value": 5,
+      "uniqueness": 1,
+      "description_bytes": 89,
+      "body_bytes": 0,
+      "description_tokens": 22.25,
+      "body_tokens": 0,
+      "weighted_cost": 22.25,
+      "score": 49.43820224719101,
+      "evidence": "Explicit request to deploy every Bullet change to the live site.",
+      "distinct": "Pins the Bullet URL and requires live verification; Bloodstack releases are direct because GitHub auto-deploy is disconnected.",
+      "case_ids": [
+        "instructions-edit"
+      ],
+      "precedents": [
+        "existing:commit-session",
+        "existing:tailscale-preview",
+        "existing:smoke-test-capture"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [

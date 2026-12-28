@@ -183,6 +183,7 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - For GitHub sites on Vercel, use `github-vercel` by default to connect
   automatic production deploys from `main` and verify the pushed SHA.
 - Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.
+- Deploy every Bullet change to https://bloodstack.dev/bullet/ and verify the live build.
 - The privacy gate applies only to public repositories. Confirm visibility
   first (`gh repo view` for GitHub, `tea` or the web URL for Gitea); a private
   repository skips the privacy-gate check.

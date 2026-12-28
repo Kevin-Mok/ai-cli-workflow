@@ -12,6 +12,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Brightwick live rule (PASS). Pin the production URL alongside the general GitHub Vercel workflow.
 
+- Bullet live rule (PASS). Pin https://bloodstack.dev/bullet/ and verify live bytes after every change; releases are direct while GitHub auto-deploy stays disconnected.
+
 - Version changelog rule (PASS). Record every version bump, including patches, separately from work summaries and feature guides.
 
 - Vercel default rule (PASS). Deploy to specified, configured targets and verify live. Use `repo:github-vercel` for GitHub integration.

@@ -100,10 +100,11 @@ def admission_errors(entries, root=ROOT):
             exceptions = budgets['exceptions'].get(path, {})
             if measured['file']['lines'] > exceptions.get('lines', budgets['limits']['skill_lines']) or measured['description']['bytes'] > exceptions.get('description_bytes', budgets['limits']['description_bytes']):
                 errors.append(f'{name}: size budget exceeded')
-        elif name in ('version-changelog-rule', 'brightwick-live-rule', 'vercel-default-rule'):
+        elif name in ('version-changelog-rule', 'brightwick-live-rule', 'bullet-live-rule', 'vercel-default-rule'):
             prefix = {
                 'version-changelog-rule': '- For every version bump,',
                 'brightwick-live-rule': '- Deploy every Brightwick',
+                'bullet-live-rule': '- Deploy every Bullet',
                 'vercel-default-rule': '- When a project specifies a configured Vercel target,',
             }[name]
             rule = next((line for line in (root / 'AGENTS.md').read_text().splitlines()
@@ -200,6 +201,7 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-live-rule')['verdict'], 'PASS')
         self.assertIn('- When a project specifies a configured Vercel target, deploy there by default and verify the live build.', source.splitlines())
         self.assertIn('- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.', source.splitlines())
+        self.assertIn('- Deploy every Bullet change to https://bloodstack.dev/bullet/ and verify the live build.', source.splitlines())
         self.assertRegex(source, r'For every version bump,.*patch.*changelog.*same commit')
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'version-changelog-rule')['verdict'], 'PASS')
         self.assertEqual(next(entry for entry in self.ledger() if entry['name'] == 'lean-admission-rule')['verdict'], 'PASS')
