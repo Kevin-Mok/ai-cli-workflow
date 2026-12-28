@@ -38,11 +38,12 @@
    "id": "ext-vercel-git-app-access",
    "topic": "external-access-deployment",
    "reference": "references/external-access-deployment.md#ext-vercel-git-app-access",
-   "status": "activation_pending",
+   "status": "verified_fix",
    "confidence": "confirmed",
-   "verification_scope": "code",
+   "verification_scope": "runtime",
    "sources": [
-    "83fddc651d1e9b4f30284ea9244b1e23157dc311b1682f5ab654463b8987d84b"
+    "1e03f669204b8d22be4ba4b8d3d01bd7f4344b46a1be2ca9c8d1d52bd8f69c97",
+    "2495405c9ddacc93b4b90949f2b439ed44fb9f79f4ee7ffd7d74650fa7c3c5e2"
    ],
    "symptoms": [
     "Vercel git connect failed to connect",
@@ -54,8 +55,8 @@
     "Inspect organization installations and production deployment source and commit SHA."
    ],
    "remedy": "Install the Vercel GitHub App for the intended repository only. Connect the existing project and verify the production branch and next Git build SHA.",
-   "verification": "Bloodstack dry run detected a missing link. Simulated connection and conflict checks passed.",
-   "limitations": "Browser authorization pending. A READY CLI deployment cannot verify the Git trigger."
+   "verification": "After installation and connection, pushes 3ec52a4 and f92fbf6 triggered READY production builds for Bloodstack and Boutme. Live assets matched.",
+   "limitations": "Requires GitHub App authorization and a deployable Git tree. A CLI release alone cannot verify the trigger."
   },
   {
    "id": "ext-playwright-tab-visibility",
@@ -9274,7 +9275,7 @@
    "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-vercel-git.md"
    ],
-   "sha256": "83fddc651d1e9b4f30284ea9244b1e23157dc311b1682f5ab654463b8987d84b",
+   "sha256": "1e03f669204b8d22be4ba4b8d3d01bd7f4344b46a1be2ca9c8d1d52bd8f69c97",
    "reviewed_on": "2026-12-28",
    "findings": [
     "ext-vercel-git-app-access"
@@ -9380,13 +9381,14 @@
    "decision": "No new guidance. The existing local-nested-language-literal-emission remedy covered the nested selector quotes. The Node syntax check, inventory and Chrome tests passed."
   },
   {
-   "sha256": "1468b9c0ed1a8a0cfd0c7f97ae85f7ad05c5acbbc22732f9663074b96d94ae20",
+   "sha256": "2495405c9ddacc93b4b90949f2b439ed44fb9f79f4ee7ffd7d74650fa7c3c5e2",
    "aliases": [
     "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-vercel-connection.md"
    ],
    "reviewed_on": "2026-12-28",
-   "findings": [],
-   "decision": "Existing authentication and deployment guidance applies. Direct CLI deployment reached Ready and served the verified main revision. Native linkage remains pending organization app access. The build now uses Bash instead of diff."
+   "findings": [
+    "ext-vercel-git-app-access"
+   ]
   },
   {
    "sha256": "44ade4ddcaa3dde99b21423859e5f9525f08893af6a7bc39a402cde46a00ce82",
