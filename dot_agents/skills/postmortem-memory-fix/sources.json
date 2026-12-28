@@ -18974,6 +18974,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "Blink's fixed sample URL was specific to its original demo. Production Chrome verified alternate navigation and empty submission. No new shared remedy."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/behold/docs/postmortem/2026-12-28-preflight.md"
+   ],
+   "sha256": "4923862d078d71ec8bd6a8623bde7507f46a6a1fa79ca13f63b591706a51d6f0",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Wrapper and tmux options were local invocation errors. The benchmark now uses direct pane execution and verifies the observed viewport. No new general incident remedy."
   }
  ],
  "review": {
