@@ -9221,6 +9221,15 @@
  ],
  "reports": [
   {
+   "sha256": "c2ead662a2be37aec2a7a344498ee1fc30e27356fc491723c204c2dbf3da7869",
+   "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-sound.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general fix. Bullet now tests decoded audio durations and keeps sound button interactions separate from relative aiming."
+  },
+  {
    "aliases": [
     "/home/kevin/coding/blood/bite/docs/postmortem/2026-12-28-bar-scroll.md"
    ],
