@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "52d4a3cb299b2276b68d504d9a92d760435e74d3bf975ffac508ee86b0debebd",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-brightwick-routing.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new automation. Bloodstack tests cover both the explicit Brightwick entry page and wildcard asset rewrite. The release clone used independent object copies."
+  },
+  {
    "sha256": "fa68b191e9705dbaca8c6f9f5f59c1b07a35f1af5926a3d0015e34ec38288eaf",
    "aliases": [
     "/home/kevin/coding/blood/github/docs/postmortem/2026-12-27-preview-cache.md"
