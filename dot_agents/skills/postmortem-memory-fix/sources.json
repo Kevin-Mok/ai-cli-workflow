@@ -9221,6 +9221,15 @@
  ],
  "reports": [
   {
+   "sha256": "3abda68fe44d659fd7e82973b5ba5dbc74b9a36a38ad2649e1d83b37b65ff671",
+   "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-catalog-check.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new guidance. The existing local-nested-language-literal-emission remedy covered the nested selector quotes. The Node syntax check, inventory and Chrome tests passed."
+  },
+  {
    "sha256": "1468b9c0ed1a8a0cfd0c7f97ae85f7ad05c5acbbc22732f9663074b96d94ae20",
    "aliases": [
     "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-vercel-connection.md"
