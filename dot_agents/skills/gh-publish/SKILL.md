@@ -127,6 +127,19 @@ Only change the live setting when authorized. Verify the saved image in
 Settings or obtain user confirmation before calling it live. If saving is
 uncertain, check the current state before retrying. Shared links may be cached.
 
+### Regenerate, do not repaint
+
+A stale card usually has stale inputs, not just a stale file. Look for the
+repo's own compositor first: a script that screenshots the real page or game
+with Chrome or Playwright and lays the artwork out in HTML, often
+`scripts/social-preview.mjs`. Rerun it after a logo, HUD, palette or URL change.
+If none exists, add one that captures the product's current state; never redraw
+a screenshot by hand or with an image model. Then check the four things a
+rerun can silently get wrong: the live metadata still names the old product
+line, the PNG dimensions drifted from 1280 × 640, the file grew past 1 MB, and
+the embedded screenshot predates the current logo or HUD. Read the card's text
+back with OCR and confirm it against the page tags.
+
 ## Homepage and release
 
 - Set a homepage only when a public demo works right now: check it answers with
