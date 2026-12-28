@@ -123,3 +123,4 @@
 2026-12-27 - For GitHub sites deployed on Vercel, connect the repository by default so pushes to main automatically deploy production. Verify the deployment for the pushed commit.
 2026-12-27 - Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.
 2026-12-28 - Deploy by default when the project already specifies a configured Vercel target. Verify the live deployment.
+2026-12-28 - Download or update public dependencies, headers and test fixtures needed for an approved task without asking again. Respect version pins and verify integrity.

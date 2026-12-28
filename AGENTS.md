@@ -48,6 +48,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 
 - For public link previews, run `~/coding/blood/blink/target/blink URL --all --audit` before and after changes. Always open previews in Google Chrome, never Firefox.
 - Web search is always allowed: use it without asking whenever current external information would help, retry a cancelled search once, and prefer the highest-quality available provider, falling back to fetching authoritative pages directly when results stay thin.
+- When an approved task requires public dependencies, headers or test fixtures, download or update them without asking again. Respect version pins and verify integrity.
 - `sa` means subagent.
 - Subagents (`sa`) run on 1214 free (`opencode/deepseek-v4.1-flash-free`) while `ai-pace` reports the free Flash pool open, and fall back to 1214 eco (`opendesign/deepseek-v4.1-flash-eco`) when it is exhausted, buffered, or missing; plan-card workers (`handoff-sa`, `xqc-swarm`) stay on eco unless explicitly overridden.
 - `rea` means https://github.com/morluto/rea (REA: Reverse Engineer Anything).

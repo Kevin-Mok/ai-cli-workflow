@@ -8,6 +8,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 ## Patterns
 
+- Required downloads (PASS). An approved task covers fetching and updating its required public inputs within version pins. See [admission notes](../../../../docs/skill-admissions-notes.md).
+
 - Brightwick live rule (PASS). Pin the production URL alongside the general GitHub Vercel workflow.
 
 - Version changelog rule (PASS). Record every version bump, including patches, separately from work summaries and feature guides.
