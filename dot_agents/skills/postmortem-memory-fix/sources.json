@@ -18983,6 +18983,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "Wrapper and tmux options were local invocation errors. The benchmark now uses direct pane execution and verifies the observed viewport. No new general incident remedy."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-sidebar.md"
+   ],
+   "sha256": "dc146bb3c60b927c11537bf9314951c58ee29bb090ea601af44790e60d8835e8",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Verified in Chrome. The project index overrides the page-wide blank target. Local navigation policy and a stale inventory fixture need no shared remedy."
   }
  ],
  "review": {
