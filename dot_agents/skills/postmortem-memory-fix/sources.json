@@ -9221,6 +9221,15 @@
  ],
  "reports": [
   {
+   "aliases": [
+    "/home/kevin/coding/blood/bar/docs/postmortem/2026-12-28-wheel.md"
+   ],
+   "sha256": "25bb14c104d9d29b9f95fca7caa819893c2e551a5ace241cbe451f7dacdcffd4",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No general remedy. The native bar handles swapped X11 wheel axes with a project-specific regression test. The i3blocks queue fix targets a separate scheduler."
+  },
+  {
    "sha256": "02040d559161bae0b9a27e3a19e5222b33ee3d78727012dafcd0bd6ece3a483c",
    "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-bite-scroll.md"
