@@ -18992,6 +18992,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "Verified in Chrome. The project index overrides the page-wide blank target. Local navigation policy and a stale inventory fixture need no shared remedy."
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-28-sidebar-delivery.md"
+   ],
+   "sha256": "011750c662bfd993cc8ef49eac8ea932253b3d2e79e6bdbccf7d7ab46e4a6521",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "The existing filesystem boundary guidance covers this temporary clone. No additional general remedy."
   }
  ],
  "review": {
