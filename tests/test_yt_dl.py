@@ -1,9 +1,7 @@
 """Offline CLI contract tests; no network or installed yt-dlp needed."""
 import os
-import contextlib
-import io
-import runpy
-from unittest import mock
+import json
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -15,13 +13,45 @@ URL = 'https://www.youtube.com/watch?v=oLOzkH0zVZo'
 PLAYLIST_URL = 'https://www.youtube.com/playlist?list=PLfixture123'
 
 
-class DownloaderTest(unittest.TestCase):
+class LauncherTest(unittest.TestCase):
+    def test_deprecated_command_forwards_literals_and_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'bxyt'
+            binary.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 42\n')
+            binary.chmod(0o755)
+            args = ['https://www.youtube.com/@FixtureChannel/videos', '--latest', '30',
+                    '--srt', '--cookies-from-browser', 'chrome+gnomekeyring',
+                    '--output-dir', '100% $(false)']
+            result = subprocess.run([SCRIPT, *args], env={'PATH': directory, 'CLI_PLAIN': '1'},
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 42)
+            self.assertEqual(result.stdout.splitlines(),
+                             ['--plain', '--output-dir', '/mnt/linux-files-3/yt-vids', *args])
+            self.assertIn('deprecated', result.stderr)
+            self.assertIn('bxyt', result.stderr)
+            self.assertTrue(result.stderr.isascii())
+            self.assertNotIn('chrome', result.stderr)
+
+    def test_missing_bxyt_explains_install(self):
+        result = subprocess.run([SCRIPT, '--plain', '--help'], env={'PATH': '/nonexistent'},
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('install bxyt', result.stderr.lower())
+        self.assertTrue(result.stderr.isascii())
+
+
+class DownloaderFixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.bin = self.root / 'bin'
         self.bin.mkdir()
+        binary = shutil.which('bxyt')
+        if not binary:
+            self.skipTest('requires bxyt 0.2.0 or newer on PATH')
+        (self.bin / 'bxyt').symlink_to(binary)
         self.output = self.root / 'output with spaces'
         self.env = dict(os.environ, PATH=str(self.bin), HOME=str(self.root))
         fake = self.bin / 'yt-dlp'
@@ -29,6 +59,8 @@ class DownloaderTest(unittest.TestCase):
 import json, os, pathlib, re, sys, unicodedata
 from urllib.parse import parse_qs, urlsplit
 a = sys.argv[1:]
+with (pathlib.Path(os.environ['HOME']) / 'calls').open('a') as log:
+    print(json.dumps(a), file=log)
 if os.environ.get('EXPECT_COOKIE'):
     assert '--cookies-from-browser' in a, a
     assert a[a.index('--cookies-from-browser') + 1] == os.environ['EXPECT_COOKIE'], a
@@ -44,7 +76,7 @@ def slug(title):
     return re.sub(r'[^a-z0-9]+', '-', normalized.lower()).strip('-')[:160].rstrip('-') or 'video'
 if '--flat-playlist' in a:
     assert '--dump-single-json' in a and '--skip-download' in a and '--ignore-config' in a, a
-    channel = url == 'https://www.youtube.com/@FixtureChannel/videos'
+    channel = url == os.environ.get('EXPECTED_CHANNEL', 'https://www.youtube.com/@FixtureChannel/videos')
     assert channel or url == 'https://www.youtube.com/playlist?list=PLfixture123', a
     entries = [] if os.environ.get('EMPTY_PLAYLIST') else [
         {'id': vid, 'title': TITLES[vid]} for vid in ('oLOzkH0zVZo', 'abcdefghijk')]
@@ -56,6 +88,10 @@ if '--flat-playlist' in a:
     print(json.dumps({'id': 'PLfixture123', 'title': 'Fixture Playlist',
                       'playlist_count': 0 if os.environ.get('EMPTY_PLAYLIST') else int(os.environ.get('PLAYLIST_COUNT', '2')),
                       'entries': entries}))
+    sys.exit(0)
+if '--print' in a and '%(title)+#U' in a[a.index('--print') + 1]:
+    print(video_id(url))
+    print(unicodedata.normalize('NFKD', os.environ.get('TITLE', TITLES[video_id(url)])))
     sys.exit(0)
 if '--dump-single-json' in a:
     assert '--skip-download' in a and '--ignore-config' in a, a
@@ -79,11 +115,11 @@ if '--write-subs' in a:
 required = ['--ignore-config', '--no-playlist', '--no-overwrites', '--no-simulate', '--no-write-info-json']
 assert all(x in a for x in required), a
 assert a[-2] == '--' and a[-1].startswith('https://www.youtube.com/watch?v='), a
-title = TITLES.get(video_id(url), 'My VIDEO: A Great Day!')
+title = os.environ.get('TITLE', TITLES[video_id(url)])
 assert a[a.index('--output') + 1] == slug(title) + '.%(ext)s', a
 assert a[a.index('--format') + 1] == 'bv*+ba/b', a
 assert a[a.index('--merge-output-format') + 1] == 'mkv', a
-assert a[a.index('--print-to-file') + 1] == 'after_move:filepath', a
+assert a[a.index('--print') + 1] == 'after_move:%(.{id,filepath})j', a
 if os.environ.get('FAIL_DOWNLOAD') or (os.environ.get('FAIL_SECOND_VIDEO') and video_id(url) == 'abcdefghijk'):
     print('fixture network failure', file=sys.stderr)
     sys.exit(7)
@@ -95,10 +131,8 @@ if not os.environ.get('MISSING_OUTPUT'):
     if not out.exists():
         out.write_bytes(b'' if os.environ.get('EMPTY_OUTPUT') else b'fixture media')
 if not os.environ.get('NO_REPORT'):
-    report = pathlib.Path(a[a.index('--print-to-file') + 2])
-    report.write_text(str(out) + chr(10))
-    if os.environ.get('MULTIPLE_REPORTS'):
-        report.write_text((str(out) + chr(10)) * 2)
+    for _ in range(2 if os.environ.get('MULTIPLE_REPORTS') else 1):
+        print(json.dumps({'id': video_id(url), 'filepath': str(out)}))
 ''')
         fake.chmod(0o755)
         (self.bin / 'ffmpeg').symlink_to('/bin/true')
@@ -117,18 +151,25 @@ print(json.dumps({'streams': [
 
     def invoke(self, *args):
         self.assertTrue(SCRIPT.exists(), 'scripts/yt-dl is not implemented')
-        return subprocess.run([sys.executable, str(SCRIPT), *args],
+        return subprocess.run([str(SCRIPT), *args],
                               env=self.env, capture_output=True, text=True)
 
+    def calls(self):
+        return [json.loads(line) for line in (self.root / 'calls').read_text().splitlines()]
+
+
+class DownloaderTest(DownloaderFixture):
     def test_title_slug_is_safe_lowercase_kebab_case(self):
-        slug = runpy.run_path(str(SCRIPT))['download_stem']
-        self.assertEqual(slug('Café / HELLO: 100%!'),
-                         'cafe-hello-100')
-        self.assertEqual(slug('🎵'), 'video')
-        self.assertLessEqual(len(slug('a' * 500)), 160)
+        for title, stem in [('Café / HELLO: 100%!', 'cafe-hello-100'), ('🎵', 'video'),
+                            ('a' * 500, 'a' * 160)]:
+            self.env['TITLE'] = title
+            result = self.invoke(URL, '-o', str(self.output))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(Path(result.stdout.strip()).stem, stem)
 
     def test_help_without_dependencies(self):
-        self.env['PATH'] = ''
+        for tool in ('yt-dlp', 'ffmpeg', 'ffprobe', 'node'):
+            (self.bin / tool).unlink()
         result = self.invoke('--help')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('output-dir', result.stdout)
@@ -153,22 +194,11 @@ print(json.dumps({'streams': [
         result = self.invoke('https://youtu.be/oLOzkH0zVZo?t=1', '-o', str(self.output))
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_default_output(self):
-        main = runpy.run_path(str(SCRIPT))['main']
-        with mock.patch.object(sys, 'argv', [str(SCRIPT), URL]), \
-                mock.patch('shutil.which', return_value='/fixture/tool'), \
-                mock.patch.object(Path, 'mkdir', autospec=True,
-                                  side_effect=OSError('stop before filesystem writes')) as mkdir, \
-                contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(main(), 1)
-        mkdir.assert_called_once_with(Path('/mnt/linux-files-3/yt-vids'),
-                                      parents=True, exist_ok=True)
-
     def test_percentage_progress_on_stderr(self):
         result = self.invoke(URL, '-o', str(self.output))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('50.0%', result.stderr)
-        self.assertIn('Checking downloaded quality', result.stderr)
+        self.assertIn('Checking saved media', result.stderr)
         self.assertEqual(result.stdout.strip(), str(self.output / 'my-video-a-great-day.mp4'))
 
     def test_immediate_4k_verification(self):
@@ -255,7 +285,7 @@ print(json.dumps({'streams': [
                 path = self.bin / dependency
                 renamed = self.bin / (dependency + '.disabled')
                 path.rename(renamed)
-                result = self.invoke(URL)
+                result = self.invoke(URL, '-o', str(self.output))
                 renamed.rename(path)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(dependency, result.stderr)
@@ -264,7 +294,8 @@ print(json.dumps({'streams': [
         self.env['FAIL_DOWNLOAD'] = '1'
         result = self.invoke(URL, '-o', str(self.output))
         self.assertEqual(result.returncode, 7)
-        self.assertIn('fixture network failure', result.stderr)
+        self.assertIn('exit 7', result.stderr)
+        self.assertNotIn('fixture network failure', result.stderr)
         self.assertEqual(result.stdout, '')
 
     def test_missing_artifact_is_failure(self):
@@ -366,7 +397,7 @@ print(json.dumps({'streams': [
         result = self.invoke(URL, '--srt', '-o', str(self.output))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.output / 'my-video-a-great-day.en.srt').is_file())
-        self.assertIn('subtitles saved', result.stderr)
+        self.assertIn('subtitles saved', result.stderr.lower())
         self.assertEqual(result.stdout.strip(), str(self.output / 'my-video-a-great-day.mp4'))
 
     def test_no_srt_by_default(self):
@@ -379,8 +410,8 @@ print(json.dumps({'streams': [
         result = self.invoke(URL, '--srt', '-o', str(self.output))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(list(self.output.glob('*.srt')), [])
-        self.assertIn('no English subtitles saved', result.stderr)
-        self.assertIn('fixture subtitle failure', result.stderr)
+        self.assertIn('No English subtitles saved', result.stderr)
+        self.assertNotIn('fixture subtitle failure', result.stderr)
 
     def test_playlist_with_srt_saves_each_entry(self):
         result = self.invoke('--playlist', URL + '&list=PLfixture123', '--srt', '-o', str(self.output))
@@ -398,7 +429,6 @@ print(json.dumps({'streams': [
         self.assertEqual(self.invoke(PLAYLIST_URL, '--latest', '0').returncode, 2)
 
     def test_channel_url_parsing_normalizes_tabs(self):
-        channel_url = runpy.run_path(str(SCRIPT))['channel_url']
         for raw, expected in [
             ('https://www.youtube.com/@xQcOW/videos',
              'https://www.youtube.com/@xQcOW/videos'),
@@ -416,13 +446,15 @@ print(json.dumps({'streams': [
              'https://www.youtube.com/user/fixture/videos'),
         ]:
             with self.subTest(raw=raw):
-                self.assertEqual(channel_url(raw), expected)
+                self.env['EXPECTED_CHANNEL'] = expected
+                result = self.invoke(raw, '-o', str(self.output))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([a[-1] for a in self.calls() if '--flat-playlist' in a][-1], expected)
         for raw in ('https://www.youtube.com/@xQcOW/about',
                     'https://example.com/@xQcOW/videos',
                     'https://www.youtube.com/@/videos'):
             with self.subTest(raw=raw):
-                with self.assertRaises(Exception):
-                    channel_url(raw)
+                self.assertEqual(self.invoke(raw, '-o', str(self.output)).returncode, 2)
 
     def test_channel_downloads_latest_and_archive_skips_on_rerun(self):
         channel = 'https://www.youtube.com/@FixtureChannel/videos'

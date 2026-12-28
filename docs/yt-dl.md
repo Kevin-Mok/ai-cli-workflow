@@ -1,29 +1,30 @@
-# YouTube downloader
+# Move from yt-dl to bxyt
 
-Download one YouTube video — every video in a playlist with `--playlist`, or
-the latest uploads of a channel from its `/@handle/videos` link — with audio,
-and check that each saved resolution and frame rate matches the best formats
-reported by yt-dlp. Install the required tools, choose an output folder, run
-`yt-dl` with the link, then read the download and verification result.
+Install [bxyt](https://github.com/blood-stack/bxyt) 0.2.0 or newer, choose your output directory and replace `yt-dl` with `bxyt`. Blood handles video, playlist and channel downloads. Existing channel archives work in place.
 
-Run `yt-dl` after chezmoi apply (Python 3.9+, current yt-dlp, ffmpeg, and ffprobe on
-PATH). No sudo is needed.
-The wrapper does not install or update dependencies. Follow the
-[yt-dlp installation instructions](https://github.com/yt-dlp/yt-dlp#installation)
-for your environment, including its current JavaScript runtime requirements.
+## Install and migrate
+
+Run `scripts/install` from a bxyt checkout and put `~/.local/bin` on PATH.
+Keep current [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation), FFmpeg,
+ffprobe and a supported JavaScript runtime available. No sudo is needed.
+The deprecated `~/scripts/yt-dl` prints a warning to stderr and executes bxyt.
+Its legacy default remains `/mnt/linux-files-3/yt-vids`. Pass `-o` or
+`--output-dir` to override it. Without that override the launcher supplies
+the old path explicitly, bypassing bxyt configuration and mount checks.
+For direct bxyt calls, configure the YouTube directory and optional mount
+in `~/.config/bxyt/config.json` or pass `-o`. Without settings bxyt uses
+the current directory. Use the same folder to reuse archived IDs.
 
 ```bash
-yt-dl 'https://www.youtube.com/watch?v=oLOzkH0zVZo'
-yt-dl 'https://www.youtube.com/watch?v=oLOzkH0zVZo' --output-dir /tmp/my-videos
-yt-dl --srt 'https://www.youtube.com/watch?v=oLOzkH0zVZo' --output-dir /tmp/my-videos
-yt-dl --playlist 'https://www.youtube.com/playlist?list=EXAMPLE' --output-dir /tmp/my-playlist
-yt-dl 'https://www.youtube.com/@xQcOW/videos' --latest 10 --srt --output-dir /tmp/my-channel
-yt-dl --help
+bxyt 'https://www.youtube.com/watch?v=oLOzkH0zVZo' -o /tmp/my-videos
+bxyt --srt 'https://www.youtube.com/watch?v=oLOzkH0zVZo' -o /tmp/my-videos
+bxyt --playlist 'https://www.youtube.com/playlist?list=EXAMPLE' -o /tmp/my-playlist
+bxyt 'https://www.youtube.com/@xQcOW/videos' --latest 10 --srt -o /tmp/my-channel
+bxyt --plain --help
 ```
 
-The default directory is `/mnt/linux-files-3/yt-vids`. Override it with
-`-o /path/to/videos` or `--output-dir /path/to/videos`. The destination must be
-writable; filesystem errors are reported without falling back to another drive.
+## Video links
+
 Watch, youtu.be, shorts, live, and embed video URLs are accepted. Playlist-only
 URLs are rejected with a hint to add `--playlist`; playlist and tracking
 parameters on video links are removed. Without the flag exactly one video is
@@ -55,9 +56,10 @@ downloads may remain for yt-dlp to resume. Keep output outside the repository.
 Use a fresh output directory when upgrading an earlier download's quality:
 existing same-name media is preserved, not automatically upgraded.
 
-While downloading, stderr shows live percentage, transfer speed, and ETA
-when yt-dlp knows the total size. Video and audio streams have separate progress
-updates; fetching and quality verification have status messages.
+Stderr shows download percentages when available, elapsed updates while
+waiting and verification results. Use `--details` for timings, child status
+and recognized error hints. Raw provider diagnostics may contain credentials
+and stay private. Use `--plain` to remove icons.
 Success prints one absolute final media path to stdout. Diagnostics go to
 stderr. Exit codes: 0 success, 2 argument error, 1 missing dependency/local
 error; downloader failures preserve yt-dlp's nonzero code, and interruption
@@ -112,6 +114,8 @@ whole channel history is never downloaded; override the cap with
 entries. Per-entry failures continue and exit 1 as in playlist mode; the
 summary reads `channel finished: D downloaded, S already archived, F failed`.
 
+Use `--latest` only for channels or playlists. Pass a channel URL without `--playlist`.
+
 Channel mode keeps `<output>/.yt-dl-archive`, a yt-dlp-style text archive
 of `youtube <id>` lines. Entries whose video ID is already recorded are
 skipped without downloading or re-verification, so a later YouTube title
@@ -124,7 +128,8 @@ use the video URL or playlist mode for that.
 ### Scheduled channel sync
 
 `yt-xqc-sync.timer` runs `yt-xqc-sync.service` every day at 10:00 local
-time. The service syncs the latest 30 uploads of
+time. The service uses the compatibility launcher with an explicit output
+directory. It syncs the latest 30 uploads of
 `https://www.youtube.com/@xQcOW/videos` with English subtitles into
 `/mnt/usb-8tb/yt/xqc-vibe-coding`, skipping video IDs already recorded in the
 channel archive. It reads Chrome cookies through the GNOME keyring
@@ -169,7 +174,7 @@ trip rate limits.
 `srt-backfill` fills gaps left after a download without touching media. It
 scans a directory for `*.mkv`/`*.mp4` files whose sibling `<stem>.en.srt` is
 missing or empty, maps each stem to a video ID from a channel or playlist
-listing (same title-to-filename rule as `yt-dl`), and fetches English
+listing (same title-to-filename rule as `bxyt`), and fetches English
 subtitles only.
 
 ```bash
@@ -203,7 +208,9 @@ python3 -m unittest tests.test_srt_backfill -v
 python3 tests/check_yt_dl_live.py
 ```
 
-Offline tests run without network access or installed downloader dependencies.
+The first three commands run offline. The launcher tests use a fake bxyt.
+The downloader integration tests need bxyt on PATH and supply fake media tools.
+The last command is an optional live download. Only run it when authorized.
 The additional quality-selection tests require the yt-dlp Python package in the
 chosen Python environment (otherwise they explicitly skip). They exercise its
 real selector against a 1080p MP4 / 4K WebM ladder with competing audio streams
@@ -219,6 +226,8 @@ The chezmoi source is `scripts/executable_yt-dl`, installed as executable
 installs as `~/scripts/srt-backfill`. Run `refresh-config` to apply source
 changes. For direct checkout execution, use `./scripts/executable_yt-dl`.
 The script does not add a shell alias or alter the system PATH.
+
+## Historical Python wrapper results
 
 The installed yt-dlp 2025.10.22 failed the supplied URL with HTTP 403 during
 verification. An isolated yt-dlp 2026.8.19 downloaded it successfully; see the
@@ -238,14 +247,8 @@ Node enabled and did not download another copy; the prior MP4 remains unchanged.
 All 15 CLI and real-selector tests passed in that runtime. See the
 [plan](../plans/youtube-downloader.md) for exact commands and evidence.
 
-## Handoff
-
-The [implementation plan](../plans/youtube-downloader.md) records evidence and
-remaining live-test limitations. Suggested commit: `feat: add tested YouTube downloader`.
-For Cursor review: “Review scripts/executable_yt-dl and tests/test_yt_dl.py against
-docs/yt-dl.md; run the offline suite and inspect live verification evidence in
-plans/youtube-downloader.md. Preserve unrelated dirty changes and report
-concrete correctness issues.”
-
 The installed executable was updated to 2026.08.19 on September 19; see the
 [installed-version follow-up](postmortem/2026-09-19-yt-dlp-installed-version.md).
+
+See the [migration checks](../plans/yt-dl-deprecation.md) for current evidence
+and the [original downloader plan](../plans/youtube-downloader.md) for historical tests.

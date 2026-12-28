@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "a8f9ecf6412836750b7a404f41a793a29e1be112a05e152cbe2bd884514bca4d",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-28-yt-dl-delivery.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general fix. A managed temporary directory provided scoped cleanup for an isolated Git rebase. The runner restriction remains in effect."
+  },
+  {
    "sha256": "46993ed69b5c7ae269705ee262a190587cca7dfeb642e29be5647325cb27cb7f",
    "aliases": [
     "/home/kevin/coding/blood/bxyt/docs/postmortem/2026-12-28-fish-check.md"

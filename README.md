@@ -1725,16 +1725,12 @@ this.
   `/mnt/usb-8tb/twitter` and immediately transcribes each saved file to SRT
   beside it via `video-srt` (CPU fallback if GPU fails): `x-dl [-n NAME] [-d DIR] [-p] [-h] POST_URL`.
   `-n` sets the filename, `-d` (or `-o`) the folder, `-p` drops emoji.
-- [`yt-dl`](scripts/executable_yt-dl) downloads one YouTube video — or every
-  listed playlist video with `--playlist` — with audio at
-  yt-dlp's best available quality, without a resolution cap or MP4 preference.
-  Downloads default to `/mnt/linux-files-3/yt-vids`; override with `-o DIR`.
-  Uses lowercase kebab-case title-only filenames without IDs or JSON sidecars.
-  Shows live download percentage, speed, and ETA, then
-  immediately checks the saved resolution/frame rate against fresh formats and
-  reports whether 4K was verified; optional `--srt` saves best-effort English
-  subtitles beside each video;
-  see [usage, dependencies, and offline/live checks](docs/yt-dl.md).
+- [bxyt](https://github.com/blood-stack/bxyt) 0.2.0 or newer handles YouTube
+  videos, playlists (`--playlist`) and recent channel uploads (`--latest N`)
+  in Blood. It uses yt-dlp, checks saved streams with ffprobe and supports
+  English subtitles (`--srt`). [`yt-dl`](scripts/executable_yt-dl) is deprecated.
+  It forwards to bxyt and retains its previous output directory. See the
+  [migration guide and checks](docs/yt-dl.md).
 - [`kick-vod`](scripts/executable_kick-vod) downloads Kick VODs with audio at
   yt-dlp's best available quality, without a resolution cap. `--list` shows a
   channel's recent uploads; pick with `--index`, `--date`, or `--title-match`,
