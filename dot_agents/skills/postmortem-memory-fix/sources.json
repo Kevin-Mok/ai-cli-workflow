@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "ee35304657e9c59b0927bb977bb21365155abed01261157bb9cf6526f6ba74cf",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-preview-watch.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The preview watcher regression covers one warning per outage and reprinting unchanged links after recovery. The underlying compiler failure remains unconfirmed."
+  },
+  {
    "sha256": "c8786acbbadfeefea15221b7d701a03fd49ae1bec7454d85df140dc0c87f8981",
    "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-wheel.md"
