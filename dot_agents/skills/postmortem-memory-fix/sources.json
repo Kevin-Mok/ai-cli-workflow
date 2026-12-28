@@ -9221,6 +9221,15 @@
  ],
  "reports": [
   {
+   "sha256": "02040d559161bae0b9a27e3a19e5222b33ee3d78727012dafcd0bd6ece3a483c",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-bite-scroll.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. Bloodstack's Chrome replay separates wheel callbacks from continued scroll rendering. Hardware latency remains unverified."
+  },
+  {
    "sha256": "3abda68fe44d659fd7e82973b5ba5dbc74b9a36a38ad2649e1d83b37b65ff671",
    "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-catalog-check.md"
