@@ -9246,6 +9246,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/bump/docs/postmortem/2026-12-28-fleet-pin-refusals.md"
+   ],
+   "sha256": "9dbe16436da1488a520384148a54e40ca5a33112aac6bacd49040b0ccc6cb347",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new shared fix. Version-specific pins, lock updates and bounded named probes belong to bump. Two vendored dependency failures remain open."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/booker/docs/postmortem/2026-12-28-preview.md"
    ],
    "sha256": "01a6a8c8b0cd879eb680d339bc250de7554544d0cb84860db35f533d9967c6b3",
