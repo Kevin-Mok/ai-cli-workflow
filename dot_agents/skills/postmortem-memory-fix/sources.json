@@ -9246,6 +9246,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/bump/docs/postmortem/2026-12-28-launcher-test-placement.md"
+   ],
+   "sha256": "824d8708f2c70a995cd1f9c2a8ad4566ff9f8112ce1044ec580b3fd119857ec6",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Existing ext-scaffold-working-directory guidance covers the test file written in the parent checkout. The assigned launcher branch discovered one passing test after relocation."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/burn/docs/postmortem/2026-12-28-publish-check.md"
    ],
    "sha256": "56bcfe1c7149fbf30ac07d1db8c1e88bd9ea8bf81796a03b2b854d2852b1b33e",
