@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "4b70936378c25a079877f021cf7a69d1154aef282796069b688eb74a8310d155",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-bsrc-release.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new automation. Vercel CLI 59.1.3 documents --dry for inspecting uploads. Verified the direct release against the pushed commit and live files."
+  },
+  {
    "sha256": "52d4a3cb299b2276b68d504d9a92d760435e74d3bf975ffac508ee86b0debebd",
    "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-brightwick-routing.md"
