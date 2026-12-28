@@ -366,3 +366,5 @@
 - 2026-12-27: Add each new managed skill file to `sync-paths` before a scoped refresh. bmoi reads that exact list. Check the live bytes after refresh. See the [login rescue admission](../docs/postmortem/2026-12-27-login-rescue-admission.md).
 
 - 2026-12-27: Test BloodDisk checkout discovery with a temporary HOME and no --dir. Explicit paths hid a moved default.
+
+- 2026-12-28: When tee feeds both Bite and xclip, redirect xclip stdout so its background owner cannot keep the Bite input pipe open. See [tmux release](../docs/postmortem/2026-12-28-tmux-drag-bite.md).

@@ -9231,6 +9231,15 @@
   },
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-28-tmux-drag-bite.md"
+   ],
+   "sha256": "6b2d0762c199e18a239a4783db077c9e8df00ba472d76127384a1247db3e09df",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Local tmux binding and isolated Bite test cover release. No new general guidance."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-28-tmux-paste.md"
    ],
    "sha256": "f247ce9387fb82abc6c3bf5151c0791e02789963093a111b9dca181948980a19",

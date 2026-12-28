@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Update only the two drag-release bindings, preserving local tmux settings."""
+from pathlib import Path
+import subprocess
+
+source = Path.home() / "linux-config/dot_tmux.conf"
+live = Path.home() / ".tmux.conf"
+lines = live.read_text().splitlines(keepends=True)
+bindings = []
+for table in ("copy-mode", "copy-mode-vi"):
+    prefix = f"bind-key -T {table} MouseDragEnd1Pane "
+    binding, = (line for line in source.read_text().splitlines(True) if line.startswith(prefix))
+    index, = (i for i, line in enumerate(lines) if line.startswith(prefix))
+    lines[index] = binding
+    bindings.append(binding)
+if live.read_text() != "".join(lines):
+    live.write_text("".join(lines))
+if subprocess.run(["tmux", "has-session"], stderr=subprocess.DEVNULL).returncode == 0:
+    subprocess.run(["tmux", "source-file", "-"], input="".join(bindings), text=True, check=True)

@@ -50,6 +50,7 @@ class MouseScrolling(unittest.TestCase):
         fixture.write_text(FIXTURE)
         env = dict(os.environ, TERM="xterm-256color")
         env.pop("TMUX", None)
+        env.pop("DISPLAY", None)  # Never send test drags to the desktop.
         self.env = env
         self.tmux("-f", "/dev/null", "new-session", "-d", "-x", "80", "-y", "24", "-s", "fixture", "sleep 60")
         self.tmux("source-file", str(ROOT / "dot_tmux.conf"))
@@ -184,6 +185,37 @@ class MouseScrolling(unittest.TestCase):
         for _ in range(8):
             self.mouse(69)
         self.assertEqual(self.fmt("pane_in_mode"), "0")
+
+    def test_drag_release_copies_to_primary_and_bite(self):
+        server = subprocess.Popen(["Xvfb", "-displayfd", "1", "-nolisten", "tcp"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.addCleanup(server.stdout.close)
+        self.addCleanup(server.wait)
+        self.addCleanup(server.terminate)
+        display = ":" + server.stdout.readline().decode().strip()
+        self.tmux("set-environment", "DISPLAY", display)
+        env = dict(self.env, DISPLAY=display, XDG_RUNTIME_DIR=self.temp.name)
+        self.tmux("set-environment", "XDG_RUNTIME_DIR", self.temp.name)
+        config = Path(self.temp.name) / "bite.conf"
+        config.write_text("copy=false\n")
+        daemon = subprocess.Popen(["bite", "run", "--config", config], env=env)
+        self.addCleanup(daemon.wait)
+        self.addCleanup(daemon.terminate)
+        for mode in ("emacs", "vi"):
+            self.tmux("set-window-option", "mode-keys", mode)
+            for target in ("primary", "clipboard"):
+                subprocess.run(["xclip", "-selection", target], env=env, input=b"old",
+                               check=True, stderr=subprocess.DEVNULL)
+            self.mouse(64)
+            self.mouse(64)
+            self.mouse(0, 1, 8)
+            self.mouse(32, 15, 8)
+            self.mouse(0, 15, 8, release=True)
+            for target in ("primary", "clipboard"):
+                copied = subprocess.check_output(["xclip", "-o", "-selection", target], env=env)
+                self.assertIn(b"HISTORY", copied, (mode, target, copied))
+                self.assertEqual(copied, subprocess.check_output(["tmux", "-S", self.sock, "save-buffer", "-"]))
+            self.tmux("send-keys", "-X", "cancel")
 
     def test_drag_release_preserves_selection_then_escape_returns_live(self):
         self.mouse(64)
