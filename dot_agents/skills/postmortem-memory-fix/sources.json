@@ -9221,6 +9221,15 @@
  ],
  "reports": [
   {
+   "sha256": "44ade4ddcaa3dde99b21423859e5f9525f08893af6a7bc39a402cde46a00ce82",
+   "aliases": [
+    "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-fluid.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. Boutme tests now check drawing size alongside frame intervals. UHD output sizing is verified. Sustained 60 FPS remains unresolved."
+  },
+  {
    "sha256": "cef76b74c202cf0171e73a15aed07af2b808435656244161157ba0a7dee00894",
    "aliases": [
     "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-font-notice.md"
