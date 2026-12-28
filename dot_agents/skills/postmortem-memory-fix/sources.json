@@ -9201,6 +9201,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-camera-zoom.md"
+   ],
+   "sha256": "5ba755c1c91a33575e9d4f6733fd7af3e2b8bde55e5f9e7c581eef47510c2a70",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new cross-project guidance. Wheel direction and the fivefold pullback adjustment are specific to Brightwick."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-helen-talk.md"
    ],
    "sha256": "d47cf87c112d1df173d2ffe00966aebf3e17e71bf99c5a8e7a36c1dabd8702c1",
