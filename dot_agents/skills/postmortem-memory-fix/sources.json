@@ -18692,6 +18692,24 @@
    "reviewed_on": "2026-12-27",
    "findings": [],
    "decision": "No new general fix. The ranking capture used a pinned HTML revision and full-page clip coordinates. No application change was required."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bite/docs/postmortem/2026-12-28-blood-bootstrap.md"
+   ],
+   "sha256": "3c05ee208c422905abea1c074114b7c644a3693a0d790ec17582d062da924fd0",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. The package guide documents the required manifest. The repository now commits the pin and tests the native boundary."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bite/docs/postmortem/2026-12-28-probe-startup.md"
+   ],
+   "sha256": "64ac7a4ccf17359762f19f67d315480a1b3fe405723666a7471ad5eeecc6066a",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "The existing tmux binding transport remedy applies. Xvfb setup, xclip interoperability and signal handling are covered by project-specific regression probes. Physical scaling is unresolved."
   }
  ],
  "review": {
