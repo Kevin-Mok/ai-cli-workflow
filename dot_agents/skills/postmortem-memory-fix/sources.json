@@ -9222,6 +9222,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-victory.md"
+   ],
+   "sha256": "709b1506162775f53a84c2d72e60dfdd553ed88b77a00b369fcf6e67a3c1a6ca",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. Live Chrome reached victory before changes. The player report remains unresolved and the new keyboard preview is covered separately."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-release-guard.md"
    ],
    "sha256": "b78f2063b42aca5754aeaa249cf08021228b559e2b63748d030da26a2dbc2676",
