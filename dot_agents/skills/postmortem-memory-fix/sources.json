@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "f9fc6ac13d1a668d83c83b83f2c95e4131704449230931e866b7d648eeaf550a",
+   "aliases": [
+    "/home/kevin/coding/blood/github/docs/postmortem/2026-12-27-profile-captions.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general fix. The one-time Bloodstack draft matched captions by repository name and checked all 20 rows."
+  },
+  {
    "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-snowball-trail.md"
    ],
