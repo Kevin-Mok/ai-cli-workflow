@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "e7d5870403dd7af81ce60e919e6df4fd7a527cdf08edcec64f64465081a6c2b7",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-28-bullet-verification-clone.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new automation. The existing filesystem boundary diagnosis applies to this disposable clone. Built-in --no-hardlinks verified the original commit without modifying the shared index."
+  },
+  {
    "sha256": "b6daa28b4d5a23760dd572335359fc9eedd71de39f87452c99cfcb50353a0355",
    "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-integration.md"
