@@ -714,3 +714,16 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification: With the unit stopped, the wrapper returned it to `active` and the new window reported `current == target` for its output; binding/launcher tests and the watcher suite pass; `i3 -C`, reload and `get_config` confirm the deployed binding.
 - Limitations: The process that stopped the unit in the original incident was not identified. A failed `systemctl --user start` still opens the raw window, and only a later watcher start heals it.
 - Source: [ai-pace zoom raw font incident](../../../../docs/postmortem/2026-12-22-ai-pace-zoom-raw-font-baseline.md) (SHA-256 `7ec703e0bcb7716bfa806a689493f5be610e7d6273b51ad8f1f63e7989ad6b08`).
+
+## ext-playwright-tab-visibility
+
+- Status: verified_fix
+- Confidence: confirmed
+- Verification scope: runtime
+- Symptoms: Please use browser.newContext() Both Chrome tabs stay visible when switching the foreground tab in Playwright.
+- Applicability: Playwright tab visibility probes in isolated Chrome sessions.
+- Diagnostics: Check whether browser.newPage owns a single-page context. Inspect document.visibilityState in each tab and check for Playwright focus emulation.
+- Remedy: Open both pages in one explicit context. For real visibility events, connect over CDP to a disposable Chrome profile with noDefaults enabled and use its default context.
+- Verification: Chrome 159 under Xvfb and Playwright 1.64.1 observed visible/active, hidden/paused and visible/active on a WebGL2 canvas.
+- Limitations: This covers desktop tab switching. Mobile OS suspension requires a device check.
+- Source: [Chrome visibility probe](/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-chrome-context.md) (SHA-256 `dbb08c3cc9432cea37b8fcda64a1120e8d8ddad99e0510d3ea38fed418d7f46d`).
