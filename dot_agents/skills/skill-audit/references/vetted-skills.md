@@ -12,6 +12,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Brightwick live rule (PASS). Pin the production URL alongside the general GitHub Vercel workflow.
 
+- Profile showcase GIF rule (PASS). Featured profile projects carry a real, looping GIF from the live demo, under 8 MB, refreshed when the set changes.
+
 - Bullet live rule (PASS). Pin https://bloodstack.dev/bullet/ and verify live bytes after every change; releases are direct while GitHub auto-deploy stays disconnected.
 
 - Version changelog rule (PASS). Record every version bump, including patches, separately from work summaries and feature guides.
@@ -82,6 +84,7 @@ were not individually ranked and do not create extra rows here.
 | existing:tui | 4 | 2 | 175 | 4887 | 166 | 6.03 | OpenTUI starter, traps and terminal checks | 2026-12-22 TUI skill request | none |
 | existing:web-handoff | 4 | 2 | 163 | 4378 | 150 | 6.66 | Unique public-safe web-AI prompt handoff | 2026-12-16 "to web ai" handoff request | none |
 | existing:dark-theme | 4 | 2 | 254 | 5448 | 200 | 5.01 | Owns GitHub dark palette for artifacts | 2026-12-23 user-requested default; every Lavish artifact | none |
+| existing:web-fps | 4 | 2 | 248 | 7023 | 237.575 | 4.21 | Owns frame delivery measurement and quality ladders | 2026-12-28 Bullet FPS/Auto request generalized | none |
 | existing:discord-output | 4 | 2 | 170 | 3203 | 123 | 8.16 | Unique Discord message/webhook UX | 2026-12-17 Discord usage alert request | none |
 | existing:reusable-script | 4 | 2 | 264 | 5681 | 208 | 4.81 | Unique script engineering contract; task-to-script trigger | 2026-12-19 any-script skill; 2026-12-22 `script` trigger and claim-done checklist | none |
 | existing:plan | 4 | 1 | 147 | 3068 | 113.45 | 7.93 | Decision-complete git-tracked repo plans for cheap workers | 2026-12-19 plan-mode worker-plan request; 2026-12-22 Plan-mode harness-plan-dir routing removed | none |
@@ -876,6 +879,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when asked \"to web ai\" to hand off context or a diagnostic to a web AI (Gemini, ChatGPT, Claude web) and draft a paste-ready prompt with one decision question.",
       "description_sha256": "7e7b443e5b4568be203eb20fedeb0f0c57bd00ca62b9726ebbc7cabbe0587100",
       "job": "Turn current sanitized context into a paste-ready web-AI diagnostic prompt with one decision question.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:web-fps": {
+      "candidate": "existing:web-fps",
+      "description": "Use when a web page or game stutters, drops below 60 fps, needs an on-screen FPS meter, or needs Low/Medium/High/Epic graphics presets with auto detection: add a frame meter and hold 60 Hz by scaling resolution and effects from measured frame time.",
+      "description_sha256": "7d04eb2a2953b41a570f59affbc6930ee0faea1e4353ec5a03c8e027444e5c8d",
+      "job": "Measure web frame delivery, show an FPS meter, and scale graphics levels to hold 60 fps.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

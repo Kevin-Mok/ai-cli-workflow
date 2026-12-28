@@ -47,6 +47,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - `/home/kevin/coding/blood/` groups every Blood checkout: `blood-code` (the Blood compiler repo, formerly `~/coding/blood`), `blooddisk`, `blooddisk-fork`, `blood-home`, `vid-backend-blood`, `banger`, `bitty`, `bls`, `bmoi`, `bond`, `brash`, `bring`, `bssh`, `bvid`. A bare project name means `~/coding/blood/<name>`; old `~/coding/<name>` refs in prompts or notes mean the same.
 
 - For public link previews, run `~/coding/blood/blink/target/blink URL --all --audit` before and after changes. Always open previews in Google Chrome, never Firefox.
+- For the Kevin-Mok profile README showcase, capture a catchy real GIF of each featured project from its live bloodstack.dev demo, keep every GIF looping and under 8 MB, and refresh the capture when the featured set changes.
 - Web search is always allowed: use it without asking whenever current external information would help, retry a cancelled search once, and prefer the highest-quality available provider, falling back to fetching authoritative pages directly when results stay thin.
 - When an approved task requires public dependencies, headers or test fixtures, download or update them without asking again. Respect version pins and verify integrity.
 - `sa` means subagent.
