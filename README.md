@@ -1634,6 +1634,7 @@ this.
   **Right Alt** (X11 keycode **108**, `Alt_R` in `Mod1`) uses the same **1–9, 0** shortcuts for workspaces **1–10**.
   **Super+1** or **Super+F11** selects workspace 11; **Alt+Super+1** sets 1800 K.
   **Super+2–0** also selects the corresponding Redshift presets.
+  **Super+Backspace** dismisses all visible and queued Dunst notifications and keeps history.
   For this Keychron Q11 layout, count left Ctrl as position 1. Windows is position 2
   and Alt is position 4. Run `~/scripts/check-q11-modifiers` from the X11 desktop
   and tap positions 2 and 4 in its window. Use `--alt-position 3` for adjacent

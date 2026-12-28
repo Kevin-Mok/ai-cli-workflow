@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "b4e0a0b3d37bd8321055dd4b46c99b928981b3e6cb7562dc942de65a42eb4ff4",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-27-i3-binding-check.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new remedy. The existing local-i3-startup-workspace-quote-loss guidance already covers raw JSON output."
+  },
+  {
    "sha256": "2622a3ed29ec794c615ee8c739d8ccd8d52a60768895c9d084953f7308e024fc",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-27-blooddisk-checkout.md"
