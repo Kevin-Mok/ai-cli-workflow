@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "fcd3ee5721954ca5fa4cb9b88081eefaff1ddfa661bed69a065ce61b296351f5",
+   "aliases": [
+    "/home/kevin/coding/blood/bxyt/docs/postmortem/2026-12-28-blood-checks.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. Blood 0.0.25 documents option patterns and ownership. Cloning reused strings and private helpers passed the gates. Synthetic URL literals preserve their runtime userinfo and pass the exact-tree privacy scan. Scoped temporary directories already cover terminal capture cleanup."
+  },
+  {
    "sha256": "4b70936378c25a079877f021cf7a69d1154aef282796069b688eb74a8310d155",
    "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-bsrc-release.md"
