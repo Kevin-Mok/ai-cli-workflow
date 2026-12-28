@@ -100,9 +100,10 @@ def admission_errors(entries, root=ROOT):
             exceptions = budgets['exceptions'].get(path, {})
             if measured['file']['lines'] > exceptions.get('lines', budgets['limits']['skill_lines']) or measured['description']['bytes'] > exceptions.get('description_bytes', budgets['limits']['description_bytes']):
                 errors.append(f'{name}: size budget exceeded')
-        elif name == 'version-changelog-rule':
+        elif name in ('version-changelog-rule', 'brightwick-live-rule'):
+            prefix = '- Deploy every Brightwick' if name == 'brightwick-live-rule' else '- For every version bump,'
             rule = next((line for line in (root / 'AGENTS.md').read_text().splitlines()
-                         if line.startswith('- For every version bump,')), '')
+                         if line.startswith(prefix)), '')
             if not rule or entry['description_bytes'] != len(rule.encode()) or entry['body_bytes'] != 0:
                 errors.append(f'{name}: missing rule or stale cost')
         elif name == 'lean-admission-rule':
@@ -192,6 +193,8 @@ class SkillAdmissionsTest(unittest.TestCase):
         source = (ROOT / 'dot_codex/AGENTS.md').read_text()
         self.assertEqual(source.count('skill-audit'), 1)
         self.assertIn(RULE, source.splitlines())
+        self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-live-rule')['verdict'], 'PASS')
+        self.assertIn('- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.', source.splitlines())
         self.assertRegex(source, r'For every version bump,.*patch.*changelog.*same commit')
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'version-changelog-rule')['verdict'], 'PASS')
         self.assertEqual(next(entry for entry in self.ledger() if entry['name'] == 'lean-admission-rule')['verdict'], 'PASS')

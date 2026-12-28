@@ -461,6 +461,31 @@
         "existing:recap"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-27",
+      "name": "brightwick-live-rule",
+      "kind": "rule",
+      "verdict": "PASS",
+      "value": 5,
+      "uniqueness": 2,
+      "description_bytes": 93,
+      "body_bytes": 0,
+      "description_tokens": 23.25,
+      "body_tokens": 0,
+      "weighted_cost": 23.25,
+      "score": 51.612903,
+      "evidence": "Production still served an older build after a successful push.",
+      "distinct": "Pins the production URL and requires live verification for every Brightwick fix.",
+      "case_ids": [
+        "instructions-edit"
+      ],
+      "precedents": [
+        "existing:commit-session",
+        "existing:tailscale-preview",
+        "existing:smoke-test-capture"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [
