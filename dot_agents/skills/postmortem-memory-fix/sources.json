@@ -9245,6 +9245,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/booker/docs/postmortem/2026-12-28-bootstrap.md"
+   ],
+   "sha256": "30b26d71218fc14681c780d18c6f86c1a7614b724b23d33769d1d5f96f78d350",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No separate global fix. Booker checks the Blood 0.0.25 cache suffix, the terminal entry boundary and its Next launcher locally. Cold and warm runs and the raised minimum were verified."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-vercel-git.md"
    ],
    "sha256": "83fddc651d1e9b4f30284ea9244b1e23157dc311b1682f5ab654463b8987d84b",
