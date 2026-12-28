@@ -9201,6 +9201,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-snowball-build.md"
+   ],
+   "sha256": "2e5d70fe6ba03946889c1b53fa971b424ab1a37b987fe38daa682397fcc188ee",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general guidance. A serialized Brightwick build and dedicated Chrome session verified this transient compiler overlap."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-camera-zoom.md"
    ],
    "sha256": "5ba755c1c91a33575e9d4f6733fd7af3e2b8bde55e5f9e7c581eef47510c2a70",
