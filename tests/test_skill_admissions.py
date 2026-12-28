@@ -100,6 +100,11 @@ def admission_errors(entries, root=ROOT):
             exceptions = budgets['exceptions'].get(path, {})
             if measured['file']['lines'] > exceptions.get('lines', budgets['limits']['skill_lines']) or measured['description']['bytes'] > exceptions.get('description_bytes', budgets['limits']['description_bytes']):
                 errors.append(f'{name}: size budget exceeded')
+        elif name == 'version-changelog-rule':
+            rule = next((line for line in (root / 'AGENTS.md').read_text().splitlines()
+                         if line.startswith('- For every version bump,')), '')
+            if not rule or entry['description_bytes'] != len(rule.encode()) or entry['body_bytes'] != 0:
+                errors.append(f'{name}: missing rule or stale cost')
         elif name == 'lean-admission-rule':
             if entry['description_bytes'] != len(RULE.encode()) or entry['body_bytes'] != 0:
                 errors.append(f'{name}: always-loaded rule cost disagrees')
@@ -187,6 +192,8 @@ class SkillAdmissionsTest(unittest.TestCase):
         source = (ROOT / 'dot_codex/AGENTS.md').read_text()
         self.assertEqual(source.count('skill-audit'), 1)
         self.assertIn(RULE, source.splitlines())
+        self.assertRegex(source, r'For every version bump,.*patch.*changelog.*same commit')
+        self.assertEqual(next(e for e in self.ledger() if e['name'] == 'version-changelog-rule')['verdict'], 'PASS')
         self.assertEqual(next(entry for entry in self.ledger() if entry['name'] == 'lean-admission-rule')['verdict'], 'PASS')
         lean = (ROOT / 'dot_agents/skills/skill-audit/SKILL.md').read_text()
         description, body = BENCHMARK['description_and_body'](lean)

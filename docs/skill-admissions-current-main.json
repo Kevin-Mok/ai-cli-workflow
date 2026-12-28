@@ -436,6 +436,31 @@
         "existing:metaprompt-run"
       ],
       "checks": "public"
+    },
+    {
+      "date": "2026-12-27",
+      "name": "version-changelog-rule",
+      "kind": "rule",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 197,
+      "body_bytes": 0,
+      "description_tokens": 49.25,
+      "body_tokens": 0,
+      "weighted_cost": 49.25,
+      "score": 20.304569,
+      "evidence": "Explicit request to document every patch release.",
+      "distinct": "Requires a cumulative version history in the bump commit.",
+      "case_ids": [
+        "instructions-edit"
+      ],
+      "precedents": [
+        "existing:work-done",
+        "existing:user-doc",
+        "existing:recap"
+      ],
+      "checks": "public"
     }
   ],
   "retired": [

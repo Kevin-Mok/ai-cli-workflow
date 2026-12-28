@@ -128,6 +128,7 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - Never leave a Lavish editor unattached: MUST read [Lavish](references/lavish.md).
 - Documentation is part of the implementation. Update behavior, setup, usage,
   test instructions, known risks, and relevant plans in the same change.
+- For every version bump, including patch releases (0.0.1 to 0.0.2), keep prior entries and add a versioned changelog entry describing the changes in the same commit. Create CHANGELOG.md if needed.
 - When asked to create a prompt, write it to a concise kebab-case Markdown file
   under `prompts/`, not only in chat. For web AI prompts (e.g. Gemini), write
   them as concise kebab-case Markdown docs under `docs/` instead. Plan-mode
