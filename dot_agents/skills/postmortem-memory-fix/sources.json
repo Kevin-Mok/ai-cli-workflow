@@ -9221,6 +9221,15 @@
  ],
  "reports": [
   {
+   "sha256": "cef76b74c202cf0171e73a15aed07af2b808435656244161157ba0a7dee00894",
+   "aliases": [
+    "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-font-notice.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new remedy. Existing staged whitespace checks cover a stray space in a font notice. Only trailing whitespace changed and the license wording was verified."
+  },
+  {
    "sha256": "dbb08c3cc9432cea37b8fcda64a1120e8d8ddad99e0510d3ea38fed418d7f46d",
    "aliases": [
     "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-chrome-context.md"
