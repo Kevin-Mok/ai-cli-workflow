@@ -934,6 +934,14 @@
       "email"
     ],
     "reason": "Reviewed blitzcord Discord engine fixture or source text at 6874c55. Any byte edit requires review."
-  }
+  },
+    {
+      "path_ref": "d11609c467c1",
+      "content_sha256": "1d1c4631ab736af5b0a00e3387d5fe26390d391d6d1d14b6c46d9bfe96f68a78",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed public BloodDisk build script at 88b9c17. The four-part wgpu-native release tag is a version. Any byte edit requires review."
+    }
   ]
 }

@@ -9200,6 +9200,15 @@
  ],
  "reports": [
   {
+   "sha256": "e8f5b86f8c2f71c2ff5de8abb195ff54fc108bc018813764ac831c92c6ec397c",
+   "aliases": [
+    "/home/kevin/coding/blood/official/blooddisk-fork/docs/postmortem/2026-12-27-pixel-scan.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No generic repair script. BloodDisk now selects logical sizes for zero-allocation MTP scans. Verified by the model regression. Other disk tools and sparse files can legitimately report zero allocation."
+  },
+  {
    "sha256": "b4e0a0b3d37bd8321055dd4b46c99b928981b3e6cb7562dc942de65a42eb4ff4",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-27-i3-binding-check.md"
