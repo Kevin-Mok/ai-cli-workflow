@@ -135,7 +135,7 @@ bindsym Mod4+x exec notify-send "xmodmap" "$(~/scripts/xmodmap-custom)"
 # bindsym Mod4+e exec notify-send "HPS Word Count" "$(pdftotext {{ .chezmoi.homeDir }}/school/latex-notes/hps/essay.pdf - | wc -w)"
  #bindsym Print --release exec "scrot -s $screenshot_folder/screenshot-$(date +%F_%T).png -e 'xclip -selection c -t image/png < $f'"
 #bindsym Print --release exec --no-startup-id scrot -s "{{ .chezmoi.homeDir }}/Pictures/screenshots/desktop/unsorted/screenshot-$(date +%F_%T).png" -e 'xclip -selection c -t image/png < $f'
-bindsym Print --release exec --no-startup-id ~/.local/bin/burst shot
+bindsym Print --release exec --no-startup-id ~/scripts/i3-screenshot burst
 bindsym Shift+Print --release exec --no-startup-id ~/.local/bin/burst clip
 bindsym Control+Print --release exec --no-startup-id ~/scripts/i3-screenshot window
 {{ else }}
@@ -430,6 +430,7 @@ bindsym Mod4+$mod+b layout tabbed; exec $term -e fish -c "buku-fzf fq"
 
 set $ws4 "4:<span size='1' letter_spacing='18432'> </span>4<span size='1' letter_spacing='10240'> </span>🧰<span size='1' letter_spacing='49152'> </span>"
 workspace $ws4 output $secondary
+assign [class="^BurstPreview$"] $ws4
 # bindsym $mod+F4 workspace $ws4; exec $term
 # bindsym Control+Shift+F4 workspace $ws4; exec $term -e fish -c 'tmux-attach misc'
 bindsym $mod+F4 workspace $ws4; exec $term -e fish -c 'tmux-attach misc'

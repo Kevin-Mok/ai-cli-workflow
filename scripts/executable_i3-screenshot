@@ -2,11 +2,20 @@
 set -euo pipefail
 
 case "${1:-region}" in
+    burst)
+        result=$("$HOME/.local/bin/burst" shot --plain)
+        image=${result#saved }
+        image=${image% *}
+        [[ -f "$image" ]] || { printf 'Invalid Burst output: %s\n' "$result" >&2; exit 1; }
+        # The first capture has no previous preview to close.
+        i3-msg '[class="^BurstPreview$"] kill' >/dev/null || true
+        exec feh --class BurstPreview --image-bg black -Z "$image"
+        ;;
     region) capture=(--select --hidecursor --highlight "--color=1,1,1,1" --shader=i3-dim) ;;
     window) capture=(--hidecursor --window "$(xdotool getactivewindow)") ;;
     *)
         [ "${CLI_PLAIN:-0}" = 1 ] || printf '❌ ' >&2
-        printf 'Usage: i3-screenshot [region|window] [directory]\n' >&2
+        printf 'Usage: i3-screenshot burst | [region|window] [directory]\n' >&2
         exit 2
         ;;
 esac
