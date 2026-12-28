@@ -18894,6 +18894,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "The existing tmux binding transport remedy applies. Xvfb setup, xclip interoperability and signal handling are covered by project-specific regression probes. Physical scaling is unresolved."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-blink.md"
+   ],
+   "sha256": "0919a62f0014a90d33acc77e7ba22d1cdd04a841778eaab326c3ec889b5f14dd",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Blink's fixed sample URL was specific to its original demo. Production Chrome verified alternate navigation and empty submission. No new shared remedy."
   }
  ],
  "review": {
