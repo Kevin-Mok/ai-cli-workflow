@@ -7,7 +7,7 @@ source=Path('dot_config/i3/config.tmpl').read_text()
 lines=[x for x in source.splitlines() if x.startswith('bindsym ') and 'i3-screenshot ' in x]
 assert 'bindsym Print --release exec --no-startup-id ~/scripts/i3-screenshot burst' in lines
 assert len(lines)==4
-assert 'assign [class="^BurstPreview$"] $ws4' in source
+assert 'for_window [class="^BurstPreview$"] move container to workspace $ws4' in source
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     for name,body in {'maim':'printf "%s\\n" "$@" > "$HOME/maim-args"\n[ "$CANCEL" != 1 ] || exit 1\nfor arg; do last=$arg; done\nprintf PNG > "$last"','xclip':'for arg; do last=$arg; done\ncat "$last" > "$HOME/clipboard"','xdotool':'echo 123','date':'echo 2026-11-03_12:34:56'}.items():

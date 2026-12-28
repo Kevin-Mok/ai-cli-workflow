@@ -430,7 +430,7 @@ bindsym Mod4+$mod+b layout tabbed; exec $term -e fish -c "buku-fzf fq"
 
 set $ws4 "4:<span size='1' letter_spacing='18432'> </span>4<span size='1' letter_spacing='10240'> </span>🧰<span size='1' letter_spacing='49152'> </span>"
 workspace $ws4 output $secondary
-assign [class="^BurstPreview$"] $ws4
+for_window [class="^BurstPreview$"] move container to workspace $ws4
 # bindsym $mod+F4 workspace $ws4; exec $term
 # bindsym Control+Shift+F4 workspace $ws4; exec $term -e fish -c 'tmux-attach misc'
 bindsym $mod+F4 workspace $ws4; exec $term -e fish -c 'tmux-attach misc'

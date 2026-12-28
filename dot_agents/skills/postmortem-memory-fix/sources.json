@@ -9222,6 +9222,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-28-burst-preview-urgency.md"
+   ],
+   "sha256": "e7d075e8d62606d9bb516c6cc0e4f0b0516eef9f2005d25a8788f4357d90629f",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. The local i3 rule and screenshot regression cover hidden BurstPreview urgency on direct assignment."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-victory.md"
    ],
    "sha256": "6511a4061033e2c7bc189a812bca799cda8d697796b251ad64abfd0ae8304666",
