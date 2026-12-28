@@ -197,3 +197,11 @@ A READY frontend build can conceal a broken API. Inspect runtime logs and the ac
 - Verification evidence: External checks confirmed edge reachability (`401 Unauthorized`, TCP 443 success), local Host/SNI probes confirmed safebrowse redirection and non-TLS bytes, and the user confirmed on-phone pairing works after the network-bypass guidance.
 - Limitations: The exact phone bypass method (cellular, VPN or filter allowlist) was not recorded; the filtered local network still blocks `*.opentunnel.xyz`; LAN pairing setup was not applied.
 - Source: [OpenCode remote pairing hung after service start and phone hit a safebrowse TLS block](../../../../docs/postmortem/2026-12-19-opencode-remote-pair-safebrowse-block.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## ext-vercel-git-app-access
+
+- Status is activation pending. Bloodstack had zero organization installations and no project link.
+- When CLI production succeeds but pushes do not deploy, inspect the Vercel project link (missing or null) and GitHub organization installations separately.
+- Grant the Vercel GitHub App access to the intended repository, connect the existing project, then check the production branch and the next Git deployment against the pushed SHA.
+- Bloodstack's simulated connection and conflict checks passed. Browser authorization and a live Git build remain unverified.
+- Source is the 2026-12-28 Bloodstack Vercel Git report in [sources.json](../sources.json).

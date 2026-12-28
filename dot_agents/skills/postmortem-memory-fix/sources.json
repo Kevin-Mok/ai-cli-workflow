@@ -35,6 +35,29 @@
  ],
  "findings": [
   {
+   "id": "ext-vercel-git-app-access",
+   "topic": "external-access-deployment",
+   "reference": "references/external-access-deployment.md#ext-vercel-git-app-access",
+   "status": "activation_pending",
+   "confidence": "confirmed",
+   "verification_scope": "code",
+   "sources": [
+    "83fddc651d1e9b4f30284ea9244b1e23157dc311b1682f5ab654463b8987d84b"
+   ],
+   "symptoms": [
+    "Vercel git connect failed to connect",
+    "CLI production READY but no automatic deployment on push"
+   ],
+   "applicability": "A GitHub organization has no Vercel GitHub App installation and the Vercel project has no link.",
+   "diagnostics": [
+    "Check the project link, which may be absent or null.",
+    "Inspect organization installations and production deployment source and commit SHA."
+   ],
+   "remedy": "Install the Vercel GitHub App for the intended repository only. Connect the existing project and verify the production branch and next Git build SHA.",
+   "verification": "Bloodstack dry run detected a missing link. Simulated connection and conflict checks passed.",
+   "limitations": "Browser authorization pending. A READY CLI deployment cannot verify the Git trigger."
+  },
+  {
    "id": "ext-playwright-tab-visibility",
    "reference": "references/execution-environments.md#ext-playwright-tab-visibility",
    "status": "verified_fix",
@@ -9220,6 +9243,16 @@
   }
  ],
  "reports": [
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-28-vercel-git.md"
+   ],
+   "sha256": "83fddc651d1e9b4f30284ea9244b1e23157dc311b1682f5ab654463b8987d84b",
+   "reviewed_on": "2026-12-28",
+   "findings": [
+    "ext-vercel-git-app-access"
+   ]
+  },
   {
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-28-burst-preview-urgency.md"
