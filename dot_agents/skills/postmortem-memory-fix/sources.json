@@ -9239,13 +9239,13 @@
    "decision": "No new general remedy. Boutme tests now check drawing size alongside frame intervals. UHD output sizing is verified. Sustained 60 FPS remains unresolved."
   },
   {
-   "sha256": "19a83ec6a3c462deb581febd7bb426e50d5445f74fafdae9be7cf94a8d879c8d",
+   "sha256": "2ffada1c0f124ca0c751eb458d78cc9f899bf1f71a53d4eddbe16e1e43fd2a52",
    "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-apocalypse-checks.md"
    ],
    "reviewed_on": "2026-12-28",
    "findings": [],
-   "decision": "No new general fix. The existing WebGL readiness guidance covers the reference check. Bullet has local regression tests for startup and recovery timing. The wrapper documents its positional repository argument."
+   "decision": "No new general fix. The existing WebGL readiness guidance covers the reference check. Bullet has local regression tests for startup and recovery timing. The wrapper documents its positional repository argument. The one-off phone reload delay did not recur in four traced reloads or isolated device checks."
   },
   {
    "sha256": "cef76b74c202cf0171e73a15aed07af2b808435656244161157ba0a7dee00894",
