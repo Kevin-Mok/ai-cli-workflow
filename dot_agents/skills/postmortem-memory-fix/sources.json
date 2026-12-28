@@ -9246,6 +9246,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/burn/docs/postmortem/2026-12-28-publish-check.md"
+   ],
+   "sha256": "56bcfe1c7149fbf30ac07d1db8c1e88bd9ea8bf81796a03b2b854d2852b1b33e",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "The README checker already accepts README_SKILL_DIR. The installed gh-publish contract passed. This is a local metadata path choice, with no new shared fix."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/burn/docs/postmortem/2026-12-28-burn-bench.md"
    ],
    "sha256": "b9917daacda897dc350708f40bfa78f9a4ea0ac4e81ed736c9aca90f71796965",
