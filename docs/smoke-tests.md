@@ -39,6 +39,13 @@ searches run before completion and any commit; do not use them to fill the hando
 - **Action** — When using Discord desktop to send music, select **Spotify Virtual Mic** on the sending account and set **Voice & Video → Input Profile → Studio**. Listen through quiet and loud passages from a second account, then pause Spotify.
 - **Expected** — The music plays continuously and stops when Spotify pauses. If the received audio cuts out, compare the cable monitor and virtual mic for gaps. If both are continuous, check packet loss and jitter on the receiving client during a dropout.
 
+## mpv and bvid through the MPV virtual microphone
+
+- **Action** — Play a file with `mpv --sink=mpv_cable FILE`, or move a running player with `pactl list short sink-inputs` then `pactl move-sink-input <id> mpv_cable`. In Discord, select **MPV Virtual Mic** and join or reconnect.
+- **Expected** — `pactl list short sinks` shows one `mpv_cable`; `pactl list short sources` shows `mpv_cable.monitor` and `mpv_virtual_mic`. The caller hears the file, both jacks play it too, and ordinary desktop audio stays out of the mic. Pausing mpv silences the caller. Selecting the Blue Snowball in Discord stops sending media.
+- **Action** — After a planned `pipewire-pulse` restart, run `pactl list short sinks`, `pactl list short sources`, and `pw-link -l | grep mpv_monitor`.
+- **Expected** — The drop-in recreates both devices and the two monitor loopbacks (`mpv_monitor_capture_0/2`) to `alsa_output.pci-0000_30_00.6.pro-output-0`.
+
 ## Native Firstmate with Codex
 
 - Action: Follow `docs/firstmate.md`; run `codex resume -C /home/kevin/coding/firstmate`

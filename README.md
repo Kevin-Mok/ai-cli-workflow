@@ -851,6 +851,11 @@ select **Spotify Virtual Mic** in Chrome Discord Web. On the ALC897 desktop,
 WirePlumber 0.4 routes native Spotify to the cable automatically. The saved Pro Audio
 profile plays a stereo copy through the front and rear jacks.
 
+The same pattern carries mpv and bvid into Discord: play with
+`mpv --sink=mpv_cable FILE`, or move an already playing stream with
+`pactl move-sink-input <id> mpv_cable`, then select **MPV Virtual Mic** in
+Discord. The MPV Cable monitor is looped to both jacks, so you hear it too.
+
 Snap Spotify cache lives under `~/snap/spotify/common/.cache/spotify`; login and
 preferences stay in the snap config directory. Press `Mod4+s` or run the fish
 `spotify` function to launch through `~/scripts/spotify-clean`. When Spotify is
