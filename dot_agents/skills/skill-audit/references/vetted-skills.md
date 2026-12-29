@@ -12,6 +12,7 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Open assets rule (PASS). Check for suitable licensed textures and models before creating new assets.
 
+- Brightwick family rule (PASS). All four walkers can lead and contribute to every activity.
 - Brightwick direction rule (PASS). Keep the named cozy game influences and the originality requirement specific to Brightwick.
 
 - Game README rule (PASS). Teach new players the story and core mechanics before setup. Refresh for each minor or major release.

@@ -100,8 +100,9 @@ def admission_errors(entries, root=ROOT):
             exceptions = budgets['exceptions'].get(path, {})
             if measured['file']['lines'] > exceptions.get('lines', budgets['limits']['skill_lines']) or measured['description']['bytes'] > exceptions.get('description_bytes', budgets['limits']['description_bytes']):
                 errors.append(f'{name}: size budget exceeded')
-        elif name in ('game-readme-rule', 'version-changelog-rule', 'open-asset-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'vercel-preview-rule', 'bullet-live-rule', 'vercel-default-rule'):
+        elif name in ('brightwick-family-rule', 'game-readme-rule', 'version-changelog-rule', 'open-asset-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'vercel-preview-rule', 'bullet-live-rule', 'vercel-default-rule'):
             prefix = {
+                'brightwick-family-rule': '- For every Brightwick activity,',
                 'game-readme-rule': '- For games, make README.md',
                 'version-changelog-rule': '- For every version bump,',
                 'open-asset-rule': '- Before creating textures',

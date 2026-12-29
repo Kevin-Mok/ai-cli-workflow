@@ -128,3 +128,4 @@
 2026-12-28 - Always look up open-source textures and 3D models before creating them from scratch. Check the asset license and suitability.
 2026-12-29 - Write each game README as a beginner’s guide with an introduction, brief story and core mechanics before setup. Refresh it on minor and major releases.
 2026-12-29 - Merge each Brightwick minor or major release to main, push and verify the tagged build at https://bloodstack.dev/brightwick/.
+2026-12-29 - For every Brightwick activity, include Kevin and Helen (husband and wife), Harry Pawter (teddy bear) and Filippe (seal). Let any of the four lead and give each a meaningful role throughout.

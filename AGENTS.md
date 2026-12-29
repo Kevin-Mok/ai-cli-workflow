@@ -47,6 +47,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - `/home/kevin/coding/blood/` groups every Blood checkout: `blood-code` (the Blood compiler repo, formerly `~/coding/blood`), `blooddisk`, `blooddisk-fork`, `blood-home`, `vid-backend-blood`, `banger`, `bitty`, `bls`, `bmoi`, `bond`, `brash`, `bring`, `bssh`, `bvid`. A bare project name means `~/coding/blood/<name>`; old `~/coding/<name>` refs in prompts or notes mean the same.
 
 - Before creating textures or 3D models from scratch, always look up open-source options and check their licenses and fit.
+- For every Brightwick activity, include Kevin and Helen (husband and wife), Harry Pawter (teddy bear) and Filippe (seal). Let any of the four lead and give each a meaningful role throughout.
 - For Brightwick, draw inspiration from Animal Crossing, Stardew Valley, Disney Dreamlight Valley, Heartopia, Petit Planet, My Time at Sandrock, Story of Seasons, and Hogwarts Legacy. Keep Brightwick’s characters, art, music and world original.
 - For public link previews, run `~/coding/blood/blink/target/blink URL --all --audit` before and after changes. Always open previews in Google Chrome, never Firefox.
 - Whenever `gh-publish` publishes or refreshes a project's repo surfaces, update that project's link preview in the same task: rerun the Blink audit, and regenerate any social/OG image with the repo's own generator. A new project is not published until the live card serves the new image.
