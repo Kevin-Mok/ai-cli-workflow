@@ -9246,6 +9246,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-28-graphics-checks.md"
+   ],
+   "sha256": "685049badce534106cdc27bff7df7598ec4f70953981fa7aed79482ab53115e4",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new shared remedy. Brightwick's shadow bake belongs before steady-state measurements. The project test covers that boundary and its pin remains unchanged. Remaining graphics stalls need a separate device trace."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-credit-link-check.md"
    ],
    "sha256": "b23a27f9016c84af9e8fd0ced767fda981c95199b71df272010311bf993ef666",
