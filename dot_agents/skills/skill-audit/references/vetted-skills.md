@@ -10,6 +10,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Required downloads (PASS). An approved task covers fetching and updating its required public inputs within version pins. See [admission notes](../../../../docs/skill-admissions-notes.md).
 
+- Open assets rule (PASS). Check for suitable licensed textures and models before creating new assets.
+
 - Brightwick direction rule (PASS). Keep the named cozy game influences and the originality requirement specific to Brightwick.
 
 - Brightwick live rule (PASS). Pin the production URL alongside the general GitHub Vercel workflow.

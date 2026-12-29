@@ -100,9 +100,10 @@ def admission_errors(entries, root=ROOT):
             exceptions = budgets['exceptions'].get(path, {})
             if measured['file']['lines'] > exceptions.get('lines', budgets['limits']['skill_lines']) or measured['description']['bytes'] > exceptions.get('description_bytes', budgets['limits']['description_bytes']):
                 errors.append(f'{name}: size budget exceeded')
-        elif name in ('version-changelog-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'vercel-preview-rule', 'bullet-live-rule', 'vercel-default-rule'):
+        elif name in ('version-changelog-rule', 'open-asset-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'vercel-preview-rule', 'bullet-live-rule', 'vercel-default-rule'):
             prefix = {
                 'version-changelog-rule': '- For every version bump,',
+                'open-asset-rule': '- Before creating textures',
                 'brightwick-direction-rule': '- For Brightwick, draw inspiration',
                 'vercel-preview-rule': '- For Vercel projects,',
                 'brightwick-live-rule': '- Deploy every Brightwick',
@@ -202,6 +203,8 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertIn(RULE, source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-live-rule')['verdict'], 'PASS')
         self.assertIn('- When a project specifies a configured Vercel target, deploy there by default and verify the live build.', source.splitlines())
+        self.assertIn('- Before creating textures or 3D models from scratch, always look up open-source options and check their licenses and fit.', source.splitlines())
+        self.assertEqual(next(e for e in self.ledger() if e['name'] == 'open-asset-rule')['verdict'], 'PASS')
         self.assertIn('- For Brightwick, draw inspiration from Animal Crossing, Stardew Valley, Disney Dreamlight Valley, Heartopia, Petit Planet, My Time at Sandrock, Story of Seasons, and Hogwarts Legacy. Keep Brightwick’s characters, art, music and world original.', source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-direction-rule')['verdict'], 'PASS')
         self.assertIn('- For Vercel projects, push each working feature to its branch, even off main. Subagents do this too. Verify the preview matches the pushed commit.', source.splitlines())
