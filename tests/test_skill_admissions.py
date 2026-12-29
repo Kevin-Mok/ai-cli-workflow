@@ -100,9 +100,10 @@ def admission_errors(entries, root=ROOT):
             exceptions = budgets['exceptions'].get(path, {})
             if measured['file']['lines'] > exceptions.get('lines', budgets['limits']['skill_lines']) or measured['description']['bytes'] > exceptions.get('description_bytes', budgets['limits']['description_bytes']):
                 errors.append(f'{name}: size budget exceeded')
-        elif name in ('version-changelog-rule', 'brightwick-live-rule', 'bullet-live-rule', 'vercel-default-rule'):
+        elif name in ('version-changelog-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'bullet-live-rule', 'vercel-default-rule'):
             prefix = {
                 'version-changelog-rule': '- For every version bump,',
+                'brightwick-direction-rule': '- For Brightwick, draw inspiration',
                 'brightwick-live-rule': '- Deploy every Brightwick',
                 'bullet-live-rule': '- Deploy every Bullet',
                 'vercel-default-rule': '- When a project specifies a configured Vercel target,',
@@ -200,6 +201,8 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertIn(RULE, source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-live-rule')['verdict'], 'PASS')
         self.assertIn('- When a project specifies a configured Vercel target, deploy there by default and verify the live build.', source.splitlines())
+        self.assertIn('- For Brightwick, draw inspiration from Animal Crossing, Stardew Valley, Disney Dreamlight Valley, Heartopia, Petit Planet, My Time at Sandrock, Story of Seasons, and Hogwarts Legacy. Keep Brightwick’s characters, art, music and world original.', source.splitlines())
+        self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-direction-rule')['verdict'], 'PASS')
         self.assertIn('- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.', source.splitlines())
         self.assertIn('- Deploy every Bullet change to https://bloodstack.dev/bullet/ and verify the live build.', source.splitlines())
         self.assertRegex(source, r'For every version bump,.*patch.*changelog.*same commit')

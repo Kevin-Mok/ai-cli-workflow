@@ -10,6 +10,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Required downloads (PASS). An approved task covers fetching and updating its required public inputs within version pins. See [admission notes](../../../../docs/skill-admissions-notes.md).
 
+- Brightwick direction rule (PASS). Keep the named cozy game influences and the originality requirement specific to Brightwick.
+
 - Brightwick live rule (PASS). Pin the production URL alongside the general GitHub Vercel workflow.
 
 - Profile showcase GIF rule (PASS). Featured profile projects carry a real, looping GIF from the live demo, under 8 MB, refreshed when the set changes.
