@@ -19163,6 +19163,15 @@
    "reviewed_on": "2026-12-29",
    "findings": [],
    "decision": "No new general remedy. Brightwick's seal belly is a dance contact surface. Keep the floor clearance regression in the game."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/multiplayer/docs/postmortem/2026-12-29-peer-motion.md"
+   ],
+   "sha256": "61184e92935a3b3edc58a40c257986ad5fc6a76f205c414f6bd07d68fb2b96c5",
+   "reviewed_on": "2026-12-29",
+   "findings": [],
+   "decision": "No general operations remedy. The game-specific pose interpolation regression lives in Brightwick tests/peer-motion.mjs."
   }
  ],
  "review": {
