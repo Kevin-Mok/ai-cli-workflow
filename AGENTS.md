@@ -135,6 +135,7 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - Documentation is part of the implementation. Update behavior, setup, usage,
   test instructions, known risks, and relevant plans in the same change.
 - For every version bump, including patch releases (0.0.1 to 0.0.2), keep prior entries and add a versioned changelog entry describing the changes in the same commit. Create CHANGELOG.md if needed.
+- For games, make README.md a beginner’s guide. Introduce the game, give a brief story overview and explain core mechanics before setup. Update it on every minor or major version bump.
 - When asked to create a prompt, write it to a concise kebab-case Markdown file
   under `prompts/`, not only in chat. For web AI prompts (e.g. Gemini), write
   them as concise kebab-case Markdown docs under `docs/` instead. Plan-mode
@@ -188,7 +189,7 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - When a project specifies a configured Vercel target, deploy there by default and verify the live build.
 - For GitHub sites on Vercel, use `github-vercel` by default to connect
   automatic production deploys from `main` and verify the pushed SHA.
-- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.
+- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build. For each minor or major release, merge to main, push and verify the tagged build at https://bloodstack.dev/brightwick/.
 - Deploy every Bullet change to https://bloodstack.dev/bullet/ and verify the live build.
 - The privacy gate applies only to public repositories. Confirm visibility
   first (`gh repo view` for GitHub, `tea` or the web URL for Gitea); a private

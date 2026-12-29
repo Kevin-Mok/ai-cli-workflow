@@ -14,7 +14,9 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Brightwick direction rule (PASS). Keep the named cozy game influences and the originality requirement specific to Brightwick.
 
-- Brightwick live rule (PASS). Pin the production URL alongside the general GitHub Vercel workflow.
+- Game README rule (PASS). Teach new players the story and core mechanics before setup. Refresh for each minor or major release.
+
+- Brightwick live rule (PASS). Verify every fix on Vercel. Merge minor and major releases to main and check the tagged build through Bloodstack.
 
 - Profile showcase GIF rule (PASS). Featured profile projects carry a real, looping GIF from the live demo, under 8 MB, refreshed when the set changes.
 
@@ -82,7 +84,7 @@ were not individually ranked and do not create extra rows here.
 | existing:tailscale-preview | 4 | 2 | 322 | 5384 | 215 | 4.65 | Owns phone/LAN preview | 2026-12-21 card preview | none |
 | existing:malicious-skill-check | 4 | 2 | 210 | 1725 | 96 | 10.46 | Owns hostile-skill triage | 2026-12-21 LeaderboardCoup protection; 22 scanner tests | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
-| existing:gh-publish | 4 | 2 | 219 | 7442 | 240.8 | 4.15 | Owns public GitHub launch surfaces | 2026-12-26 user request; README audit and screenshots merged in; L110/F109 | none |
+| existing:gh-publish | 4 | 2 | 219 | 8215 | 260.125 | 3.84 | Owns public GitHub launch surfaces | 2026-12-26 user request; README audit and screenshots merged in; L110/F109 | none |
 | existing:blood-rewrite | 5 | 2 | 355 | 8703 | 306.33 | 3.92 | Owns Kevin's Blood project layout, port procedure and dev gates | 2026-12-26 picom rewrite request; house style in `/home/kevin/coding/blood` | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |

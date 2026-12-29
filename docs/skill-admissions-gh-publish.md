@@ -28,3 +28,5 @@ same routing case and precedents above.
 
 - gh-publish V4 U2, description 219 B, body 7442 B, cost 240.8, score 4.15.
 - Chrome preview rule with Blink V4 U2, 165 B, cost 41.25, score 24.24.
+
+The December 29 recheck measured 219 B for the description and 8215 B for the body. Cost 260.125, score 3.84. The routing case stayed unchanged.

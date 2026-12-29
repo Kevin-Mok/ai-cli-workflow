@@ -100,8 +100,9 @@ def admission_errors(entries, root=ROOT):
             exceptions = budgets['exceptions'].get(path, {})
             if measured['file']['lines'] > exceptions.get('lines', budgets['limits']['skill_lines']) or measured['description']['bytes'] > exceptions.get('description_bytes', budgets['limits']['description_bytes']):
                 errors.append(f'{name}: size budget exceeded')
-        elif name in ('version-changelog-rule', 'open-asset-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'vercel-preview-rule', 'bullet-live-rule', 'vercel-default-rule'):
+        elif name in ('game-readme-rule', 'version-changelog-rule', 'open-asset-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'vercel-preview-rule', 'bullet-live-rule', 'vercel-default-rule'):
             prefix = {
+                'game-readme-rule': '- For games, make README.md',
                 'version-changelog-rule': '- For every version bump,',
                 'open-asset-rule': '- Before creating textures',
                 'brightwick-direction-rule': '- For Brightwick, draw inspiration',
@@ -201,6 +202,8 @@ class SkillAdmissionsTest(unittest.TestCase):
         source = (ROOT / 'dot_codex/AGENTS.md').read_text()
         self.assertEqual(source.count('skill-audit'), 1)
         self.assertIn(RULE, source.splitlines())
+        self.assertIn('- For games, make README.md a beginner’s guide. Introduce the game, give a brief story overview and explain core mechanics before setup. Update it on every minor or major version bump.', source.splitlines())
+        self.assertEqual(next(e for e in self.ledger() if e['name'] == 'game-readme-rule')['verdict'], 'PASS')
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-live-rule')['verdict'], 'PASS')
         self.assertIn('- When a project specifies a configured Vercel target, deploy there by default and verify the live build.', source.splitlines())
         self.assertIn('- Before creating textures or 3D models from scratch, always look up open-source options and check their licenses and fit.', source.splitlines())
@@ -210,7 +213,7 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertIn('- For Vercel projects, push each working feature to its branch, even off main. Subagents do this too. Verify the preview matches the pushed commit.', source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'vercel-preview-rule')['verdict'], 'PASS')
         self.assertIn('AGENTS branch-push rule', (ROOT / 'dot_agents/skills/xqc-swarm/SKILL.md').read_text())
-        self.assertIn('- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build.', source.splitlines())
+        self.assertIn('- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build. For each minor or major release, merge to main, push and verify the tagged build at https://bloodstack.dev/brightwick/.', source.splitlines())
         self.assertIn('- Deploy every Bullet change to https://bloodstack.dev/bullet/ and verify the live build.', source.splitlines())
         self.assertRegex(source, r'For every version bump,.*patch.*changelog.*same commit')
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'version-changelog-rule')['verdict'], 'PASS')
