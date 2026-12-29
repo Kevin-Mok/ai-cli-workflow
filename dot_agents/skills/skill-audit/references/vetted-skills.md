@@ -20,6 +20,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Version changelog rule (PASS). Record every version bump, including patches, separately from work summaries and feature guides.
 
+- Vercel preview rule (PASS). Check working branches before production. The swarm brief assigns the push to the lead for dependent modules.
+
 - Vercel default rule (PASS). Deploy to specified, configured targets and verify live. Use `repo:github-vercel` for GitHub integration.
 
 - Keep distinct jobs with observed use or follow-through; separate commit scopes,

@@ -183,6 +183,7 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - Unless told local-only, commit scoped work and immediately run the
   fetch-rebase-push cycle after every commit without asking. Push only
   to a clear, configured upstream.
+- For Vercel projects, push each working feature to its branch, even off main. Subagents do this too. Verify the preview matches the pushed commit.
 - When a project specifies a configured Vercel target, deploy there by default and verify the live build.
 - For GitHub sites on Vercel, use `github-vercel` by default to connect
   automatic production deploys from `main` and verify the pushed SHA.
