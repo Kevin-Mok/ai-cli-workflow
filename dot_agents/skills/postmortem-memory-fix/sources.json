@@ -19136,6 +19136,15 @@
    "reviewed_on": "2026-12-29",
    "findings": [],
    "decision": "No new general remedy. Brightwick pins Blood 0.0.25 for native parity. The release guide documents the version. The group sightline regression belongs with the game."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-29-filippe-belly.md"
+   ],
+   "sha256": "30565e2829a4a9514ffc9971cbbb41d16bc291fd3ebed7d0fc17a234231e3bdd",
+   "reviewed_on": "2026-12-29",
+   "findings": [],
+   "decision": "No new general remedy. Brightwick's seal belly is a dance contact surface. Keep the floor clearance regression in the game."
   }
  ],
  "review": {
