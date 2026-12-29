@@ -8,6 +8,8 @@ Run the private reader locally with Python 3 at ~/.local/share/brightwick/prefer
 
 All four family members play together and anyone can lead. Keep farming, fishing, cooking and flowers central. Let characters hold and eat what they make. Aim for unlimited inventory space.
 
+In the camping forest, let the family enter their tent and pick any of four sleeping bags. Give everyone a 10–20 second sleep together and switch between morning and night each time.
+
 ## World direction
 
 - Keep the current neighbourhood centred on the house. Put the shop in a town to the east, leaving space for future shops and neighbours.

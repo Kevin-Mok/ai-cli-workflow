@@ -9246,6 +9246,24 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-29-brightwick-family.md"
+   ],
+   "sha256": "295c2a995e8f26cbb11315c89fcad47f683228cf96026bd295be12ba90a30760",
+   "reviewed_on": "2026-12-29",
+   "findings": [],
+   "decision": "No new general remedy. The admission tests and scoped refresh instructions cover the existing ledger cap and canonical symlink."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-29-camping-browser.md"
+   ],
+   "sha256": "7cff958e42ccecad5877304e1c74feaa6402a8f1a5ce218ecaee6613451aaa86",
+   "reviewed_on": "2026-12-29",
+   "findings": [],
+   "decision": "No new general remedy. Brightwick owns the room transitions, zero-indexed action, camera and package fingerprint. Its Chrome test exercises the fixes. The interrupted combined run has no proven cause."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-29-camera-preview.md"
    ],
    "sha256": "f7cb1548342786f01bf5b42f9068ac7ea3e8b2ab9487a736291de58351e7d4b0",
