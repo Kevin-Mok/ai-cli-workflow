@@ -19213,8 +19213,6 @@
   },
   {
    "aliases": [
-    "/home/kevin/coding/blood/blunge/.worktrees/blunge-combat-enemies/docs/postmortem/2026-12-29-blood-indices.md",
-    "/home/kevin/coding/blood/blunge/.worktrees/blunge-wasm-abi/docs/postmortem/2026-12-29-blood-indices.md",
     "/home/kevin/coding/blood/blunge/docs/postmortem/2026-12-29-blood-indices.md"
    ],
    "sha256": "2f1d2e77c8b4c415880cb8b7005e841c64cc39bb463772cb9260e363edd060f3",
@@ -19224,14 +19222,21 @@
   },
   {
    "aliases": [
-    "/home/kevin/coding/blood/blunge/.worktrees/blunge-combat-enemies/docs/postmortem/2026-12-29-integration-rebase.md",
-    "/home/kevin/coding/blood/blunge/.worktrees/blunge-wasm-abi/docs/postmortem/2026-12-29-integration-rebase.md",
     "/home/kevin/coding/blood/blunge/docs/postmortem/2026-12-29-integration-rebase.md"
    ],
-   "sha256": "3035410296320819a9672323011f3bb78c214735f20f1edd92bfbb5ef4ae24bf",
+   "sha256": "7564cccae7000c079df0835f3e1b13eddf20f11291c2a40eeb9e4a8ba60fdf12",
    "reviewed_on": "2026-12-29",
    "findings": [],
    "decision": "Local merge integration is covered by the Git tree comparison and regression runner. No safe generic repair can infer the intended merge tree."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/blunge/docs/postmortem/2026-12-29-headless-webgl.md"
+   ],
+   "sha256": "abb380c55c5172f88b57e2cccdc1a034c9820ac121862816e051e5eb57145c45",
+   "reviewed_on": "2026-12-29",
+   "findings": [],
+   "decision": "Existing WebGL readiness guidance covers backend selection. The initial pointer warp is specific to input handling here, verified by the first-shatter regression."
   }
  ],
  "review": {
