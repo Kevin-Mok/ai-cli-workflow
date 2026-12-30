@@ -100,8 +100,9 @@ def admission_errors(entries, root=ROOT):
             exceptions = budgets['exceptions'].get(path, {})
             if measured['file']['lines'] > exceptions.get('lines', budgets['limits']['skill_lines']) or measured['description']['bytes'] > exceptions.get('description_bytes', budgets['limits']['description_bytes']):
                 errors.append(f'{name}: size budget exceeded')
-        elif name in ('brightwick-family-rule', 'game-readme-rule', 'version-changelog-rule', 'open-asset-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'vercel-preview-rule', 'bullet-live-rule', 'vercel-default-rule'):
+        elif name in ('brightwick-preview-rule', 'brightwick-family-rule', 'game-readme-rule', 'version-changelog-rule', 'open-asset-rule', 'brightwick-direction-rule', 'brightwick-live-rule', 'vercel-preview-rule', 'bullet-live-rule', 'vercel-default-rule'):
             prefix = {
+                'brightwick-preview-rule': '- For each tested, playable Brightwick',
                 'brightwick-family-rule': '- For every Brightwick activity,',
                 'game-readme-rule': '- For games, make README.md',
                 'version-changelog-rule': '- For every version bump,',
@@ -214,6 +215,7 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertIn('- For Vercel projects, push each working feature to its branch, even off main. Subagents do this too. Verify the preview matches the pushed commit.', source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'vercel-preview-rule')['verdict'], 'PASS')
         self.assertIn('AGENTS branch-push rule', (ROOT / 'dot_agents/skills/xqc-swarm/SKILL.md').read_text())
+        self.assertIn('- For each tested, playable Brightwick build, post what to try and verified PC, Wi-Fi and Tailscale links to the Discord channel in `~/.local/share/brightwick/update-channel`. Never post access codes.', source.splitlines())
         self.assertIn('- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build. For each minor or major release, merge to main, push and verify the tagged build at https://bloodstack.dev/brightwick/.', source.splitlines())
         self.assertIn('- Deploy every Bullet change to https://bloodstack.dev/bullet/ and verify the live build.', source.splitlines())
         self.assertRegex(source, r'For every version bump,.*patch.*changelog.*same commit')

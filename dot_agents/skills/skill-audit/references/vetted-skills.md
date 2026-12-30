@@ -17,6 +17,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Game README rule (PASS). Teach new players the story and core mechanics before setup. Refresh for each minor or major release.
 
+- Brightwick preview rule (PASS). Post each tested build with verified PC, Wi-Fi and Tailscale links. Keep the Discord channel ID private.
+
 - Brightwick live rule (PASS). Verify every fix on Vercel. Merge minor and major releases to main and check the tagged build through Bloodstack.
 
 - Profile showcase GIF rule (PASS). Featured profile projects carry a real, looping GIF from the live demo, under 8 MB, refreshed when the set changes.

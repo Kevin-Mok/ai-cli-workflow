@@ -19246,6 +19246,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No shared remedy needed. A named Brightwick preview runner supplies the script path its imported host expects. Concurrent HTTP checks and ten temporary role logins passed without changing the production host."
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-brightwick-admission.md"
+   ],
+   "sha256": "2bd0a96fd1ed9571b9dee620a45b2a007dbdb9323d781319fad133cb939be798",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. The admission ledger checks already catch misplaced rules. Updating the named entries array preserved the retired array and passed all seven checks."
   }
  ],
  "review": {

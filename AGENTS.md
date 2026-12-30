@@ -190,6 +190,7 @@ Before adding a skill or an AGENTS.md rule, run the `skill-audit` gate. Add it o
 - When a project specifies a configured Vercel target, deploy there by default and verify the live build.
 - For GitHub sites on Vercel, use `github-vercel` by default to connect
   automatic production deploys from `main` and verify the pushed SHA.
+- For each tested, playable Brightwick build, post what to try and verified PC, Wi-Fi and Tailscale links to the Discord channel in `~/.local/share/brightwick/update-channel`. Never post access codes.
 - Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build. For each minor or major release, merge to main, push and verify the tagged build at https://bloodstack.dev/brightwick/.
 - Deploy every Bullet change to https://bloodstack.dev/bullet/ and verify the live build.
 - The privacy gate applies only to public repositories. Confirm visibility
