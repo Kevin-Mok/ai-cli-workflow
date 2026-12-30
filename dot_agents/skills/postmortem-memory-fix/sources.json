@@ -19416,6 +19416,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. Brightwick’s package lock requires Blood v0.0.25 for this preview. The project report records the verified Wasm rebuild and camp trail test."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/texture-review/docs/postmortem/2026-12-30-texture-review-webgl.md"
+   ],
+   "sha256": "e8bdfa4a53dbcbe91376822688ba59a024e41e4b1d2c77ef332caaf525c64e38",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. A fresh Chrome profile with software WebGL rendered the Brightwick review. The original session’s driver condition and hardware performance remain unknown."
   }
  ],
  "review": {
