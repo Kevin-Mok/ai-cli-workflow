@@ -787,8 +787,9 @@ bindsym XF86AudioNext exec "dbus-send --print-reply --dest=org.mpris.MediaPlayer
 bindsym Mod4+Pause exec ~/scripts/twem
 
 #  voice dictation [[[ #
-# Menu/right app key triggers the floating Speechnotes dictation helper.
-bindsym Menu exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/speechnotes-dictation
+# Menu/right app key toggles Hex dictation; Super+Menu still opens the Speechnotes helper.
+bindsym Menu exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/hex-dictation toggle
+bindsym Mod4+Menu exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/speechnotes-dictation
 # Keychron Q11 M2 can be remapped to Print for region screenshots via scrot.
 # Pause toggles nerd-dictation via voice.sh.
 # Log any issues but never trigger i3's nagbar.

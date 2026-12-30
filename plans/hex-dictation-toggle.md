@@ -12,9 +12,10 @@ dictation, without touching the app's own `Super+Space` hold shortcut.
 - A wrapper script (`scripts/executable_hex-dictation`) calls `hex dictation`
   over Hex's owner-only socket instead of patching Hex or rewriting its hotkey
   config, so the choice stays reversible and the app stays unmanaged.
-- `Super+Shift+Space` is the i3 key: `Super+Space` is already Hex's global grab
-  and `$mod+Shift+space` (`Mod1`) is i3's floating toggle, so `Mod4+Shift+space`
-  is free.
+- The Menu key that opened the Speechnotes Chrome page now runs the toggle,
+  with `Super+Menu` keeping the old helper reachable. `Super+Shift+Space` also
+  toggles; `Super+Space` is Hex's own grab and `$mod+Shift+space` (`Mod1`) is
+  i3's floating toggle.
 - The `[mic]` block names its command explicitly because i3blocks' default
   `~/.config/i3blocks/scripts/$BLOCK_NAME` has no `mic` script.
 - The block polls every 2 s and refreshes on `SIGRTMIN+1`, so states reached
@@ -28,5 +29,9 @@ dictation, without touching the app's own `Super+Space` hold shortcut.
 - [x] `BLOCK_BUTTON=1 hex-dictation block` toggles through the running app.
 - [x] `refresh-config` installed `~/scripts/hex-dictation`.
 - [x] i3 config and both i3blocks configs carry the new binding and block.
-- [ ] After `i3-msg reload`, the bar shows the `[mic]` block and the key toggles
-      a real dictation (needs a spoken sentence).
+- [x] `i3-msg reload` loaded the Menu binding; `xdotool key Menu` started a
+      dictation and a second press stopped it (live events: dictating →
+      transcribing).
+- [ ] A spoken sentence transcribed through the key needs a human voice check.
+- [ ] The `[mic]` bar button needs the `bar` app, which hard-codes its own blocks
+      instead of reading i3blocks (follow-up in `~/coding/blood/bar`).

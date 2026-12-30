@@ -22,7 +22,9 @@ interrupt. `--json` prints the state, `--plain` keeps the output ASCII,
 
 ## Bindings
 
-- i3: `Super+Shift+Space` runs `hex-dictation toggle`.
+- i3: the **Menu** key (right app key) runs `hex-dictation toggle`; `Super+Menu`
+  still opens the old Speechnotes helper, and `Super+Shift+Space` toggles Hex
+  too. `Super+Space` stays Hex's own hold shortcut.
 - Status bar `[mic]` block: shows `🎙 idle`, `🔴 dictating`, `⏳ transcribing`,
   or `🚫 no model` with the model name; left click toggles, right click opens
   Hex's window. It polls every 2 s and refreshes on `SIGRTMIN+1`, so the
