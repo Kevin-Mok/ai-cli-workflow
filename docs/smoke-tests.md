@@ -1230,6 +1230,9 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 
 - Action: With PipeWire audio playing but silent through the AUX speakers, run `./scripts/executable_fix-aux-speaker-audio --fix`.
   Expected: The current default analog sink is unmuted and active playback streams remain routed to it; `--diagnose` reports the selected sink and service state.
+- Action: Run `mic-level --seconds 4` and speak a sentence while it records, then repeat with `--analyze /tmp/opencode/jfk.wav` and with `--devices`.
+  Expected: The verdict reflects the speech: a normal voice reads `healthy` and exits 0 with peak near or above −20 dBFS and mean above −45 dBFS, while room noise alone reads `quiet` and exits 4. `--analyze` and `--devices` need no capture, `--plain` prints ASCII only, `--json` parses, and an unknown flag exits 2. A quiet verdict on a speaking voice means the input needs gain, a closer mic, or a different device before Hex dictation can hear it.
+
 - Action: With a client playing silently while the player itself shows no mute, run `fix-audio --check`, then `fix-audio`, then `fix-audio --check` again.
   Expected: The report lists the default sink with volume/mute state and every client stream with its true server-level Mute and Corked state. `--check` exits 1 while any stream or the default sink is muted; default mode unmutes server-muted streams without changing volumes, routing, or pause states and exits 0; the follow-up `--check` passes clean. Paused streams are reported as `paused in its client; press play there`. When nothing is muted, `--check` prints the ffmpeg volumedetect hint for file-level silence. Routing/service failures belong to `fix-aux-speaker-audio` instead.
 

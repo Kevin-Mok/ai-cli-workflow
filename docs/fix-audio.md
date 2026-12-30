@@ -81,6 +81,28 @@ another output — use the sibling helper
 `--sink`). `fix-audio` handles per-stream invisible mutes;
 `fix-aux-speaker-audio` handles routing and service state.
 
+## Microphone speech level
+
+[`mic-level`](smoke-tests.md#audio) records a few seconds from the default
+input and judges it the way a speech detector does, so a quiet microphone
+shows up before dictation silently drops the audio:
+
+```bash
+mic-level                      # 6 s from the default input, then a verdict
+mic-level --seconds 4 --plain  # ASCII report
+mic-level --analyze talk.wav   # judge an existing recording, no capture
+mic-level --devices            # list sources, * marks the default
+```
+
+Healthy peaks sit near −20 dBFS and averages above −45 dBFS; `--min-peak`
+and `--min-mean` move those floors. Exit codes: `0` healthy, `2` usage,
+`3` capture failed, `4` too quiet or clipping. Written for Hex dictation, where
+a −34 dBFS capture was discarded as silence before transcription.
+
+```bash
+python3 -m unittest discover -s tests -p 'test_mic_level.py' -v
+```
+
 ## Verification
 
 ```bash
