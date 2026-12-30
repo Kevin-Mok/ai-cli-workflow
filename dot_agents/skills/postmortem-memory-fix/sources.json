@@ -19260,10 +19260,19 @@
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-30-brightwick-admission.md"
    ],
-   "sha256": "2bd0a96fd1ed9571b9dee620a45b2a007dbdb9323d781319fad133cb939be798",
+   "sha256": "ea05f5ff3ac1a79d094797f2620a12b93fe07ac590faa066b0ea9e4c34c342b1",
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. The admission ledger checks already catch misplaced rules. Updating the named entries array preserved the retired array and passed all seven checks."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-family-playtests.md"
+   ],
+   "sha256": "98c05700bded082c2817c8ba5b97fd2ac05c1e1da03927694d51ceb84d1866ec",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. Brightwick now tests first-frame fishing equipment, concurrent mine strikes, moving passes, stale trips and pose coverage. Keep these scene and protocol checks with the game."
   }
  ],
  "review": {
