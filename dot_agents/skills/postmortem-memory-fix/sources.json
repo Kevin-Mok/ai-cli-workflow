@@ -19407,6 +19407,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. The lookup used a one-off wrapper. Exact rule wording, byte cost and ledger size already have regression coverage."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/wood-and-stone/docs/postmortem/2026-12-30-camp-preview.md"
+   ],
+   "sha256": "6ab0c26a0af05513f77895d28af8019d41dd3b6a7139590a3a670a64fda7cd42",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. Brightwick’s package lock requires Blood v0.0.25 for this preview. The project report records the verified Wasm rebuild and camp trail test."
   }
  ],
  "review": {
