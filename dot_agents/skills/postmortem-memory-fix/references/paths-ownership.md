@@ -232,6 +232,7 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Limitations: Concurrent actor identity is unknown; no recovery or prevention test has passed.
 - Source: [ctp staging race](/home/example/linux-config/docs/postmortem/2026-10-08-ctp-session-staging-race.md).
 - Source: [2026-12-12-concurrent-staged-commit-mixing.md](/home/example/linux-config/docs/postmortem/2026-12-12-concurrent-staged-commit-mixing.md) (SHA-256 `b3c25b81f2ac`; second instance: a staged-set guard aborted correctly, but a long stage-to-commit window still let a concurrent session publish nine reviewed yt-dl files; content verified intact and published history kept).
+- Source: [Blood app publishing checks](/home/kevin/linux-config/docs/postmortem/2026-12-30-gh-publish-blood.md) (SHA-256 `78eed513c83a`). In f9d7a6cc, nine reviewed paths became eleven during the hook. Compare the committed tree to the approved tree before pushing. Use an isolated index when a tracked file has unrelated hunks.
 
 ## local-git-index-same-filesystem-publish
 

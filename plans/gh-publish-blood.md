@@ -16,3 +16,7 @@ The owner API returned login `blood-stack` and name `bloodstack`. After explicit
 - `python3 -m unittest discover -s tests -p test_skill_admissions.py` passed all seven tests, exit 0, after correcting the [measurement record](../docs/postmortem/2026-12-30-gh-publish-blood.md).
 - `scripts/trigger-eval --check` exited 0. All 84 results matched the baseline. `scripts/trim-benchmark --check` and `scripts/sync-vetted-skills --check` each exited 1 with unchanged failures. Only the skill body grew, by 217 bytes.
 - The targeted incident check and scoped refresh exited 0. Byte comparison verified the skill, inventory and incident ledger under both installed skill roots. The feedback log remains source-only.
+
+## Delivery review
+
+Commit f9d7a6cc published the nine intended paths plus two unrelated microphone files staged during the hook. The [incident](../docs/postmortem/2026-12-30-gh-publish-blood.md) records the separate inspection, matching reviewed changes and later documentation commit. Use an isolated index and compare the exact tree before any follow-up push. Do not rewrite history.

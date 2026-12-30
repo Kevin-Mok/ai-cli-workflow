@@ -5333,13 +5333,14 @@
    "remedy": "Enforce explicit reviewed path scope at commit creation. If scope contamination has already been published, pause and obtain the user decision; here the user chose to preserve history and document the incident. Prevention remains unverified.",
    "sources": [
     "80a19a4bbc8805f0f7be65008bfa3976212559566772978389eaad090b78fbe1",
-    "b3c25b81f2acc9f4060fb1b9cdb52a4cd4494d92a7ca659b2c0cbe1af4200765"
+    "b3c25b81f2acc9f4060fb1b9cdb52a4cd4494d92a7ca659b2c0cbe1af4200765",
+    "78eed513c83a89c44f7836264207084920eba470f19a38a5768dd1d52b7eb8f8"
    ],
    "status": "unresolved",
    "symptoms": [
     "Reviewed session-only staged paths expand before commit in a shared working tree."
    ],
-   "verification": "Five reviewed files became twelve in commit 5451db5. It was local at the initial remote check, but another session subsequently published it and follow-up f8f044e; fresh HEAD, origin/main and ls-remote agree on f8f044e. Recovery not attempted. User chose to keep published history intact and close delivery with a documentation follow-up. Second instance 2026-12-12: a staged-set guard aborted correctly once the index was reset, but a long stage-to-commit window still let concurrent d2ff6fe publish nine reviewed yt-dl files under another session's subject; content verified intact and history kept per the same preserve-and-document decision.",
+   "verification": "Five reviewed files became twelve in commit 5451db5. It was local at the initial remote check, but another session subsequently published it and follow-up f8f044e; fresh HEAD, origin/main and ls-remote agree on f8f044e. Recovery not attempted. User chose to keep published history intact and close delivery with a documentation follow-up. Second instance 2026-12-12: a staged-set guard aborted correctly once the index was reset, but a long stage-to-commit window still let concurrent d2ff6fe publish nine reviewed yt-dl files under another session's subject; content verified intact and history kept per the same preserve-and-document decision. In f9d7a6cc, nine reviewed changes matched exactly but two additional paths were published during concurrent staging.",
    "verification_scope": "none"
   },
   {
@@ -19320,10 +19321,11 @@
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-30-gh-publish-blood.md"
    ],
-   "sha256": "874920826f2ab09b9d81fbc1c9296fb52e3b75b9bbb3a25c0608f6764edea262",
+   "sha256": "78eed513c83a89c44f7836264207084920eba470f19a38a5768dd1d52b7eb8f8",
    "reviewed_on": "2026-12-30",
-   "findings": [],
-   "decision": "No new general fix. The skill now names the Blood app owner. Existing admission tests catch stale measurements. A static cover and a saved GitHub preview require separate verification."
+   "findings": [
+    "local-shared-index-commit-race"
+   ]
   },
   {
    "aliases": [

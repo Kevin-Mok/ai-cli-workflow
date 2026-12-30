@@ -13,3 +13,11 @@ A "Chrome headless screenshot hang" lookup returned no applicable repair. A boun
 ## Outcome
 
 The generator produced two byte-identical 1280 × 640 PNGs. Chrome opened the published README and the tracked PNG. The staged scan and the outgoing history scan both passed. A fresh GitHub query showed its default social card. Uploading a custom card remains a separate authenticated Settings step. The organization preference does not settle visibility or sign-in.
+
+## Concurrent staging during delivery
+
+The reviewed patch contained nine paths. Commit f9d7a6cc recorded eleven and reached origin/main. The two additional paths were scripts/executable_mic-level and tests/test_mic_level.py. They were untracked before the commit and entered the shared index while the hook ran. The push verified the commit ID without first comparing the actual commit tree to the reviewed patch. This published unrelated work. The outgoing privacy gate passed, but it did not enforce file ownership.
+
+Lookup for "git commit concurrent unrelated shared index staging" matched local-shared-index-commit-race. Preserve the other session’s files and inspect their contents and ownership. Do not rewrite published history. Verify the exact tree against the reviewed diff before any further push.
+
+The nine intended file changes matched the saved patch byte for byte. The remaining two files contained a command and synthetic tests. No credentials or recordings were found. The installed command matched the tracked source, and c9d3d202 later documented that command on origin/main. No unrelated file was removed or changed during the investigation. The public history is intact.

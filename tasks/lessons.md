@@ -372,3 +372,5 @@
 - 2026-12-30: When renaming a skill, compare every frozen routing result before updating the case and catalog hashes. Preserve the case ID, input and accuracy floor.
 
 - 2026-12-30: Before giving a Codex resume command, check the exact writer lock. A successful help invocation cannot prove a writable handoff. See the [incident](../docs/postmortem/2026-12-30-codex-resume-writer-lock.md).
+
+- 2026-12-30: A long pre-commit hook left time for another session to stage two files after review. Use explicit pathspecs for whole files and an isolated index for partial files. Before pushing, compare the committed tree to the reviewed tree and stop on any difference. See the [publishing incident](../docs/postmortem/2026-12-30-gh-publish-blood.md).
