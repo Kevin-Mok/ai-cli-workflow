@@ -46,20 +46,20 @@ unknown producer.
 
 ## Work
 
-- [ ] `dot_agents/skills/postmortem-memory-fix/scripts/clipboard_rich_copy_residue.py`:
+- [x] `dot_agents/skills/postmortem-memory-fix/scripts/clipboard_rich_copy_residue.py`:
       pure `sanitize()` dropping U+FEFF/U+FFFC and mapping a shortcode to its emoji
       only when an object stood immediately beside it; backup before write.
-- [ ] `.../scripts/executable_fix-clipboard-rich-copy-residue.sh`: bash entry point
+- [x] `.../scripts/executable_fix-clipboard-rich-copy-residue.sh`: bash entry point
       (registry runs scripts with bash), live-clipboard and file modes, `--dry-run`,
       `--plain`, `--reap` for leaked image-only owners.
-- [ ] `tests/test_clipboard_rich_copy_residue.py`: offline unit tests plus an
+- [x] `tests/test_clipboard_rich_copy_residue.py`: offline unit tests plus an
       isolated-X integration test keeping the live selection untouched.
-- [ ] Postmortem `docs/postmortem/2026-12-30-clipboard-rich-copy-residue.md` with
+- [x] Postmortem `docs/postmortem/2026-12-30-clipboard-rich-copy-residue.md` with
       hash, ledger finding `local-clipboard-rich-copy-residue` in
       `references/editing-shell-transport.md`, reciprocal `sources.json` entries.
-- [ ] Register permanent fix `local-clipboard-rich-copy-residue` in
+- [x] Register permanent fix `local-clipboard-rich-copy-residue` in
       `permanent-fixes.json`; run `check`, `fix-list`, `fix-run --dry-run`.
-- [ ] Restore the live clipboard to the clean text and `refresh-config`.
+- [x] Restore the live clipboard to the clean text and `refresh-config`.
 
 ## Verification
 
@@ -78,3 +78,18 @@ unknown producer.
   and are reported.
 - Rewriting CLIPBOARD discards the previous owner's selection; the pre-clean copy
   is backed up under `~/.cache/clipboard-doctor/`.
+
+## Result
+
+Committed as `fix(clipboard): repair rich-copy residue and leaked image owners`.
+
+- Live RED: `12 BOM, 10 object marker(s)`, exit 1. `fix-run
+  local-clipboard-rich-copy-residue` rewrote the selection; `xclip -o` then
+  returned `🔗 **bloodstack.dev** — …` and `🩸 Blood pays every frame. …` byte
+  for byte, and the saved pre-clean backup matched the cooked original.
+- Idempotent rerun reported `nothing to clean`; `12` focused tests pass.
+- `check --postmortem`, `fix-list` and `fix-run` all exited 0; the fix is
+  deployed to `~/.agents/skills/postmortem-memory-fix/scripts/` and the live
+  `fix-clipboard-rich-copy-residue.sh status` exits 0.
+- Image owner and leaked pipe-fed owner probes behaved as recorded in the
+  postmortem.
