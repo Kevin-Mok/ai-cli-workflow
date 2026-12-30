@@ -9269,6 +9269,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-resume-check-clone.md"
+   ],
+   "sha256": "d46043d0e095307f273850bb25d4ba7229bd3de7203e556ba5fdf0ee2f2dbbee",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general remedy. The existing filesystem diagnostic identified separate mounts. The verified Git --no-hardlinks option applies to this scratch clone only."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-30-codex-resume-writer-lock.md"
    ],
    "sha256": "c09ebb1bc4f1d1755be3368e2c49c7d6ab650b019fca361911f140c3d324a9bb",

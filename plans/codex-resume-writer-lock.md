@@ -18,3 +18,7 @@ Only the postmortem skill, its install paths, focused tests and related document
 - The helper requires an explicit thread and owner for release. No automatic process takeover. Recheck ownership at the time of use. See the report for how to verify the new terminal and the limits of a point-in-time check.
 
 Delivery milestone `fix(codex): guard interactive handoffs by thread lock owner`. No changes to tracker code. No further activation step required for the installed helper.
+
+### Delivery follow-up
+
+The remote matched ff188567 after verification in a clean clone. The first clone attempted cross-device hardlinks. A fresh copy with `--no-hardlinks` passed rebase, seven tests, the targeted ledger check and the push gate. [Delivery note](../docs/postmortem/2026-12-30-resume-check-clone.md) records the scope. Follow-up milestone `docs: record cross-device verification recovery` changes only the note, plan and its reviewed hash.
