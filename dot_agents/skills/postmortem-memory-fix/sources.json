@@ -19480,6 +19480,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new cross-project remedy. The end-label choice belongs to the Hex dictation helper and its notification; the report and tests keep it there."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-graphics-check.md"
+   ],
+   "sha256": "3fcbb1a7b1c3c44708641eabf5edf8b8618d56709ba0ae1548ab735b7f734ef5",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new guidance. The existing Brightwick toolchain lesson applies to both the runtime comparison and the preview server."
   }
  ],
  "review": {
