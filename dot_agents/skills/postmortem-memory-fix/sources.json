@@ -19434,6 +19434,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. Brightwick already specifies Blood 0.0.25. Building with that version restored module delivery and tests. Chrome confirmed the revised inventory label."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/texture-review/docs/postmortem/2026-12-30-world-texture-import.md"
+   ],
+   "sha256": "d3b118b39bd37bd7ce62bbf797819690d6a3f1120570cb6c1c2d0ae2ea9fb38d",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. The public texture downloads succeeded with curl and passed local integrity checks. The cause of the first client’s HTTP 403 remains unknown."
   }
  ],
  "review": {
