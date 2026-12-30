@@ -132,3 +132,4 @@
 2026-12-30 - Share every tested, playable Brightwick build in the designated Discord channel with verified PC, Wi-Fi and Tailscale links and what to try.
 2026-12-30 - Use $blood-app for new Blood apps and ports. Write everything feasible in Blood, prefer standard and first-party packages, justify every external dependency and non-Blood file, and explicitly pin compatible toolchains. For GUI work consult Switchblade, PoraUI and Blood. For Spotify analytics preserve the original dashboard CSV contract.
 2026-12-30 - Publish Blood apps under the GitHub organization blood-stack by default in $gh-publish.
+2026-12-30 - Publish every tested Brightwick version, including patches, to https://bloodstack.dev/brightwick/ and verify the tagged build.

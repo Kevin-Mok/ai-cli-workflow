@@ -216,7 +216,7 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'vercel-preview-rule')['verdict'], 'PASS')
         self.assertIn('AGENTS branch-push rule', (ROOT / 'dot_agents/skills/xqc-swarm/SKILL.md').read_text())
         self.assertIn('- For each tested, playable Brightwick build, post what to try and verified PC, Wi-Fi and Tailscale links to the Discord channel in `~/.local/share/brightwick/update-channel`. Never post access codes.', source.splitlines())
-        self.assertIn('- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build. For each minor or major release, merge to main, push and verify the tagged build at https://bloodstack.dev/brightwick/.', source.splitlines())
+        self.assertIn('- Deploy every Brightwick fix to https://brightwick-hp.vercel.app/ and verify the live build. For every tested Brightwick version update, including patch, minor and major releases, merge to main, push the branch and version tag, deploy and verify the tagged build at https://bloodstack.dev/brightwick/.', source.splitlines())
         self.assertIn('- Deploy every Bullet change to https://bloodstack.dev/bullet/ and verify the live build.', source.splitlines())
         self.assertRegex(source, r'For every version bump,.*patch.*changelog.*same commit')
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'version-changelog-rule')['verdict'], 'PASS')
