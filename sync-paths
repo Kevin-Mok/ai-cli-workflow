@@ -1043,6 +1043,7 @@
 "scripts/executable_concat-timestamped-videos"
 "scripts/executable_context-mode-demo"
 "scripts/executable_currency"
+"scripts/executable_dc-imgs"
 "scripts/executable_dexscreener"
 "scripts/executable_dexscreener-fdv"
 "scripts/executable_dexscreener-mc"

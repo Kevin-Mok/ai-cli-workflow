@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Download image attachments from Discord by message id or channel id.
+
+Uses a bot token (DISCORD_BOT_TOKEN) to read messages through the Discord
+REST API, so it works for any channel or thread the bot can see.
+
+Usage examples:
+    dc-imgs --msg 1587942090677952654 -d ./assets
+    dc-imgs --msg 1587942090677952654 --channel 1582831690252812300 -d .
+    dc-imgs --channel 1582831690252812300 --limit 50 -d /tmp/opencode/pics
+    dc-imgs --channel 1582831690252812300 --dry-run --plain
+
+Token lookup order: DISCORD_BOT_TOKEN, then --env-file (default
+~/.config/jarvis/.env). Exit codes: 0 ok, 2 usage/input, 3 runtime, 130 interrupt.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+API = os.environ.get("DC_IMGS_API", "https://discord.com/api/v10")
+UA = "DiscordBot (https://github.com/blood-stack/linux-config, 1.0)"
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif", ".heic"}
+
+
+class UsageError(Exception):
+    """Bad arguments or missing local input; maps to exit 2."""
+
+
+class RuntimeFailure(Exception):
+    """Remote or IO failure; maps to exit 3."""
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="dc-imgs",
+        description="Download image attachments from Discord by message id or channel id.",
+        epilog=(
+            "examples:\n"
+            "  dc-imgs --msg 1587942090677952654 -d ./assets\n"
+            "  dc-imgs --channel 1582831690252812300 --limit 50 -d /tmp/opencode/pics\n"
+            "  dc-imgs --channel 1582831690252812300 --dry-run\n"
+            "\n"
+            "token: DISCORD_BOT_TOKEN, else --env-file (default ~/.config/jarvis/.env)\n"
+            "exit codes: 0 ok, 2 usage/input, 3 runtime, 130 interrupt"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("--msg", metavar="ID", help="message id to download attachments from")
+    p.add_argument("--channel", metavar="ID", help="channel or thread id to scan")
+    p.add_argument("-d", "--dest", default=".", metavar="DIR", help="destination dir (default: .)")
+    p.add_argument("--limit", type=int, default=20, metavar="N", help="messages to scan in channel mode (default: 20, max 1000)")
+    p.add_argument("--env-file", default=str(Path("~/.config/jarvis/.env").expanduser()), metavar="PATH",
+                   help="file with DISCORD_BOT_TOKEN= (default: ~/.config/jarvis/.env)")
+    p.add_argument("--overwrite", action="store_true", help="replace existing files (default: skip)")
+    p.add_argument("--dry-run", action="store_true", help="list image attachments without downloading")
+    p.add_argument("--json", action="store_true", help="print a JSON result object")
+    p.add_argument("--plain", action="store_true", help="plain text output, no glyphs")
+    p.add_argument("--quiet", action="store_true", help="only errors and the final count")
+    return p
+
+
+def load_token(args: argparse.Namespace) -> str:
+    token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    if token:
+        return token
+    path = Path(args.env_file).expanduser()
+    if not path.is_file():
+        raise UsageError(f"missing token: set DISCORD_BOT_TOKEN or --env-file PATH (no such file: {path})")
+    for line in path.read_text().splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip() == "DISCORD_BOT_TOKEN":
+            value = value.strip().strip("\"'")
+            if value:
+                return value
+    raise UsageError(f"missing token: no DISCORD_BOT_TOKEN line in {path}")
+
+
+def api_get(path: str, token: str) -> Any:
+    req = urllib.request.Request(API + path, headers={"Authorization": "Bot " + token,
+                                                     "User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            raise RuntimeFailure("rate limited by Discord; wait and rerun") from exc
+        if exc.code == 401:
+            raise RuntimeFailure("Discord rejected the bot token (401)") from exc
+        raise RuntimeFailure(f"Discord API error {exc.code} for {path}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeFailure(f"cannot reach Discord API: {exc.reason}") from exc
+
+
+def api_get_or_none(path: str, token: str) -> Any:
+    try:
+        return api_get(path, token)
+    except RuntimeFailure as exc:
+        if "API error 403" in str(exc) or "API error 404" in str(exc):
+            return None
+        raise
+
+
+def is_image(att: dict[str, Any]) -> bool:
+    name = att.get("filename", "")
+    if Path(name).suffix.lower() in IMAGE_EXTS:
+        return True
+    return str(att.get("content_type", "")).startswith("image/")
+
+
+def find_message(msg_id: str, token: str, channel_hint: str | None) -> tuple[str, dict[str, Any]]:
+    if channel_hint:
+        msg = api_get_or_none(f"/channels/{channel_hint}/messages/{msg_id}", token)
+        if msg:
+            return f"channel {channel_hint}", msg
+        raise RuntimeFailure(f"message {msg_id} not found in channel {channel_hint}")
+    searches: list[tuple[str, str]] = []
+    for guild in api_get("/users/@me/guilds", token):
+        gid = guild["id"]
+        searches.append((f"guild {guild.get('name', gid)}", f"/guilds/{gid}/channels"))
+    for label, path in searches:
+        for chan in api_get(path, token):
+            msg = api_get_or_none(f"/channels/{chan['id']}/messages/{msg_id}", token)
+            if msg:
+                return f"{label}/#{chan.get('name', chan['id'])}", msg
+        threads = api_get_or_none(f"/guilds/{path.split('/')[2]}/threads/active", token) or {}
+        for thread in threads.get("threads", []):
+            msg = api_get_or_none(f"/channels/{thread['id']}/messages/{msg_id}", token)
+            if msg:
+                return f"{label}/#{thread.get('name', thread['id'])}", msg
+    for dm in api_get("/users/@me/channels", token):
+        msg = api_get_or_none(f"/channels/{dm['id']}/messages/{msg_id}", token)
+        if msg:
+            return f"dm {dm['id']}", msg
+    raise RuntimeFailure(f"message {msg_id} not found in any channel the bot can see")
+
+
+def channel_messages(channel_id: str, token: str, limit: int) -> list[dict[str, Any]]:
+    limit = max(1, min(limit, 1000))
+    out: list[dict[str, Any]] = []
+    before: str | None = None
+    while len(out) < limit:
+        page_size = min(100, limit - len(out))
+        query = f"?limit={page_size}" + (f"&before={before}" if before else "")
+        batch = api_get(f"/channels/{channel_id}/messages{query}", token)
+        if not batch:
+            break
+        out.extend(batch)
+        before = batch[-1]["id"]
+        if len(batch) < page_size:
+            break
+    return out
+
+
+def download(url: str, dest: Path) -> int:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp, dest.open("wb") as fh:
+            fh.write(resp.read())
+    except urllib.error.HTTPError as exc:
+        raise RuntimeFailure(f"attachment download failed ({exc.code}): {url}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeFailure(f"attachment download failed: {exc.reason}") from exc
+    except OSError as exc:
+        raise RuntimeFailure(f"cannot write {dest}: {exc}") from exc
+    return dest.stat().st_size
+
+
+def safe_name(filename: str) -> str:
+    name = re.sub(r"[^\w.\-]", "_", filename).strip("._")
+    if not name:
+        return "attachment.png"
+    stem, dot, suffix = name.rpartition(".")
+    if not dot or not stem or not suffix:
+        return f"{name}.png"
+    return f"{stem}.{suffix.lower()}"
+
+
+def run(args: argparse.Namespace) -> dict[str, Any]:
+    if not args.msg and not args.channel:
+        raise UsageError("pass --msg ID or --channel ID")
+    if args.limit < 1:
+        raise UsageError(f"--limit must be 1 or more, got {args.limit}")
+
+    token = load_token(args)
+    dest = Path(args.dest).expanduser()
+    results: list[dict[str, Any]] = []
+    used: set[str] = set()
+    source = ""
+
+    if args.channel and not args.msg:
+        source = f"channel {args.channel}"
+        messages = channel_messages(args.channel, token, args.limit)
+    else:
+        if args.channel and args.msg:
+            source = f"channel {args.channel}"
+            msg = api_get(f"/channels/{args.channel}/messages/{args.msg}", token)
+        else:
+            source, msg = find_message(args.msg, token, None)
+        messages = [msg]
+
+    if not args.dry_run:
+        try:
+            dest.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise RuntimeFailure(f"cannot create {dest}: {exc}") from exc
+
+    for message in messages:
+        for index, att in enumerate(a for a in message.get("attachments", []) if is_image(a)):
+            name = safe_name(att.get("filename", "attachment.png"))
+            if name in used:
+                stem, dot, suffix = name.rpartition(".")
+                name = f"{stem}-{message['id']}-{index}.{suffix}" if index else f"{stem}-{message['id']}.{suffix}"
+            used.add(name)
+            target = dest / name
+            record = {"message_id": message["id"], "filename": name, "url": att.get("url", ""),
+                      "path": str(target), "bytes": 0, "action": "download"}
+            if args.dry_run:
+                record["action"] = "dry-run"
+            elif target.exists() and not args.overwrite:
+                record["action"] = "skip-existing"
+                record["bytes"] = target.stat().st_size
+            else:
+                record["bytes"] = download(att["url"], target)
+            results.append(record)
+
+    if args.json:
+        print(json.dumps({"source": source, "dest": str(dest), "count": len(results),
+                          "files": results}, indent=2))
+    elif not args.quiet:
+        for r in results:
+            print(f"{r['action']:14} {r['path']} {r['bytes']} bytes  (msg {r['message_id']})")
+        if not results:
+            print(f"no image attachments in {source}")
+    elif results:
+        print(f"{len(results)} image(s) -> {dest}")
+    return {"count": len(results), "files": results}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        run(args)
+    except UsageError as exc:
+        print(f"dc-imgs: {exc}", file=sys.stderr)
+        return 2
+    except RuntimeFailure as exc:
+        print(f"dc-imgs: {exc}", file=sys.stderr)
+        return 3
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
