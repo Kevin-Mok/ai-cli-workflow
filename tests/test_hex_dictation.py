@@ -26,12 +26,15 @@ STUB = '''#!/usr/bin/env python3
 import json, os, pathlib, sys
 with open(os.environ['CALLS'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
+state_file = pathlib.Path(os.environ['STATE_FILE'])
+def read_state():
+    return state_file.read_text().strip() if state_file.exists() else os.environ.get('STATE', 'idle')
 args = sys.argv[1:]
 if args[:1] == ['status']:
     if os.environ.get('HEX_DOWN') == '1':
         sys.exit(3)
     report = json.loads(os.environ['STATUS'])
-    report['capture']['state'] = os.environ.get('STATE', 'idle')
+    report['capture']['state'] = read_state()
     print(json.dumps(report))
 elif args[:1] == ['dictation'] and len(args) > 1:
     if os.environ.get('HEX_DOWN') == '1':
@@ -39,6 +42,20 @@ elif args[:1] == ['dictation'] and len(args) > 1:
     if os.environ.get('REFUSE') == '1':
         print('hex: refused', file=sys.stderr)
         sys.exit(1)
+    if read_state() == 'recording':
+        # A real Hex keeps reporting the finished recording for a tick,
+        # so a stop's follow-up status can still read "recording".
+        state_file.write_text(os.environ.get('STOP_STATE', 'recording'))
+    elif args[1] in ('toggle', 'start'):
+        state_file.write_text('recording')
+    else:
+        state_file.write_text('idle')
+'''
+
+NOTIFY_STUB = '''#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ['NOTIFY_LOG'], 'a') as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
 '''
 
 
@@ -53,9 +70,17 @@ class HexDictationTest(unittest.TestCase):
         stub = self.bin / 'hex'
         stub.write_text(STUB)
         stub.chmod(0o755)
+        notify = self.bin / 'notify-send'
+        notify.write_text(NOTIFY_STUB)
+        notify.chmod(0o755)
+        self.state_file = self.root / 'state'
+        self.notify_log = self.root / 'notify.jsonl'
+        self.notify_log.touch()
         self.env = {
             'PATH': f'{self.bin}:/usr/bin:/bin',
             'CALLS': str(self.calls),
+            'STATE_FILE': str(self.state_file),
+            'NOTIFY_LOG': str(self.notify_log),
             'STATUS': json.dumps(STATUS),
         }
 
@@ -73,6 +98,12 @@ class HexDictationTest(unittest.TestCase):
 
     def dictation_calls(self):
         return [call for call in self.recorded() if call[:1] == ['dictation']]
+
+    def notifications(self):
+        return [json.loads(line) for line in self.notify_log.read_text().splitlines() if line.strip()]
+
+    def notification_bodies(self):
+        return [arguments[-1] for arguments in self.notifications()]
 
     def test_help_uses_the_typed_name(self):
         result = self.invoke('--help')
@@ -111,6 +142,31 @@ class HexDictationTest(unittest.TestCase):
         result = self.invoke('toggle')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.dictation_calls(), [['dictation', 'toggle']])
+
+    def test_start_notification_says_dictating(self):
+        result = self.invoke('toggle')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.notification_bodies(), ['dictating'])
+
+    def test_stop_notification_says_dictated(self):
+        result = self.invoke('toggle', STATE='recording')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.notification_bodies(), ['dictated'])
+
+    def test_stop_notification_says_dictated_while_transcribing(self):
+        result = self.invoke('stop', STATE='recording', STOP_STATE='transcribing')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.notification_bodies(), ['dictated'])
+
+    def test_cancel_notification_says_cancelled(self):
+        result = self.invoke('cancel', STATE='recording')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.notification_bodies(), ['cancelled'])
+
+    def test_block_stop_click_notification_says_dictated(self):
+        result = self.invoke('block', BLOCK_BUTTON='1', STATE='recording')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.notification_bodies(), ['dictated'])
 
     def test_start_stop_and_cancel_pass_through(self):
         for action in ('start', 'stop', 'cancel'):

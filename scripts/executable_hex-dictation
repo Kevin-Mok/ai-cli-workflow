@@ -12,6 +12,9 @@ drive dictation without stealing the in-app hotkey.
   hex-dictation block            i3blocks mode: draw the state, act on BLOCK_BUTTON
 
 Exit codes: 0 done, 2 usage, 3 Hex is not running or refused, 130 interrupted.
+
+The notification reads `dictating` when a recording starts; finishing one reads
+`dictated`, even while Hex still reports the ending capture.
 """
 import argparse
 import json
@@ -42,6 +45,18 @@ BLOCK_LABELS = {
     'loading': 'starting',
     'unavailable': 'no model',
 }
+
+
+def action_label(action, before, after):
+    """Name an action's outcome, even while Hex's status still lags a stop."""
+    if after == 'unavailable':
+        return BLOCK_LABELS['unavailable']
+    if action == 'cancel' and before == 'recording':
+        return 'cancelled'
+    if action == 'stop' or (action == 'toggle' and before == 'recording'):
+        # The second press finishes a dictation; report the end, not a start.
+        return 'dictated'
+    return BLOCK_LABELS.get(after, after)
 
 
 def require_hex():
@@ -131,9 +146,10 @@ def block_mode(hex_path, plain):
         refresh_bar()
     state = state_of(read_status(hex_path))
     if button == '1':
+        before = state
         try:
             state = run_action(hex_path, 'toggle')
-            notify('🎙 Hex', BLOCK_LABELS.get(state, state))
+            notify('🎙 Hex', action_label('toggle', before, state))
         except RuntimeError as error:
             notify('❌ Hex', str(error), urgency='normal')
             state = 'unavailable'
@@ -180,8 +196,9 @@ exit codes: 0 done, 2 usage, 3 Hex is not running or refused""",
             report = read_status(hex_path)
             if report is None:
                 raise RuntimeError('Hex is not running; run `hex start`')
+            before = state_of(report)
             state = run_action(hex_path, args.action)
-            notify('🎙 Hex', BLOCK_LABELS.get(state, state))
+            notify('🎙 Hex', action_label(args.action, before, state))
             refresh_bar()
         if args.json:
             print(json.dumps({'action': args.action, 'state': state, 'running': report is not None},

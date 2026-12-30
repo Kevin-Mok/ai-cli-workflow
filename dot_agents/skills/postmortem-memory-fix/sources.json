@@ -19461,6 +19461,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. Both fetched tips matched the parents of the tested Brightwick merge. The report records how to preserve that specific integration."
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-hex-dictation-end-label.md"
+   ],
+   "sha256": "45174ff627215ba557ed8237dfc4fa38fd735e454c79840c1dcc65715f203fe3",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new cross-project remedy. The end-label choice belongs to the Hex dictation helper and its notification; the report and tests keep it there."
   }
  ],
  "review": {
