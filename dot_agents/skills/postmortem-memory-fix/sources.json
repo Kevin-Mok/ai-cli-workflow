@@ -35,6 +35,29 @@
  ],
  "findings": [
   {
+   "id": "local-codex-resume-writer-lock",
+   "topic": "paths-ownership",
+   "reference": "references/paths-ownership.md#local-codex-resume-writer-lock",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "sources": [
+    "c09ebb1bc4f1d1755be3368e2c49c7d6ab650b019fca361911f140c3d324a9bb"
+   ],
+   "symptoms": [
+    "This conversation is open in another app",
+    "Codex resume read-only or unavailable",
+    "codex exec holds thread-writer-locks"
+   ],
+   "applicability": "A dedicated local codex exec owns the thread wanted by a newer interactive resume.",
+   "diagnostics": [
+    "Check the exact thread FLOCK and owner PID, command, start time and waiting resume UUID."
+   ],
+   "remedy": "For a live run, use its terminal or log. For an explicitly approved transfer, release only the verified older exec owner and retry with R in the waiting client.",
+   "verification": "The older owner exited, the same resume remained alive and the input prompt returned in the correct checkout. The reusable script passed disposable lock tests.",
+   "limitations": "Linux only. Never signal shared servers or remove lock files. Recheck the prompt. Interrupted turns do not restart automatically."
+  },
+  {
    "id": "ext-vercel-git-app-access",
    "topic": "external-access-deployment",
    "reference": "references/external-access-deployment.md#ext-vercel-git-app-access",
@@ -9244,6 +9267,16 @@
   }
  ],
  "reports": [
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-codex-resume-writer-lock.md"
+   ],
+   "sha256": "c09ebb1bc4f1d1755be3368e2c49c7d6ab650b019fca361911f140c3d324a9bb",
+   "reviewed_on": "2026-12-30",
+   "findings": [
+    "local-codex-resume-writer-lock"
+   ]
+  },
   {
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-30-blood-app-rename.md"

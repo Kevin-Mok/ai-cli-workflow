@@ -279,3 +279,13 @@ Use these reviewed findings to compare a failure with prior evidence. Check appl
 - Verification evidence: Under the owned real-index lock, copied-index write-tree returned0 with the reviewed merge tree and real index bytes unchanged; helper was corrected accordingly.
 - Limitations: This probe verifies the lock interaction only; independently verify commit parents/scope and push reachability.
 - Source: [tmux merge index lock](/home/example/linux-config/docs/postmortem/2026-10-13-tmux-merge-index-lock.md) (SHA-256 `7223eaacbad03dcbf3e6d08e497ec2a150ee1e7ef30804506e1c88a7c2c26b98`).
+
+## local-codex-resume-writer-lock
+
+- Status: **verified_fix**. Cause confirmed at runtime. Script verification covers disposable Linux processes.
+- Symptoms include “This conversation is open in another app” and an interactive resume that remains read-only.
+- Applies when a dedicated local Codex exec still owns the exact thread. Check its Linux FLOCK, PID, command and the newer resume UUID. A lock filename alone proves nothing.
+- Keep a live interactive session in its original terminal. For detached runs provide the log until the writer exits. Inspect with `bash ~/.agents/skills/postmortem-memory-fix/scripts/fix-codex-resume.sh UUID` before recommending resume.
+- Only with explicit handoff approval, preview `--release PID --dry-run` then release that owner. For the registry, pass CODEX_RESUME_THREAD and CODEX_RESUME_RELEASE_PID only to the approved fix-run invocation. Press R and verify the input prompt in the intended checkout.
+- The observed older writer exited and the waiting prompt became writable. The helper preserved unrelated processes and refused shared servers in controlled tests. Never remove lock files. Interrupting an unfinished turn does not preserve unsaved output.
+- [Incident](../../../../docs/postmortem/2026-12-30-codex-resume-writer-lock.md) and [reproducer](../../../../tests/test_codex_resume_lock.py).

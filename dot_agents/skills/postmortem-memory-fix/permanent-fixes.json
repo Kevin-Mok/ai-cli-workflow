@@ -1,6 +1,22 @@
 {
  "fixes": [
   {
+   "id": "local-codex-resume-writer-lock",
+   "symptoms": [
+    "This conversation is open in another app",
+    "Codex resume read-only or unavailable",
+    "codex exec holds thread-writer-locks"
+   ],
+   "finding_ids": [
+    "local-codex-resume-writer-lock"
+   ],
+   "script": "scripts/executable_fix-codex-resume.sh",
+   "verification_scope": "code",
+   "verified_on": "2026-12-30",
+   "destructive": true,
+   "limits": "Linux only. Set CODEX_RESUME_THREAD and CODEX_RESUME_RELEASE_PID for the approved handoff. Requires an older dedicated codex exec and newer codex resume UUID. Stops the active turn. Reproduce with tests/test_codex_resume_lock.py."
+  },
+  {
    "destructive": true,
    "finding_ids": [
     "local-gpg-agent-pinentry-stuck"

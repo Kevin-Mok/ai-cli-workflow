@@ -1675,6 +1675,9 @@ Use these checks to verify retrieval from another repository and learning from a
 changed report. The helper commands are read-only; the reusable smoke script writes
 only a disposable temporary fixture and requires no sudo.
 
+- Action: Run `python3 -B tests/test_codex_resume_lock.py` and inspect a known UUID with `bash ~/.agents/skills/postmortem-memory-fix/scripts/fix-codex-resume.sh UUID --json`.
+  Expected: Disposable tests preserve the waiting client and unrelated processes. The installed check reports free, busy or protected without sending signals. For an approved takeover, follow the [handoff procedure](postmortem/2026-12-30-codex-resume-writer-lock.md) and confirm the actual interactive prompt.
+
 - Action: python3 -B tests/test_postmortem_memory.py
   Expected: Discovery, aliases, privacy pruning, unreadable paths, changed/missing
   sources, reference/schema contracts, retrieval, status scope and full reviewed

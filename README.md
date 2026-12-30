@@ -178,6 +178,7 @@ engineering behavior:
   Shared [postmortem memory](dot_agents/skills/postmortem-memory-fix/SKILL.md)
   retrieves prior remedies before retries and keeps reviewed learning aligned
   with new or changed reports.
+  For a [read-only Codex resume](docs/postmortem/2026-12-30-codex-resume-writer-lock.md), inspect the thread owner before handing control to another terminal.
 - Explicit verification before done so completion is demonstrated with
   tests, diffs, logs, or clear manual checks.
 - Docs updates with behavior changes so README, plans, setup steps, and
