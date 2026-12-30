@@ -1160,6 +1160,7 @@
 "scripts/executable_wifi-menu"
 "scripts/executable_x-dl"
 "scripts/executable_xmodmap-custom"
+"scripts/executable_xqc-vibe-sync"
 "scripts/executable_yt-dl"
 "scripts/file_size_guard.py"
 "scripts/hdd-init-wizard.sh"

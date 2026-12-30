@@ -1748,6 +1748,16 @@ this.
   English subtitles (`--srt`). [`yt-dl`](scripts/executable_yt-dl) is deprecated.
   It forwards to bxyt and retains its previous output directory. See the
   [migration guide and checks](docs/yt-dl.md).
+- [`xqc-vibe-sync`](scripts/executable_xqc-vibe-sync) closes the gap between the
+  newest video already in `/mnt/usb-8tb/yt/xqc-vibe-coding` and xQc's newest
+  upload. It walks the channel newest-first, stops at the first archived or
+  locally present video, drops reacts and other non-vibe-coding titles, then
+  downloads each remaining upload with `bxyt --srt` and records its ID in
+  `.yt-dl-archive`. `--dry-run` previews, `--all` keeps reacts, `--latest N`
+  widens the scan, and `--dir`/`--source` retarget it. The daily
+  `yt-xqc-sync.timer` still syncs every upload; point its service at this
+  script to keep only vibe-coding titles. See
+  [usage and checks](docs/yt-dl.md#vibe-coding-gap-sync).
 - [`kick-vod`](scripts/executable_kick-vod) downloads Kick VODs with audio at
   yt-dlp's best available quality, without a resolution cap. `--list` shows a
   channel's recent uploads; pick with `--index`, `--date`, or `--title-match`,

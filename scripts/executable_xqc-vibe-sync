@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""Sync new xQc vibe-coding uploads into a local watched directory.
+
+Lists the channel's newest uploads, stops at the first video already present
+(yt-dl archive entry or local media file), keeps only vibe-coding titles, then
+downloads and verifies each with bxyt (1080p best available + English SRT).
+
+Examples:
+  xqc-vibe-sync --dry-run
+  xqc-vibe-sync
+  xqc-vibe-sync --all --latest 50
+  xqc-vibe-sync --dir ~/vids --source @xQcOW --match 'roblox|unreal'
+  xqc-vibe-sync --json --plain --quiet
+
+Defaults:
+  channel  https://www.youtube.com/@xQcOW/videos
+  dir      /mnt/usb-8tb/yt/xqc-vibe-coding
+
+Exit codes: 0 ok, 2 usage or invalid input, 3 listing or download failure,
+130 interrupted. Verified file paths go to stdout; progress to stderr.
+"""
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+import unicodedata
+from pathlib import Path
+
+PROG = 'xqc-vibe-sync'
+DEFAULT_SOURCE = 'https://www.youtube.com/@xQcOW/videos'
+DEFAULT_DIR = '/mnt/usb-8tb/yt/xqc-vibe-coding'
+DEFAULT_LATEST = 100
+DEFAULT_MATCH = (
+    r'\b(vibe|vibecod|vibecoded|vibecoding|vibe-code|vibe-coded|code|coded|coding|'
+    r'claude|chatgpt|gpt|openai|skydive|unreal|roblox|anime|rolly|prompt|prompted|'
+    r'ai|game|games)\b|black gold'
+)
+DEFAULT_EXCLUDE = r'reacts'
+ARCHIVE_SUFFIX = '.yt-dl-archive'
+VIDEO_ID = re.compile(r'[A-Za-z0-9_-]{11}')
+MEDIA_SUFFIXES = ('.mkv', '.mp4', '.webm')
+TRANSIENT = re.compile(
+    r'429|too many requests|not a bot|timed out|temporar|title failed|HTTP Error',
+    re.IGNORECASE)
+
+
+def icon(glyph, plain):
+    return '' if plain else glyph + ' '
+
+
+def emit(text, plain, stream=sys.stderr):
+    print(text, file=stream, flush=True)
+
+
+def download_stem(title):
+    """Reproduce bxyt/yt-dl's lowercase ASCII title-to-filename rule."""
+    normalized = unicodedata.normalize('NFKD', title).encode('ascii', 'ignore').decode()
+    slug = re.sub(r'[^a-z0-9]+', '-', normalized.lower()).strip('-')[:160].rstrip('-')
+    return slug or 'video'
+
+
+def source_url(value):
+    """Accept @handle, channel/ID, or a full YouTube URL."""
+    value = value.strip()
+    if value.startswith('@'):
+        return f'https://www.youtube.com/{value}/videos'
+    if value.startswith(('channel/', 'c/', 'user/')):
+        return f'https://www.youtube.com/{value}/videos'
+    if re.match(r'https?://', value):
+        return value
+    raise argparse.ArgumentTypeError(
+        'expected @handle, channel/ID, or a full youtube.com channel URL')
+
+
+def positive_int(value):
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError('expected a positive integer') from None
+    if number <= 0:
+        raise argparse.ArgumentTypeError('expected a positive integer')
+    return number
+
+
+def compile_pattern(value, flag):
+    try:
+        return re.compile(value, re.IGNORECASE)
+    except re.error as error:
+        raise argparse.ArgumentTypeError(f'{flag}: invalid regular expression: {error}') from None
+
+
+def runtime_flags(cookies):
+    flags = ['--js-runtimes', 'node'] if shutil.which('node') else []
+    if cookies:
+        flags += ['--cookies-from-browser', cookies]
+    return flags
+
+
+def last_error_line(output):
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    for line in reversed(lines):
+        if line.startswith('ERROR:'):
+            return line
+    return lines[-1] if lines else 'no diagnostic output'
+
+
+def listing_command(source, runtime, latest):
+    command = [
+        'yt-dlp', '--ignore-config', '--flat-playlist', *runtime,
+        '--socket-timeout', '30', '--retries', '3',
+        '--skip-download', '--dump-single-json', '--playlist-end', str(latest),
+    ]
+    return command + ['--', source]
+
+
+def fetch_listing(source, runtime, latest):
+    """Return channel entries newest-first, or raise RuntimeError."""
+    try:
+        result = subprocess.run(listing_command(source, runtime, latest),
+                                capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError(f'listing failed: {error}') from None
+    if result.returncode:
+        raise RuntimeError('listing failed: ' + last_error_line(result.stderr or result.stdout))
+    try:
+        info = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError('listing returned unparsable JSON') from None
+    entries = []
+    for entry in info.get('entries') or []:
+        entry_id = (entry or {}).get('id') or ''
+        title = (entry or {}).get('title') or ''
+        if VIDEO_ID.fullmatch(entry_id) and title:
+            entries.append({'id': entry_id, 'title': title})
+    if not entries:
+        raise RuntimeError('listing returned no usable video entries')
+    return entries
+
+
+def read_archive(directory):
+    """Return archived video IDs from the directory's yt-dl archive."""
+    path = directory / ARCHIVE_SUFFIX
+    ids = set()
+    try:
+        text = path.read_text(encoding='utf-8', errors='replace')
+    except FileNotFoundError:
+        return ids
+    except OSError as error:
+        raise RuntimeError(f'cannot read {path}: {error}') from None
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and VIDEO_ID.fullmatch(parts[1]):
+            ids.add(parts[1])
+    return ids
+
+
+def local_stems(directory):
+    """Return filename stems for media files already in the directory."""
+    return {path.stem for path in directory.iterdir()
+            if path.is_file() and path.suffix in MEDIA_SUFFIXES}
+
+
+def append_archive(directory, video_id):
+    """Record one verified video in the yt-dl archive unless already present."""
+    if video_id in read_archive(directory):
+        return False
+    with (directory / ARCHIVE_SUFFIX).open('a', encoding='utf-8') as handle:
+        handle.write(f'youtube {video_id}\n')
+    return True
+
+
+def plan(entries, archived, stems, match, exclude):
+    """Walk newest-first, stop at the first known video, and filter titles.
+
+    Returns (candidates, skipped, boundary) where boundary describes the stop
+    entry, or None when every scanned entry is new.
+    """
+    candidates = []
+    skipped = []
+    for entry in entries:
+        stem = download_stem(entry['title'])
+        if entry['id'] in archived:
+            return candidates, skipped, {'id': entry['id'], 'title': entry['title'],
+                                         'reason': 'archived'}
+        if stem in stems:
+            return candidates, skipped, {'id': entry['id'], 'title': entry['title'],
+                                         'reason': 'local file'}
+        if exclude and exclude.search(entry['title']):
+            skipped.append({**entry, 'reason': 'excluded'})
+        elif match and not match.search(entry['title']):
+            skipped.append({**entry, 'reason': 'no vibe-coding keyword'})
+        else:
+            candidates.append(entry)
+    return candidates, skipped, None
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='Exit codes: 0 ok, 2 usage or invalid input, 3 listing or download '
+               'failure, 130 interrupted.',
+    )
+    parser.add_argument('--dir', type=Path, default=Path(DEFAULT_DIR),
+                        help=f'media directory (default: {DEFAULT_DIR})')
+    parser.add_argument('--source', type=source_url, default=DEFAULT_SOURCE,
+                        help=f'channel URL (default: {DEFAULT_SOURCE})')
+    parser.add_argument('--latest', type=positive_int, default=DEFAULT_LATEST, metavar='N',
+                        help=f'newest channel entries to scan (default: {DEFAULT_LATEST})')
+    parser.add_argument('--match', type=lambda v: compile_pattern(v, '--match'),
+                        default=compile_pattern(DEFAULT_MATCH, '--match'), metavar='REGEX',
+                        help='download only titles matching this regex (default: vibe-coding terms)')
+    parser.add_argument('--exclude', type=lambda v: compile_pattern(v, '--exclude'),
+                        default=compile_pattern(DEFAULT_EXCLUDE, '--exclude'), metavar='REGEX',
+                        help='skip titles matching this regex (default: reacts)')
+    parser.add_argument('--all', action='store_true',
+                        help='ignore the title filters and download every new upload')
+    parser.add_argument('--cookies-from-browser', metavar='BROWSER',
+                        help='read YouTube cookies from this browser profile (for example chrome)')
+    parser.add_argument('--retries', type=positive_int, default=2, metavar='N',
+                        help='attempts per video when bxyt reports a transient error (default: 2)')
+    parser.add_argument('--retry-delay', type=positive_int, default=15, metavar='SECONDS',
+                        help='base delay between transient retries (default: 15)')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='list the work without downloading')
+    parser.add_argument('--json', action='store_true',
+                        help='print one JSON object to stdout instead of a summary')
+    parser.add_argument('--plain', action='store_true',
+                        help='disable emoji glyphs in human output')
+    parser.add_argument('--quiet', action='store_true',
+                        help='suppress per-video progress; keep errors and the summary')
+    return parser.parse_args(argv)
+
+
+def retryable(output):
+    """True when a bxyt failure looks like a transient provider error."""
+    return bool(TRANSIENT.search(output or ''))
+
+
+def download_one(url, directory, plain, quiet, retries=2, delay=15):
+    """Call bxyt for one video, retrying transient failures."""
+    attempts = 0
+    while True:
+        attempts += 1
+        result = subprocess.run(['bxyt', '--srt', '-o', str(directory), url],
+                                capture_output=True, text=True)
+        if result.stderr and not quiet:
+            for line in result.stderr.splitlines():
+                if line.strip():
+                    emit(line, plain)
+        paths = [Path(p).resolve() for p in result.stdout.splitlines() if p.strip()]
+        detail = last_error_line(result.stderr or result.stdout)
+        if not result.returncode and len(paths) == 1:
+            return {'status': 'saved', 'url': url, 'path': str(paths[0]),
+                    'attempts': attempts}
+        if result.returncode == 0:
+            detail = 'bxyt did not report exactly one verified file'
+        if attempts >= retries or not retryable(result.stderr + result.stdout):
+            return {'status': 'failed', 'url': url, 'detail': detail,
+                    'attempts': attempts}
+        wait = delay * attempts
+        emit(f'{icon("⏳", plain)}{PROG}: transient failure on {url}; retrying in '
+             f'{wait}s (attempt {attempts + 1}/{retries})', plain)
+        time.sleep(wait)
+
+
+def finish(args, payload, code):
+    """Print the summary or JSON payload."""
+    if args.json:
+        print(json.dumps(payload, indent=2), flush=True)
+        return code
+    plain = args.plain
+    failed = len(payload['failed'])
+    if payload.get('summary', {}).get('dry_run'):
+        text = (f'{PROG}: {len(payload["candidates"])} video(s) to download '
+                f'(dry run; scanned {payload["scanned"]})')
+    else:
+        text = (f'{PROG}: {len(payload["saved"])} downloaded, {failed} failed, '
+                f'{len(payload["skipped"])} filtered out')
+        if payload['boundary']:
+            where = payload['boundary']
+            text += f'; stopped at {where["reason"]} {where["id"]}'
+    label = icon('✅', plain) if not failed else icon('⚠️', plain)
+    print(label + text, flush=True)
+    return code
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    plain = args.plain
+    directory = args.dir.expanduser()
+    if not directory.is_dir():
+        print(f'{PROG}: not a directory: {directory}', file=sys.stderr)
+        return 2
+    directory = directory.resolve()
+    for dependency in ('yt-dlp', 'bxyt', 'ffmpeg', 'ffprobe'):
+        if not shutil.which(dependency):
+            print(f'{PROG}: missing {dependency}; install it and ensure it is on PATH',
+                  file=sys.stderr)
+            return 3
+    runtime = runtime_flags(args.cookies_from_browser)
+    try:
+        archived = read_archive(directory)
+        stems = local_stems(directory)
+        entries = fetch_listing(args.source, runtime, args.latest)
+    except RuntimeError as error:
+        print(f'{PROG}: {error}', file=sys.stderr)
+        return 3
+    match = None if args.all else args.match
+    exclude = None if args.all else args.exclude
+    candidates, skipped, boundary = plan(entries, archived, stems, match, exclude)
+    payload = {
+        'directory': str(directory), 'source': args.source, 'scanned': len(entries),
+        'boundary': boundary, 'candidates': candidates, 'skipped': skipped,
+        'saved': [], 'failed': [],
+    }
+    if not args.quiet:
+        emit(f'{icon("🎬", plain)}{PROG}: scanned {len(entries)} uploads newest-first',
+             plain)
+        for entry in candidates:
+            emit(f'{icon("⬇️", plain)}{PROG}: {entry["id"]} {entry["title"]}', plain)
+        if boundary:
+            emit(f'{icon("⏭️", plain)}{PROG}: already have {boundary["id"]} '
+                 f'({boundary["reason"]}); stopping', plain)
+    if args.dry_run:
+        payload['summary'] = {'scanned': len(entries), 'candidates': len(candidates),
+                              'saved': 0, 'failed': 0, 'dry_run': True}
+        return finish(args, payload, 0)
+    for entry in candidates:
+        url = f'https://www.youtube.com/watch?v={entry["id"]}'
+        if not args.quiet:
+            emit(f'{icon("⬇️", plain)}{PROG}: downloading {entry["id"]} {entry["title"]}',
+                 plain)
+        result = download_one(url, directory, plain, args.quiet,
+                              args.retries, args.retry_delay)
+        if result['status'] == 'saved':
+            payload['saved'].append(result)
+            try:
+                append_archive(directory, entry['id'])
+            except OSError as error:
+                emit(f'{icon("⚠️", plain)}{PROG}: could not update archive: {error}',
+                     plain)
+            emit(f'{icon("✅", plain)}{PROG}: saved {result["path"]}', plain)
+        else:
+            payload['failed'].append(result)
+            emit(f'{icon("❌", plain)}{PROG}: FAILED {entry["id"]}: {result["detail"]}', plain)
+    payload['summary'] = {'scanned': len(entries), 'candidates': len(candidates),
+                          'saved': len(payload['saved']),
+                          'failed': len(payload['failed']), 'dry_run': False}
+    code = 3 if payload['failed'] else 0
+    # stdin stays untouched; --quiet only hides progress.
+    if args.json:
+        print(json.dumps(payload, indent=2), flush=True)
+        return code
+    for result in payload['saved']:
+        print(result['path'], flush=True)
+    return finish(args, payload, code)
+
+
+def _run(argv=None):
+    try:
+        return main(argv)
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == '__main__':
+    sys.exit(_run())

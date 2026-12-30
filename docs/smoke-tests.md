@@ -1635,6 +1635,12 @@ Kitty's native history limit is 500,000 lines; tmux keeps its separate
   Expected: After the usual verified download, a separate best-effort pass saves an English SRT beside the video (title stem plus .en.srt), including for an already-existing video. With no English subtitles available the video still succeeds with a no-subtitles warning; the subtitle pass never fails a verified video. Also works with --playlist.
 - Action: python3 tests/check_yt_dl_live.py
   Expected: Retains media in a fresh /tmp/yt-dl-live-* directory and prints PASS only after matching video ID, nonempty file, audio/video streams, duration, and full decode checks succeed. Requires network access, current yt-dlp, ffmpeg, and ffprobe.
+- Action: Run `python3 -B -m unittest tests.test_xqc_vibe_sync` from linux-config.
+  Expected: 12 offline tests pass. They cover the bxyt title-slug rule, stopping at an archived or locally present video, reacts and keyword filtering, `--all`, archive parsing and idempotent appends, transient-retry detection, and the CLI exit codes plus `--json`/`--plain` output.
+- Action: xqc-vibe-sync --dry-run
+  Expected: Lists the newest channel uploads once, prints the candidate vibe-coding videos and the archived or local video that stops the scan, then exits 0 without downloading. A second dry run after a real sync reports 0 candidates and stops at the just-downloaded ID.
+- Action: xqc-vibe-sync --json --quiet
+  Expected: Downloads only the missing vibe-coding uploads through `bxyt --srt` at the highest available quality with English SRT, appends each verified ID to `.yt-dl-archive`, prints one JSON object on stdout with `candidates`, `boundary`, `saved`, `failed`, and `summary`, and exits 0 when nothing fails.
 
 ## Kick VOD Downloader
 

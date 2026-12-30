@@ -155,6 +155,33 @@ The chezmoi sources are
 `dot_config/systemd/user/yt-xqc-sync.timer`. Run `refresh-config`, then
 `systemctl --user enable --now yt-xqc-sync.timer`.
 
+### Vibe-coding gap sync
+
+`xqc-vibe-sync` downloads only the missing vibe-coding uploads between the
+newest video already on disk and xQc's newest upload. It lists the channel
+newest-first with yt-dlp, stops at the first video whose ID is in
+`.yt-dl-archive` or whose title stem matches a local media file, and filters
+out reacts and unrelated titles with a default keyword regex. Each remaining
+video goes through `bxyt --srt` in the target directory, and the script appends
+its verified ID to the channel archive so reruns stop there. Transient bxyt
+failures (bot checks, 429 rate limits) retry twice by default.
+
+```bash
+xqc-vibe-sync --dry-run
+xqc-vibe-sync
+xqc-vibe-sync --all --latest 50
+xqc-vibe-sync --dir ~/vids --source @xQcOW --match 'roblox|unreal'
+```
+
+Defaults are the `@xQcOW/videos` channel and `/mnt/usb-8tb/yt/xqc-vibe-coding`.
+`--all` ignores both title filters. `--cookies-from-browser`, `--retries`,
+`--retry-delay`, `--json`, `--plain` and `--quiet` behave like the other
+downloaders. Verified paths print to stdout; progress prints to stderr. Exit
+codes: 0 ok, 2 usage or invalid input, 3 listing or download failure, 130
+interrupted. The daily timer above still syncs every upload; repoint
+`yt-xqc-sync.service` at `xqc-vibe-sync` if you want only vibe-coding titles
+in the archive.
+
 ## Subtitles
 
 Add `--srt` in either mode to also save English subtitles. After a video is
