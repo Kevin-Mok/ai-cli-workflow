@@ -11,3 +11,5 @@ Notes: [skill-admissions-notes.md](skill-admissions-notes.md).
 PASS · [Game README, Brightwick, releases and gauntlet](skill-admissions-current-main.json)
 
 PASS · [Blink and Blood app publishing](skill-admissions-gh-publish.md)
+
+PASS · [Quixel models](skill-admissions-notes.md)

@@ -208,7 +208,7 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'game-readme-rule')['verdict'], 'PASS')
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-live-rule')['verdict'], 'PASS')
         self.assertIn('- When a project specifies a configured Vercel target, deploy there by default and verify the live build.', source.splitlines())
-        self.assertIn('- Before creating textures or 3D models from scratch, always look up open-source options and check their licenses and fit.', source.splitlines())
+        self.assertIn('- Before creating textures or 3D models from scratch, check open-source options. For models, also scan [Quixel Megascans](https://www.fab.com/sellers/Quixel%20Megascans) for reusable objects. Check licenses and fit for both sources.', source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'open-asset-rule')['verdict'], 'PASS')
         self.assertIn('- For Brightwick, draw inspiration from Animal Crossing, Stardew Valley, Disney Dreamlight Valley, Heartopia, Petit Planet, My Time at Sandrock, Story of Seasons, and Hogwarts Legacy. Keep Brightwick’s characters, art, music and world original.', source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-direction-rule')['verdict'], 'PASS')

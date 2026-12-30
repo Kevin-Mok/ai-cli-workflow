@@ -19398,6 +19398,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. Keep the stroke, entrance, replay and host checks in Brightwick. The bound address, timing and scene transitions are specific to this game."
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-quixel-lookup.md"
+   ],
+   "sha256": "e1153d64b77e7f30c724566439303aac90f771e1c337fb7928238ddcfa7c3865",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. The lookup used a one-off wrapper. Exact rule wording, byte cost and ledger size already have regression coverage."
   }
  ],
  "review": {
