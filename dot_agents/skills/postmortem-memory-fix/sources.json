@@ -19383,6 +19383,15 @@
   },
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-seal-swimming.md"
+   ],
+   "sha256": "79a7c753bcd4c5a9d8025c481b12da74f613f6f81c4177ac473b6b6c9cbe309d",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general remedy. The swim mesh and paired flipper checks are specific to Brightwick. The local browser probe used a valid disposable credential without changing the host."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-swim-and-trail.md"
    ],
    "sha256": "d87497a7ac1cffca9fb48991e3e2930aab66f8b3e7ca3e3f9e72d2c6a9b8f203",
