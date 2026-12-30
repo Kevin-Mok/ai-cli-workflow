@@ -602,9 +602,12 @@ stdin after privacy checks, and its refusal is respected. This compatibility pat
 does not install a new pre-push wrapper or audit annotated tag objects.
 
 The shared scanner distinguishes reserved test domains, recognized public bot identifiers,
-Git transport and source syntax, and software versions in explicit version contexts.
+Git transport and source syntax (including a scp-style remote quoted in a code span),
+public copyright notices such as `Copyright (c) 2015 Name <address>` in a license or credit
+line, and software versions in explicit version contexts.
 Known synthetic credential fixtures are recognized by value. Unknown credentials,
-ordinary addresses, and explicit private rules remain subject to inspection.
+ordinary addresses, contact addresses near a copyright line, and explicit private rules
+remain subject to inspection.
 
 Use `--plain` for ASCII output and `--details` for hashed location references.
 Default diagnostics omit matched values, source lines and filenames.

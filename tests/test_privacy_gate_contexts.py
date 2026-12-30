@@ -16,6 +16,7 @@ class PrivacyContextTests(unittest.TestCase):
     def test_transport_and_code_syntax_are_not_contact_addresses(self):
         content = (
             b'git remote add origin git@github.com:owner/project.git\n'
+            b'origin is `git@github.com:owner/project.git`\n'
             b'"ssh://git@github.com/owner/project.git"\n'
             b'"https://${remote#git@github.com:}"\n'
             b'CLAUDE.md is an `@AGENTS.md` pointer\n'
@@ -33,6 +34,17 @@ class PrivacyContextTests(unittest.TestCase):
         hits = gate.value_records(mixed, 'example.txt', {'email'}, (), 'index')
         self.assertEqual([hit['value'] for hit in hits], [address.decode()])
         self.assertEqual(gate.scanner.scan_content(mixed, 'blob'), {'email'})
+
+    def test_license_copyright_notice_is_public_attribution(self):
+        notice = b'bc7decomp.c/.h: Copyright (c) 2015 Harm Hanemaaijer <vendor-license' + b'@public-upstream.org>\n'
+        self.assertEqual(gate.scanner.scan_content(notice, 'blob'), set())
+        self.assertEqual(gate.redact(notice, ()), (notice, set()))
+        # A contact address near the same words is not attribution: the address
+        # must sit in angle brackets on the copyright line.
+        contact = b'Copyright (c) 2026 Example\nsupport: operator' + b'@company.internal\n'
+        self.assertEqual(gate.scanner.scan_content(contact, 'blob'), {'email'})
+        self.assertEqual(gate.scanner.scan_content(
+            b'Copyright (c) 2026 owner ' + b'owner' + b'@company.internal\n', 'blob'), {'email'})
 
     def test_versions_and_network_addresses_are_distinguished(self):
         content = (
@@ -72,6 +84,12 @@ class PrivacyContextTests(unittest.TestCase):
                 self.assertIn(category, findings)
                 rows = gate.value_records(content, 'example.txt', findings, (), 'index')
                 self.assertIn(value.decode(), [row['value'] for row in rows])
+
+    def test_dotted_call_prefix_is_source_not_a_credential(self):
+        code = b'password = authority.group("password")\n'
+        self.assertEqual(gate.scanner.scan_content(code, 'blob'), set())
+        literal = b'password = "hunter2secret"\n'
+        self.assertEqual(gate.scanner.scan_content(literal, 'blob'), {'credential'})
 
     def test_unquoted_expression_is_not_a_credential_literal(self):
         code = b'password = next((line for line in output), None)\n'

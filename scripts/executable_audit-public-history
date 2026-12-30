@@ -263,6 +263,13 @@ def is_safe_email_match(match: re.Match[bytes]) -> bool:
     line, line_start, _ = _line_context(content, match)
     match_start = match.start(1) - line_start
     match_end = match.end(1) - line_start
+    # The address regex can take a wrapping quote as its one-character local
+    # part (`git@host:path` in a code span is the common case). Compare the
+    # address proper, so transport and placeholder rules see the real local
+    # part; the quote itself still never makes a private address safe.
+    while email[:1] in {b"`", b"'", b'"'} and email[1:2] != b"@":
+        email = email[1:]
+        match_start += 1
 
     # Bash URL normalization can embed a public SSH remote inside a URL
     # parameter expansion. Validate that narrow syntax before the generic URL
@@ -336,15 +343,27 @@ def is_safe_email_match(match: re.Match[bytes]) -> bool:
         ):
             return True
 
-    # Git scp-style and SSH URL transports use a public host as the domain.
+    # Git scp-style and SSH URL transports use a public host as the domain. A
+    # code span often quotes one with a backtick, so that delimiter counts too.
     for transport in re.finditer(
-        rb"(?i)(?:^|[\s=\(\[\{\"'])((?:ssh://)?(?:git|hg)@([^/\s:\"']+)(?::|/)[^\s\"']*)",
+        rb"(?i)(?:^|[\s=\(\[\{\"'`])((?:ssh://)?(?:git|hg)@([^/\s:\"']+)(?::|/)[^\s\"']*)",
         line,
     ):
         start, _ = transport.span(1)
         host_end = transport.span(2)[1]
         host = transport.group(2).lower()
         if start <= match_start and match_end <= host_end and host in SAFE_PUBLIC_GIT_HOSTS:
+            return True
+
+    # A copyright notice in a license or credit line is public attribution text,
+    # like the author metadata the gate already permits: `Copyright (c) 2015
+    # Name <address>`. The address must sit in angle brackets on that line, and
+    # the line must say "copyright", so a contact or private address is not
+    # excused merely by sitting near the same words.
+    if b"copyright" in line.lower():
+        before = line[:match_start].rstrip()
+        after = line[match_end:].lstrip()
+        if before.endswith(b"<") and after.startswith(b">"):
             return True
 
     # Ruby instance-variable calls are safe only when the exact matched token
@@ -445,6 +464,13 @@ def is_safe_ip_match(match: re.Match[bytes]) -> bool:
 
 
 def is_safe_credential(value: bytes) -> bool:
+    # A credential regex stops at the opening bracket of a code expression, so
+    # `password = authority.group("password")` yields `authority.group(`. A
+    # dotted callee immediately before an open paren is source syntax, not a
+    # literal: a secret shaped like `name.method(` is implausible, and a quoted
+    # value after it still fails the regex's quoted-literal path.
+    if re.fullmatch(rb"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+\(", value):
+        return True
     lowered = value.lower()
     return lowered in {b"example", b"placeholder", b"redacted", b"changeme", b"dummy", b"test-fixture"} or (
         any(lowered.startswith(start) and lowered.endswith(end)

@@ -982,6 +982,17 @@
         "ip_address"
       ],
       "reason": "Reviewed Bloodstack synthetic URL rejection tests for local and metadata addresses at 4ad4da0. Any byte edit requires review."
+    },
+    {
+      "path_ref": "12e7ad6f8561",
+      "content_sha256": "883a32c85d4160e3473db4466f322c2ab191e4d45ec078d78815b857e73334e5",
+      "categories": [
+        "credential",
+        "email",
+        "ip_address"
+      ],
+      "reason": "Reviewed synthetic privacy/redaction fixtures or environment lookups; no live credential. Any byte edit requires review."
     }
+
   ]
 }
