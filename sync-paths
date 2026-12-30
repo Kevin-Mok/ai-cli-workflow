@@ -1060,6 +1060,7 @@
 "scripts/executable_flavibot-browser"
 "scripts/executable_generate-i3-pywal-colors"
 "scripts/executable_glhf-metadata"
+"scripts/executable_hex-dictation"
 "scripts/executable_home-storage-offload"
 "scripts/executable_hv-pull"
 "scripts/executable_i3-screenshot"

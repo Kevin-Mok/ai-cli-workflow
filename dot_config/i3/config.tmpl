@@ -793,6 +793,8 @@ bindsym Menu exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/speechnotes-dic
 # Pause toggles nerd-dictation via voice.sh.
 # Log any issues but never trigger i3's nagbar.
 bindsym Pause exec --no-startup-id sh -c '$hands_free_tools/voice.sh toggle >>"$XDG_RUNTIME_DIR/voice-toggle.log" 2>&1 || true'
+# Super+Shift+Space toggles Hex dictation through its CLI; Super+Space stays Hex's own hold shortcut.
+bindsym Mod4+Shift+space exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/hex-dictation toggle
 
 
 #  ]]] media keys # 

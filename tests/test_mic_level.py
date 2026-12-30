@@ -20,6 +20,7 @@ PROG = 'mic-level'
 
 
 def load_module():
+    sys.dont_write_bytecode = True  # keep the repo tree free of __pycache__ from the loader
     loader = importlib.machinery.SourceFileLoader('mic_level', str(SCRIPT))
     spec = importlib.util.spec_from_loader('mic_level', loader)
     module = importlib.util.module_from_spec(spec)
