@@ -10,4 +10,4 @@ Notes: [skill-admissions-notes.md](skill-admissions-notes.md).
 
 PASS · [Game README, Brightwick family, previews and releases](skill-admissions-current-main.json)
 
-PASS · [Blink](skill-admissions-gh-publish.md)
+PASS · [Blink and Blood app publishing](skill-admissions-gh-publish.md)

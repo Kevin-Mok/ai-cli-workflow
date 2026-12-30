@@ -30,3 +30,12 @@ same routing case and precedents above.
 - Chrome preview rule with Blink V4 U2, 165 B, cost 41.25, score 24.24.
 
 The December 29 recheck measured 219 B for the description and 8215 B for the body. Cost 260.125, score 3.84. The routing case stayed unchanged.
+
+## Blood app owner · PASS · 2026-12-30
+
+A checkout without a remote prompted a personal-account lookup. Default to
+`blood-stack/<repo>` for Blood apps. The existing gh-publish skill owns target
+selection. Blood-app covers implementation and gh-prior-repos covers research.
+Keep the trigger and routing cases unchanged.
+
+Value 4, uniqueness 2, description 219 B, body 8432 B, cost 265.55, score 3.77.

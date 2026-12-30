@@ -19315,6 +19315,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. Brightwick now tests first-frame fishing equipment, concurrent mine strikes, moving passes, stale trips and pose coverage. Keep these scene and protocol checks with the game."
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-gh-publish-blood.md"
+   ],
+   "sha256": "874920826f2ab09b9d81fbc1c9296fb52e3b75b9bbb3a25c0608f6764edea262",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general fix. The skill now names the Blood app owner. Existing admission tests catch stale measurements. A static cover and a saved GitHub preview require separate verification."
   }
  ],
  "review": {

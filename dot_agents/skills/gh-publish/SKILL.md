@@ -15,6 +15,10 @@ For feedback alone, inspect without editing. For image-only work, leave metadata
 alone. For a full launch or link preview refresh, revise both the image and About
 line as needed. Skip unrelated surfaces.
 
+For Blood apps, default to the Bloodstack GitHub organization
+(`blood-stack/<repo>`). Check that target first, even without a remote.
+Resolve conflicting remotes before publishing. Never infer visibility from owner.
+
 1. Confirm repo identity, owner, visibility and audience:
    `gh repo view --json nameWithOwner,visibility,description,repositoryTopics,homepageUrl,url`.
    Ask when the target repo, visibility or audience is ambiguous.
