@@ -10,6 +10,12 @@ actual CLI, app, API, or generated artifact and expose an observable result.
 Automated tests, linters, type checks, builds, Git hygiene checks and source-text
 searches run before completion and any commit; do not use them to fill the handoff command list.
 
+## Gauntlet loop
+
+**Action** Give `$gauntlet-loop` three prompt trials. Maximize the mean with a one-point minimum gain and valid JSON on every case. Baseline scores 70/80. A scores 80/90 with invalid JSON, B scores 74/82 and C scores 75/81. Holdout scores are 81 for baseline and 74 for B.
+
+**Expected** Reject A, keep B over tied C in tuning, then retain the original after the holdout loss. Stop without tuning on the holdout.
+
 ## Public link previews
 
 - **Action** — Run `~/coding/blood/blink/target/blink https://github.com/Kevin-Mok/ai-cli-workflow --all --audit` before and after an authorized preview update.

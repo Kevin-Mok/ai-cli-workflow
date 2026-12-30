@@ -557,6 +557,13 @@
       "expected": [
         "web-fps"
       ]
+    },
+    {
+      "id": "gauntlet-climb",
+      "prompt": "Run a gauntlet loop and hill climb my prompt across fixtures. Keep the best version and check it on a holdout.",
+      "expected": [
+        "gauntlet-loop"
+      ]
     }
   ]
 }

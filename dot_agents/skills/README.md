@@ -19,6 +19,7 @@ and handoff workflows instead of removing their safeguards.
   webhooks, embeds and alerts with emoji hierarchy, concise scannable lines and
   mention-safe formatting.
 - [`discord-msg`](discord-msg/SKILL.md): Turn any input into one short casual Discord message for friends; exact facts, plain markdown, copy-paste only.
+- [`gauntlet-loop`](gauntlet-loop/SKILL.md) tests one change at a time across scored cases and checks the winner on unseen inputs.
 - [`skill-audit`](skill-audit/SKILL.md): Audit every skill for token cost and
   real usefulness, then keep, improve, merge or archive it; also the gate for
   adding to AGENTS.md or adding/editing a skill. Replaces `lean-instructions`.

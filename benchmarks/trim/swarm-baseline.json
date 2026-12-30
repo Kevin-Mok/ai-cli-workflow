@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "6ad02ba27da6c5e7e1238729aae354fb6f49399ee752657e81d658d7c085532b",
-  "catalog_sha256": "0b857cac2bcb02a4edd585466d6dea762989f15002c95c8e2f26cff87e6977eb",
-  "case_count": 84,
-  "exact_matches": 76,
-  "exact_match_accuracy": 0.9047619047619048,
-  "micro_precision": 0.9436619718309859,
-  "micro_recall": 0.9436619718309859,
-  "micro_f1": 0.9436619718309859,
+  "cases_sha256": "9a0fc160c843e5ee66e85fef12387337250f65b8990163c2d07d21dc1b047584",
+  "catalog_sha256": "88071992249de03714baf4c01ed8ed0d31cde94b18747f3fc9ebae1f165a5865",
+  "case_count": 85,
+  "exact_matches": 77,
+  "exact_match_accuracy": 0.9058823529411765,
+  "micro_precision": 0.9444444444444444,
+  "micro_recall": 0.9444444444444444,
+  "micro_f1": 0.9444444444444444,
   "per_case": [
     {
       "id": "brand-kit",
@@ -346,9 +346,13 @@
     {
       "id": "web-fps-auto-quality",
       "exact_match": true
+    },
+    {
+      "id": "gauntlet-climb",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added web-fps FPS and quality routing.",
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added web-fps FPS and quality routing. Added gauntlet loop routing.",
   "gate_errors": [],
-  "baseline_accuracy": 0.9036144578313253
+  "baseline_accuracy": 0.9047619047619048
 }
