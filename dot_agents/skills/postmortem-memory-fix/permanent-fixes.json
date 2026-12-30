@@ -107,6 +107,23 @@
    ],
    "verification_scope": "code",
    "verified_on": "2026-12-23"
+  },
+  {
+   "id": "local-clipboard-rich-copy-residue",
+   "symptoms": [
+    "clipboard cooked",
+    "clipboard object replacement characters instead of emoji",
+    "clipboard full of ￼ and byte order marks",
+    "text paste does nothing after a screenshot copy"
+   ],
+   "finding_ids": [
+    "local-clipboard-rich-copy-residue"
+   ],
+   "script": "scripts/executable_fix-clipboard-rich-copy-residue.sh",
+   "verification_scope": "code",
+   "verified_on": "2026-12-30",
+   "destructive": false,
+   "limits": "X11 with xclip on PATH. Rewrites the live CLIPBOARD text, replacing the previous owner's selection; the original is backed up under ~/.cache/clipboard-doctor/. Cannot serve text and an image at once without a clipboard manager; unknown shortcodes stay literal; reap only targets image-only xclip owners older than the threshold once the selection serves text."
   }
  ],
  "schema_version": 1

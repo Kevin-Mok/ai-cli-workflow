@@ -35,6 +35,31 @@
  ],
  "findings": [
   {
+   "id": "local-clipboard-rich-copy-residue",
+   "topic": "editing-shell-transport",
+   "reference": "references/editing-shell-transport.md#local-clipboard-rich-copy-residue",
+   "status": "verified_fix",
+   "symptoms": [
+    "Clipboard pastes object replacement characters instead of an emoji",
+    "Clipboard text contains byte order marks and literal emoji shortcodes",
+    "Text paste does nothing after a screenshot copy"
+   ],
+   "applicability": "X11 CLIPBOARD on this desktop where xclip owns the selection; residue arrives already formed from a rich source copy of emoji rendered as images.",
+   "diagnostics": [
+    "Dump the selection as UTF-8 and count U+FFFC/U+FEFF runs; round-trip a non-BMP emoji through xclip and xsel to separate transport corruption from content residue.",
+    "Read TARGETS and request UTF8_STRING: an image-only owner returns raw PNG bytes and advertises no text target.",
+    "Inspect xclip -selection clipboard -t image/* processes for ppid 1 and an unclosed stdin pipe before blaming the clipboard manager."
+   ],
+   "confidence": "confirmed",
+   "remedy": "Run the registered local-clipboard-rich-copy-residue fix: drop U+FFFC/U+FEFF and map a shortcode to its emoji only when an object marker stood immediately beside it, then reap leaked image-only xclip owners once the selection serves text. The pre-clean text is backed up under ~/.cache/clipboard-doctor/.",
+   "verification": "Live RED reported 12 BOM and 10 object marker(s) with a 1 exit. After clean, status reported no residue, xclip -o matched the expected emoji text byte for byte, the backup matched the cooked original, and a rerun reported nothing to clean. An image copy advertised only image/png and returned PNG bytes for UTF8_STRING; reap removed the leaked pipe-fed owner without changing the text selection. Twelve focused tests pass.",
+   "verification_scope": "runtime",
+   "limitations": "A screenshot copy legitimately makes CLIPBOARD image-only, so text stays unavailable until the next text copy or reap; one X selection cannot serve both without a clipboard manager. Shortcode mapping is a small explicit table and unknown shortcodes stay literal. The producing application was not identified and is not prevented from creating new residue.",
+   "sources": [
+    "1a5725583e72cbfe844f8f62a385fa36bf08e7fe031bc1df984885209b151e1d"
+   ]
+  },
+  {
    "id": "local-codex-resume-writer-lock",
    "topic": "paths-ownership",
    "reference": "references/paths-ownership.md#local-codex-resume-writer-lock",
@@ -9268,6 +9293,17 @@
   }
  ],
  "reports": [
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-clipboard-rich-copy-residue.md"
+   ],
+   "sha256": "1a5725583e72cbfe844f8f62a385fa36bf08e7fe031bc1df984885209b151e1d",
+   "reviewed_on": "2026-12-30",
+   "findings": [
+    "local-clipboard-rich-copy-residue"
+   ],
+   "decision": "Repair the residue and the leaked image-only owner locally; the rich producer is unconfirmed and untouched."
+  },
   {
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-30-resume-check-clone.md"
