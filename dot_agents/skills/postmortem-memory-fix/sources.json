@@ -19452,6 +19452,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. The fallback array padding, palette size and adjacent buffer offsets are specific to Brightwick. Its renderer and Wasm checks cover the fix."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-texture-release.md"
+   ],
+   "sha256": "0a9d4651d3a03e9f1d88a0860a6da1ae699ef1eb08d66a5892acc9043e8e94d7",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. Both fetched tips matched the parents of the tested Brightwick merge. The report records how to preserve that specific integration."
   }
  ],
  "review": {
