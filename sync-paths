@@ -680,7 +680,7 @@
 "dot_config/fish/functions/369/a3/run-a3.fish"
 "dot_config/fish/functions/369/a4/block-to-line.fish"
 "dot_config/fish/functions/369/a4/executable_revert-image.fish"
-"dot_config/fish/functions/369/a4/hex.fish"
+"dot_config/fish/functions/369/a4/hexnum.fish"
 "dot_config/fish/functions/369/a4/mount-image.fish"
 "dot_config/fish/functions/369/a4/run-a4.fish"
 "dot_config/fish/functions/369/grep-c.fish"
