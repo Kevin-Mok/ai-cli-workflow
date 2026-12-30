@@ -19301,6 +19301,15 @@
   },
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-brightwick-channel.md"
+   ],
+   "sha256": "1329bc619fdf7ed3a201f9862d6ae9d89043ff59cd0f3bd7d4c68d726a7597ef",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general remedy. The configured channel, server ID and original receipt verified a display name change. No bridge change was necessary."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-30-brightwick-admission.md"
    ],
    "sha256": "ea05f5ff3ac1a79d094797f2620a12b93fe07ac590faa066b0ea9e4c34c342b1",
@@ -19329,9 +19338,18 @@
   },
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-scene-build.md"
+   ],
+   "sha256": "30c901e4274767435ed231f1cfc43dbec1dab4eda706090114a985cd389a3cfb",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general remedy. The pinned Blood compiler is already documented. The scene cameras, role pages and managed preview are specific to Brightwick."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-swim-and-trail.md"
    ],
-   "sha256": "04d650de87910c7681ecef105a27aab93da7af59fb0cfdcbc1a3dae17d7c86c1",
+   "sha256": "d87497a7ac1cffca9fb48991e3e2930aab66f8b3e7ca3e3f9e72d2c6a9b8f203",
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. Keep the stroke, entrance, replay and host checks in Brightwick. The bound address, timing and scene transitions are specific to this game."
