@@ -231,6 +231,8 @@ directory symlinks for this personal-skill layout. The full inventory lives in
 [`dot_agents/skills/README.md`](dot_agents/skills/README.md), but the
 main categories are more interesting than a flat list.
 
+[Blood App](dot_agents/skills/blood-app/SKILL.md) (`$blood-app`) covers new Blood apps and ports. Preview its layout with `bash ~/.agents/skills/blood-app/scripts/bootstrap sample --toolchain 0.0.25`. Select a pin compatible with your dependencies before applying.
+
 #### Git Workflow
 
 Representative highlights:

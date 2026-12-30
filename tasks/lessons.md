@@ -368,3 +368,5 @@
 - 2026-12-27: Test BloodDisk checkout discovery with a temporary HOME and no --dir. Explicit paths hid a moved default.
 
 - 2026-12-28: When tee feeds both Bite and xclip, redirect xclip stdout so its background owner cannot keep the Bite input pipe open. See [tmux release](../docs/postmortem/2026-12-28-tmux-drag-bite.md).
+
+- 2026-12-30: When renaming a skill, compare every frozen routing result before updating the case and catalog hashes. Preserve the case ID, input and accuracy floor.

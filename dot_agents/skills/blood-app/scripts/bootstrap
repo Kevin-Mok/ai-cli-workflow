@@ -3,17 +3,17 @@
 set -euo pipefail
 usage() {
     cat <<'EOF'
-usage: scripts/bootstrap NAME [--root DIR] [--toolchain X.Y.Z] [--native] [--apply]
+usage: scripts/bootstrap NAME [--root DIR] --toolchain X.Y.Z [--native] [--apply]
   NAME       lowercase package name (a-z, digits, _); project dir and package name
   --root     directory to create the project in (default: current directory)
-  --toolchain Blood version to pin (default: 0.0.22)
+  --toolchain Blood version to pin (required, check package compatibility first)
   --native   also create native/ for a C boundary
   --apply    write files; without it, print the plan only
 EOF
 }
 case "${1:-}" in -h|--help) usage; exit 0 ;; '') usage >&2; exit 2 ;; esac
 name=$1; shift
-root=$PWD toolchain=0.0.22 native=0 apply=0
+root=$PWD toolchain= native=0 apply=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --root) [ $# -ge 2 ] || { usage >&2; exit 2; }; root=$2; shift 2 ;;
@@ -62,7 +62,7 @@ members='"core", "app"'
 packages='core app'
 [ "$native" -eq 1 ] && members='"core", "native", "app"' && packages='core native app'
 cat > "$dir/workspace.blood" <<EOF
-/// $name: one line on what it is. \`core/\` holds the logic, \`app/\` the entry${native:+, \`native/\` the C boundary}.
+/// $name: shared logic in core/ and entry point in app/.
 Workspace {
     toolchain: "$toolchain"
     members: [$members]
@@ -128,7 +128,7 @@ usage() { echo "usage: scripts/check FILE.blood MIN_TESTS   (runs FILE_tests.blo
 case "${1:-}" in -h|--help) usage; exit 0 ;; esac
 [ $# -eq 2 ] && [[ $2 =~ ^[0-9]+$ ]] || { usage >&2; exit 2; }
 cd "$(dirname "$0")/.." || exit 2
-export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN="${BLOOD_TOOLCHAIN:-TOOLCHAIN_PIN}"
+export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN="TOOLCHAIN_PIN"
 file=$1 min=$2 tests="${1%.blood}_tests.blood"
 fail() { echo "FAIL $file: $1"; exit 1; }
 [ -f "$file" ] || fail "no such file"

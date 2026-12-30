@@ -88,6 +88,7 @@ were not individually ranked and do not create extra rows here.
 | existing:malicious-skill-check | 4 | 2 | 210 | 1725 | 96 | 10.46 | Owns hostile-skill triage | 2026-12-21 LeaderboardCoup protection; 22 scanner tests | none |
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
 | existing:gh-publish | 4 | 2 | 219 | 8215 | 260.125 | 3.84 | Owns public GitHub launch surfaces | 2026-12-26 user request; README audit and screenshots merged in; L110/F109 | none |
+| existing:blood-app | 5 | 2 | 355 | 9788 | 333.45 | 3.60 | Blood-first project creation, ports and gates | 2026-12-30 bspotify and picom | Supersedes existing:blood-rewrite |
 | existing:blood-rewrite | 5 | 2 | 355 | 8703 | 306.33 | 3.92 | Owns Kevin's Blood project layout, port procedure and dev gates | 2026-12-26 picom rewrite request; house style in `/home/kevin/coding/blood` | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
@@ -390,6 +391,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use to audit repo AI instructions, skill catalogs, references, provenance, duplication, context size or workflow drift; before/after instruction optimization.",
       "description_sha256": "b9306117b7d2f25a27432994699ccbb4060de57ac7a5d44d43420c83c1905e39",
       "job": "Audit AI instructions, skill catalogs, duplication and workflow drift.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-app": {
+      "candidate": "existing:blood-app",
+      "description": "Use when porting or rewriting a project into Blood, or starting a new Blood app in Kevin's house style. Triggers on \"rewrite X in Blood\", \"Blood port\", \"port picom/fondly to Blood\", a new Blood project under /home/kevin/coding/blood, a checkout with workspace.blood, or any work that must match the bond, bitty, blooddisk, bls, burst and bvid conventions.",
+      "description_sha256": "fd3131256da678e67b9481bd791dfb72ece34d39371d125e662598826322b443",
+      "job": "Build Blood apps and port projects with pinned dependencies and tested platform boundaries.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

@@ -4,12 +4,12 @@ Exact shapes from `bond`, `bitty`, `banger`, `bring`, `bvid`, `bcsv`, `bdu`, `bl
 
 ## Workspace
 
-`workspace.blood` at the root, with the toolchain pinned:
+`workspace.blood` at the root, with an explicit pin. Replace this example with the version verified for your dependencies.
 
 ```blood
 /// <name>: <one line>. `core/` holds the logic, `app/` the window, `native/` the C boundary.
 Workspace {
-    toolchain: "0.0.22"
+    toolchain: "0.0.25"
     // Ours first, then vendored Blood packages copied into pkg/ by scripts/vendor.
     members: ["core", "native", "app", "pkg/ui", "pkg/verify"]
 }

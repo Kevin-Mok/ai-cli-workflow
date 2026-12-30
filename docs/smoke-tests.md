@@ -15,6 +15,11 @@ searches run before completion and any commit; do not use them to fill the hando
 - **Action** — Run `~/coding/blood/blink/target/blink https://github.com/Kevin-Mok/ai-cli-workflow --all --audit` before and after an authorized preview update.
 - **Expected** — Five estimates identify the winning tags. Compare the served image at 400 px and the description against the proposed pair. Flag stale results and leave feedback-only requests unchanged.
 
+## Blood App
+
+- **Action** — In a fresh terminal, run `bash ~/.agents/skills/blood-app/scripts/bootstrap sample --root (mktemp -d) --toolchain 0.0.25 --native` in fish.
+- **Expected** — The preview lists the workspace, native shim and tests. It creates no project. Omitting the pin exits 2. Claude and Codex both resolve `$blood-app` to the same skill.
+
 ## Blood i3 panel on ubuntu-h7
 
 - **Action** — Run `scripts/switch status` in the Blood bar checkout, then change workspace and enter and leave resize mode.

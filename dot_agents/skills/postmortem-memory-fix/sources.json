@@ -9246,6 +9246,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-blood-app-rename.md"
+   ],
+   "sha256": "3bbd99bc848e2e47b8cefefa38b233ccb5382d904ee21a8d6aa0ef61f90c399e",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. A literal source edit and the existing frozen-case gate exposed both mismatches. The generator and all routing outcomes were verified."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-29-brightwick-family.md"
    ],
    "sha256": "295c2a995e8f26cbb11315c89fcad47f683228cf96026bd295be12ba90a30760",

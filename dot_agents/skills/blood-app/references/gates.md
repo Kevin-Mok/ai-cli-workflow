@@ -15,7 +15,7 @@ case "${1:-}" in -h|--help) usage; exit 0 ;; esac
 [ $# -eq 2 ] && [[ $2 =~ ^[0-9]+$ ]] || { usage >&2; exit 2; }
 cd "$(dirname "$0")/.." || exit 2
 export PATH="$HOME/.blood/bin:$PATH"
-export BLOOD_TOOLCHAIN="${BLOOD_TOOLCHAIN:-0.0.22}"
+export BLOOD_TOOLCHAIN="X.Y.Z"  # substitute the verified workspace pin when generating this script
 export BLOOD_CC="${BLOOD_CC:-$PWD/scripts/cc}"
 file=$1 min=$2 tests="${1%.blood}_tests.blood"
 fail() { echo "FAIL $file: $1"; exit 1; }
@@ -61,7 +61,7 @@ exec "$cc" "$@"
 
 Pin one Blood tag, copy only the packages the project uses, and apply local patches:
 
-- `want=v0.0.22`; refuse if `.ref/blood` is not exactly that tag.
+- `want=v$BLOOD_TOOLCHAIN`; refuse if `.ref/blood` is not exactly that tag.
 - Copy into `pkg/` (or `vendor/`) only the deps named in the manifests.
 - Write `pkg/.version` so the next run skips unchanged copies.
 - Apply `patches/**/*.patch` with `git apply`, skipping patches already applied.

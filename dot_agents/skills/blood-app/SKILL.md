@@ -1,26 +1,32 @@
 ---
-name: blood-rewrite
+name: blood-app
 description: Use when porting or rewriting a project into Blood, or starting a new Blood app in Kevin's house style. Triggers on "rewrite X in Blood", "Blood port", "port picom/fondly to Blood", a new Blood project under /home/kevin/coding/blood, a checkout with workspace.blood, or any work that must match the bond, bitty, blooddisk, bls, burst and bvid conventions.
 ---
 
-# Blood rewrite
+# Blood App
 
-Kevin's Blood projects share one house style. A new rewrite matches it by copying the layout, test discipline and gates below, not by inventing a fresh structure. Every convention here is visible in at least two of `bond`, `bitty`, `blooddisk`, `bls`, `burst` and `bvid`.
+Kevin's Blood projects share one house style. Use this layout, test discipline and release process for both new apps and rewrites. Every convention here is visible in at least two of `bond`, `bitty`, `blooddisk`, `bls`, `burst` and `bvid`.
 
 ## Read before writing
 
 - Blood language and compiler: https://github.com/anomalyco/blood (`skills/blood/SKILL.md`, `docs/style.md`, `docs/guide/`)
-- Local checkout of that repo: `/home/kevin/coding/blood/blood-code`
-- Language, syntax, std signatures: `/home/kevin/coding/blood/blood-code/skills/blood/SKILL.md`
-- Style, naming, visibility: `/home/kevin/coding/blood/blood-code/docs/style.md`
+- Local checkout of that repo: `~/coding/blood/official/blood-code`
+- Language, syntax, std signatures: `~/coding/blood/official/blood-code/skills/blood/SKILL.md`
+- Style, naming, visibility: `~/coding/blood/official/blood-code/docs/style.md`
 - Worked rewrite: `/home/kevin/coding/blood/bond` (`plans/bond.md`, `prompts/bond-card.md`, `scripts/check`)
 - Reference projects in `/home/kevin/coding/blood`: `bond` (Rust port, native FFI), `bitty` (X11 terminal, profiles), `banger`/`bring` (multi-app workspaces), `bvid` (native video), `blooddisk` (Makefile app), `bls` (CLI), `burst` (small CLI with X11 FFI)
 
 Read the closest reference project's `workspace.blood`, package manifests, `README.md`, and one `x.blood` plus `x_tests.blood` pair before writing code. Blood is newer than model training: look syntax and APIs up with `blood guide TOPIC`, `blood map --sig 'NAME.*'`, `blood show --docs SYM`, or a grep in `blood-code/pkg`. Never guess.
 
+## Blood first
+
+Write all feasible code in Blood, starting with the standard library and first-party packages. For each external dependency and each non-Blood file, record the capability gap, alternatives checked and reason in the project plan. Pin dependencies and check licences. Keep platform glue limited to the missing interface. Put state, persistence, synchronization and rendering logic in Blood.
+
+For GUI work, consult [Switchblade](https://github.com/anomalyco/switchblade) for cross-platform structure, native integrations and shared web rendering. Use [PoraUI](https://github.com/Porabuild/PoraUI) for components, charts, themes and WebAssembly where compatible. Check Blood’s own UI, JNI and packaging first. For listening analytics, use the [original dashboard](https://github.com/Kevin-Mok/spotify-library-intelligence-dashboard) for chart ideas and the `timestamp,track_id` CSV contract. These are references, not a dependency list.
+
 ## House layout
 
-Run this skill's bootstrap as `bash <skill-dir>/scripts/bootstrap NAME` (dry-run first), then adjust. The live copy is not executable, so call it through `bash`:
+Preview with `bash ~/.agents/skills/blood-app/scripts/bootstrap NAME --toolchain X.Y.Z`. Check the file list before adding `--apply`. Use `--native` only for a justified boundary.
 
 ```text
 name/
@@ -42,7 +48,7 @@ name/
 
 Rules that hold across the projects:
 
-- `workspace.blood` always pins `toolchain: "X.Y.Z"`. Match the pin the active projects share (0.0.22 today); check the newest pin before copying. Never leave the toolchain implicit.
+- `workspace.blood` always pins `toolchain: "X.Y.Z"`. Check dependency manifests, `blood toolchain list` and `BLOOD_TOOLCHAIN=X.Y.Z blood version`. Verify the pinned compiler, package sources and target builds together. For example, PoraUI v0.3.0 pins Blood 0.0.25. Never infer compatibility from the global default.
 - One directory per package. `core/` holds pure, testable logic, `app/` holds the entry point and UI/terminal wiring, and C lives only in `native/` (or a pinned `vendor/`) behind an `extern service`. Package names concatenate: `<name>core`, `<name>`, `<name>native` (`bondcore`, `bond`, `bondnative`). `native` is the only package that needs `allow_ffi: true` dependencies where that can be avoided.
 - A small CLI may use one root package (`bls`, `burst`, `bssh`) instead of the three-package split. A project with one binary and no native code can start with `app/` only.
 - Tests are sibling `x_tests.blood` files in the same folder. Test titles are sentences and each fact gets its own `assert`. Unit tests do not live in a separate `tests/` tree.
@@ -77,7 +83,7 @@ https://github.com/anomalyco/blood/tree/edaac4917b4f33f7f2b53953348788b79a9b4ba4
 - Prefer pure Blood. Every `native/` file must earn its place; apps like `bdu` and `blood-loc` ship zero C of their own.
 - Keep `caps` narrow (`pkg/walk` with `.Env, .Fs`; `pkg/terminal` with `.Env, .Tty`), so `blood check` proves the app cannot reach anything else.
 
-A GUI app like picom uses the same app rules plus `core/` and `native/` for its X11/GL boundary.
+A compositor like picom adds `core/` and a narrow `native/` X11/GL boundary when the first-party packages fall short.
 
 ## Native and FFI
 

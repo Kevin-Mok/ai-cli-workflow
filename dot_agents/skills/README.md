@@ -8,6 +8,7 @@ and handoff workflows instead of removing their safeguards.
 
 ## Instruction Quality And Memory
 
+- [`blood-app`](blood-app/SKILL.md) covers Blood projects, ports, native boundaries and build gates.
 - [`cli-output`](cli-output/SKILL.md): Apply emoji hierarchy, aligned labels,
   `--plain`/`--details` and progress to human-facing script and CLI output.
 - [`tui`](tui/SKILL.md): Build and verify terminal UIs with OpenTUI from a tested

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blood App"
+  short_description: "Build or port apps in Blood with pinned dependencies"
+  default_prompt: "Use $blood-app to build or port this app in Blood and verify its project gates."
