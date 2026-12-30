@@ -79,7 +79,7 @@ were not individually ranked and do not create extra rows here.
 | existing:postmortem-fix | 1 | 0 | 109 | 340 | 36 | 5.59 | Alias only; duplicate job, kept for short-name resolution | approved alias; alias exception | existing:postmortem-memory-fix |
 | existing:context-handoff | 3 | 1 | 138 | 2654 | 100 | 6.94 | Broader, smaller handoff survivor | L16/F10; long tasks | none |
 | existing:playwright | 4 | 2 | 212 | 3923 | 151 | 6.62 | Effective browser-test workflow | L7/F6; frontend/extension tests; 16 missed loads | none |
-| existing:gauntlet-loop | 3 | 2 | 106 | 1702 | 69.05 | 11.59 | Bounded trials and holdout validation | Résumé gauntlet and user request | none |
+| existing:gauntlet | 3 | 2 | 108 | 2062 | 78.55 | 10.18 | Bounded trials and holdout validation | Résumé gauntlet and user request | none |
 | existing:login-rescue | 3 | 2 | 177 | 535 | 57.625 | 13.88 | Restore GDM or start i3 after checking for an open desktop | Bouncer rescue plan and 16 stubbed command tests | none |
 | existing:systemd-service | 4 | 2 | 253 | 7483 | 250.325 | 4.00 | Owns unit lifecycle, health and crash proof | 2026-12-23 request; real kill -9 restart, health-timer recovery of a hung unit, enable and linger proof | none |
 | existing:morning | 2 | 2 | 258 | 1328 | 97 | 6.14 | Small explicit start-of-day workflow | L1; pairs with overnight workflow | none |
@@ -627,10 +627,10 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:gauntlet-loop": {
-      "candidate": "existing:gauntlet-loop",
-      "description": "Use for a gauntlet loop or hill climb to improve a prompt, workflow or implementation across scored cases.",
-      "description_sha256": "6f9eec97f4bc2b36d7438de523a69f65fecfa221e0cf90bb5bb1e7d6ec76d95d",
+    "repo:gauntlet": {
+      "candidate": "existing:gauntlet",
+      "description": "Use for a gauntlet or hill climb across scored cases. Evaluate, then optimize unless asked to evaluate only.",
+      "description_sha256": "12b1ebca639a6df6b981d5ec8b2a6076df103c846f8b59ddf31961e404af7f66",
       "job": "Compare single changes across cases and validate the winner on unseen inputs.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",

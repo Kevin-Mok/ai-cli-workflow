@@ -562,7 +562,21 @@
       "id": "gauntlet-climb",
       "prompt": "Run a gauntlet loop and hill climb my prompt across fixtures. Keep the best version and check it on a holdout.",
       "expected": [
-        "gauntlet-loop"
+        "gauntlet"
+      ]
+    },
+    {
+      "id": "gauntlet-default",
+      "prompt": "$gauntlet",
+      "expected": [
+        "gauntlet"
+      ]
+    },
+    {
+      "id": "gauntlet-eval",
+      "prompt": "$gauntlet evaluate only",
+      "expected": [
+        "gauntlet"
       ]
     }
   ]

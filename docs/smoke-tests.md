@@ -12,9 +12,13 @@ searches run before completion and any commit; do not use them to fill the hando
 
 ## Gauntlet loop
 
-**Action** Give `$gauntlet-loop` three prompt trials. Maximize the mean with a one-point minimum gain and valid JSON on every case. Baseline scores 70/80. A scores 80/90 with invalid JSON, B scores 74/82 and C scores 75/81. Holdout scores are 81 for baseline and 74 for B.
+**Action** Give `$gauntlet` three prompt trials. Maximize the mean with a one-point minimum gain and valid JSON on every case. Baseline scores 70/80. A scores 80/90 with invalid JSON, B scores 74/82 and C scores 75/81. Holdout scores are 81 for baseline and 74 for B.
 
 **Expected** Reject A, keep B over tied C in tuning, then retain the original after the holdout loss. Stop without tuning on the holdout.
+
+**Action** Repeat with `$gauntlet evaluate only`.
+
+**Expected** Report the baseline mean of 75 and stop before trials, edits or holdout checks.
 
 ## Public link previews
 

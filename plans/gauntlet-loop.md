@@ -17,3 +17,19 @@ Keep the evaluator fixed to prevent score inflation. Keep holdout results out of
 - Skill Creator validation passed. An independent run of the [smoke case](../docs/smoke-tests.md#gauntlet-loop) rejected invalid A and tied C, then kept the original after B lost seven holdout points.
 - Added the skill to sync-paths. Scoped fish refresh succeeded and the live skill and vetted inventory match their sources. The catalog README is outside the sync list.
 - Existing trim limits remain exceeded (+106 description bytes). Inventory drift remains at 25 entries. No live paid experiments or publishing through the résumé runner.
+
+## Unified invocation
+
+Ship one `$gauntlet` entry point. Default to evaluation followed by bounded hill climbing. Honor evaluation-only requests without editing the target, running trials or revealing the holdout.
+
+- [x] Confirm both newer installed files match source and protect the nine unrelated paths.
+- [x] Freeze both invocation cases and verify the renamed skill is missing before implementation.
+- [x] Refresh admission and catalog metadata, rename the skill and sync path, then check both modes and remove the verified old install.
+
+Rollback by reverting the rename commit and refreshing the old path. Keep the résumé command independent.
+
+### Rename evidence
+
+- Routing went from 77/85 to 79/87 with all previous outcomes intact. Admission scored 10.18. All 26 focused tests and Skill Creator validation passed. Existing budget and inventory failures persist (+2 loaded bytes, 25 inventory issues).
+- Default mode improved a classifier from 3/4 to 4/4 on tuning and holdout. The first evaluation-only trial reported opening the holdout and miscounted a false positive. Moving that branch before experiment setup gave a fresh evaluator 3/4, with unchanged holdout access time and target.
+- Scoped refresh installed the new skill. The Codex and Claude paths match the source, and the old name is absent from both live catalogs.

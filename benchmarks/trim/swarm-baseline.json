@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "9a0fc160c843e5ee66e85fef12387337250f65b8990163c2d07d21dc1b047584",
-  "catalog_sha256": "88071992249de03714baf4c01ed8ed0d31cde94b18747f3fc9ebae1f165a5865",
-  "case_count": 85,
-  "exact_matches": 77,
-  "exact_match_accuracy": 0.9058823529411765,
-  "micro_precision": 0.9444444444444444,
-  "micro_recall": 0.9444444444444444,
-  "micro_f1": 0.9444444444444444,
+  "cases_sha256": "6232a97f27d1c009a70564fe8307e55a6047e52a65a9a69a22be8011a9ceb6c6",
+  "catalog_sha256": "848acb552790d23b31949221ad713ff23ec5918046e25dc23dfeb39f1d5b9cd1",
+  "case_count": 87,
+  "exact_matches": 79,
+  "exact_match_accuracy": 0.9080459770114943,
+  "micro_precision": 0.9459459459459459,
+  "micro_recall": 0.9459459459459459,
+  "micro_f1": 0.9459459459459459,
   "per_case": [
     {
       "id": "brand-kit",
@@ -350,9 +350,17 @@
     {
       "id": "gauntlet-climb",
       "exact_match": true
+    },
+    {
+      "id": "gauntlet-default",
+      "exact_match": true
+    },
+    {
+      "id": "gauntlet-eval",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added web-fps FPS and quality routing. Added gauntlet loop routing.",
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added web-fps FPS and quality routing. Added gauntlet loop routing. Added unified gauntlet and evaluation-only requests.",
   "gate_errors": [],
-  "baseline_accuracy": 0.9047619047619048
+  "baseline_accuracy": 0.9058823529411765
 }

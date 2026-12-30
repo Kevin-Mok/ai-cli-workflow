@@ -8,6 +8,6 @@ PASS/DENY before adding; v0-5,u0-2; cost=desc/4+body/40; score=(2v+u)/(cost/100)
 
 Notes: [skill-admissions-notes.md](skill-admissions-notes.md).
 
-PASS · [Game README, Brightwick, releases and gauntlet-loop](skill-admissions-current-main.json)
+PASS · [Game README, Brightwick, releases and gauntlet](skill-admissions-current-main.json)
 
 PASS · [Blink and Blood app publishing](skill-admissions-gh-publish.md)
