@@ -34,6 +34,28 @@ The shared desktop sink used by Chrome was muted. Spotify's dedicated `spotify_c
 - `scripts/executable_audio-mute` now records intentional default-sink mute in runtime state under the shared `audio-mute` lock; the watcher honors that marker and clears stale markers once the sink is unmuted.
 - Live verification with the service active: `pactl set-sink-mute "$(pactl get-default-sink)" 1` was auto-cleared and logged; `~/scripts/audio-mute` recorded the marker, stayed muted until toggled back, then removed the marker.
 
+## Repeat occurrence (2026-12-30, live)
+
+- Symptom matched: YouTube playing in Chrome with no audio; `pactl list sinks`
+  showed default `alc897_dual_output` `Mute: yes` at 100%, Chrome sink input
+  `685941` uncorked/unmuted at 80% on sink 41, Spotify playing on
+  `spotify_cable` (sink 40).
+- The autofix service was healthy (`audio-autofix.service` active since the
+  2026-12-27 boot) but silent because
+  `/run/user/1000/audio-mute/intentional-default-sink-mute` existed, born
+  17:34:27 that day, and the journal showed `audio-mute` logging `🔊 Muted` at
+  the same second. The mute was a deliberate `audio-mute` toggle (Super+M /
+  XF86AudioMute), so the watcher correctly honored the intent marker instead
+  of unmuting.
+- Remedy: `pactl set-sink-mute alc897_dual_output 0`, removed the marker,
+  `fix-audio --check` reported the default sink at 100% unmuted with the
+  Chrome stream audible. User confirmed sound.
+- Diagnostic nuance: when the sink is muted *and* the intent marker exists,
+  check the marker mtime against `journalctl --user | grep '🔊 Muted'` before
+  assuming an accidental mute; a recent match means the desktop mute key was
+  pressed, not drift. Otherwise `~/scripts/audio-mute` or
+  `~/scripts/fix-audio` restores state without the 17:34-style surprise.
+
 ## Limits
 
 - The event that muted the default sink was not identified. Volume/mute persistence after reboot remains unverified.

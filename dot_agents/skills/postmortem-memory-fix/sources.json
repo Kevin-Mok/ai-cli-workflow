@@ -2575,15 +2575,16 @@
    "confidence": "confirmed",
    "diagnostics": [
     "Inspect service health, default sink, explicit mute state and active stream routing with wpctl/pactl.",
-    "Confirm the intended output before restarting services or changing drivers. Apps routed through a dedicated cable sink (such as Spotify on spotify_cable) bypass the default sink mute; inspect the muted app's routed sink explicitly."
+    "Confirm the intended output before restarting services or changing drivers. Apps routed through a dedicated cable sink (such as Spotify on spotify_cable) bypass the default sink mute; inspect the muted app's routed sink explicitly.",
+    "When the sink is muted and $XDG_RUNTIME_DIR/audio-mute/intentional-default-sink-mute exists, compare its mtime with journalctl --user lines from audio-mute before calling it accidental: a recent match means the desktop mute key was pressed and the autofix is correctly honoring intent."
    ],
    "id": "local-audio-sink-mute",
-   "limitations": "Healthy services and active streams alone do not prove audible physical output. This remedy requires evidence of mute/routing state; it does not diagnose every audio outage. Audible playback through a separate cable sink does not prove the default sink is unmuted.",
+   "limitations": "Healthy services and active streams alone do not prove audible physical output. This remedy requires evidence of mute/routing state; it does not diagnose every audio outage. Audible playback through a separate cable sink does not prove the default sink is unmuted. A deliberate desktop mute looks identical to the incident except for the intent marker and its journal timestamp.",
    "reference": "references/operational-drift.md#local-audio-sink-mute",
-   "remedy": "Clear mute on the selected default sink and route active sink inputs to it; keep diagnostic mode read-only and service restart opt-in.",
+   "remedy": "Clear mute on the selected default sink and route active sink inputs to it; keep diagnostic mode read-only and service restart opt-in. When the mute carries a fresh intent marker from the desktop mute key, remove that marker while unmuting, or the watcher will keep the mute in place.",
    "sources": [
     "68876a67a7c55715303fcfe199624224f179cf3fb2400991cd01396302b73dd8",
-    "c155be4bde8d9629584fb0cbe7f45c8ecb283063d024c113491610083589d84c"
+    "cfd97ba4c7623e167f6e72cdadf009d84b3dfc663f7b2260b940d3b5581fc8e6"
    ],
    "status": "verified_fix",
    "symptoms": [
@@ -2592,7 +2593,7 @@
     "Chrome silent while Spotify on spotify_cable is audible"
    ],
    "topic": "operational-drift",
-   "verification": "Focused fake-pactl regression and shell syntax passed; live wpctl after repair showed the analog sink at the original volume without MUTED and both application streams still routed there. In the 2026-12-16 Chrome case, unmuting and raising alc897_dual_output restored audible playback, confirmed by live monitor signal capture and the user.",
+   "verification": "Focused fake-pactl regression and shell syntax passed; live wpctl after repair showed the analog sink at the original volume without MUTED and both application streams still routed there. In the 2026-12-16 Chrome case, unmuting and raising alc897_dual_output restored audible playback, confirmed by live monitor signal capture and the user. Repeat on 2026-12-30: the same sink was muted by a real 17:34 audio-mute keypress, the healthy watcher left it alone because of the intent marker, and unmuting plus marker removal restored audio with user confirmation.",
    "verification_scope": "runtime"
   },
   {
@@ -18534,11 +18535,11 @@
    ]
   },
   {
-   "sha256": "c155be4bde8d9629584fb0cbe7f45c8ecb283063d024c113491610083589d84c",
+   "sha256": "cfd97ba4c7623e167f6e72cdadf009d84b3dfc663f7b2260b940d3b5581fc8e6",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-16-chrome-silent-muted-default-sink.md"
    ],
-   "reviewed_on": "2026-12-16",
+   "reviewed_on": "2026-12-30",
    "findings": [
     "local-audio-sink-mute"
    ]
