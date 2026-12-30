@@ -19425,6 +19425,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. A fresh Chrome profile with software WebGL rendered the Brightwick review. The original session’s driver condition and hardware performance remain unknown."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-inventory-checkout.md"
+   ],
+   "sha256": "473a67e3bd0c8809c28e8a66d881dc61f2c80996133960b35fa4b527fde75fc7",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. Brightwick already specifies Blood 0.0.25. Building with that version restored module delivery and tests. Chrome confirmed the revised inventory label."
   }
  ],
  "review": {
