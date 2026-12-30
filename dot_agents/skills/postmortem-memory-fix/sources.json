@@ -9296,6 +9296,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-basketball-checks.md"
+   ],
+   "sha256": "69fd28ba6adf9d3bd97c8afe7532b2aa61bedbb45313c56321a3ad9647be33f3",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "Existing Brightwick toolchain guidance covers this verified workaround. Blood v0.0.25 matched the math pin and passed the release suite."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-30-clipboard-rich-copy-residue.md"
    ],
    "sha256": "1a5725583e72cbfe844f8f62a385fa36bf08e7fe031bc1df984885209b151e1d",
