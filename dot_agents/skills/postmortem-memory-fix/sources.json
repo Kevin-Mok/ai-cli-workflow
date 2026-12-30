@@ -19443,6 +19443,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new general guidance. The public texture downloads succeeded with curl and passed local integrity checks. The cause of the first client’s HTTP 403 remains unknown."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/texture-review/docs/postmortem/2026-12-30-surface-array.md"
+   ],
+   "sha256": "50598065bca188a5a03489c4b2f40647e83930e93f7db5c36b5d2ce42754aa1a",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new general guidance. The fallback array padding, palette size and adjacent buffer offsets are specific to Brightwick. Its renderer and Wasm checks cover the fix."
   }
  ],
  "review": {
