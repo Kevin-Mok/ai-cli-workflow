@@ -9296,6 +9296,24 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-wisteria.md"
+   ],
+   "sha256": "09bd2589703bc3cee5c5cd5b55ed8d477399f67813270558393b8ab3ac5cb543",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "The estate layout, camera projection and shared campsite format are Brightwick-specific. The game now checks all three directly."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-wisteria-tags.md"
+   ],
+   "sha256": "254ce8b8ec279475a50689f91c73d4ff9850dec97424ae1664c58800253a4674",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "The project intentionally retained one internal release tag. The version check follows its release plan. Existing cross-filesystem guidance covers the temporary clone."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-basketball-checks.md"
    ],
    "sha256": "a3d6971fc8cf0bd979fa6427d2a97d875dea6a04d9951fb62d748c6221a107e6",
