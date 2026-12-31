@@ -1,0 +1,491 @@
+#!/usr/bin/env python3
+"""Check machine readiness for the Ubuntu 24.04 -> 26.04.1 backup and upgrade.
+
+Usage:
+  ubuntu-upgrade preflight --stage backup [--destination PATH]
+  ubuntu-upgrade preflight --stage upgrade
+  ubuntu-upgrade postflight [--expect 26.04]
+  ubuntu-upgrade postflight --json --plain
+
+Global flags may come before or after the subcommand: --plain (ASCII, no
+emoji), --quiet, --json (one JSON object on stdout), --details, --dry-run.
+
+preflight and postflight never need sudo, never run apt itself and never change
+anything on disk. Exit codes: 0 ready, 2 usage or bad input, 3 runtime failure
+or not ready, 130 interrupt.
+
+Environment overrides:
+  UBUNTU_UPGRADE_OS_RELEASE        file read as /etc/os-release
+  UBUNTU_UPGRADE_APT_ROOT          directory read as /etc/apt
+  UBUNTU_UPGRADE_MOUNTINFO         file read as /proc/self/mountinfo
+  UBUNTU_UPGRADE_REBOOT_REQUIRED   file checked as /var/run/reboot-required
+  UBUNTU_UPGRADE_LOGIN_RESCUE      file checked as /usr/local/sbin/login-rescue
+  UBUNTU_UPGRADE_SPACE_BYTES       free:used bytes, replaces statvfs when set
+  BACKUP_PC                        path to backup-pc (~/scripts/backup-pc, or the
+                                   SUDO_USER home when running as root)
+  CLI_PLAIN                        same as --plain
+"""
+import argparse
+import json
+import os
+import pwd
+import subprocess
+import sys
+from pathlib import Path
+
+EXIT_OK = 0
+EXIT_USAGE = 2
+EXIT_NOT_READY = 3
+SOURCE_RELEASE = "24.04"
+TARGET_RELEASE = "26.04"
+DEFAULT_DESTINATION = "/mnt/usb-8tb/ubuntu-26-upgrade-backup"
+SUPPORTED_FSTYPES = ("ext4", "xfs", "btrfs", "f2fs")
+STALE_MOUNT_PREFIXES = ("/mnt/", "/media/")
+
+
+def os_release_path() -> Path:
+    return Path(os.environ.get("UBUNTU_UPGRADE_OS_RELEASE", "/etc/os-release"))
+
+
+def apt_root() -> Path:
+    return Path(os.environ.get("UBUNTU_UPGRADE_APT_ROOT", "/etc/apt"))
+
+
+def mountinfo_path() -> Path:
+    return Path(os.environ.get("UBUNTU_UPGRADE_MOUNTINFO", "/proc/self/mountinfo"))
+
+
+def reboot_required_path() -> Path:
+    return Path(os.environ.get("UBUNTU_UPGRADE_REBOOT_REQUIRED", "/var/run/reboot-required"))
+
+
+def login_rescue_path() -> Path:
+    return Path(os.environ.get("UBUNTU_UPGRADE_LOGIN_RESCUE", "/usr/local/sbin/login-rescue"))
+
+
+def backup_pc_path() -> Path:
+    """Resolve backup-pc through the invoking user, not root, when run via sudo."""
+    override = os.environ.get("BACKUP_PC")
+    if override:
+        return Path(override).expanduser()
+    home = Path.home()
+    sudo_user = os.environ.get("SUDO_USER")
+    if sudo_user and os.geteuid() == 0:
+        try:
+            home = Path(pwd.getpwnam(sudo_user).pw_dir)
+        except KeyError:
+            pass
+    return home / "scripts/backup-pc"
+
+
+def run(command: list) -> tuple:
+    """Run one external command and return its exit code and combined output."""
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        return 127, str(exc)
+    return result.returncode, ((result.stdout or "") + (result.stderr or "")).strip()
+
+
+def read_os_release(path: Path) -> dict:
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return {}
+    values = {}
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, _, value = stripped.partition("=")
+        values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def stale_fuse_mounts(path: Path) -> list:
+    """Return (mount point, fstype) for FUSE mounts under /mnt or /media."""
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    stale = []
+    for line in lines:
+        fields = line.split()
+        if len(fields) < 7 or "-" not in fields[5:]:
+            continue
+        separator = fields.index("-", 5)
+        mount_point = fields[4]
+        if mount_point.startswith(STALE_MOUNT_PREFIXES) and len(fields) > separator + 1:
+            fstype = fields[separator + 1]
+            if fstype.startswith("fuse"):
+                stale.append((mount_point, fstype))
+    return stale
+
+
+def mount_info(path: Path) -> tuple:
+    """Return (source, fstype, options) for a path, or None when unreadable.
+
+    A path can resolve to a stack of mounts (an autofs automount unit under the
+    real filesystem), so keep the last non-autofs row: that is the live mount.
+    """
+    code, text = run(["findmnt", "-n", "-o", "SOURCE,FSTYPE,OPTIONS", "-T", str(path)])
+    if code != 0 or not text:
+        return None
+    rows = []
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) >= 3:
+            rows.append((fields[0].strip('"'), fields[1], fields[2]))
+    if not rows:
+        return None
+    live = [row for row in rows if row[1] != "autofs"]
+    return (live or rows)[-1]
+
+
+def block_disk(source: str) -> str:
+    """Return the parent block disk (for example nvme0n1) of a mount source."""
+    base = source.strip().strip('"').split("[")[0]
+    code, text = run(["lsblk", "-n", "-o", "PKNAME", base])
+    if code != 0:
+        return ""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return lines[0] if lines else ""
+
+
+def used_bytes(path: Path) -> int:
+    stats = os.statvfs(path)
+    return (stats.f_blocks - stats.f_bfree) * stats.f_frsize
+
+
+def space_problem(probe: Path) -> str:
+    """None when the destination has enough room for / plus a separate /home."""
+    override = os.environ.get("UBUNTU_UPGRADE_SPACE_BYTES")
+    if override:
+        try:
+            free_text, used_text = override.split(":")
+            free, needed = int(free_text), int(used_text)
+        except ValueError:
+            return f"invalid UBUNTU_UPGRADE_SPACE_BYTES={override!r}, expected free:used"
+        if free >= needed:
+            return None
+        return f"destination free {free} bytes is below needed {needed} bytes"
+    try:
+        stats = os.statvfs(probe)
+    except OSError as exc:
+        return f"cannot measure free space on {probe}: {exc}"
+    free = stats.f_bavail * stats.f_frsize
+    try:
+        root_device = os.stat("/").st_dev
+        needed = used_bytes(Path("/"))
+        if os.stat("/home").st_dev != root_device:
+            needed += used_bytes(Path("/home"))
+    except OSError as exc:
+        return f"cannot measure / and /home usage: {exc}"
+    if free >= needed:
+        return None
+    return f"destination free {free} bytes is below needed {needed} bytes"
+
+
+def existing_path(path: Path) -> Path:
+    """Return the path itself or its nearest existing parent."""
+    probe = path
+    while True:
+        if probe.exists():
+            return probe
+        if probe.parent == probe:
+            return None
+        probe = probe.parent
+
+
+def common_rows(release: str) -> list:
+    rows = []
+    if release == SOURCE_RELEASE:
+        rows.append({"label": "source release", "ok": True, "detail": release})
+    else:
+        rows.append({"label": "source release", "ok": False,
+                     "detail": f"source release is {release or 'unknown'}, expected {SOURCE_RELEASE}"})
+    stale = stale_fuse_mounts(mountinfo_path())
+    for point, fstype in stale:
+        rows.append({"label": "fuse mount", "ok": False,
+                     "detail": f"stale FUSE mount: {point} ({fstype}); "
+                               f"unmount with fusermount3 -u {point}"})
+    if not stale:
+        rows.append({"label": "mounts", "ok": True,
+                     "detail": "no stale FUSE mounts under /mnt or /media"})
+    return rows
+
+
+def preflight_backup(destination: Path, release: str) -> list:
+    rows = common_rows(release)
+    probe = existing_path(destination)
+    if probe is None:
+        rows.append({"label": "destination", "ok": False,
+                     "detail": f"destination {destination} and its parents are missing"})
+    else:
+        info = mount_info(probe)
+        if info is None:
+            rows.append({"label": "destination filesystem", "ok": False,
+                         "detail": f"cannot read the filesystem of {probe}"})
+        else:
+            source, fstype, options = info
+            writable = "rw" in options.split(",")
+            if fstype in SUPPORTED_FSTYPES and writable:
+                rows.append({"label": "destination filesystem", "ok": True,
+                             "detail": f"{probe} is {fstype} {options}"})
+            else:
+                rows.append({"label": "destination filesystem", "ok": False,
+                             "detail": f"destination {probe} is {fstype} with options {options}; "
+                                       f"need {'/'.join(SUPPORTED_FSTYPES)} and rw"})
+            dest_disk = block_disk(source)
+            root = mount_info(Path("/"))
+            root_disk = block_disk(root[0]) if root else ""
+            home = mount_info(Path("/home")) if Path("/home").exists() else None
+            home_disk = block_disk(home[0]) if home else root_disk
+            if not dest_disk:
+                rows.append({"label": "destination disk", "ok": False,
+                             "detail": f"cannot resolve the parent block disk of {source}"})
+            elif not root_disk:
+                rows.append({"label": "destination disk", "ok": False,
+                             "detail": "cannot resolve the block disk of /"})
+            elif dest_disk in {root_disk, home_disk}:
+                rows.append({"label": "destination disk", "ok": False,
+                             "detail": f"destination disk {dest_disk} is the system disk "
+                                       f"({root_disk} / {home_disk})"})
+            else:
+                rows.append({"label": "destination disk", "ok": True,
+                             "detail": f"{dest_disk} differs from {root_disk} and {home_disk}"})
+        problem = space_problem(probe)
+        rows.append({"label": "free space", "ok": problem is None,
+                     "detail": problem or "enough room for / and /home"})
+    executable = backup_pc_path()
+    if executable.is_file() and os.access(executable, os.X_OK):
+        rows.append({"label": "backup-pc", "ok": True, "detail": str(executable)})
+    else:
+        rows.append({"label": "backup-pc", "ok": False,
+                     "detail": f"backup-pc is not an executable file: {executable}"})
+    return rows
+
+
+def completed_bundles(destination: Path) -> list:
+    found = []
+    try:
+        entries = sorted(destination.iterdir())
+    except OSError:
+        return found
+    for entry in entries:
+        try:
+            if entry.is_dir() and (entry / "COMPLETE").is_file():
+                found.append(str(entry))
+        except OSError:
+            continue
+    return found
+
+
+def preflight_upgrade(destination: Path, release: str) -> list:
+    rows = common_rows(release)
+    bundles = completed_bundles(destination)
+    if bundles:
+        rows.append({"label": "backup bundle", "ok": True, "detail": bundles[-1]})
+    else:
+        rows.append({"label": "backup bundle", "ok": False,
+                     "detail": f"no completed bundle (COMPLETE file) under {destination}"})
+    code, text = run(["apt", "list", "--upgradable"])
+    upgradable = [line for line in text.splitlines() if "[upgradable from:" in line]
+    if upgradable:
+        rows.append({"label": "apt packages", "ok": False,
+                     "detail": f"{len(upgradable)} packages still upgradable: {upgradable[0].strip()}",
+                     "raw": text})
+    else:
+        rows.append({"label": "apt packages", "ok": code == 0,
+                     "detail": "no upgradable packages" if code == 0 else f"apt list exited {code}",
+                     "raw": text})
+    reboot = reboot_required_path()
+    if reboot.exists():
+        rows.append({"label": "reboot", "ok": False,
+                     "detail": f"{reboot} exists; reboot before upgrading"})
+    else:
+        rows.append({"label": "reboot", "ok": True, "detail": "no reboot pending"})
+    code, text = run(["do-release-upgrade", "--check-dist-upgrade-only"])
+    summary = next((line for line in text.splitlines() if TARGET_RELEASE in line), "")
+    if code == 0 and summary:
+        rows.append({"label": "release available", "ok": True, "detail": summary, "raw": text})
+    else:
+        rows.append({"label": "release available", "ok": False,
+                     "detail": f"do-release-upgrade exited {code} without {TARGET_RELEASE}: "
+                               f"{text or 'no output'}",
+                     "raw": text})
+    return rows
+
+
+def guarded(func, default_detail: str) -> dict:
+    try:
+        return func()
+    except Exception as exc:  # a failing check must never raise a traceback
+        return {"ok": False, "detail": f"{default_detail}: {exc}"}
+
+
+def postflight_checks(expect: str) -> dict:
+    release = read_os_release(os_release_path()).get("VERSION_ID", "")
+    checks = {
+        "release": {"ok": release == expect,
+                    "detail": f"VERSION_ID={release or 'unknown'}, expected {expect}"},
+    }
+
+    def nvidia() -> dict:
+        code, text = run(["nvidia-smi"])
+        detail = text.splitlines()[0].strip() if code == 0 and text else f"nvidia-smi exited {code}"
+        return {"ok": code == 0, "detail": detail, "raw": text}
+
+    def gdm3() -> dict:
+        code, text = run(["systemctl", "is-active", "gdm3"])
+        state = text.strip().splitlines()[0] if text.strip() else f"exited {code}"
+        return {"ok": state == "active", "detail": f"gdm3 is {state}", "raw": text}
+
+    def i3() -> dict:
+        user = os.environ.get("SUDO_USER") or os.environ.get("USER") or ""
+        code, text = run(["pgrep", "-u", user, "-x", "i3"])
+        return {"ok": code == 0, "detail": f"i3 running for {user}" if code == 0
+                else f"i3 not running for {user}", "raw": text}
+
+    def login_rescue() -> dict:
+        path = login_rescue_path()
+        ok = path.is_file() and os.access(path, os.X_OK)
+        return {"ok": ok, "detail": str(path) if ok else f"{path} is missing or not executable"}
+
+    def snap() -> dict:
+        code, text = run(["snap", "list"])
+        return {"ok": code == 0, "detail": "snap list works" if code == 0 else f"snap list exited {code}",
+                "raw": text}
+
+    def sources() -> dict:
+        directory = apt_root() / "sources.list.d"
+        disabled = []
+        try:
+            paths = sorted(directory.iterdir()) if directory.is_dir() else []
+        except OSError:
+            paths = []
+        for path in paths:
+            if not path.is_file() or path.suffix not in (".list", ".sources"):
+                continue
+            if path.name.startswith("ubuntu.sources"):
+                continue
+            try:
+                text = path.read_text(errors="replace")
+            except OSError:
+                continue
+            if "disabled on upgrade" in text or "Enabled: no" in text:
+                disabled.append(path.name)
+        return {"ok": True,
+                "detail": f"review disabled sources: {', '.join(disabled)}" if disabled
+                else "no third-party source disabled by the upgrade"}
+
+    checks["nvidia"] = guarded(nvidia, "nvidia check failed")
+    checks["gdm3"] = guarded(gdm3, "gdm3 check failed")
+    checks["i3"] = guarded(i3, "i3 check failed")
+    checks["login_rescue"] = guarded(login_rescue, "login-rescue check failed")
+    checks["snap"] = guarded(snap, "snap check failed")
+    checks["sources"] = guarded(sources, "sources check failed")
+    return checks
+
+
+def add_global_flags(parser, suppress: bool) -> None:
+    default = argparse.SUPPRESS if suppress else False
+    parser.add_argument("--plain", action="store_true", default=default,
+                        help="ASCII output instead of emoji")
+    parser.add_argument("--quiet", action="store_true", default=default,
+                        help="hide human status lines, keep JSON")
+    parser.add_argument("--json", action="store_true", default=default,
+                        help="print one JSON object on stdout")
+    parser.add_argument("--details", action="store_true", default=default,
+                        help="show raw command output on stderr")
+    parser.add_argument("--dry-run", action="store_true", default=default,
+                        help="accepted for the write commands; preflight and postflight change nothing")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="ubuntu-upgrade",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Exit codes: 0 ready, 2 usage or bad input, 3 not ready or runtime "
+               "failure, 130 interrupt. preflight and postflight need no sudo.")
+    add_global_flags(parser, suppress=False)
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
+    preflight = commands.add_parser(
+        "preflight", help="report readiness before the backup or the upgrade",
+        description="Report readiness for the backup or the upgrade stage.")
+    preflight.add_argument("--stage", required=True, choices=("backup", "upgrade"),
+                           metavar="backup|upgrade")
+    preflight.add_argument("--destination", default=DEFAULT_DESTINATION,
+                           metavar="PATH", help=f"backup parent directory (default {DEFAULT_DESTINATION})")
+    add_global_flags(preflight, suppress=True)
+    postflight = commands.add_parser(
+        "postflight", help="check the Ubuntu 26.04 result",
+        description="Check the result of the Ubuntu 26.04 upgrade.")
+    postflight.add_argument("--expect", default=TARGET_RELEASE, metavar="VERSION",
+                            help=f"expected VERSION_ID (default {TARGET_RELEASE})")
+    add_global_flags(postflight, suppress=True)
+    return parser
+
+
+def main(argv=None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not args.command:
+        parser.error("missing command, expected preflight or postflight")
+    plain = bool(args.plain) or bool(os.environ.get("CLI_PLAIN"))
+
+    def emit(label: str, ok: bool, detail: str, raw: str = "") -> None:
+        if args.quiet:
+            return
+        text = f"{label}: {detail}" if detail else label
+        if plain:
+            print(("ok   " if ok else "fail ") + text, file=sys.stderr)
+        else:
+            print(f"{'✔' if ok else '✘'} {text}", file=sys.stderr)
+        if args.details and raw:
+            sys.stderr.write(raw + "\n")
+
+    if args.command == "preflight":
+        destination = Path(args.destination).expanduser()
+        release = read_os_release(os_release_path()).get("VERSION_ID", "")
+        if args.stage == "backup":
+            rows = preflight_backup(destination, release)
+        else:
+            rows = preflight_upgrade(destination, release)
+        for row in rows:
+            emit(row["label"], row["ok"], row.get("detail", ""), row.get("raw", ""))
+        problems = [row["detail"] for row in rows if not row["ok"]]
+        if not args.quiet:
+            if problems:
+                print(f"{'' if plain else '❌ '}not ready: {len(problems)} problem(s)", file=sys.stderr)
+            else:
+                print(f"{'' if plain else '✅ '}ready", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"command": "preflight", "stage": args.stage,
+                              "ready": not problems, "release": release,
+                              "problems": problems, "destination": str(destination)}))
+        return EXIT_OK if not problems else EXIT_NOT_READY
+
+    checks = postflight_checks(args.expect)
+    for name, item in checks.items():
+        emit(name, item["ok"], item["detail"], item.get("raw", ""))
+    ready = all(item["ok"] for item in checks.values())
+    if not args.quiet:
+        failed = [name for name, item in checks.items() if not item["ok"]]
+        if failed:
+            print(f"{'' if plain else '❌ '}not ready: {', '.join(failed)}", file=sys.stderr)
+        else:
+            print(f"{'' if plain else '✅ '}ready", file=sys.stderr)
+    if args.json:
+        print(json.dumps({"command": "postflight", "ready": ready,
+                          "checks": {name: {"ok": item["ok"], "detail": item["detail"]}
+                                     for name, item in checks.items()}}))
+    return EXIT_OK if ready else EXIT_NOT_READY
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130)
