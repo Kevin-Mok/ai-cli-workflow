@@ -60,7 +60,10 @@ the gaps found below.
 - Card OCR reads `Six AI agents.` / `One engineer.` / `Proof in the commits.`
   and the subline and footer; ink bounds keep the headline inside x 64-552.
 - Blink before: description 200 chars, over LinkedIn 150 and Google 160.
-  Blink after: 127 chars; only GitHub's own long `og:title` remains over limits.
+  Blink after: About is 118 chars; GitHub itself appends
+  ` - Kevin-Mok/ai-cli-workflow` (28), so the live `og:description` is 146 and
+  LinkedIn/Google no longer truncate. Only GitHub's generated `og:title`
+  (154-163) stays over platform title limits, which no About text can fix.
 
 ## Risks
 
