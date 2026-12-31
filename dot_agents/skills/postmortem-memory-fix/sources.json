@@ -9320,6 +9320,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-estate-preview.md"
+   ],
+   "sha256": "bbfbb163c289b231687055c82d90faba80dbfc2f1e649436589b5888438826d9",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "Existing service and verified preview guidance covers the stopped listener. Brightwick now serves its versioned playtest separately from the active checkout."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-wisteria.md"
    ],
    "sha256": "09bd2589703bc3cee5c5cd5b55ed8d477399f67813270558393b8ab3ac5cb543",
