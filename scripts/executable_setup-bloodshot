@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Make the Bloodshot hero-film toolchain ready on this Linux host.
+#
+# Usage:
+#   setup-bloodshot                 install everything, then verify
+#   setup-bloodshot --dry-run       print the plan and change nothing
+#   setup-bloodshot --repo PATH     use another bloodshot checkout
+#
+# Runs sudo for the apt step, so it must stay attached to a terminal.
+
+prog=setup-bloodshot
+plain=0
+dry_run=0
+repo="${HOME}/coding/blood/bhero"
+
+usage() {
+  cat <<USAGE
+Usage: $prog [--dry-run] [--plain] [--repo PATH]
+
+One command for the Bloodshot build host: installs the apt dependencies with
+sudo, extracts wgpu-native, and runs the checkout's own setup until it is
+ready.
+
+Options:
+  --dry-run     print every step and change nothing
+  --plain       ASCII output, no emoji
+  --repo PATH   bloodshot checkout to prepare (default ${HOME}/coding/blood/bhero)
+  -h, --help    show this help
+
+Exit status: 0 ready, 2 usage error, 3 runtime failure.
+USAGE
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --dry-run) dry_run=1 ;;
+    --plain) plain=1 ;;
+    --repo)
+      [[ $# -ge 2 && -n "$2" ]] || {
+        printf '%s: --repo needs a path\n' "$prog" >&2
+        exit 2
+      }
+      repo="$2"
+      shift
+      ;;
+    *)
+      printf '%s: unknown option: %s\n' "$prog" "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+say() {
+  local glyph="$1"
+  shift
+  if [[ "$plain" -eq 1 ]]; then
+    printf '%s\n' "$*" >&2
+  else
+    printf '%s %s\n' "$glyph" "$*" >&2
+  fi
+}
+
+run() {
+  if [[ "$dry_run" -eq 1 ]]; then
+    printf '+ %s\n' "$*" >&2
+    return 0
+  fi
+  "$@"
+}
+
+packages=(
+  clang
+  libavcodec-dev
+  libavformat-dev
+  libavutil-dev
+  libswscale-dev
+  libswresample-dev
+  libglu1-mesa-dev
+  glslc
+  libzimg-dev
+)
+
+wgpu_root="${HOME}/.local/opt/wgpu-29"
+wgpu_url="https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip"
+
+missing_cmds=()
+for cmd in apt-get sudo curl unzip python3 dpkg; do
+  command -v "$cmd" >/dev/null 2>&1 || missing_cmds+=("$cmd")
+done
+if [[ ${#missing_cmds[@]} -gt 0 ]]; then
+  say '❌' "missing required commands: ${missing_cmds[*]}"
+  exit 3
+fi
+
+[[ -d "$repo" ]] || {
+  say '❌' "not a directory: $repo"
+  say 'ℹ️' "clone it first: git clone --branch dev https://github.com/anomalyco/bloodshot.git $repo"
+  exit 2
+}
+[[ -x "$repo/scripts/bloodshot" ]] || {
+  say '❌' "no scripts/bloodshot under $repo"
+  exit 2
+}
+
+missing_pkgs=()
+for pkg in "${packages[@]}"; do
+  dpkg -s "$pkg" >/dev/null 2>&1 || missing_pkgs+=("$pkg")
+done
+
+say '🔧' "repo: $repo"
+if [[ ${#missing_pkgs[@]} -eq 0 ]]; then
+  say '✅' "apt dependencies already installed"
+else
+  say '📦' "installing ${#missing_pkgs[@]} apt package(s): ${missing_pkgs[*]}"
+  run sudo apt-get install -y "${missing_pkgs[@]}" || {
+    say '❌' "apt install failed"
+    exit 3
+  }
+fi
+
+if [[ -f "$wgpu_root/include/webgpu/webgpu.h" ]] &&
+  { [[ -f "$wgpu_root/lib/libwgpu_native.a" ]] || [[ -f "$wgpu_root/lib/libwgpu_native.so" ]]; }; then
+  say '✅' "wgpu-native ready at $wgpu_root"
+else
+  say '⬇️' "extracting wgpu-native v29.0.1.1 to $wgpu_root"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/wgpu-native.XXXXXX")"
+  trap 'rm -rf "$tmp"' EXIT
+  if [[ "$dry_run" -eq 1 ]]; then
+    printf '+ curl -fsSL %s -o %s/wgpu.zip\n+ unzip -q %s/wgpu.zip -d %s\n' \
+      "$wgpu_url" "$tmp" "$tmp" "$wgpu_root" >&2
+  else
+    mkdir -p "$wgpu_root"
+    curl -fsSL -o "$tmp/wgpu.zip" "$wgpu_url" &&
+      unzip -q -o "$tmp/wgpu.zip" -d "$wgpu_root" || {
+      say '❌' "wgpu-native extraction failed"
+      exit 3
+    }
+  fi
+fi
+
+say '🎬' "running $repo/scripts/bloodshot setup"
+run bash -c 'cd "$1" && ./scripts/bloodshot setup' _ "$repo" || {
+  say '❌' "bloodshot setup is not ready; read its list above"
+  exit 3
+}
+
+if [[ "$dry_run" -eq 1 ]]; then
+  say 'ℹ️' "dry run complete; nothing was installed or changed"
+  exit 0
+fi
+
+ver="$("$HOME/.local/bin/bloodshot" --version 2>/dev/null || true)"
+say '✅' "bloodshot CLI: ${ver:-not found}"
+say '✅' "Bloodshot host ready. Next: write and verify the film in $repo"
+exit 0

@@ -1116,6 +1116,7 @@
 "scripts/executable_second-brain"
 "scripts/executable_set-dual-jack-audio"
 "scripts/executable_setup-agy-runner"
+"scripts/executable_setup-bloodshot"
 "scripts/executable_setup-codex-notification-speech"
 "scripts/executable_setup-design-skills-timer"
 "scripts/executable_setup-directory-sizes"

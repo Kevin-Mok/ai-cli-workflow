@@ -126,6 +126,12 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - When a fix for a reported issue is ready, deliver it as one runnable script
   the captain can execute with a single command, with a postmortem report
   beside it; state the exact one-line invocation in chat.
+- The script owns every step of that fix, including `sudo` installs, dependency
+  checks and long multi-step setup. Never answer with a numbered list of
+  commands a person must run in order when one script can do the whole job.
+  Make it idempotent, support `--dry-run`, keep the sudo step attached to a
+  terminal so the password prompt works, report what changed, and exit non-zero
+  with an actionable message when a step fails.
 - When changing the Discord/Jarvis bridge, run live connectivity probes
   `jarvis test claude` and `jarvis test opencode`; use Claude `haiku` medium
   and OpenCode `1214` (`opencode-go/deepseek-v4.1-flash#low`).
