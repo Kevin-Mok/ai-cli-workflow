@@ -1285,6 +1285,7 @@
 "dot_agents/skills/blood-heroui/SKILL.md"
 "dot_agents/skills/blood-tui/references/keys-and-states.md"
 "dot_agents/skills/blood-web/references/pipeline.md"
+"dot_agents/skills/blood-web/references/poraui.md"
 "dot_agents/skills/blood-shot/references/commands.md"
 "scripts/executable_sync-bskills"
 "scripts/executable_setup-bskills-timer"
