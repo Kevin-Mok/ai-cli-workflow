@@ -19911,6 +19911,15 @@
    "reviewed_on": "2026-12-31",
    "findings": [],
    "decision": "No new learning. The normal Chrome GPU settings and default action timeout passed all five greenhouse layouts. The isolated five-second timeout does not establish an engine defect. The merge-only documentation recovery follows existing staged diff and delivery verification rules."
+  },
+  {
+   "sha256": "1989bf5def9af475316aa6ff0fa5c20e4f02cd54d5b6dc37766e0a86d7337b64",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-31-brightwick-preview-lifetime.md"
+   ],
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new learning. Brightwick already documents the managed service and its URL probe for links that must outlive a terminal. The existing service verified all three links without a restart."
   }
  ],
  "review": {
