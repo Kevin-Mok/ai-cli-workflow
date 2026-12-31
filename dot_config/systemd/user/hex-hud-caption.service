@@ -1,0 +1,18 @@
+# X-Repo-Managed=true
+[Unit]
+Description=Caption pill under Hex's dictation HUD
+PartOf=graphical-session.target
+After=graphical-session.target hex.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStartPre=%h/scripts/hex-wait-display
+ExecStart=%h/scripts/hex-hud-caption
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

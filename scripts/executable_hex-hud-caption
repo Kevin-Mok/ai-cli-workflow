@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Caption pill under Hex's dictation HUD.
+
+Hex's HUD (title `hex-hud`, class `anomaly.hex`) is drawn inside the closed
+Hex binary and cannot be resized or labelled. This draws a separate always-on-
+top pill directly below that HUD and shows it only while a dictation records or
+transcribes, so the screen carries no leftover box when Hex is idle.
+
+  hex-hud-caption            watch Hex's state and draw the pill
+  hex-hud-caption --demo     show the pill for a few seconds, then quit
+  hex-hud-caption --demo=8   same, for 8 seconds
+
+Exit codes: 0 done, 2 usage, 3 Hex is not installed.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import gi
+
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+
+PROG = 'hex-hud-caption'
+POLL_MS = 350
+GAP = 10              # points between Hex's HUD and this pill
+FALLBACK_TOP = 120    # used when Hex's HUD window is not on screen
+LABELS = {'recording': 'hex dictating', 'transcribing': 'hex transcribing'}
+STYLE = b"""
+#pill { background-color: rgba(10, 12, 16, 0.86); border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.12); padding: 9px 22px; }
+#pill label { color: #f4f6fa; font-size: 19px; letter-spacing: 0.5px; }
+#dot { color: #ff5f5f; font-size: 17px; }
+"""
+
+
+def hex_path():
+    """Find Hex's CLI even when a systemd user unit has a bare PATH."""
+    candidates = [shutil.which('hex'),
+                  os.path.expanduser('~/.local/bin/hex')]
+    for path in candidates:
+        if path and os.access(path, os.X_OK):
+            return path
+    print(f'{PROG}: `hex` is not on PATH; install Hex first', file=sys.stderr)
+    raise SystemExit(3)
+
+
+def capture_state(hex_bin):
+    """Return recording/transcribing/idle, or None when Hex cannot be asked."""
+    try:
+        result = subprocess.run([hex_bin, 'status', '--json'], capture_output=True,
+                                text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    try:
+        report = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return None
+    state = (report.get('capture') or {}).get('state') or 'idle'
+    if state in ('recording', 'dictating'):
+        return 'recording'
+    if state in ('transcribing', 'pending'):
+        return 'transcribing'
+    return 'idle'
+
+
+def xdotool(*args):
+    try:
+        result = subprocess.run(['xdotool', *args], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def hud_geometry():
+    """Geometry of Hex's live HUD window, or None when it is not mapped."""
+    ids = (xdotool('search', '--onlyvisible', '--name', '^hex-hud$') or '').split()
+    if not ids:
+        return None
+    shell = xdotool('getwindowgeometry', '--shell', ids[0])
+    if not shell:
+        return None
+    values = {}
+    for line in shell.splitlines():
+        key, _, value = line.partition('=')
+        if value.lstrip('-').isdigit():
+            values[key.strip()] = int(value)
+    if not {'X', 'Y', 'WIDTH', 'HEIGHT'} <= values.keys():
+        return None
+    return values
+
+
+class Caption:
+    """One transparent, override-redirect pill that never takes focus."""
+
+    def __init__(self):
+        self.window = Gtk.Window()
+        self.window.set_title('hex-caption')
+        self.window.set_decorated(False)
+        self.window.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+        self.window.set_skip_taskbar_hint(True)
+        self.window.set_skip_pager_hint(True)
+        self.window.set_keep_above(True)
+        self.window.set_accept_focus(False)
+        self.window.set_focus_on_map(False)
+        self.window.set_resizable(False)
+        self.window.set_app_paintable(True)
+        visual = self.window.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.window.set_visual(visual)
+        self.window.connect('draw', self._clear)
+        style = Gtk.CssProvider()
+        style.load_from_data(STYLE)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        pill = Gtk.Box(spacing=8)
+        pill.set_name('pill')
+        self.dot = Gtk.Label()
+        self.dot.set_name('dot')
+        self.dot.set_markup('<span color="#ff5f5f">●</span>')
+        self.text = Gtk.Label()
+        pill.pack_start(self.dot, False, False, 0)
+        pill.pack_start(self.text, False, False, 0)
+        self.window.add(pill)
+        self.label = None
+        self.window.realize()
+        gdk_window = self.window.get_window()
+        if gdk_window is not None:
+            gdk_window.set_override_redirect(True)
+
+    @staticmethod
+    def _clear(_window, cr):
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.set_operator(1)  # cairo.OPERATOR_SOURCE
+        cr.paint()
+        return False
+
+    def set_label(self, text):
+        if text == self.label:
+            return
+        self.label = text
+        self.text.set_text(text)
+
+    def show(self):
+        self.window.show_all()
+        GLib.timeout_add(60, self.position)
+
+    def follow(self):
+        """Keep the pill under Hex's HUD, which only maps a moment later."""
+        self.position()
+
+    def hide(self):
+        self.window.hide()
+
+    def position(self):
+        """Centre the pill under Hex's HUD; keep it on that HUD's monitor."""
+        width, height = self.window.get_size()
+        if width < 20 or height < 10:
+            return False  # not allocated yet; the next poll places it
+        hud = hud_geometry()
+        if hud is None:
+            display = Gdk.Display.get_default()
+            monitor = display.get_primary_monitor() if display else None
+            area = (monitor.get_geometry() if monitor else Gdk.Rectangle())
+            x = max(area.x, area.x + (area.width - width) // 2)
+            y = area.y + FALLBACK_TOP
+        else:
+            x = hud['X'] + (hud['WIDTH'] - width) // 2
+            y = hud['Y'] + hud['HEIGHT'] + GAP
+            display = Gdk.Display.get_default()
+            monitor = display.get_monitor_at_point(hud['X'] + hud['WIDTH'] // 2,
+                                                   hud['Y'] + hud['HEIGHT'] // 2) if display else None
+            if monitor is not None:
+                area = monitor.get_geometry()
+                x = min(max(x, area.x), area.x + area.width - width)
+                y = min(max(y, area.y), area.y + area.height - height)
+        self.window.move(int(x), int(y))
+        return False
+
+
+class Watcher:
+    def __init__(self, hex_bin):
+        self.hex = hex_bin
+        self.caption = None
+        self.state = 'idle'
+
+    def tick(self):
+        state = capture_state(self.hex)
+        if state is None:
+            # Hex is down or restarting: clear the pill and keep watching.
+            return self.update('idle')
+        return self.update(state)
+
+    def update(self, state):
+        self.state = state
+        if state == 'idle':
+            if self.caption is not None:
+                self.caption.hide()
+                self.caption = None
+            return True
+        if self.caption is None:
+            self.caption = Caption()
+            self.caption.set_label(LABELS[state])
+            self.caption.show()
+        else:
+            if self.caption.label != LABELS[state]:
+                self.caption.set_label(LABELS[state])
+            self.caption.follow()
+        return True
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description='Draw a caption pill under Hex\'s HUD while a dictation runs.',
+        epilog=f"""examples:
+  {PROG}             watch Hex and draw the pill while it dictates
+  {PROG} --demo=6    show the pill for 6 seconds so you can look at it""",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--demo', nargs='?', type=float, const=4.0, default=None,
+                        metavar='SECONDS', help='show the pill for a few seconds and quit')
+    args = parser.parse_args(argv)
+    if args.demo is not None and args.demo <= 0:
+        parser.error('--demo needs a positive number of seconds')
+
+    hex_bin = hex_path()
+    if args.demo is not None:
+        caption = Caption()
+        caption.set_label(LABELS['recording'])
+        caption.show()
+        GLib.timeout_add(int(args.demo * 1000), Gtk.main_quit)
+        Gtk.main()
+        return 0
+
+    watcher = Watcher(hex_bin)
+    GLib.timeout_add(POLL_MS, watcher.tick)
+    try:
+        Gtk.main()
+    except KeyboardInterrupt:
+        return 0
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

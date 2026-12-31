@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+UNIT="hex-hud-caption.service"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+SYSTEMD_DIR="$CONFIG_HOME/systemd/user"
+CHECK=false
+PLAIN=false
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/executable_setup-hex-hud-caption [--check] [--plain]
+
+Install the repo-managed hex-hud-caption.service user unit, reload systemd, and
+enable and start it on the current graphical session so the caption pill under
+Hex's HUD comes back after logout and reboot.
+Run refresh-config first so ~/scripts/hex-hud-caption exists.
+
+  --check   validate the source unit and report whether install is needed
+  --plain   ASCII output without emoji
+EOF
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --check) CHECK=true ;;
+    --plain) PLAIN=true ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "error: unknown option: $arg" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+say() {
+  if [[ "$PLAIN" == true ]]; then
+    printf '%s\n' "$*"
+  else
+    printf '💬 %s\n' "$*"
+  fi
+}
+
+fail() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ -f "$ROOT/dot_config/systemd/user/$UNIT" ]] || fail "missing unit source: dot_config/systemd/user/$UNIT"
+command -v systemctl >/dev/null 2>&1 || fail "systemctl not found"
+command -v systemd-analyze >/dev/null 2>&1 || fail "systemd-analyze not found"
+systemd-analyze --user verify "$ROOT/dot_config/systemd/user/$UNIT" >/dev/null ||
+  fail "invalid unit: dot_config/systemd/user/$UNIT"
+
+if [[ "$CHECK" == true ]]; then
+  if [[ -f "$SYSTEMD_DIR/$UNIT" ]] && cmp -s "$ROOT/dot_config/systemd/user/$UNIT" "$SYSTEMD_DIR/$UNIT"; then
+    say "unit source valid; installed unit matches"
+  else
+    say "unit source valid; install needed: $UNIT"
+  fi
+  systemctl --user is-active --quiet "$UNIT" && say "active: $UNIT" || say "not active: $UNIT"
+  exit 0
+fi
+
+[[ -x "$HOME/scripts/hex-hud-caption" ]] || fail "missing ~/scripts/hex-hud-caption; run refresh-config first"
+
+mkdir -p "$SYSTEMD_DIR"
+if [[ ! -f "$SYSTEMD_DIR/$UNIT" ]] || ! cmp -s "$ROOT/dot_config/systemd/user/$UNIT" "$SYSTEMD_DIR/$UNIT"; then
+  install -m 0644 "$ROOT/dot_config/systemd/user/$UNIT" "$SYSTEMD_DIR/$UNIT"
+  say "installed $SYSTEMD_DIR/$UNIT"
+  systemctl --user daemon-reload
+else
+  say "unit already current"
+fi
+
+systemctl --user enable "$UNIT" >/dev/null
+systemctl --user restart "$UNIT"
+systemctl --user is-active --quiet "$UNIT" || fail "$UNIT did not become active"
+say "enabled and active: $UNIT"

@@ -1,0 +1,265 @@
+diff --git a/src/rune_hud.rs b/src/rune_hud.rs
+index ce75a9844..1ab1168d6 100644
+--- a/src/rune_hud.rs
++++ b/src/rune_hud.rs
+@@ -101,6 +101,13 @@ pub(super) fn plate_height() -> f32 {
+     }
+ }
+ 
++/// The dictation caption's distance from the screen's top: a few points
++/// under the HUD's plate, inside the HUD's own window.
++#[cfg(target_os = "linux")]
++pub(crate) fn caption_margin() -> f32 {
++    TOP_OFFSET + (WINDOW.1 + plate_height()) / 2.0 + LIVE_TEXT_GAP
++}
++
+ /// How a listener reports to the HUD; sending never waits.
+ #[derive(Clone)]
+ pub(crate) struct HudSender {
+@@ -148,6 +155,22 @@ impl HudSender {
+             }
+             _ => {}
+         }
++        // The caption under the HUD names the state; it leaves with the last
++        // job, so a queued dictation keeps it up.
++        #[cfg(target_os = "linux")]
++        match &event {
++            HudEvent::Started => crate::rune_ui::dictation_caption::recording(),
++            HudEvent::Submitted { .. } => crate::rune_ui::dictation_caption::submitted(),
++            HudEvent::Transcribing { .. } | HudEvent::Processing { .. } => {
++                crate::rune_ui::dictation_caption::processing()
++            }
++            HudEvent::JobCompleted { .. }
++            | HudEvent::JobFailed { .. }
++            | HudEvent::JobCancelled { .. } => crate::rune_ui::dictation_caption::finished(),
++            HudEvent::Discarded | HudEvent::Cancelled | HudEvent::Reset
++            | HudEvent::Failed { .. } => crate::rune_ui::dictation_caption::ended(),
++            _ => {}
++        }
+         // A Windows first-frame attempt opens where the HUD's `handle` runs, on
+         // the overlay thread, not here: see `Hud::handle` (#1793).
+         //
+diff --git a/src/rune_hud/dot_scope.rs b/src/rune_hud/dot_scope.rs
+index 54185e61a..695e7c1c9 100644
+--- a/src/rune_hud/dot_scope.rs
++++ b/src/rune_hud/dot_scope.rs
+@@ -23,7 +23,7 @@ pub const MAX_COLUMNS: usize = 96;
+ pub const MAX_ROWS: usize = 15;
+ pub const MAX_DOTS: usize = 1024;
+ /// The plate height the HUD window is laid out around.
+-pub const PLATE_HEIGHT: f32 = 26.0;
++pub const PLATE_HEIGHT: f32 = 38.0;
+ 
+ /// Dot scope's live parameters. Every default is the prototype's value.
+ #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+@@ -153,11 +153,11 @@ impl Placement {
+ impl Default for Tuning {
+     fn default() -> Self {
+         Self {
+-            columns: 43.0,
+-            rows: 9.0,
+-            spacing: 2.6,
+-            width: 112.0,
+-            processing_width: 76.0,
++            columns: 54.0,
++            rows: 10.0,
++            spacing: 3.6,
++            width: 196.0,
++            processing_width: 132.0,
+             height: PLATE_HEIGHT,
+             braid_speed: 1.0,
+             helix_cycles: 1.6,
+@@ -500,8 +500,8 @@ mod tests {
+     #[test]
+     fn defaults_are_the_prototypes() {
+         let t = Tuning::default();
+-        assert_eq!((t.columns, t.rows, t.spacing), (43.0, 9.0, 2.6));
+-        assert_eq!((t.width, t.processing_width, t.height), (112.0, 76.0, 26.0));
++        assert_eq!((t.columns, t.rows, t.spacing), (54.0, 10.0, 3.6));
++        assert_eq!((t.width, t.processing_width, t.height), (196.0, 132.0, 38.0));
+         assert_eq!((t.response, t.release, t.history_speed), (6.5, 0.15, 150.0));
+         assert_eq!((t.phosphor, t.shimmer_pass), (0.6, 0.55));
+         assert_eq!((t.transition, t.bounce), (0.3, 0.15));
+diff --git a/src/rune_ui.rs b/src/rune_ui.rs
+index e49b31596..ed8a78257 100644
+--- a/src/rune_ui.rs
++++ b/src/rune_ui.rs
+@@ -74,6 +74,8 @@ mod labs;
+ mod list_detail;
+ mod lists;
+ pub(crate) mod live_text;
++#[cfg(target_os = "linux")]
++pub(crate) mod dictation_caption;
+ pub(crate) mod meeting_capsules;
+ mod meetings;
+ pub(crate) use self::meetings::meeting_import_failed;
+@@ -188,6 +190,8 @@ pub(crate) fn run_app(
+     }
+     crate::linux::rune_hud::install(&mut app);
+     live_text::install(&mut app, crate::rune_hud::live_text_place);
++    #[cfg(target_os = "linux")]
++    dictation_caption::install(&mut app);
+     // The capture capsule, picker, and ink.
+     let _capture_overlays =
+         crate::rune_ui::capture_capsule::feed::CaptureOverlays::install(&mut app);
+diff --git a/src/rune_ui/dictation_caption.rs b/src/rune_ui/dictation_caption.rs
+new file mode 100644
+index 000000000..fae388db3
+--- /dev/null
++++ b/src/rune_ui/dictation_caption.rs
+@@ -0,0 +1,155 @@
++//! The dictation caption under the HUD: one line reading "hex dictating"
++//! while a dictation records, and "hex transcribing" while its text is still
++//! being produced. It is a click-through Rune overlay placed a few points
++//! under the HUD's plate, on the HUD's display, and it unmaps when the
++//! dictation ends, so nothing stays on screen between dictations.
++//!
++//! [`super::live_text`] shows the words beside the HUD; this plate names the
++//! state under it.
++
++use std::sync::atomic::{AtomicUsize, Ordering};
++use std::sync::OnceLock;
++
++use rune::{Cx, El, OverlayHandle, OverlayOptions, OverlaySpec, ScreenEdge, row, text};
++
++use super::controls::Paint;
++
++/// The overlay's size: one short line and its plate.
++pub(crate) const SIZE: (f32, f32) = (240.0, 44.0);
++/// The plate's height inside the overlay.
++const PLATE_H: f32 = 34.0;
++/// The overlay's room above and below the plate.
++const PAD: f32 = (SIZE.1 - PLATE_H) / 2.0;
++/// The horizontal inset between the overlay edge and the plate.
++const ROOT_PAD_X: f32 = 4.0;
++/// The plate's horizontal inset.
++const PLATE_PAD_X: f32 = 16.0;
++
++/// What the plate says while recording and while processing.
++pub(crate) const RECORDING: &str = "hex dictating";
++pub(crate) const PROCESSING: &str = "hex transcribing";
++
++#[derive(Clone, Default)]
++pub(crate) struct Caption {
++    label: String,
++    shown: bool,
++}
++
++/// The caption's overlay, once installed.
++static CAPTION: OnceLock<OverlayHandle<Caption>> = OnceLock::new();
++
++/// Submitted dictations still being transcribed or pasted, so the plate
++/// leaves only when the last one finishes.
++static JOBS: AtomicUsize = AtomicUsize::new(0);
++
++/// Adds the caption to the app.
++pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) {
++    let spec = OverlaySpec::new("Hex dictating caption", SIZE, view)
++        .edge(ScreenEdge::Top)
++        .margin(0.0)
++        .align(rune::Align::Center)
++        .inset(0.0)
++        .interactive(false)
++        .options(OverlayOptions {
++            prewarm: true,
++            display: crate::rune_hud::display(),
++            ..OverlayOptions::default()
++        })
++        // Hidden, it holds no GPU surface, so it never passes for a game to
++        // capture tools.
++        .frame_latency(1)
++        .release_gpu_when_hidden();
++    let _ = CAPTION.set(app.overlay(spec, Caption::default()));
++}
++
++/// Shows `label` under the HUD, placed on the display the HUD is on.
++fn show(label: &str) {
++    let Some(overlay) = CAPTION.get() else {
++        return;
++    };
++    let label = label.to_owned();
++    let handle = overlay.clone();
++    overlay.update(move |caption, tx| {
++        if caption.label != label {
++            caption.label = label;
++            tx.instant();
++        }
++        if !caption.shown {
++            // Placed after the text, so it appears where it belongs already
++            // drawn; the HUD picks the display at each capture's start.
++            handle.place(ScreenEdge::Top, crate::rune_hud::caption_margin());
++            handle.show();
++            caption.shown = true;
++        }
++    });
++}
++
++fn hide() {
++    let Some(overlay) = CAPTION.get() else {
++        return;
++    };
++    JOBS.store(0, Ordering::Release);
++    let handle = overlay.clone();
++    overlay.update(move |caption, _| {
++        if caption.shown {
++            handle.hide();
++            caption.shown = false;
++        }
++    });
++}
++
++/// A recording started: "hex dictating" under the HUD.
++pub(crate) fn recording() {
++    show(RECORDING);
++}
++
++/// A dictation was submitted: its text is still being produced.
++pub(crate) fn submitted() {
++    JOBS.fetch_add(1, Ordering::AcqRel);
++    show(PROCESSING);
++}
++
++/// The HUD moved on to transcribing or processing without a new job.
++pub(crate) fn processing() {
++    show(PROCESSING);
++}
++
++/// One submitted dictation finished; the plate leaves with the last one.
++pub(crate) fn finished() {
++    let remaining = JOBS.fetch_sub(1, Ordering::AcqRel).saturating_sub(1);
++    if remaining == 0 {
++        hide();
++    }
++}
++
++/// The dictation ended without a job: cancelled, discarded, or reset.
++pub(crate) fn ended() {
++    hide();
++}
++
++fn view(caption: &Caption, cx: &mut Cx<Caption>) -> El {
++    let p = Paint::new(cx.system_dark(), cx.env().scale);
++    let c = &p.k.c;
++    row()
++        .key("caption")
++        .w_full()
++        .py(PAD)
++        .center()
++        .px(ROOT_PAD_X)
++        .child(
++            row()
++                .key("plate")
++                .h(PLATE_H)
++                .px(PLATE_PAD_X)
++                .center_y()
++                .radius(PLATE_H / 2.0)
++                .fill(c.bg_base)
++                .border(p.hair, c.border_base)
++                .child(
++                    text(caption.label.clone())
++                        .key("label")
++                        .font(p.k.ty.ui)
++                        .color(p.text()),
++                ),
++        )
++}
