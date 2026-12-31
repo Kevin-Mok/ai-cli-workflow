@@ -9346,6 +9346,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-film-flashes.md"
+   ],
+   "sha256": "896be80c959b680249bffb84653c60980353e43d120a7ee82d0b7cb19ec71979",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No machine repair. Beat documents shot-specific traversal limits. Picture QA passed the edited film after easing the calendar pan and zoom."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-film-type.md"
    ],
    "sha256": "a65c8f3bebeb0eb5d6498f5b52abb05fcb2be4ef17267939a268ce1b26294284",
