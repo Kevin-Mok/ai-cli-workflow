@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
-"""Check machine readiness for the Ubuntu 24.04 -> 26.04.1 backup and upgrade.
+"""Wrap the Ubuntu 24.04 -> 26.04.1 backup and upgrade.
 
 Usage:
   ubuntu-upgrade preflight --stage backup [--destination PATH]
   ubuntu-upgrade preflight --stage upgrade
+  ubuntu-upgrade backup [--destination PATH] [--resource-percent N] [--dry-run]
+  ubuntu-upgrade inventory --output DIR
+  ubuntu-upgrade sources save --output DIR
+  ubuntu-upgrade sources restore --snapshot DIR [--skip GLOB]... [--apt-root DIR] [--dry-run]
   ubuntu-upgrade postflight [--expect 26.04]
   ubuntu-upgrade postflight --json --plain
 
 Global flags may come before or after the subcommand: --plain (ASCII, no
 emoji), --quiet, --json (one JSON object on stdout), --details, --dry-run.
 
-preflight and postflight never need sudo, never run apt itself and never change
-anything on disk. Exit codes: 0 ready, 2 usage or bad input, 3 runtime failure
-or not ready, 130 interrupt.
+preflight, inventory, sources save and postflight never need sudo. backup needs
+root: sudo ubuntu-upgrade backup. sources restore needs root only when it writes
+the system apt root: sudo ubuntu-upgrade sources restore --snapshot DIR; a
+temporary --apt-root needs no root.
+
+ubuntu-upgrade never runs apt, never upgrades packages, never touches firmware
+or host disks. sources restore writes files only, then you run sudo apt update.
+Exit codes: 0 success, 2 usage or bad input, 3 runtime failure or not ready,
+130 interrupt.
 
 Environment overrides:
   UBUNTU_UPGRADE_OS_RELEASE        file read as /etc/os-release
@@ -23,14 +33,25 @@ Environment overrides:
   UBUNTU_UPGRADE_SPACE_BYTES       free:used bytes, replaces statvfs when set
   BACKUP_PC                        path to backup-pc (~/scripts/backup-pc, or the
                                    SUDO_USER home when running as root)
+  UBUNTU_UPGRADE_ASSUME_ROOT       testing only: treat the sudo gate as satisfied
   CLI_PLAIN                        same as --plain
+
+External commands (apt, apt-mark, dpkg-query, do-release-upgrade, findmnt,
+flatpak, lsblk, nvidia-smi, pgrep, pipx, snap, systemctl, uname) resolve through
+PATH, so tests prepend a fake bin directory.
 """
 import argparse
+import difflib
+import fnmatch
+import hashlib
 import json
 import os
 import pwd
+import re
+import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 EXIT_OK = 0
@@ -41,6 +62,17 @@ TARGET_RELEASE = "26.04"
 DEFAULT_DESTINATION = "/mnt/usb-8tb/ubuntu-26-upgrade-backup"
 SUPPORTED_FSTYPES = ("ext4", "xfs", "btrfs", "f2fs")
 STALE_MOUNT_PREFIXES = ("/mnt/", "/media/")
+SYSTEM_APT_ROOT = Path("/etc/apt")
+BACKUP_COMPLETE = re.compile(r"BACKUP COMPLETE:\s*(.*?)\s*$")
+NOBLE_REPLACEMENTS = {
+    "noble-backports": "resolute-backports",
+    "noble-security": "resolute-security",
+    "noble-updates": "resolute-updates",
+    "noble": "resolute",
+}
+NOBLE_PATTERN = re.compile(r"\b(" + "|".join(NOBLE_REPLACEMENTS) + r")\b")
+SOURCE_SKIP_GLOBS = ("*nvidia*", "*cuda*")
+SOURCE_SKIP_NAMES = ("ubuntu.sources",)
 
 
 def os_release_path() -> Path:
@@ -388,6 +420,400 @@ def postflight_checks(expect: str) -> dict:
     return checks
 
 
+class Output:
+    """Human status lines on stderr, one JSON object on stdout."""
+
+    def __init__(self, args) -> None:
+        self.plain = bool(getattr(args, "plain", False)) or bool(os.environ.get("CLI_PLAIN"))
+        self.quiet = bool(getattr(args, "quiet", False))
+        self.details = bool(getattr(args, "details", False))
+        self.json = bool(getattr(args, "json", False))
+
+    def emit(self, label: str, ok: bool, detail: str = "", raw: str = "") -> None:
+        if self.quiet:
+            return
+        text = f"{label}: {detail}" if detail else label
+        if self.plain:
+            print(("ok   " if ok else "fail ") + text, file=sys.stderr)
+        else:
+            print(f"{'✔' if ok else '✘'} {text}", file=sys.stderr)
+        if self.details and raw:
+            sys.stderr.write(raw + "\n")
+
+    def say(self, text: str = "") -> None:
+        if not self.quiet:
+            print(text, file=sys.stderr)
+
+    def dump(self, payload: dict) -> None:
+        if self.json:
+            print(json.dumps(payload))
+
+
+def run_stream(command: list) -> tuple:
+    """Run a child, stream its combined output to stderr, return (code, output)."""
+    try:
+        process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
+    except OSError as exc:
+        return 127, str(exc)
+    captured = []
+    stream = process.stdout
+    if stream is None:
+        return process.wait(), ""
+    for line in stream:
+        captured.append(line)
+        sys.stderr.write(line)
+        sys.stderr.flush()
+    stream.close()
+    return process.wait(), "".join(captured)
+
+
+def root_ok() -> bool:
+    """True when the sudo gate is satisfied; tests may assert it via env."""
+    if os.geteuid() == 0:
+        return True
+    return os.environ.get("UBUNTU_UPGRADE_ASSUME_ROOT") == "1"
+
+
+def run_capture(command: list):
+    """Return (exit code, stdout) for a command, or None when it is missing."""
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+    except OSError:
+        return None
+    return result.returncode, result.stdout
+
+
+def backup_command(args, out: Output) -> int:
+    destination = Path(args.destination).expanduser()
+    dry_run = bool(getattr(args, "dry_run", False))
+    payload = {"command": "backup", "bundle": None, "dry_run": dry_run, "exit": EXIT_NOT_READY}
+    if not root_ok():
+        print("sudo required: sudo ubuntu-upgrade backup", file=sys.stderr)
+        out.dump(payload)
+        return EXIT_NOT_READY
+    release = read_os_release(os_release_path()).get("VERSION_ID", "")
+    rows = preflight_backup(destination, release)
+    for row in rows:
+        out.emit(row["label"], row["ok"], row.get("detail", ""), row.get("raw", ""))
+    problems = [row["detail"] for row in rows if not row["ok"]]
+    if problems:
+        out.say(f"{'' if out.plain else '❌ '}not ready: {len(problems)} problem(s); "
+                f"run preflight --stage backup for detail")
+        out.dump(payload)
+        return EXIT_NOT_READY
+    command = [str(backup_pc_path()), "backup", "--live", "--source-root", "/",
+               "--destination", str(destination)]
+    if dry_run:
+        command.append("--dry-run")
+    percent = getattr(args, "resource_percent", None)
+    if percent is not None:
+        command.extend(["--resource-percent", str(percent)])
+    code, text = run_stream(command)
+    bundle = None
+    for line in text.splitlines():
+        match = BACKUP_COMPLETE.search(line)
+        if match:
+            bundle = match.group(1)
+    payload.update({"bundle": bundle, "exit": code})
+    if code != 0:
+        out.emit("backup", False, f"backup-pc exited {code}")
+        out.dump(payload)
+        return code
+    if bundle is None:
+        # A dry run previews and never publishes a bundle; backup-pc prints
+        # "Dry run complete" instead of "BACKUP COMPLETE".
+        if dry_run:
+            out.emit("backup", True, "dry run preview finished; nothing written")
+            payload["exit"] = EXIT_OK
+            out.dump(payload)
+            return EXIT_OK
+        out.emit("backup", False, "backup-pc exited 0 without a BACKUP COMPLETE line")
+        out.dump(payload)
+        return EXIT_NOT_READY
+    out.emit("backup", True, bundle)
+    payload["exit"] = EXIT_OK
+    out.dump(payload)
+    return EXIT_OK
+
+
+def inventory_command(args, out: Output) -> int:
+    output = Path(args.output).expanduser()
+    try:
+        output.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        print(f"cannot create {output}: {exc}", file=sys.stderr)
+        return EXIT_NOT_READY
+    steps = (
+        ("packages.tsv", ["dpkg-query", "-W", "-f",
+                          r"${Package}\t${Version}\t${Status}\n"], True),
+        ("manual.txt", ["apt-mark", "showmanual"], True),
+        ("snap.txt", ["snap", "list", "--all"], True),
+        ("flatpak.txt", ["flatpak", "list", "--app", "--columns=application,version"], False),
+        ("pipx.txt", ["pipx", "list", "--short"], False),
+        ("uname.txt", ["uname", "-a"], True),
+    )
+    files = []
+    for name, command, required in steps:
+        captured = run_capture(command)
+        if captured is None:
+            if required:
+                print(f"required command not found: {command[0]}", file=sys.stderr)
+                return EXIT_NOT_READY
+            text = ""
+        else:
+            code, text = captured
+            if code != 0 and required:
+                out.emit(name, False, f"{command[0]} exited {code}")
+                return EXIT_NOT_READY
+        try:
+            (output / name).write_text(text)
+        except OSError as exc:
+            print(f"cannot write {output / name}: {exc}", file=sys.stderr)
+            return EXIT_NOT_READY
+        files.append(name)
+    try:
+        shutil.copyfile(os_release_path(), output / "os-release.txt")
+        (output / "date.txt").write_text(
+            datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") + "\n")
+    except OSError as exc:
+        print(f"cannot write to {output}: {exc}", file=sys.stderr)
+        return EXIT_NOT_READY
+    files.extend(["os-release.txt", "date.txt"])
+    out.emit("inventory", True, f"{len(files)} files in {output}")
+    out.dump({"command": "inventory", "output": str(output), "files": files})
+    return EXIT_OK
+
+
+def sources_save_command(args, out: Output) -> int:
+    output = Path(args.output).expanduser()
+    root = apt_root()
+    copied = []
+    candidates = [(root / "sources.list", Path("sources.list"))]
+    for sub in ("sources.list.d", "preferences.d"):
+        directory = root / sub
+        if not directory.is_dir():
+            continue
+        try:
+            entries = sorted(directory.iterdir())
+        except OSError as exc:
+            print(f"cannot read {directory}: {exc}", file=sys.stderr)
+            return EXIT_NOT_READY
+        for entry in entries:
+            candidates.append((entry, Path(sub) / entry.name))
+    for source, relative in candidates:
+        try:
+            if not source.is_file() or source.is_symlink():
+                continue
+        except OSError:
+            continue
+        name = source.name
+        if name.startswith(SOURCE_SKIP_NAMES) or name.endswith((".curtin.orig", ".save")):
+            continue
+        target = output / "apt" / relative
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+        except OSError as exc:
+            print(f"cannot copy {source} to {target}: {exc}", file=sys.stderr)
+            return EXIT_NOT_READY
+        copied.append(f"apt/{relative.as_posix()}")
+    lines = []
+    for relative in copied:
+        digest = hashlib.sha256((output / relative).read_bytes()).hexdigest()
+        lines.append(f"{digest}  {relative}")
+    try:
+        (output / "apt.sha256").write_text("".join(line + "\n" for line in lines))
+    except OSError as exc:
+        print(f"cannot write {output / 'apt.sha256'}: {exc}", file=sys.stderr)
+        return EXIT_NOT_READY
+    out.emit("sources", True, f"saved {len(copied)} files to {output / 'apt'}")
+    out.dump({"command": "sources-save", "output": str(output), "files": copied})
+    return EXIT_OK
+
+
+def rewrite_noble(text: str) -> str:
+    return NOBLE_PATTERN.sub(lambda match: NOBLE_REPLACEMENTS[match.group(1)], text)
+
+
+def rewrite_list(text: str) -> str:
+    """Rewrite noble suite tokens outside # comments in a .list file."""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        code, marker, comment = line.partition("#")
+        lines.append(rewrite_noble(code) + marker + comment)
+    return "".join(lines)
+
+
+def rewrite_sources(text: str) -> str:
+    """Rewrite only the Suites: value tokens in a .sources stanza file."""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        stripped = line.lstrip()
+        if not stripped.startswith("Suites:"):
+            lines.append(line)
+            continue
+        head, colon, rest = line.partition(":")
+        code, marker, comment = rest.partition("#")
+        lines.append(head + colon + rewrite_noble(code) + marker + comment)
+    return "".join(lines)
+
+
+def decode_text(data: bytes) -> str:
+    return data.decode("utf-8", "surrogateescape")
+
+
+def encode_text(text: str) -> bytes:
+    return text.encode("utf-8", "surrogateescape")
+
+
+def restore_name(name: str, target_dir: Path) -> str:
+    """Prefer an existing resolute-named file over its noble snapshot name."""
+    if "noble" in name:
+        candidate = name.replace("noble", "resolute")
+        try:
+            if (target_dir / candidate).exists():
+                return candidate
+        except OSError:
+            pass
+    return name
+
+
+def rewrite_bytes(name: str, data: bytes) -> bytes:
+    if name.endswith(".list"):
+        return encode_text(rewrite_list(decode_text(data)))
+    if name.endswith(".sources"):
+        return encode_text(rewrite_sources(decode_text(data)))
+    return data
+
+
+def snapshot_checksum(root: Path) -> tuple:
+    """Return (ok, mismatch descriptions) for the snapshot's apt.sha256 ledger."""
+    ledger = root / "apt.sha256"
+    if not ledger.is_file():
+        return False, ["missing apt.sha256"]
+    problems = []
+    try:
+        lines = ledger.read_text(errors="replace").splitlines()
+    except OSError as exc:
+        return False, [f"cannot read apt.sha256: {exc}"]
+    for line in lines:
+        if not line.strip():
+            continue
+        match = re.match(r"^([0-9a-f]{64})\s+\*?(.+)$", line)
+        if not match:
+            problems.append(f"malformed entry: {line.strip()}")
+            continue
+        digest, relative = match.group(1), match.group(2).strip()
+        target = root / relative
+        try:
+            actual = hashlib.sha256(target.read_bytes()).hexdigest()
+        except OSError:
+            actual = None
+        if actual != digest:
+            problems.append(f"checksum mismatch: {relative}")
+    return not problems, problems
+
+
+def sources_restore_command(args, out: Output) -> int:
+    snapshot = Path(args.snapshot).expanduser()
+    destination_root = (Path(args.apt_root).expanduser() if args.apt_root else apt_root())
+    dry_run = bool(getattr(args, "dry_run", False))
+    patterns = list(SOURCE_SKIP_GLOBS) + list(getattr(args, "skip", []) or [])
+    payload = {"command": "sources-restore", "dry_run": dry_run, "written": [],
+               "unchanged": [], "skipped": [], "snapshot_sha256_ok": False}
+    try:
+        system_apt = destination_root.resolve() == SYSTEM_APT_ROOT.resolve()
+    except OSError:
+        system_apt = False
+    if not dry_run and system_apt and not root_ok():
+        print(f"sudo required: sudo ubuntu-upgrade sources restore --snapshot {args.snapshot}",
+              file=sys.stderr)
+        out.dump(payload)
+        return EXIT_NOT_READY
+    if not (snapshot / "apt").is_dir():
+        print(f"not a sources snapshot: {snapshot / 'apt'} is missing", file=sys.stderr)
+        out.dump(payload)
+        return EXIT_NOT_READY
+    sha_ok, sha_problems = snapshot_checksum(snapshot)
+    payload["snapshot_sha256_ok"] = sha_ok
+    if not sha_ok:
+        for problem in sha_problems:
+            print(f"snapshot verification failed: {problem}", file=sys.stderr)
+        out.say("no files written; restore the snapshot and its apt.sha256 together")
+        out.dump(payload)
+        return EXIT_NOT_READY
+    written, unchanged, skipped = [], [], []
+    for sub in ("sources.list.d", "preferences.d"):
+        source_dir = snapshot / "apt" / sub
+        target_dir = destination_root / sub
+        if not source_dir.is_dir():
+            continue
+        try:
+            entries = sorted(source_dir.iterdir())
+        except OSError as exc:
+            print(f"cannot read {source_dir}: {exc}", file=sys.stderr)
+            return EXIT_NOT_READY
+        for source in entries:
+            try:
+                if not source.is_file() or source.is_symlink():
+                    continue
+            except OSError:
+                continue
+            name = source.name
+            pattern = None
+            if name.startswith(SOURCE_SKIP_NAMES):
+                pattern = "ubuntu.sources*"
+            else:
+                pattern = next((glob for glob in patterns
+                                if fnmatch.fnmatch(name, glob)), None)
+            if pattern is not None:
+                skipped.append({"name": name, "pattern": pattern})
+                out.say(f"{'would skip' if dry_run else 'skip'} {name} ({pattern})")
+                continue
+            target_name = restore_name(name, target_dir)
+            target = target_dir / target_name
+            try:
+                raw = source.read_bytes()
+            except OSError as exc:
+                print(f"cannot read {source}: {exc}", file=sys.stderr)
+                return EXIT_NOT_READY
+            data = rewrite_bytes(target_name, raw)
+            existing = None
+            try:
+                if target.is_file():
+                    existing = target.read_bytes()
+            except OSError:
+                existing = None
+            if existing == data:
+                unchanged.append(str(target))
+                continue
+            if dry_run:
+                out.say(f"would write {target}")
+                if target_name.endswith((".list", ".sources")):
+                    before = decode_text(existing) if existing is not None else ""
+                    diff = difflib.unified_diff(
+                        before.splitlines(True), decode_text(data).splitlines(True),
+                        fromfile=f"{target} (current)", tofile=f"{target} (restored)")
+                    for line in diff:
+                        out.say(line.rstrip("\n"))
+                continue
+            try:
+                target_dir.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                os.chmod(target, source.stat().st_mode & 0o7777)
+            except OSError as exc:
+                print(f"cannot write {target}: {exc}", file=sys.stderr)
+                return EXIT_NOT_READY
+            written.append(str(target))
+    payload.update({"written": written, "unchanged": unchanged, "skipped": skipped})
+    prefix = "dry run: " if dry_run else ""
+    out.emit("sources", True, f"{prefix}{len(written)} written, {len(unchanged)} unchanged, "
+                              f"{len(skipped)} skipped")
+    out.dump(payload)
+    return EXIT_OK
+
+
 def add_global_flags(parser, suppress: bool) -> None:
     default = argparse.SUPPRESS if suppress else False
     parser.add_argument("--plain", action="store_true", default=default,
@@ -407,8 +833,10 @@ def build_parser() -> argparse.ArgumentParser:
         prog="ubuntu-upgrade",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Exit codes: 0 ready, 2 usage or bad input, 3 not ready or runtime "
-               "failure, 130 interrupt. preflight and postflight need no sudo.")
+        epilog="Exit codes: 0 success, 2 usage or bad input, 3 not ready or runtime "
+               "failure, 130 interrupt. preflight, inventory, sources save and "
+               "postflight need no sudo; backup and sources restore onto the system "
+               "apt root do.")
     add_global_flags(parser, suppress=False)
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
     preflight = commands.add_parser(
@@ -419,6 +847,46 @@ def build_parser() -> argparse.ArgumentParser:
     preflight.add_argument("--destination", default=DEFAULT_DESTINATION,
                            metavar="PATH", help=f"backup parent directory (default {DEFAULT_DESTINATION})")
     add_global_flags(preflight, suppress=True)
+    backup = commands.add_parser(
+        "backup", help="run backup-pc backup --live under the backup preflight",
+        description="Run backup-pc backup --live after the backup-stage preflight. "
+                    "Needs root: sudo ubuntu-upgrade backup.")
+    backup.add_argument("--destination", default=DEFAULT_DESTINATION,
+                        metavar="PATH", help=f"backup parent directory (default {DEFAULT_DESTINATION})")
+    backup.add_argument("--resource-percent", type=int, default=None, metavar="N",
+                        help="forward to backup-pc --resource-percent, 1 to 100")
+    add_global_flags(backup, suppress=True)
+    inventory = commands.add_parser(
+        "inventory", help="write a pre-upgrade package and system inventory",
+        description="Write packages, manual marks, snaps, flatpaks, pipx packages, "
+                    "os-release and uname into DIR. Needs no sudo.")
+    inventory.add_argument("--output", required=True, metavar="DIR",
+                           help="destination directory, created recursively")
+    add_global_flags(inventory, suppress=True)
+    sources = commands.add_parser(
+        "sources", help="save and restore third-party apt sources",
+        description="Snapshot apt sources before the upgrade and restore them after.")
+    add_global_flags(sources, suppress=True)
+    sources_commands = sources.add_subparsers(dest="sources_command", metavar="COMMAND",
+                                              required=True)
+    save = sources_commands.add_parser(
+        "save", help="copy apt sources and preferences into a snapshot",
+        description="Copy apt sources.list, sources.list.d and preferences.d into "
+                    "DIR/apt and write DIR/apt.sha256. Needs no sudo.")
+    save.add_argument("--output", required=True, metavar="DIR",
+                      help="snapshot directory, created recursively")
+    add_global_flags(save, suppress=True)
+    restore = sources_commands.add_parser(
+        "restore", help="copy snapshot sources back, rewriting noble to resolute",
+        description="Restore a sources snapshot into the apt root. Writes files only; "
+                    "run sudo apt update afterwards.")
+    restore.add_argument("--snapshot", required=True, metavar="DIR",
+                         help="snapshot directory written by sources save")
+    restore.add_argument("--skip", action="append", default=[], metavar="GLOB",
+                         help=f"additional skip glob (defaults: {', '.join(SOURCE_SKIP_GLOBS)})")
+    restore.add_argument("--apt-root", default=None, metavar="DIR",
+                         help="apt root to write (default UBUNTU_UPGRADE_APT_ROOT or /etc/apt)")
+    add_global_flags(restore, suppress=True)
     postflight = commands.add_parser(
         "postflight", help="check the Ubuntu 26.04 result",
         description="Check the result of the Ubuntu 26.04 upgrade.")
@@ -432,19 +900,18 @@ def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if not args.command:
-        parser.error("missing command, expected preflight or postflight")
-    plain = bool(args.plain) or bool(os.environ.get("CLI_PLAIN"))
+        parser.error("missing command, expected one of preflight, backup, inventory, "
+                     "sources, postflight")
+    out = Output(args)
 
-    def emit(label: str, ok: bool, detail: str, raw: str = "") -> None:
-        if args.quiet:
-            return
-        text = f"{label}: {detail}" if detail else label
-        if plain:
-            print(("ok   " if ok else "fail ") + text, file=sys.stderr)
-        else:
-            print(f"{'✔' if ok else '✘'} {text}", file=sys.stderr)
-        if args.details and raw:
-            sys.stderr.write(raw + "\n")
+    if args.command == "backup":
+        return backup_command(args, out)
+    if args.command == "inventory":
+        return inventory_command(args, out)
+    if args.command == "sources":
+        if args.sources_command == "save":
+            return sources_save_command(args, out)
+        return sources_restore_command(args, out)
 
     if args.command == "preflight":
         destination = Path(args.destination).expanduser()
@@ -454,13 +921,14 @@ def main(argv=None) -> int:
         else:
             rows = preflight_upgrade(destination, release)
         for row in rows:
-            emit(row["label"], row["ok"], row.get("detail", ""), row.get("raw", ""))
+            out.emit(row["label"], row["ok"], row.get("detail", ""), row.get("raw", ""))
         problems = [row["detail"] for row in rows if not row["ok"]]
         if not args.quiet:
             if problems:
-                print(f"{'' if plain else '❌ '}not ready: {len(problems)} problem(s)", file=sys.stderr)
+                print(f"{'' if out.plain else '❌ '}not ready: {len(problems)} problem(s)",
+                      file=sys.stderr)
             else:
-                print(f"{'' if plain else '✅ '}ready", file=sys.stderr)
+                print(f"{'' if out.plain else '✅ '}ready", file=sys.stderr)
         if args.json:
             print(json.dumps({"command": "preflight", "stage": args.stage,
                               "ready": not problems, "release": release,
@@ -469,14 +937,14 @@ def main(argv=None) -> int:
 
     checks = postflight_checks(args.expect)
     for name, item in checks.items():
-        emit(name, item["ok"], item["detail"], item.get("raw", ""))
+        out.emit(name, item["ok"], item["detail"], item.get("raw", ""))
     ready = all(item["ok"] for item in checks.values())
     if not args.quiet:
         failed = [name for name, item in checks.items() if not item["ok"]]
         if failed:
-            print(f"{'' if plain else '❌ '}not ready: {', '.join(failed)}", file=sys.stderr)
+            print(f"{'' if out.plain else '❌ '}not ready: {', '.join(failed)}", file=sys.stderr)
         else:
-            print(f"{'' if plain else '✅ '}ready", file=sys.stderr)
+            print(f"{'' if out.plain else '✅ '}ready", file=sys.stderr)
     if args.json:
         print(json.dumps({"command": "postflight", "ready": ready,
                           "checks": {name: {"ok": item["ok"], "detail": item["detail"]}
