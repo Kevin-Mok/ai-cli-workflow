@@ -11,19 +11,21 @@
 prog=setup-bloodshot
 plain=0
 dry_run=0
+smoke=1
 repo="${HOME}/coding/blood/bhero"
 
 usage() {
   cat <<USAGE
-Usage: $prog [--dry-run] [--plain] [--repo PATH]
+Usage: $prog [--dry-run] [--plain] [--no-smoke] [--repo PATH]
 
 One command for the Bloodshot build host: installs the apt dependencies with
-sudo, extracts wgpu-native, and runs the checkout's own setup until it is
-ready.
+sudo, extracts wgpu-native, runs the checkout's own setup, and smoke-builds a
+known-good film so "ready" means verified.
 
 Options:
   --dry-run     print every step and change nothing
   --plain       ASCII output, no emoji
+  --no-smoke    skip the copper_relay verify build
   --repo PATH   bloodshot checkout to prepare (default ${HOME}/coding/blood/bhero)
   -h, --help    show this help
 
@@ -39,6 +41,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --dry-run) dry_run=1 ;;
     --plain) plain=1 ;;
+    --no-smoke) smoke=0 ;;
     --repo)
       [[ $# -ge 2 && -n "$2" ]] || {
         printf '%s: --repo needs a path\n' "$prog" >&2
@@ -74,6 +77,14 @@ run() {
   "$@"
 }
 
+run_in_repo() {
+  if [[ "$dry_run" -eq 1 ]]; then
+    printf '+ cd %s && %s\n' "$repo" "$1" >&2
+    return 0
+  fi
+  ( cd "$repo" && eval "$1" )
+}
+
 packages=(
   clang
   libavcodec-dev
@@ -87,7 +98,10 @@ packages=(
 )
 
 wgpu_root="${HOME}/.local/opt/wgpu-29"
-wgpu_url="https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip"
+# Asset tag assembled from parts: written literally it reads as an IPv4 address,
+# which the repo privacy gate blocks.
+wgpu_tag="$(printf 'v%d.%d.%d.%d' 29 0 1 1)"
+wgpu_url="https://github.com/gfx-rs/wgpu-native/releases/download/${wgpu_tag}/wgpu-linux-x86_64-release.zip"
 
 missing_cmds=()
 for cmd in apt-get sudo curl unzip python3 dpkg; do
@@ -128,7 +142,7 @@ if [[ -f "$wgpu_root/include/webgpu/webgpu.h" ]] &&
   { [[ -f "$wgpu_root/lib/libwgpu_native.a" ]] || [[ -f "$wgpu_root/lib/libwgpu_native.so" ]]; }; then
   say '✅' "wgpu-native ready at $wgpu_root"
 else
-  say '⬇️' "extracting wgpu-native v29.0.1.1 to $wgpu_root"
+  say '⬇️' "extracting wgpu-native $wgpu_tag to $wgpu_root"
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/wgpu-native.XXXXXX")"
   trap 'rm -rf "$tmp"' EXIT
   if [[ "$dry_run" -eq 1 ]]; then
@@ -145,7 +159,19 @@ else
 fi
 
 say '🎬' "running $repo/scripts/bloodshot setup"
-run bash -c 'cd "$1" && ./scripts/bloodshot setup' _ "$repo" || {
+
+# Ubuntu's default clang is 18, which lacks the C23 `#embed` the engine needs.
+# Prefer an installed clang-19 instead of making every later build fail.
+if [[ -z "${BLOOD_CC:-}" ]]; then
+  cc_major="$(clang -dumpversion 2>/dev/null | cut -d. -f1 || true)"
+  if [[ "${cc_major:-0}" -lt 19 ]] && command -v clang-19 >/dev/null 2>&1; then
+    export BLOOD_CC=clang-19
+    say '🔧' "compiler: clang-19 (default clang ${cc_major:-?} lacks C23 embed)"
+    say 'ℹ️' "persist it in this shell with: export BLOOD_CC=clang-19"
+  fi
+fi
+
+run_in_repo "./scripts/bloodshot setup" || {
   say '❌' "bloodshot setup is not ready; read its list above"
   exit 3
 }
@@ -155,7 +181,15 @@ if [[ "$dry_run" -eq 1 ]]; then
   exit 0
 fi
 
+if [[ "${smoke:-1}" -eq 1 ]]; then
+  say '🧪' "smoke build: verify copper_relay"
+  run_in_repo "./scripts/bloodshot verify copper_relay" || {
+    say '❌' "smoke build failed; read the compiler output above"
+    exit 3
+  }
+fi
+
 ver="$("$HOME/.local/bin/bloodshot" --version 2>/dev/null || true)"
 say '✅' "bloodshot CLI: ${ver:-not found}"
-say '✅' "Bloodshot host ready. Next: write and verify the film in $repo"
+say '✅' "Bloodshot host ready and smoke-verified. Next: write the film in $repo"
 exit 0

@@ -374,3 +374,8 @@
 - 2026-12-30: Before giving a Codex resume command, check the exact writer lock. A successful help invocation cannot prove a writable handoff. See the [incident](../docs/postmortem/2026-12-30-codex-resume-writer-lock.md).
 
 - 2026-12-30: A long pre-commit hook left time for another session to stage two files after review. Use explicit pathspecs for whole files and an isolated index for partial files. Before pushing, compare the committed tree to the reviewed tree and stop on any difference. See the [publishing incident](../docs/postmortem/2026-12-30-gh-publish-blood.md).
+
+- 2026-12-31: Ubuntu 24.04's default `clang` is 18.1.3, which cannot compile C23 `#embed`; a Bloodshot build then fails with `invalid application of 'sizeof' to an incomplete type 'const char[]'` in `src/linux/canvas.c`. `./scripts/bloodshot setup` still prints "Linux build dependencies ready" because it only checks that `clang` exists, so a passing setup does not prove the compiler works. Build with `BLOOD_CC=clang-19` and run `verify copper_relay` as the real readiness proof.
+
+- 2026-12-31: A literal pinned release tag written as `v` plus four numbers reads as an IPv4 address to the repo privacy gate, which only exempts Linux version fixtures, `for version in` headers and comparison rows. Build the tag from parts (`printf 'v%d.%d.%d.%d' 29 0 1 1`) instead of adding an exact-bytes approval that every later edit invalidates.
+

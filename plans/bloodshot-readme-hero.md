@@ -42,11 +42,15 @@ CLI version. `--dry-run` prints the plan and changes nothing.
       command references.
 - [x] Clone `bhero`, run `./scripts/bloodshot setup`: pinned Blood 0.0.23 and
       pkg snapshot `f3fc22cb0` downloaded.
-- [x] Extract the pinned wgpu-native v29 release to `~/.local/opt/wgpu-29`.
+- [x] Extract the pinned wgpu-native release to `~/.local/opt/wgpu-29`.
+- [x] Install the apt build dependencies through `setup-bloodshot`.
+- [x] Discover that Ubuntu's default `clang` 18 lacks C23 `#embed`; `verify`
+      fails with `invalid application of 'sizeof' to an incomplete type`. The
+      script now exports `BLOOD_CC=clang-19` when 19 is installed.
+- [x] Smoke-verify the host: `verify copper_relay` -> `CLEAN (150 frames,
+      0 findings, 1 warning)`, 48-151 ms on the CPU verifier.
 - [ ] Capture the live eight-pane grid from `:1` and confirm with OCR that eight
       agent panes are present.
-- [ ] Install the apt dependencies above.
-- [ ] Re-run `./scripts/bloodshot setup` to `ready`.
 - [ ] Write the film in `src/examples/flagship/`, exposed controls for the
       grid, and reach `verify` -> `CLEAN` and `--lint` clean.
 - [ ] Render with `render`, run `qa`, and read frames back with `frames`.
@@ -67,4 +71,6 @@ CLI version. `--dry-run` prints the plan and changes nothing.
 
 ## Review notes
 
-- No film exists yet. Nothing here is claimed as rendered.
+- Host is ready and smoke-verified; the film itself is not written yet.
+- The picture never exists in this session; if the live grid is gone, capture is
+  impossible and the plan must change.
