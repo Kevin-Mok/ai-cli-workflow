@@ -72,8 +72,8 @@ Untracked: `docs/handoffs/2026-12-24-bmoi*.md`, `plans/blood-upgrade.md`,
 
 ## Ordered checklist
 
-- [ ] Commit this plan and `prompts/ubuntu-upgrade.md` (`docs(plan): add ubuntu-upgrade`).
-- [ ] Card `restore-tty`: ERASE prompt reads `/dev/tty`; pty regression tests; docs/incident updated.
+- [x] Commit this plan and `prompts/ubuntu-upgrade.md` (`docs(plan): add ubuntu-upgrade`).
+- [x] Card `restore-tty`: ERASE prompt reads `/dev/tty`; pty regression tests; docs/incident updated.
 - [ ] Card `ubuntu-upgrade-check`: `preflight` and `postflight` plus unittest.
 - [ ] Card `ubuntu-upgrade-backup`: `backup`, `inventory`, `sources` plus unittest.
 - [ ] Card `ubuntu-upgrade-docs`: runbook, smoke checks, README row.
@@ -458,6 +458,19 @@ hardware: full restore boot on a spare disk and Secure Boot.
   verification, unresolved) matching `docs/postmortem/2026-11-02-restore-confirmation-stdin.md`.
   Applicability: same heredoc launcher, so card `restore-tty` tests the pty path
   and the fallback.
+- Card `restore-tty` done, commit `0f9ea6fa` (7 owned files, no push by worker).
+  Done-check `python3 -B -m unittest tests/test_backup_pc.py` → `OK`, 53 tests;
+  `bash -n scripts/executable_backup-pc` → 0; `cmp scripts/executable_backup-pc
+  ~/scripts/backup-pc` → 0 after `refresh-config`.
+  Deviation from the plan snippet: `open('/dev/tty','r+')` fails with
+  `io.UnsupportedOperation: File or stream is not seekable` on a tty, so
+  `confirm()` uses `os.open(O_RDWR)` plus `os.write`/`os.read`; `TTY_PATH`,
+  `input(prompt)` fallback and EOF/KeyboardInterrupt handling unchanged, and the
+  pty and fallback tests cover both paths.
+  Extra owned-file fix: `test_exclusion_lists_match_standalone_policy` read
+  `txt/exclude-dirs-backup.txt.tmpl`, removed in `d4edd1c5`; repointed to the
+  byte-identical `txt/exclude-dirs-backup.txt` so the done-check can pass.
+  Reference markdown marked resolved; `sources.json` untouched and still dirty.
 
 ## Review notes
 

@@ -190,7 +190,7 @@ class AIWorkflowContractTest(unittest.TestCase):
 
     def test_readme_invariants_live_in_the_lazy_contract(self) -> None:
         contract = read_repo_file(
-            "dot_agents/skills/readme/references/readme-contract.md"
+            "dot_agents/skills/gh-publish/references/readme-contract.md"
         ).lower()
         for required_text in (
             "hero workflow image",

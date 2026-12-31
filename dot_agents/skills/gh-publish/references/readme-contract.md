@@ -53,14 +53,19 @@ Fail the gate when:
 
 ## Narrative Invariants
 
-- Keep the hero image near the top and proof images beside the claim they support.
+- Keep the hero workflow image near the top and proof images beside the claim they
+  support.
 - A long README gets a table of contents; a short one does not.
 - Every embedded image resolves to a tracked file; every link resolves.
 - A visible web UI, TUI, CLI workflow or desktop surface without a screenshot is
   stale, unless capture is genuinely unavailable. Report why instead of faking it.
+- Keep a single terminal `license` section rather than scattered license notes.
+- A skill or tooling catalog keeps
+  representative examples from every skill category, with the full inventory
+  linked instead of pasted.
 - Prefer inline relative links over a detached footnote block.
-- When documenting a wrapper, explain both its behavior and how the underlying
-  tool is obtained.
+- When documenting a wrapper, explain both its behavior and
+  how the underlying tool is obtained.
 
 ## Tech Stack Rules
 

@@ -49,25 +49,21 @@ find_repo_root() {
 resolve_skill_dir() {
   local repo_root="$1"
 
-  if [[ -n "${README_SKILL_DIR:-}" && -d "$README_SKILL_DIR" ]]; then
-    echo "$README_SKILL_DIR"
-    return 0
-  fi
-
-  if [[ -d "$repo_root/dot_agents/skills/readme" ]]; then
-    echo "$repo_root/dot_agents/skills/readme"
-    return 0
-  fi
-
-  if [[ -d "$repo_root/.agents/skills/readme" ]]; then
-    echo "$repo_root/.agents/skills/readme"
-    return 0
-  fi
-
-  if [[ -d "$HOME/.agents/skills/readme" ]]; then
-    echo "$HOME/.agents/skills/readme"
-    return 0
-  fi
+  local candidate
+  for candidate in \
+    "${README_SKILL_DIR:-}" \
+    "$repo_root/dot_agents/skills/gh-publish" \
+    "$repo_root/dot_agents/skills/readme" \
+    "$repo_root/.agents/skills/gh-publish" \
+    "$repo_root/.agents/skills/readme" \
+    "$HOME/.agents/skills/gh-publish" \
+    "$HOME/.agents/skills/readme"; do
+    [[ -n "$candidate" ]] || continue
+    if [[ -f "$candidate/SKILL.md" ]]; then
+      echo "$candidate"
+      return 0
+    fi
+  done
 
   return 1
 }
@@ -94,7 +90,7 @@ SKILL_DIR="$(resolve_skill_dir "$REPO_ROOT" || true)"
 if [[ -z "$SKILL_DIR" ]]; then
   echo "blocked"
   echo "$(cli_emoji 'ℹ️')Reasons:"
-  echo "$(cli_emoji '❌')  - blocked: readme skill metadata is missing in repo dot_agents, repo .agents, environment override, and ~/.agents"
+  echo "$(cli_emoji '❌')  - blocked: gh-publish skill metadata is missing in repo dot_agents, repo .agents, environment override, and ~/.agents"
   exit 2
 fi
 
@@ -126,7 +122,7 @@ fi
 
 if [[ ! -f "$SKILL_FILE" ]]; then
   status="blocked"
-  issues+=("blocked: readme SKILL.md missing")
+  issues+=("blocked: gh-publish SKILL.md missing")
 fi
 
 if [[ ! -f "$OPENAI_YAML" ]]; then
