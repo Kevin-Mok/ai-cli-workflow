@@ -9346,6 +9346,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-family-release-check.md"
+   ],
+   "sha256": "d7e281560025305583af84e3258270df28166ef793fd847bc8409ed37563c598",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No shared remedy. Extra input in a temporary Brightwick smoke check opened Settings after the dialog closed. The game-specific check now uses the walker button. A stray test argument was a one-off invocation error."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/.worktrees/bloodlathe-family/docs/postmortem/2026-12-31-bloodlathe-toolchain.md"
    ],
    "sha256": "1bd11a2208229e3106ab7cb2b94f2fe6c1ef53544c9647f3b59fba4018f9d46c",
