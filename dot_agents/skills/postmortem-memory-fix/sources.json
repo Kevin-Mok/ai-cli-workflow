@@ -9346,6 +9346,24 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-31-beat-site-checks.md"
+   ],
+   "sha256": "4212cca5b9173510a5b496e1169684d5d55dcbd404131e957b051078ccb94b9d",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No shared repair. The original Bloodstack archive reproduces both unrelated failures. Beat has independent route, inventory and live asset checks."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-wasm.md"
+   ],
+   "sha256": "6d0f77b8b4e73877da0d19a94220a596ee484adf139723734b22c295cb216e85",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new shared remedy. Blood 0.0.26 identifies the Unsafe export boundary directly. Beat records the reachable-code test gap and verifies the release ABI with an independent PNG decoder."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-estate-preview.md"
    ],
    "sha256": "bbfbb163c289b231687055c82d90faba80dbfc2f1e649436589b5888438826d9",
