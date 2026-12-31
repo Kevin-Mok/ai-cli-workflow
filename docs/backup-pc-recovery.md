@@ -12,10 +12,14 @@ For a concrete dated-directory walkthrough, start with the
 [backup and restore quickstart](backup-pc-quickstart.md), using
 `/mnt/usb-8tb/sys-backup/11-01-26` as the example bundle.
 
-**Current restore blocker:** the Python heredoc launcher consumes stdin, so
-interactive erase confirmation receives EOF and cancels. Backup and restore
-dry-run are unaffected, but a completed interactive restore is blocked until
-this is fixed and tested. See the [incident](postmortem/2026-11-02-restore-confirmation-stdin.md)
+**Restore confirmation:** the ERASE prompt reads the controlling terminal
+(`/dev/tty`), so the Python heredoc launcher no longer consumes its input; run
+restore from a real terminal or an interactive SSH tty. Where `/dev/tty` is
+unavailable the helper falls back to standard input and cancels safely. Backup
+and restore dry-run are unaffected, and a completed interactive restore on a
+replacement disk has still not been boot-tested. Bundles written before this
+fix embed the older helper, so use the fixed `backup-pc` from this repo or a
+new bundle. See the [incident](postmortem/2026-11-02-restore-confirmation-stdin.md)
 and the quickstart before attempting recovery. Do not bypass the erase prompt.
 
 ## Supported System And Prerequisites

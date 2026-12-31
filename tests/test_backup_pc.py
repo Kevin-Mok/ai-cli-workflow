@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import pty
 import shutil
 import subprocess
 import tarfile
@@ -455,7 +456,7 @@ class BackupTests(unittest.TestCase):
         self.assertNotEqual(digest,self.b.sparse_digest(p,p.stat().st_size))
 
     def test_exclusion_lists_match_standalone_policy(self):
-        for name in ['txt/exclude-dirs-backup.txt.tmpl','txt/exclude-dirs-backup-full.txt']:
+        for name in ['txt/exclude-dirs-backup.txt','txt/exclude-dirs-backup-full.txt']:
             lines=(SCRIPT.parents[1]/name).read_text().splitlines()
             patterns=[line for line in lines if line.strip() and not line.startswith('#')]
             self.assertEqual(set(patterns),set(self.b.EXCLUDES))
@@ -703,6 +704,8 @@ class GuardTests(unittest.TestCase):
         self.b=load_tool(); self.disk=device()
         self.manifest={'source_disks': [{'serial':'SOURCE','wwn':'source','name':'/dev/source'}],
                        'archive':{'root_bytes':1000,'home_bytes':0},'home_bytes':1000,'swap_bytes':0}
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.no_tty=str(Path(self.tmp.name)/'no-tty')
 
     def test_disk_guards_mounted_swap_holders_backup_running_source(self):
         with patch.object(self.b,'block_devices',return_value=[self.disk]), patch.object(self.b,'mounts',return_value=[]), patch.object(self.b,'swap_devices',return_value=[]), patch.object(self.b,'holders',return_value=[]), patch.object(self.b,'path_disks',return_value=set()), patch.object(self.b,'is_block',return_value=True):
@@ -717,7 +720,7 @@ class GuardTests(unittest.TestCase):
 
     def test_zero_writes_until_verification_capacity_confirmation_and_identity(self):
         args=types.SimpleNamespace(archive='/backup/system.tar.xz',target_disk='/dev/fixture',root_size=None,dry_run=False)
-        with patch.object(self.b,'require_root'), patch.object(self.b,'require_tools'), patch.object(self.b,'run',return_value='{"signatures":[]}'), patch.object(self.b,'verify_bundle',return_value=self.manifest), patch.object(self.b,'target_preflight',return_value=self.disk), patch.object(self.b,'perform_restore') as writes, patch.object(self.b,'input',create=True,return_value='NO'), contextlib.redirect_stdout(io.StringIO()):
+        with patch.object(self.b,'require_root'), patch.object(self.b,'require_tools'), patch.object(self.b,'run',return_value='{"signatures":[]}'), patch.object(self.b,'verify_bundle',return_value=self.manifest), patch.object(self.b,'target_preflight',return_value=self.disk), patch.object(self.b,'perform_restore') as writes, patch.object(self.b,'input',create=True,return_value='NO'), patch.object(self.b,'TTY_PATH',self.no_tty), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(self.b.BackupError): self.b.restore(args)
             writes.assert_not_called()
             args.dry_run=True; self.b.restore(args); writes.assert_not_called(); args.dry_run=False
@@ -734,9 +737,23 @@ class GuardTests(unittest.TestCase):
 
     def test_successful_confirmation_rechecks_then_calls_writer(self):
         args=types.SimpleNamespace(archive='/backup/system.tar.xz',target_disk='/dev/fixture',root_size=None,dry_run=False)
-        with patch.object(self.b,'require_root'), patch.object(self.b,'require_tools'), patch.object(self.b,'run',return_value='{"signatures":[]}'), patch.object(self.b,'verify_bundle',return_value=self.manifest), patch.object(self.b,'target_preflight',return_value=self.disk) as preflight, patch.object(self.b,'perform_restore') as writes, patch.object(self.b,'input',create=True,return_value='ERASE /dev/fixture'), contextlib.redirect_stdout(io.StringIO()):
+        with patch.object(self.b,'require_root'), patch.object(self.b,'require_tools'), patch.object(self.b,'run',return_value='{"signatures":[]}'), patch.object(self.b,'verify_bundle',return_value=self.manifest), patch.object(self.b,'target_preflight',return_value=self.disk) as preflight, patch.object(self.b,'perform_restore') as writes, patch.object(self.b,'input',create=True,return_value='ERASE /dev/fixture'), patch.object(self.b,'TTY_PATH',self.no_tty), contextlib.redirect_stdout(io.StringIO()):
             self.b.restore(args)
             self.assertEqual(preflight.call_count,2); writes.assert_called_once()
+
+    def test_confirm_reads_controlling_terminal(self):
+        master,slave=pty.openpty()
+        try:
+            os.write(master,b'ERASE /dev/fixture\n')
+            with patch.object(self.b,'TTY_PATH',os.ttyname(slave)), patch.object(self.b,'input',create=True,side_effect=AssertionError('fallback input used')):
+                self.assertEqual(self.b.confirm('Type ERASE '),'ERASE /dev/fixture')
+            self.assertIn('Type ERASE ',os.read(master,4096).decode())
+        finally:
+            os.close(master); os.close(slave)
+
+    def test_confirm_falls_back_when_tty_unavailable(self):
+        with patch.object(self.b,'TTY_PATH',self.no_tty), patch.object(self.b,'input',create=True,return_value='NO'):
+            self.assertEqual(self.b.confirm('Type ERASE '),'NO')
 
 
 if __name__=='__main__': unittest.main()

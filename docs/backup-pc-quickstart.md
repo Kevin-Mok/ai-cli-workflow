@@ -7,16 +7,20 @@ a live USB to verify and restore it. Restore erases the entire selected disk.
 For offline backup, implementation details and disposable-VM testing, see the
 [full recovery guide](backup-pc-recovery.md).
 
-## Current Restore Blocker
+## Restore Confirmation
 
-The current installed and example bundled helpers cannot accept the interactive
-ERASE confirmation: their Python launcher consumes standard input, so the prompt
-gets EOF and cancels before erasing. Backup and restore `--dry-run` are unaffected.
-**Do not rely on this helper for a completed restore until that defect is fixed
-and tested.** See the [incident and evidence](postmortem/2026-11-02-restore-confirmation-stdin.md).
-The restore sections below explain the intended procedure and its prerequisites;
-the final erase step is blocked in the current version. Do not bypass the prompt
-or edit the checksummed helper inside an existing bundle.
+The ERASE confirmation now reads the controlling terminal (`/dev/tty`), so the
+Python launcher can no longer consume its input. Run restore from a real
+terminal or an interactive SSH tty: a pipeline, redirected stdin or a
+non-interactive session leaves `/dev/tty` unavailable, and the helper then
+falls back to standard input and cancels safely. Backup and restore `--dry-run`
+never prompt. Bundles written before this fix still embed the older helper; use
+the fixed `backup-pc` from this repo, or a new bundle, for a completed restore.
+Full restore boot acceptance on a replacement disk is still unverified. See the
+[incident and evidence](postmortem/2026-11-02-restore-confirmation-stdin.md).
+The restore sections below explain the procedure and its prerequisites. Do not
+bypass the prompt, and do not edit the checksummed helper inside an existing
+bundle.
 
 ## What Gets Saved
 
@@ -156,11 +160,11 @@ this particular bundle's recorded root data.
 
 ## Restore And Check The Replacement
 
-**Stop here with the current helper: its confirmation defect must be repaired
-and tested first.** With a corrected, verified recovery entrypoint, the intended
-procedure below **destroys every partition and all existing data on the selected
-target disk.** Confirm that the preview's model, serial and size identify the
-replacement, not your source or backup drive. It performs the verification again:
+Run this from a real terminal or an interactive SSH tty, because the confirmation
+reads `/dev/tty`. The procedure below **destroys every partition and all existing
+data on the selected target disk.** Confirm that the preview's model, serial and
+size identify the replacement, not your source or backup drive. It performs the
+verification again:
 
 sudo /mnt/usb-8tb/sys-backup/11-01-26/backup-pc restore --archive /mnt/usb-8tb/sys-backup/11-01-26/system.tar.xz --target-disk /dev/disk/by-id/REPLACEMENT-DISK-ID
 

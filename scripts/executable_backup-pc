@@ -47,6 +47,31 @@ def fail(message):
     raise BackupError(message)
 
 
+TTY_PATH = '/dev/tty'
+
+
+def confirm(prompt):
+    # A tty is not seekable and buffered read-write text mode refuses such a
+    # stream, so prompt and read through a raw descriptor.
+    try:
+        fd=os.open(TTY_PATH,os.O_RDWR)
+    except OSError:
+        return input(prompt)
+    try:
+        os.write(fd,prompt.encode())
+        line=b''
+        while True:
+            char=os.read(fd,1)
+            if not char: raise EOFError
+            if char==b'\n': break
+            line+=char
+        return line.decode().rstrip('\n')
+    except OSError:
+        return input(prompt)
+    finally:
+        os.close(fd)
+
+
 def backup_owner(user=None):
     user=user or os.environ.get('SUDO_USER')
     if user:
@@ -989,7 +1014,7 @@ def restore(args):
     if args.dry_run:
         phase('Dry run complete; zero destructive operations')
         return
-    try: answer=input(emoji('❓') + f'Type ERASE {disk["name"]} to continue: ')
+    try: answer=confirm(emoji('❓') + f'Type ERASE {disk["name"]} to continue: ')
     except (EOFError,KeyboardInterrupt): fail('Cancelled; no disk changes.')
     if answer!='ERASE '+disk['name']:
         fail('Confirmation did not match; no disk changes.')

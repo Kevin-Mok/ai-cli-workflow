@@ -12,9 +12,33 @@ An independent documentation reviewer reproduced the EOF using an isolated hered
 
 Postmortem-memory query `heredoc stdin EOFError` was retrieved before any remedy. Compare matching entries against this launcher; generic shell-transport guidance is not evidence of a fixed backup helper.
 
+## Resolution
+
+Fixed in `scripts/executable_backup-pc` (`fix(backup-pc): read restore
+confirmation from the controlling terminal`). The new `confirm()` writes the
+prompt to `TTY_PATH` (`/dev/tty`) through a raw `os.open`/`os.write` descriptor
+and reads the answer from the same descriptor, so the heredoc launcher's
+standard input is irrelevant. `restore()` calls it in place of `input()` and
+still treats EOF or interrupt as a cancel. A tty cannot be seeked and buffered
+read-write text mode refuses such a stream, and `open(path,'w')` would create a
+regular file, so raw descriptor I/O is required. Where `/dev/tty` cannot be
+opened the helper falls back to `input(prompt)`, which keeps pipe and
+non-interactive runs cancelling safely.
+
+Tests: `tests/test_backup_pc.py` `GuardTests.test_confirm_reads_controlling_terminal`
+(pty master/slave: answer returned, prompt observed, module `input` never called)
+and `GuardTests.test_confirm_falls_back_when_tty_unavailable`;
+existing restore tests pin `TTY_PATH` to a missing path so the fallback stays
+deterministic. Run `python3 -B -m unittest tests/test_backup_pc.py`; it prints
+`OK`, and `bash -n scripts/executable_backup-pc` exits 0.
+
+Bundles written before this fix still embed the old helper, so recovery uses the
+fixed repo script or a new bundle. No erase or boot was performed: full restore
+boot acceptance remains unverified.
+
 ## Status and next steps
 
-Unresolved. This task documents the blocker, preserves the original bundle and does not alter its checksummed files. Fix and test the interactive launcher/confirmation in a separate implementation change, then validate the full restore in a disposable VM before claiming boot recovery. Do not bypass confirmation or modify the bundled script in place, which would invalidate SHA256SUMS.
+Unresolved for boot acceptance only: the confirmation defect itself is fixed and tested below. Validate the full restore in a disposable VM before claiming boot recovery. Do not bypass confirmation or modify the bundled script in place, which would invalidate SHA256SUMS.
 
 ## Verification and applicability
 
@@ -22,4 +46,8 @@ Root independently ran an isolated Python heredoc that calls input(), catches EO
 
 ## Learning record
 
-local-backup-restore-stdin-confirmation remains unresolved with confirmed mechanism and code verification scope. Track this report hash and guidance in postmortem-memory and run its targeted check. No actual erase or boot was attempted.
+local-backup-restore-stdin-confirmation is resolved for the confirmation
+mechanism (confirmed, code verification scope) after the `/dev/tty` fix and pty
+regression tests; full restore boot acceptance is still untested. Track this
+report hash and guidance in postmortem-memory and run its targeted check. No
+actual erase or boot was attempted.
