@@ -9346,6 +9346,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/bloodlathe-family/docs/postmortem/2026-12-31-bloodlathe-toolchain.md"
+   ],
+   "sha256": "1bd11a2208229e3106ab7cb2b94f2fe6c1ef53544c9647f3b59fba4018f9d46c",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new shared remedy. The existing compiler pins and game-specific portrait and market checks cover this mismatch. Brightwick documents its six-joint fit and verifies the mirror position through real button clicks."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-31-beat-site-checks.md"
    ],
    "sha256": "4212cca5b9173510a5b496e1169684d5d55dcbd404131e957b051078ccb94b9d",
