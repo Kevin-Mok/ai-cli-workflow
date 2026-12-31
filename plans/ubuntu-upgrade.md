@@ -74,7 +74,7 @@ Untracked: `docs/handoffs/2026-12-24-bmoi*.md`, `plans/blood-upgrade.md`,
 
 - [x] Commit this plan and `prompts/ubuntu-upgrade.md` (`docs(plan): add ubuntu-upgrade`).
 - [x] Card `restore-tty`: ERASE prompt reads `/dev/tty`; pty regression tests; docs/incident updated.
-- [ ] Card `ubuntu-upgrade-check`: `preflight` and `postflight` plus unittest.
+- [x] Card `ubuntu-upgrade-check`: `preflight` and `postflight` plus unittest.
 - [ ] Card `ubuntu-upgrade-backup`: `backup`, `inventory`, `sources` plus unittest.
 - [ ] Card `ubuntu-upgrade-docs`: runbook, smoke checks, README row.
 - [ ] Card `run-upgrade`: operator runs backup and upgrade; evidence recorded here.
@@ -471,6 +471,23 @@ hardware: full restore boot on a spare disk and Secure Boot.
   `txt/exclude-dirs-backup.txt.tmpl`, removed in `d4edd1c5`; repointed to the
   byte-identical `txt/exclude-dirs-backup.txt` so the done-check can pass.
   Reference markdown marked resolved; `sources.json` untouched and still dirty.
+- Card `ubuntu-upgrade-check` done, commit `f68f13e1` (2 owned files). Done-check
+  `python3 -B -m unittest tests/test_ubuntu_upgrade.py` → `OK`, 13 tests; `--help`
+  → 0; unknown flag and bad `--stage` → 2; no subcommand → 2.
+  Deviation: `refresh-config` refused the install because `sync-paths` is an
+  exact allowlist, so orchestrator commit adds only
+  `"scripts/executable_ubuntu-upgrade"` to `sync-paths`; `test -x
+  ~/scripts/ubuntu-upgrade` → 0 and `cmp` against the repo file → 0.
+  Live-machine `preflight --stage backup --plain` → 3 with the single expected
+  blocker `stale FUSE mount: /mnt/pixel-9 (fuse.jmtpfs)`; `--stage upgrade` → 3
+  (no bundle, 312 upgradable); `postflight` → 3 (`release` 24.04, plus
+  `grok-bot.sources` reported disabled for review). Read-only, no disk change.
+  `findmnt -T` returns a stacked `systemd-1 autofs` row above the real
+  `/dev/sdc1 ext4` mount, so `mount_info` keeps the last non-autofs row; without
+  it the destination check fails falsely.
+- Orchestration note: shuffle-crossing session committed under
+  `f559295b fix(gh-publish): ...` swept this plan's `restore-tty` tick and
+  evidence into that commit. Content is correct and pushed; history not rewritten.
 
 ## Review notes
 

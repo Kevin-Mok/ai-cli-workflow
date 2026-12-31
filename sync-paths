@@ -1150,6 +1150,7 @@
 "scripts/executable_tmux-scrollback-smoke"
 "scripts/executable_twem"
 "scripts/executable_twitchy-game"
+"scripts/executable_ubuntu-upgrade"
 "scripts/executable_unmount-pixel-9"
 "scripts/executable_update-chatgpt-linux"
 "scripts/executable_update-chrome.sh"
