@@ -94,6 +94,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
   `/goal`, `evidence-reviewer` pass, `progress.md` handoff).
   Commit matching plan updates in the same change as the work they describe.
 - Before browser automation or Playwright commands, use the `playwright` skill.
+- Use [Blood Browser](https://github.com/context-dot-dev/blood-browser) for headless testing, playtesting and Playwright: `blood-browser serve --cdp`, then `chromium.connectOverCDP`. Use Chrome only for a check Blood Browser demonstrably cannot do, and name that check in the report.
 - Use `grok-cli-handoff` for remote-assistant delegation to local CLI; verify authorization, checkout evidence and STOP.
 - A small task may use a short inline plan. If evidence invalidates any plan,
   stop and revise it before continuing.

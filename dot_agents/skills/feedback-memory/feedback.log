@@ -134,3 +134,4 @@
 2026-12-30 - Publish Blood apps under the GitHub organization blood-stack by default in $gh-publish.
 2026-12-30 - Publish every tested Brightwick version, including patches, to https://bloodstack.dev/brightwick/ and verify the tagged build.
 2026-12-30 - In every web project, links to another site or page must open in a new tab (target="_blank" with rel="noopener"); in-page anchors and links to the current page keep the same tab. All external links in new pages, docs rendered by a site, README-style pages and generated anchors follow this. GitHub-flavoured Markdown strips the target attribute, so add it in HTML anchors or site code, never in `[text](url)` links.
+2026-12-31 - Use Blood Browser (https://github.com/context-dot-dev/blood-browser) for headless testing, playtesting and Playwright in every project.
