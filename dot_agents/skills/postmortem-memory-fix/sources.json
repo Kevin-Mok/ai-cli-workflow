@@ -9346,6 +9346,16 @@
  "reports": [
   {
    "aliases": [
+    "/tmp/brightwick-dinner/game/docs/postmortem/2026-12-31-feast-lookup.md",
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-feast-lookup.md"
+   ],
+   "sha256": "e368fa66409938040c35daf929ac8596d39770dce5b29853fb507e8c6affcd4c",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new shared remedy. Brightwick already records the square projection lesson. The meal camera and kitchen model bounds have local regression checks. The lookup and clone issues were invocation-specific."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-family-release-check.md"
    ],
    "sha256": "d7e281560025305583af84e3258270df28166ef793fd847bc8409ed37563c598",
