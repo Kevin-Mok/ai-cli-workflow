@@ -9346,6 +9346,24 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-31-beat-clone.md"
+   ],
+   "sha256": "526022c0c5e303244bfca200417e720c98f6808822afca957680065425d32e8b",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new machine repair. Explicit --no-hardlinks avoids the already documented filesystem boundary when cloning into /tmp."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-film-copy.md"
+   ],
+   "sha256": "36419ffd1f85359fed18200a60ab6f496e20d6b15b02bcf4d8ebe5933e52e6a9",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new general learning beyond local-mp4-tail-packet-verification. Beat checks all 840 frames on the release copy."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-film-flashes.md"
    ],
    "sha256": "896be80c959b680249bffb84653c60980353e43d120a7ee82d0b7cb19ec71979",
