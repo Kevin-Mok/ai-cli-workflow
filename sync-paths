@@ -1135,6 +1135,7 @@
 "scripts/executable_skill-audit"
 "scripts/executable_skills-update"
 "scripts/executable_snapshot-codex-config"
+"scripts/executable_social-preview"
 "scripts/executable_speechnotes-dictation"
 "scripts/executable_spotify-clean"
 "scripts/executable_spotify-now"

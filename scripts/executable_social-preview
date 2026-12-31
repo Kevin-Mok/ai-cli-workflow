@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Build the GitHub social preview card from tracked product screenshots.
+
+cli_decorated=0
+if [[ -t 1 && "${CLI_PLAIN:-0}" != 1 ]]; then
+  cli_decorated=1
+fi
+if [[ "${1:-}" == --plain ]]; then
+  cli_decorated=0
+  shift
+fi
+cli_emoji() {
+  [ "$cli_decorated" = 0 ] || printf '%s ' "$1"
+}
+
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: executable_social-preview [--plain] [--check]
+
+Renders assets/social-preview.png at 1280x640 from the tracked ai-pace
+screenshot, using the repository palette. Never invents UI or retouches
+product output.
+
+  --check   verify the existing PNG (dimensions, size) without rebuilding
+
+Requires google-chrome and python3 with Pillow. Exit 1 on a contract failure.
+USAGE
+}
+
+mode=build
+case "${1:-}" in
+  --help | -h)
+    usage
+    exit 0
+    ;;
+  --check) mode=check ;;
+  "") ;;
+  *)
+    printf '%s%s\n' "$(cli_emoji '❌')" "unknown option: $1"
+    usage
+    exit 2
+    ;;
+esac
+
+repo_root="$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null || true)"
+if [[ -z "$repo_root" ]]; then
+  repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fi
+card="$repo_root/assets/social-preview.png"
+shot="$repo_root/assets/ai-pace-dashboard.png"
+
+verify() {
+  python3 - "$1" <<'PY'
+import sys
+from pathlib import Path
+from PIL import Image
+
+path = Path(sys.argv[1])
+if not path.is_file():
+    print(f"missing card: {path}")
+    raise SystemExit(1)
+size = path.stat().st_size
+with Image.open(path) as image:
+    width, height = image.size
+ok = width == 1280 and height == 640 and size < 1_000_000
+print(f"{path}: {width}x{height}, {size} bytes, {'ok' if ok else 'contract failure'}")
+raise SystemExit(0 if ok else 1)
+PY
+}
+
+if [[ "$mode" == check ]]; then
+  verify "$card"
+  exit $?
+fi
+
+command -v google-chrome >/dev/null || {
+  printf '%s%s\n' "$(cli_emoji '❌')" "google-chrome not found"
+  exit 2
+}
+[[ -f "$shot" ]] || {
+  printf '%s%s\n' "$(cli_emoji '❌')" "missing tracked screenshot: $shot"
+  exit 2
+}
+python3 -c 'import PIL' 2>/dev/null || {
+  printf '%s%s\n' "$(cli_emoji '❌')" "python3 Pillow not installed"
+  exit 2
+}
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/social-preview.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+
+shot_url="file://$shot"
+cat >"$work/card.html" <<HTML
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+  :root { --ink:#eef1f5; --dim:#9aa3ad; --faint:#6b7480; --line:#232a30; --accent:#ff5714; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    width:1280px; height:640px; overflow:hidden;
+    background:#060a0e; color:var(--ink);
+    font-family:"DejaVu Sans Mono", ui-monospace, monospace;
+    -webkit-font-smoothing:antialiased;
+  }
+  .eyebrow { color:var(--accent); font-size:17px; letter-spacing:.22em; text-transform:uppercase; }
+  .left {
+    position:absolute; left:64px; top:72px; width:512px;
+  }
+  h1 { margin-top:30px; font-size:40px; line-height:1.18; letter-spacing:-.01em; }
+  h1 span { display:block; }
+  .rule { margin-top:34px; width:72px; height:3px; background:var(--accent); }
+  p.sub { margin-top:26px; font-size:18px; line-height:1.6; color:var(--dim); }
+  .foot { position:absolute; left:64px; bottom:60px; font-size:15px; color:var(--faint); }
+  .shot {
+    position:absolute; left:616px; top:72px; width:600px;
+    border:1px solid var(--line); border-radius:10px;
+    background:#060a0e; padding:0; display:block;
+  }
+  .cap { position:absolute; left:616px; top:472px; width:600px; font-size:14px; color:var(--faint); }
+  .beat { position:absolute; left:64px; bottom:0; width:1280px; height:6px; background:var(--accent); opacity:.85; }
+</style></head>
+<body>
+  <div class="left">
+    <div class="eyebrow">ai-cli-workflow</div>
+    <h1><span>Six AI agents.</span><span>One engineer.</span><span>Proof in the commits.</span></h1>
+    <div class="rule"></div>
+    <p class="sub">One instruction chain, reusable skills and privacy gates behind every verified push.</p>
+  </div>
+  <img class="shot" src="$shot_url" alt="ai-pace terminal dashboard, real output">
+  <div class="cap">real ai-pace output: per-lane free-tier headroom, resets and burn</div>
+  <div class="foot">github.com/Kevin-Mok/ai-cli-workflow</div>
+  <div class="beat"></div>
+</body></html>
+HTML
+
+google-chrome --headless=new --disable-gpu --no-sandbox --hide-scrollbars \
+  --force-device-scale-factor=1 --window-size=1280,640 \
+  --screenshot="$work/card.png" "file://$work/card.html" >/dev/null 2>&1 || {
+  printf '%s%s\n' "$(cli_emoji '❌')" "chrome screenshot failed"
+  exit 2
+}
+
+mkdir -p "$(dirname "$card")"
+cp "$work/card.png" "$card"
+verify "$card"
