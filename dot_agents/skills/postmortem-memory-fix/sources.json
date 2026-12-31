@@ -9291,7 +9291,31 @@
     "c866aafc75cd1058ebb05a98a94ff5d04d146e065b4ea9435cbe41ceb5d8936c",
     "4671386d57a5ced07efbc7b2220534a3ff7b68a1d16fcac468a8ec90e35761ed"
    ]
-  }
+  },
+ {
+  "id": "local-hex-service-x-restart-headless",
+  "topic": "operational-drift",
+  "reference": "references/operational-drift.md#local-hex-service-x-restart-headless",
+  "status": "verified_fix",
+  "confidence": "confirmed",
+  "verification_scope": "runtime",
+  "symptoms": [
+   "Hex dictation keeps working but its window and recording HUD are gone",
+   "hex window show answers unavailable with a Failed to open connection to X server message"
+  ],
+  "applicability": "X11 sessions where a systemd Hex service restarts after the X server crash or restart, or starts at login from a leftover autostart entry instead of the graphical session target.",
+  "diagnostics": [
+   "Compare journal times for the X connection break, the hex.service restart and the new Xorg start; a hex start before the new server answers leaves the window dead.",
+   "Confirm dictation and notifications still work and hex window show returns code unavailable, so the failure is the window event loop rather than the dictation helper.",
+   "Check systemctl --user is-enabled hex.service and graphical-session.target state before assuming the login daemon owns the session."
+  ],
+  "remedy": "Add an ExecStartPre wait for the display to the Hex unit (hex-wait-display waits up to 30s, then starts Hex anyway), enable hex.service into graphical-session.target, and start an i3-graphical-session.service from the i3 config so the session target is pulled in as a dependency. Remove the duplicate autostart entry.",
+  "verification": "The wait tests pass (skip without display, immediate answer, late display, timeout starts anyway); in the live chain a stopped graphical-session.target left Hex inactive and starting i3-graphical-session.service brought the target and Hex active with the wait line and Started hex.service in the journal; hex window show answered done and hex status reported window open.",
+  "limitations": "The wait activates only on the next hex.service start and a live window still needs one restart. A display that never returns leaves Hex running headless. Units that are only PartOf the target are stopped by a full target stop and must be started by their own triggers.",
+  "sources": [
+   "492a8a14314bbad95d3baab8534aeb89e4a542bb84e14ed0d86c2d32d6b4eabd"
+  ]
+ }
  ],
  "reports": [
   {
@@ -19507,7 +19531,17 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new guidance. The existing Brightwick toolchain lesson applies to both the runtime comparison and the preview server."
-  }
+  },
+ {
+  "aliases": [
+   "/home/kevin/linux-config/docs/postmortem/2026-12-30-hex-service-x-restart-headless.md"
+  ],
+  "sha256": "492a8a14314bbad95d3baab8534aeb89e4a542bb84e14ed0d86c2d32d6b4eabd",
+  "reviewed_on": "2026-12-30",
+  "findings": [
+   "local-hex-service-x-restart-headless"
+  ]
+ }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",

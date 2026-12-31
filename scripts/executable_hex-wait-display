@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Wait for the X display before Hex starts under systemd.
+
+A systemd restart after the X server dies can bring Hex back before the new
+X server answers. Hex then runs headless with its window and recording HUD
+gone until someone restarts it by hand. This unit pre-start waits briefly for
+the display so that restart lands after X is ready.
+
+  hex-wait-display             wait for $DISPLAY (default 30 s)
+  hex-wait-display --timeout 0 skip the wait
+  hex-wait-display --display :9 --plain
+
+Exit codes: 0 display reachable, no display configured, or the timeout passed
+(Hex still starts so headless dictation keeps working), 2 usage.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+PROG = 'hex-wait-display'
+
+
+def display_reachable(display):
+    """True when an X client can query the display."""
+    xset = shutil.which('xset')
+    if not xset:
+        return False
+    try:
+        result = subprocess.run(
+            [xset, 'q', '-display', display],
+            capture_output=True,
+            timeout=5,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return result.returncode == 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description='Wait until the X display answers before starting Hex.',
+    )
+    parser.add_argument(
+        '--display',
+        default=os.environ.get('DISPLAY', ''),
+        help='X display to wait for (default: $DISPLAY)',
+    )
+    parser.add_argument(
+        '--timeout',
+        type=float,
+        default=float(os.environ.get('HEX_DISPLAY_WAIT_SECONDS', '30')),
+        help='seconds to wait before starting anyway (default: 30)',
+    )
+    parser.add_argument(
+        '--interval',
+        type=float,
+        default=0.5,
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        '--plain',
+        action='store_true',
+        help='print undecorated output',
+    )
+    args = parser.parse_args(argv)
+
+    prefix = '' if args.plain else '⏳ '
+    if not args.display:
+        print(f'{prefix}{PROG}: no DISPLAY set; not waiting')
+        return 0
+
+    if display_reachable(args.display):
+        print(f'{prefix}{PROG}: {args.display} already answers')
+        return 0
+
+    deadline = time.monotonic() + max(args.timeout, 0)
+    waited = False
+    while True:
+        if waited and display_reachable(args.display):
+            print(f'{prefix}{PROG}: {args.display} is ready')
+            return 0
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        waited = True
+        time.sleep(min(args.interval, remaining))
+
+    print(
+        f'{prefix}{PROG}: {args.display} did not answer in {args.timeout}s; '
+        'starting Hex anyway',
+        file=sys.stderr,
+    )
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,13 @@
+[Unit]
+Description=Mark the i3 graphical session as started
+Documentation=man:systemd.special(7)
+# graphical-session.target refuses a manual start, so i3 starts this unit and
+# lets systemd pull the target in as a dependency. Units enabled into
+# graphical-session.target (Hex) then share the session lifecycle.
+Wants=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true

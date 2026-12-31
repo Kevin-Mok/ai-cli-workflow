@@ -31,6 +31,9 @@ exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/ubuntu-start
 exec --no-startup-id {{ .chezmoi.homeDir }}/scripts/media-screensaver service
 # Capture this graphical session's i3 socket, including after an i3 restart.
 exec_always --no-startup-id sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY I3SOCK; systemctl --user restart kitty-monitor-font.service'
+# Start the graphical session target so login daemons such as Hex own the
+# session lifecycle (Hex waits for the display before it starts).
+exec_always --no-startup-id systemctl --user start i3-graphical-session.service
 # exec --no-startup-id i3-msg 'workspace $ws5; exec $term -e twitchy'
 # exec --no-startup-id i3-msg 'workspace $ws5; exec firefox -P nft'
 #exec --no-startup-id i3-msg workspace $ws6; exec discord
