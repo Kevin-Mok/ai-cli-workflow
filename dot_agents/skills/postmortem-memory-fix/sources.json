@@ -9346,6 +9346,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-film-type.md"
+   ],
+   "sha256": "a65c8f3bebeb0eb5d6498f5b52abb05fcb2be4ef17267939a268ce1b26294284",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No shared machine repair. Beat uses Bloodshot vector titles and per-shot default H.264 export. The termination cause is unknown."
+  },
+  {
+   "aliases": [
     "/tmp/brightwick-dinner/game/docs/postmortem/2026-12-31-feast-lookup.md",
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-feast-lookup.md"
    ],
