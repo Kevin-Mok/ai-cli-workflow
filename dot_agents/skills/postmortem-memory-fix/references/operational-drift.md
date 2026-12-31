@@ -948,3 +948,14 @@ For compiler pressure use agent-cpu --install and verify agent-cpu --status. All
 - Verification evidence: The wait script passed four tests (no display, immediate answer, late display, timeout starts anyway). In the live chain a stopped `graphical-session.target` left Hex inactive; starting `i3-graphical-session.service` brought the target and Hex active, with `hex-wait-display: :1 already answers` and `Started hex.service` in the journal; `hex window show` answered `done` and `hex status --json` reported `window: {open: true}` while dictation was `idle`.
 - Limitations: The wait activates only on the next `hex.service` start, and a live window still needs one restart. A display that never returns leaves Hex running headless by design. Units only `PartOf=graphical-session.target` are stopped by a full target stop and must be started by their own triggers.
 - Source: [Hex lost its window and recording HUD after an X server restart](../../../../docs/postmortem/2026-12-30-hex-service-x-restart-headless.md); reviewed hash and aliases in [sources.json](../sources.json).
+
+## local-hex-terminal-paste-keeps-dictation
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: Hex dictation lands in a Discord message box but nothing appears in a terminal or in Vim/nvim running there.
+- Applicability: Linux or Windows desktop dictation into terminal emulators and editors that do not paste on Ctrl+V, such as kitty, while browser-style apps accept it.
+- Diagnostic checks: Read `hex settings get paste_with_shift`; off means Hex sends Ctrl+V everywhere. Dictate the same sentence into Discord and into kitty: Ctrl+V is literal-next in kitty, so the terminal receives nothing and the transcript is dropped silently. Confirm the terminal pastes with Ctrl+Shift+V by hand before blaming Hex's model or transcription.
+- Remedy: Turn Terminal paste on with `~/scripts/fix-hex-terminal-paste` (idempotent, `--dry-run` supported) or `hex settings set paste_with_shift true`, then read it back with `hex settings get paste_with_shift`. Rerun after a Hex reinstall or a settings reset.
+- Verification evidence: On Hex 3.9.1 the setting read `false`, was set `true` and read back `true`; the fix script reports it already on and exits 0. `tests.test_fix_hex_terminal_paste` passes 12/12 against a stubbed Hex, and Hex's Linux docs name Terminal paste as the terminal requirement.
+- Limitations: The agent session could not synthesize the paste keys, so the live check came from Kevin dictating into a terminal and Vim after the change. The setting is global, so an app that rejects Ctrl+Shift+V needs it off again, and Labs Transform typed text refuses while it is on.
+- Source: [Hex dictation pasted only into Discord, not terminals or Vim](../../../../docs/postmortem/2026-12-31-hex-terminal-paste.md); reviewed hash and aliases in [sources.json](../sources.json).

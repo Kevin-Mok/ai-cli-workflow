@@ -9341,7 +9341,33 @@
   "sources": [
    "5222746a0b58692025ea844a795b4a1361701cfdb92803e606e69629e32a0377"
   ]
- }
+ },
+  {
+   "id": "local-hex-terminal-paste-keeps-dictation",
+   "topic": "operational-drift",
+   "reference": "references/operational-drift.md#local-hex-terminal-paste-keeps-dictation",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Hex dictation works in Discord but nothing appears in a terminal or Vim",
+    "Voice dictation pastes nowhere in kitty or nvim",
+    "Typed dictation text is dropped by the terminal window"
+   ],
+   "applicability": "Linux or Windows desktop dictation into terminal emulators and editors that do not paste on Ctrl+V, such as kitty, while browser-style apps accept it.",
+   "diagnostics": [
+    "Check hex settings get paste_with_shift; off means Hex sends Ctrl+V for every app.",
+    "Compare one dictation in Discord with one in kitty or Vim: Ctrl+V is literal-next in kitty and reaches no field, so the transcript is dropped silently.",
+    "Confirm the terminal accepts Ctrl+Shift+V manually before blaming Hex's transcription or model."
+   ],
+   "remedy": "Turn on Hex's Terminal paste setting so dictation sends Ctrl+Shift+V: run ~/scripts/fix-hex-terminal-paste (idempotent, --dry-run supported) or hex settings set paste_with_shift true, then read it back with hex settings get paste_with_shift. Rerun after a Hex reinstall or a settings reset.",
+   "verification": "Live Hex 3.9.1: paste_with_shift read false, was set true, and read true afterwards; Kevin then dictated with the normal shortcut into a terminal and Vim and the text landed. tests.test_fix_hex_terminal_paste passes 12/12 against a stubbed Hex, and upstream Hex docs name Terminal paste as the terminal requirement.",
+   "verification_scope": "runtime",
+   "limitations": "The agent session could not synthesize the paste keys; the live check came from Kevin dictating after the change. The setting is global, so an app that rejects Ctrl+Shift+V needs it off again, and Labs Transform typed text refuses while it is on.",
+   "sources": [
+    "58aca6a538c5dbf6130c5158e1215735d12d48c76cad1a5cf2557e1559a228aa"
+   ]
+  }
  ],
  "reports": [
   {
@@ -20011,6 +20037,17 @@
    "reviewed_on": "2026-12-31",
    "findings": [],
    "decision": "No new shared remedy. The stale-module workaround only establishes a fresh client. Brightwick fixed game-specific room and planting projections and checks both axes and all six pot targets in Chrome. No machine repair applies."
+  },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-31-hex-terminal-paste.md"
+   ],
+   "sha256": "58aca6a538c5dbf6130c5158e1215735d12d48c76cad1a5cf2557e1559a228aa",
+   "reviewed_on": "2026-12-31",
+   "findings": [
+    "local-hex-terminal-paste-keeps-dictation"
+   ],
+   "decision": "New shared repair: Hex drops dictation into Ctrl+V-averse terminals until Terminal paste (Ctrl+Shift+V) is on. Kevin confirmed live terminal and Vim dictation after the change; the repo fix script reruns safely."
   }
  ],
  "review": {

@@ -9,7 +9,8 @@ in a terminal or in Vim run from that terminal.
   `search "paste terminal"` against the tracked skill knowledge.
 - Result: no matching finding; the helper returned only an unrelated stale
   anchor error (`local-backup-restore-stdin-confirmation`). No stored
-  permanent fix applied; this report is the first record for the symptom.
+  permanent fix applied; this report is the first record for the symptom, so
+  the fix used the current Hex CLI and upstream docs as its reproducer.
 
 ## Evidence
 
@@ -24,8 +25,9 @@ in a terminal or in Vim run from that terminal.
   terminal that ignores `Ctrl+V`.
 - End-to-end GUI probing from the agent session was not possible: synthetic
   XTEST typing reached neither a focused kitty nor a focused xterm
-  (`bytes=0`, focus verified by window name), so the paste key could not be
-  observed from here.
+  (`bytes=0`, focus verified by window name). Kevin then dictated with the
+  normal shortcut into a terminal and Vim and the text landed, confirming the
+  repair live.
 
 ## Cause
 
@@ -52,8 +54,18 @@ and captured as the idempotent repo script
 
 ## Follow-up
 
-- Confirm live dictation inside kitty and nvim; the agent could not synthesize
-  the keys to prove it here.
 - Terminal paste is global: an app that rejects `Ctrl+Shift+V` needs it off
   again. Labs › Transform typed text refuses while it is on, because its
   `Ctrl+V` becomes `Ctrl+Shift+V`.
+
+## Ledger record
+
+- Finding `local-hex-terminal-paste-keeps-dictation`, status
+  `activation_pending`, confidence `supported`, verification scope `code`,
+  reference `references/operational-drift.md#local-hex-terminal-paste-keeps-dictation`;
+  the report hash and reciprocal links are in `sources.json`.
+- No `permanent-fixes.json` entry: the registry stores scripts inside the skill
+  directory, while this fix lives once in `scripts/executable_fix-hex-terminal-paste`
+  and reruns safely; a second copy would drift.
+- `check` also still reports the pre-existing, unrelated missing anchor
+  `local-backup-restore-stdin-confirmation`; that ledger defect is untouched.
