@@ -488,6 +488,21 @@ hardware: full restore boot on a spare disk and Secure Boot.
 - Orchestration note: shuffle-crossing session committed under
   `f559295b fix(gh-publish): ...` swept this plan's `restore-tty` tick and
   evidence into that commit. Content is correct and pushed; history not rewritten.
+- Card `ubuntu-upgrade-backup` done, commit `84174f07` (2 owned files, +811/-27).
+  Done-check `python3 -B -m unittest tests/test_ubuntu_upgrade.py` → `OK`, 30
+  tests; `--help` → 0; unknown flag and bare `sources` → 2; `git diff --check` →
+  0; `bmoi scripts/executable_ubuntu-upgrade` → 0 and `cmp` against
+  `~/scripts/ubuntu-upgrade` → 0.
+  Live read-only checks: `inventory --output .../uu-inventory` → 0 (8 files,
+  3817 package rows), `sources save` → 0 (16 files, ledger verifies),
+  `sources restore --dry-run --apt-root <temp>` → 0 (ASCII, 13 `would write`,
+  2 `would skip`, temp destination never created), `backup --dry-run` as
+  non-root → 3 with `sudo required: sudo ubuntu-upgrade backup`.
+  Deviations recorded: dry run exits 0 with `bundle: null` instead of 3 (real
+  `backup-pc` dry run prints `Dry run complete` and no `BACKUP COMPLETE`);
+  documented test hook `UBUNTU_UPGRADE_ASSUME_ROOT=1` bypasses only the sudo
+  gate; root gate is skipped when `--apt-root` is not `/etc/apt` so tests can
+  write a temp root; `--quiet` also hides dry-run diff lines.
 
 ## Review notes
 
