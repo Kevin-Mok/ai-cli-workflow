@@ -992,15 +992,7 @@
         "ip_address"
       ],
       "reason": "Reviewed synthetic privacy/redaction fixtures or environment lookups; no live credential. Any byte edit requires review."
-    },
-  {
-    "path_ref": "8df5ac649c1e",
-    "content_sha256": "37d1e1b8a8e63860979ce7906174eb201e0922079173bd9d919da58cacb9218e",
-    "categories": [
-      "ip_address"
-    ],
-    "reason": "Reviewed public build helper; the only IP-shaped token is the pinned wgpu-native release tag in the download URL. Any byte edit requires review."
-  }
+    }
 
   ]
 }
