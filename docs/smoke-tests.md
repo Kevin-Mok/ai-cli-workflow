@@ -1868,6 +1868,38 @@ separate disposable-VM boot acceptance check.
   then record login/data/UUID results with the source and backup disconnected.
 
 
+## Ubuntu 26.04 Upgrade
+
+Run these from `/home/example/linux-config` or with the installed
+`~/scripts/ubuntu-upgrade`. Automated, preflight, inventory, sources-save,
+dry-run restore and postflight checks never need sudo and change no host files
+when a disposable `--apt-root` is used. Real backup, system `sources restore`
+and `do-release-upgrade` need sudo and the [upgrade runbook](ubuntu-upgrade.md).
+
+- Action: `python3 -B -m unittest tests/test_ubuntu_upgrade.py`
+  Expected: All preflight, backup, inventory, sources and postflight fixtures
+  pass. Usage errors exit 2, not-ready and runtime failures exit 3, JSON parses,
+  `--plain` output stays ASCII, and a failing postflight check never prints a
+  traceback.
+- Action: `~/scripts/ubuntu-upgrade preflight --stage backup --json --plain`
+  Expected: Stdout is one JSON object with `command`, `stage`, `ready`,
+  `release`, `problems` and `destination`. Exit 0 when ready; exit 3 lists
+  blockers such as `stale FUSE mount: /mnt/pixel-9`, which clears after
+  `fusermount3 -u /mnt/pixel-9`. No emoji, no writes.
+- Action: `~/scripts/ubuntu-upgrade sources save --output /tmp/uu-sources-smoke`, then `~/scripts/ubuntu-upgrade sources restore --snapshot /tmp/uu-sources-smoke --apt-root /tmp/uu-sources-smoke-dst --dry-run --plain`
+  Expected: Both exit 0 without sudo. Restore prints `would write` and
+  `would skip ... (*nvidia*)` lines plus a diff, writes nothing into the
+  disposable apt root, and never touches `/etc/apt`.
+- Action: `~/scripts/ubuntu-upgrade backup` as a normal user
+  Expected: Exit 3 with `sudo required: sudo ubuntu-upgrade backup`; no
+  preflight run and no bundle is created. Running the command as root is the
+  only form that starts `backup-pc`.
+- Action: `~/scripts/ubuntu-upgrade postflight --plain` on the upgraded machine
+  Expected: `release`, `nvidia`, `gdm3`, `i3`, `login_rescue`, `snap` and
+  `sources` checks are listed. Exit 0 only when every check passes; before the
+  upgrade it exits 3 on `release`, and any source still marked
+  `disabled on upgrade` or `Enabled: no` appears for review.
+
 ## Example Client graphical VPS recovery
 
 Run from the PC using the [project runbook](/home/example/coding/example-client-app/docs/graphical-vps-restore.md). This is independent of backup-pc and does not modify the production VPS.
