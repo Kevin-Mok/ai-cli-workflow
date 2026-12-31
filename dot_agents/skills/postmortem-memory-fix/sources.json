@@ -19938,6 +19938,15 @@
    "reviewed_on": "2026-12-31",
    "findings": [],
    "decision": "No new learning. Brightwick already documents the managed service and its URL probe for links that must outlive a terminal. The existing service verified all three links without a restart."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-square-width.md"
+   ],
+   "sha256": "59ced2d75420821f8a01f15a1ec022a606879aacf16cb131e71e1050afd72552",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new shared remedy. The stale-module workaround only establishes a fresh client. Brightwick fixed game-specific room and planting projections and checks both axes and all six pot targets in Chrome. No machine repair applies."
   }
  ],
  "review": {
