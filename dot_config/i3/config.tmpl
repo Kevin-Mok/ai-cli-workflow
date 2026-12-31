@@ -525,14 +525,14 @@ bindsym $mod+F9 workspace $ws9; exec $term -e fish -c 'tmux-attach config'
 
 set $ws10 "10:<span size='1' letter_spacing='18432'> </span>10<span size='1' letter_spacing='10240'> </span>🎵<span size='1' letter_spacing='49152'> </span>"
 # set $ws10 "10 🎵"
-assign [class="spotify"] $ws10
+assign [class="(?i)^spotify$"] $ws10
 workspace $ws10 output $secondary
 set $hp 2
 # bindsym Mod4+v workspace $ws10; exec $term -e alsamixer -c 0
 bindsym Mod4+v workspace $ws10; exec $term -e ~/scripts/volmix
 # bindsym Mod4+$mod+c workspace $ws10; exec $term -e cava  # ~/.local/bin/cava remake
 # bindsym Mod4+h workspace $ws10; exec $term -e alsamixer -c $hp
-bindsym Mod4+s workspace $ws10; exec ~/scripts/spotify-clean
+bindsym Mod4+s workspace $ws10; exec ~/scripts/spotify-fix
 
 set $ws11 "11:<span size='1' letter_spacing='18432'> </span>11<span size='1' letter_spacing='10240'> </span>🖥️<span size='1' letter_spacing='49152'> </span>"
 # set $ws11 "11 📊"

@@ -615,6 +615,17 @@ When ClearVision wallpaper lacks dimming, inspect final Quick CSS important over
 - Limitations: Code and pty verification prove repaint, watcher, and raw-scheme color changes; live terminal colors still require restarting existing cava processes and observing an actual wallpaper change.
 - Source: [cava pywal live redraw outage](../../../../docs/postmortem/2026-12-16-cava-pywal-live-redraw.md); reviewed hash and aliases in [sources.json](../sources.json).
 
+## local-spotify-blank-window-recovery
+
+- Status: **verified_workaround**; root-cause confidence: **supported** (the wedged first launch is confirmed, its trigger is not); verification scope: **runtime** and **code**.
+- Symptoms: Spotify is running and its window is mapped and titled, but the window is a uniform dark rectangle (`#121212`), later launches print "Opening in existing browser session" and nothing changes, and the process survives SIGTERM.
+- Applicability: Snap Spotify on X11 where the client holds its single-instance lock without ever painting, and the window drawable can be sampled; the window must be on top, because a covered window reports the covering window's pixels.
+- Diagnostic checks: Capture the window screen area and read its standard deviation (blank 1-2, real UI above 20); compare renderer CPU time and wait channel against elapsed time; check whether the snap config/prefs were ever written; confirm the process ignores SIGTERM and only SIGKILL clears it; compare the cache size with the launcher's 2048MB auto-clean threshold.
+- Remedy: Run `~/scripts/spotify-fix`, which kills the snap process tree with SIGKILL, runs `spotify-clean --clean-only`, relaunches through `spotify-clean`, waits for a painted window and focuses it with the case-insensitive i3 criteria `[class="(?i)^spotify$"]`; fix the workspace assignment to the same criteria, because `WM_CLASS` is `("spotify", "Spotify")` and i3 class regexes are case-sensitive.
+- Verification evidence: `tests/test_spotify_fix.sh` covers help, unknown flag exit 2, healthy focus without a kill, read-only `--check`, kill/clean/relaunch/repaint, `--dry-run` without mutation, `--json` parsing, ASCII `--plain`, and launching a stopped app; reverting the focus criteria makes the test fail. Live recovery painted 60s after a forced clean (std 10 to 52) and the deployed script reported `paint_std=50.498`.
+- Limitations: The paint metric is a heuristic and on-screen sampling needs the window visible; recovery takes up to 240s on a loaded machine and loses playback position; the load, swap and VRAM pressure that accompanied the wedge are not addressed.
+- Source: [Spotify blank window](../../../../docs/postmortem/2026-12-31-spotify-blank-window.md); reviewed hash and aliases in [sources.json](../sources.json).
+
 ## local-snap-cache-cleanup-path
 
 - Status: **verified_fix**; root-cause confidence: **confirmed** for overlarge disposable cache and stale cleanup path; verification scope: **runtime** and **code**.

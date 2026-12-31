@@ -113,7 +113,7 @@
    "symptoms": [
     "clipboard cooked",
     "clipboard object replacement characters instead of emoji",
-    "clipboard full of ￼ and byte order marks",
+    "clipboard full of \ufffc and byte order marks",
     "text paste does nothing after a screenshot copy"
    ],
    "finding_ids": [
@@ -124,6 +124,23 @@
    "verified_on": "2026-12-30",
    "destructive": false,
    "limits": "X11 with xclip on PATH. Rewrites the live CLIPBOARD text, replacing the previous owner's selection; the original is backed up under ~/.cache/clipboard-doctor/. Cannot serve text and an image at once without a clipboard manager; unknown shortcodes stay literal; reap only targets image-only xclip owners older than the threshold once the selection serves text."
+  },
+  {
+   "id": "local-spotify-blank-window-recovery",
+   "symptoms": [
+    "spotify not opening",
+    "spotify black window",
+    "spotify window blank dark 121212",
+    "spotify running but no ui and opening in existing browser session"
+   ],
+   "finding_ids": [
+    "local-spotify-blank-window-recovery"
+   ],
+   "script": "scripts/executable_fix-spotify-blank-window.sh",
+   "verification_scope": "code",
+   "verified_on": "2026-12-31",
+   "destructive": true,
+   "limits": "X11 only: the paint check captures the on-screen area, so the window must be the visible one. Kills the running Spotify process tree and relaunches it, losing playback position; on a loaded machine the relaunch can take minutes. Requires ~/scripts/spotify-fix deployed and xdotool, xwininfo, imagemagick and i3. Does not address the load, swap or VRAM pressure that accompanied the wedge."
   }
  ],
  "schema_version": 1

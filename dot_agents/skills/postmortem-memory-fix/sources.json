@@ -9367,7 +9367,32 @@
    "sources": [
     "58aca6a538c5dbf6130c5158e1215735d12d48c76cad1a5cf2557e1559a228aa"
    ]
-  }
+  },
+ {
+  "id": "local-spotify-blank-window-recovery",
+  "topic": "operational-drift",
+  "reference": "references/operational-drift.md#local-spotify-blank-window-recovery",
+  "status": "verified_workaround",
+  "symptoms": [
+   "Spotify is running but its window is a uniform dark rectangle and clicking or relaunching it changes nothing",
+   "Spotify window stays black with no UI while the process ignores SIGTERM and later launches say Opening in existing browser session"
+  ],
+  "applicability": "Snap Spotify on X11 where the client holds its single-instance lock without painting; the window must be the visible one because a covered window reports the covering window pixels.",
+  "diagnostics": [
+   "Capture the window screen area and read its standard deviation: a blank window measures 1-2, real UI above 20.",
+   "Compare renderer CPU time and wait channel with process elapsed time; a wedged renderer stays near 2 CPU seconds after an hour.",
+   "Check whether ~/snap/spotify/common/.config was ever written; a missing prefs file means startup never completed.",
+   "Compare the cache size with the spotify-clean 2048MB auto-clean threshold, then verify the process ignores SIGTERM before escalating."
+  ],
+  "confidence": "supported",
+  "remedy": "Run ~/scripts/spotify-fix: it SIGKILLs the snap process tree, runs spotify-clean --clean-only, relaunches through spotify-clean, waits for a painted window and focuses it with [class=\"(?i)^spotify$\"]. Fix the i3 workspace assignment to the same case-insensitive class, because WM_CLASS is (\"spotify\", \"Spotify\") and i3 class regexes are case-sensitive.",
+  "verification": "tests/test_spotify_fix.sh passes help and argument checks, healthy focus without a kill, read-only --check, kill/clean/relaunch/repaint, --dry-run without mutation, --json parsing, ASCII --plain, and launching a stopped app; reverting the focus criteria makes it fail. Live recovery painted 60s after a forced clean (std 10 to 52), the deployed script reported paint_std=50.498, i3 -C exited 0, and refresh-config deployed the source.",
+  "verification_scope": "runtime",
+  "limitations": "The paint metric is a heuristic and requires the window to be on top; recovery can take up to 240s on a loaded machine and loses playback position; the load, swap and VRAM pressure around the wedge are not addressed; a reloaded i3 config keeps the machine-preserved copy as a separate edit.",
+  "sources": [
+   "3534f4d5ccbdc75fb8c077aa6c959c16ac01403995440dea81feff50b7cb16a1"
+  ]
+ }
  ],
  "reports": [
   {
@@ -20048,7 +20073,18 @@
     "local-hex-terminal-paste-keeps-dictation"
    ],
    "decision": "New shared repair: Hex drops dictation into Ctrl+V-averse terminals until Terminal paste (Ctrl+Shift+V) is on. Kevin confirmed live terminal and Vim dictation after the change; the repo fix script reruns safely."
-  }
+  },
+ {
+  "sha256": "3534f4d5ccbdc75fb8c077aa6c959c16ac01403995440dea81feff50b7cb16a1",
+  "aliases": [
+   "/home/kevin/linux-config/docs/postmortem/2026-12-31-spotify-blank-window.md"
+  ],
+  "reviewed_on": "2026-12-31",
+  "findings": [
+   "local-spotify-blank-window-recovery"
+  ],
+  "decision": "New finding: a snap client can hold its single-instance lock without ever painting, so pixel verification and a forced clean plus relaunch are the durable recovery; cache size below the launcher threshold is why the existing cleanup did not fire."
+ }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",

@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+#
+# spotify-fix - open Spotify and make sure it is usable, not a flat #121212 window.
+#
+#   spotify-fix                 launch or recover, then focus the window
+#   spotify-fix --check         report state only (read-only)
+#   spotify-fix --dry-run       print the actions without changing anything
+#   spotify-fix --check --json  machine-readable report
+#
+# Spotify's client can start, hold its single-instance lock, take no keyboard
+# input and never paint: the window stays a uniform dark rectangle while the
+# renderer sits idle and ignores SIGTERM. This command detects that state from
+# the window's pixels and recovers it.
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: spotify-fix [--check | --dry-run | --no-focus | --timeout S | --json | --plain | --quiet | --help]
+
+Open Spotify and make sure it is actually usable, not a flat #121212 window.
+
+  1. a running window that paints is focused and raised (the i3 class match is
+     case-insensitive, because the X class is "Spotify" while older i3 rules
+     matched the lowercase instance name);
+  2. a blank window is killed, its disposable caches are cleared through
+     spotify-clean --clean-only, and the app is relaunched detached;
+  3. a stopped app is launched through spotify-clean and watched until it paints.
+
+Login state, prefs and Storage are never touched. Safe to rerun.
+
+Options:
+  --check        Report process, geometry, paint metric and load only.
+  --dry-run      Print the actions that would run; change nothing.
+  --no-focus     Recover and report without switching i3 focus to Spotify.
+  --timeout S    Seconds to wait for a painted window (default 240).
+  --json         Print one JSON object on stdout instead of a text line.
+  --plain        Force glyph-free text output (the default).
+  --quiet        Suppress progress on stderr.
+  -h, --help     Show this help.
+
+Exit codes: 0 painted and ready, 2 bad usage, 3 not painted or unavailable,
+130 interrupted.
+
+Paint metric: per-pixel standard deviation of an on-screen capture. A blank
+Spotify window measures 1-2; real UI content measures above 20. The threshold
+is 8; override with SPOTIFY_FIX_MIN_STD. Progress goes to stderr; stdout carries
+the result only.
+
+Example:
+  spotify-fix --check || spotify-fix
+EOF
+}
+
+mode=fix
+focus=1
+quiet=0
+json=0
+timeout_s="${SPOTIFY_FIX_TIMEOUT:-240}"
+min_std="${SPOTIFY_FIX_MIN_STD:-8}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check) mode=check ;;
+    --dry-run) mode=dry ;;
+    --no-focus) focus=0 ;;
+    --json) json=1 ;;
+    --plain) : ;;
+    --quiet) quiet=1 ;;
+    --timeout)
+      [ $# -ge 2 ] || { echo "spotify-fix: --timeout needs whole seconds" >&2; usage >&2; exit 2; }
+      timeout_s="$2"; shift ;;
+    --help|-h) usage; exit 0 ;;
+    *)
+      echo "spotify-fix: unknown option $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+case "$timeout_s" in
+  ''|*[!0-9]*)
+    echo "spotify-fix: --timeout expects whole seconds, got '$timeout_s'" >&2
+    exit 2
+    ;;
+esac
+case "$min_std" in
+  ''|*[!0-9.]*)
+    echo "spotify-fix: SPOTIFY_FIX_MIN_STD expects a number, got '$min_std'" >&2
+    exit 2
+    ;;
+esac
+
+cache_root="${SPOTIFY_CACHE_ROOT:-${HOME}/snap/spotify/common/.cache/spotify}"
+spotify_bin="${SPOTIFY_BIN:-/snap/bin/spotify}"
+script_dir="$(cd -- "$(dirname -- "$0")" && pwd)"
+spotify_clean="${SPOTIFY_CLEAN_BIN:-${script_dir}/spotify-clean}"
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/spotify-fix.XXXXXX")"
+trap 'rm -rf -- "$tmp_dir"' EXIT
+trap 'exit 130' INT TERM
+
+# Reported at the end; text and JSON share these fields.
+state=stopped
+win=""
+paint=""
+action=none
+message=""
+
+progress() {
+  [ "$quiet" -eq 1 ] || printf 'spotify-fix: %s\n' "$*" >&2
+}
+
+emit() {
+  if [ "$json" -eq 1 ]; then
+    printf '{"state":"%s","window":%s,"paint_std":%s,"action":"%s","message":"%s"}\n' \
+      "$state" "${win:-null}" "${paint:-null}" "$action" "${message//\"/\\\"}"
+  else
+    printf '%s\n' "$message"
+  fi
+}
+
+spotify_pids() { pgrep -f 'spotify/[0-9]+/usr/share/spotify/spotify' 2>/dev/null || true; }
+
+window_id() {
+  xdotool search --class Spotify 2>/dev/null | while read -r w; do
+    name="$(xdotool getwindowname "$w" 2>/dev/null || true)"
+    case "$name" in
+      spotify|Spotify|"") ;;
+      *) printf '%s\n' "$w"; break ;;
+    esac
+  done
+}
+
+window_geometry() {
+  xwininfo -id "$1" 2>/dev/null |
+    awk '/Absolute upper-left X/{x=$NF} /Absolute upper-left Y/{y=$NF} /Width:/{w=$NF} /Height:/{h=$NF} END{print w","h","x","y}'
+}
+
+# On-screen capture, not the window drawable: a covered window would report the
+# pixels of whatever hides it and fake a healthy reading.
+paint_std() {
+  local geo w h x y
+  geo="$(window_geometry "$1")"
+  [ -n "$geo" ] || return 0
+  IFS=, read -r w h x y <<<"$geo"
+  import -window root -crop "${w}x${h}+${x}+${y}" +repage "${tmp_dir}/shot.png" >/dev/null 2>&1 || return 0
+  identify -format '%[fx:standard_deviation*255]' "${tmp_dir}/shot.png" 2>/dev/null || true
+}
+
+painted() {
+  [ -n "${1:-}" ] && awk -v s="$1" -v m="$min_std" 'BEGIN{exit !(s>=m)}'
+}
+
+focus_spotify() {
+  if [ "$mode" = dry ]; then
+    progress "dry-run: would focus window ${win:-?}"
+    return 0
+  fi
+  if [ "$focus" -eq 0 ]; then
+    progress "focus left alone (--no-focus)"
+    return 0
+  fi
+  i3-msg '[class="(?i)^spotify$"] focus' >/dev/null 2>&1 ||
+    progress "warning: i3 did not focus Spotify; switch to it manually"
+}
+
+diagnose() {
+  progress "load=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null || echo unknown) swap_free=$(awk '/^SwapFree:/{printf "%dMB", $2/1024}' /proc/meminfo 2>/dev/null || echo unknown) cache=$(du -sm "$cache_root" 2>/dev/null | cut -f1 || echo 0)MB"
+}
+
+wait_for_paint() {
+  local start deadline
+  start="$(date +%s)"
+  deadline=$((start + timeout_s))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    win="$(window_id)"
+    if [ -n "$win" ]; then
+      paint="$(paint_std "$win")"
+      if painted "${paint:-}"; then
+        progress "window $win painted (std=$paint) after $(( $(date +%s) - start ))s"
+        focus_spotify
+        return 0
+      fi
+      progress "window $win still blank (std=${paint:-unreadable}); waiting"
+    else
+      progress "no Spotify window yet; waiting"
+    fi
+    sleep 10
+  done
+  return 1
+}
+
+launch() {
+  progress "launching through spotify-clean"
+  setsid "$spotify_clean" >/dev/null 2>&1 &
+  state=running
+  wait_for_paint
+}
+
+recover() {
+  local pids
+  pids="$(spotify_pids | tr '\n' ' ')"
+  if [ "$mode" = dry ]; then
+    progress "dry-run: pkill -9 -f snap spotify ($pids), then $spotify_clean --clean-only, then relaunch and focus"
+    message="dry-run: would recover blank Spotify"
+    action=recover
+    return 0
+  fi
+  progress "recovering: killing ${pids:-nothing} and clearing disposable caches"
+  # A wedged client ignores SIGTERM, so escalate directly.
+  pkill -9 -f 'spotify/[0-9]+/usr/share/spotify/spotify' 2>/dev/null || true
+  sleep 3
+  if [ -n "$(spotify_pids)" ]; then
+    message="Spotify survived SIGKILL; the graphics session needs a restart"
+    action=failed
+    return 1
+  fi
+  state=stopped
+  "$spotify_clean" --clean-only >/dev/null 2>&1 ||
+    progress "warning: cache clean failed; continuing with the restart"
+  launch
+}
+
+[ -n "${DISPLAY:-}" ] || { echo "spotify-fix: DISPLAY is not set" >&2; exit 3; }
+for tool in xdotool xwininfo import identify i3-msg; do
+  command -v "$tool" >/dev/null 2>&1 ||
+    { echo "spotify-fix: missing $tool (install xdotool, x11-utils and imagemagick)" >&2; exit 3; }
+done
+
+diagnose
+win="$(window_id)"
+[ -n "$win" ] && state=running
+
+if [ "$mode" = check ]; then
+  if [ -z "$win" ]; then
+    message="Spotify is not running"
+    action=none
+    emit
+    exit 3
+  fi
+  paint="$(paint_std "$win")"
+  progress "window $win geometry $(window_geometry "$win") paint_std=${paint:-unreadable}"
+  if painted "${paint:-}"; then
+    message="Spotify is healthy (window $win, paint_std=$paint)"
+    action=none
+    emit
+    exit 0
+  fi
+  message="Spotify window $win is blank (paint_std=${paint:-unreadable}); run spotify-fix to recover"
+  action=needed
+  emit
+  exit 3
+fi
+
+if [ -n "$win" ]; then
+  paint="$(paint_std "$win" || true)"
+fi
+
+if [ -z "$win" ]; then
+  if [ "$mode" = dry ]; then
+    progress "dry-run: $spotify_clean, then wait up to ${timeout_s}s and focus"
+    message="dry-run: would launch Spotify"
+    action=launch
+    emit
+    exit 0
+  fi
+  launch || {
+    message="Spotify did not paint within ${timeout_s}s; check load and Xorg health"
+    action=failed
+    emit
+    exit 3
+  }
+  message="Spotify launched and painted (window $win, paint_std=$paint)"
+  action=launch
+  emit
+  exit 0
+fi
+
+if painted "${paint:-}"; then
+  message="Spotify already painted (window $win, paint_std=$paint)"
+  action=focus
+  focus_spotify
+  emit
+  exit 0
+fi
+
+if [ "$mode" = dry ]; then
+  recover
+  emit
+  exit 0
+fi
+if ! recover; then
+  message="Spotify stayed blank after recovery; run spotify-fix --check, then the session needs a restart"
+  action=failed
+  emit
+  exit 3
+fi
+message="Spotify recovered and painted (window $win, paint_std=$paint)"
+action=recover
+emit
+exit 0
