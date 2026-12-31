@@ -19902,7 +19902,16 @@
   "findings": [
    "local-browser-stale-module-graph-after-deploy"
   ]
- }
+ },
+  {
+   "sha256": "3c0ab69799662240dd48dd78f1fcc643d7c4376c364e032ae750eb61dfb4bef6",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-greenhouse-check.md"
+   ],
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new learning. The normal Chrome GPU settings and default action timeout passed all five greenhouse layouts. The isolated five-second timeout does not establish an engine defect. The merge-only documentation recovery follows existing staged diff and delivery verification rules."
+  }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",
