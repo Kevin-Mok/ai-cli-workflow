@@ -9315,6 +9315,32 @@
   "sources": [
    "492a8a14314bbad95d3baab8534aeb89e4a542bb84e14ed0d86c2d32d6b4eabd"
   ]
+ },
+  {
+  "id": "local-browser-stale-module-graph-after-deploy",
+  "topic": "browser-integrations",
+  "reference": "references/browser-integrations.md#local-browser-stale-module-graph-after-deploy",
+  "status": "verified_workaround",
+  "symptoms": [
+   "A released fix still looks unshipped in the reporter's existing browser tab",
+   "Public hosts and local preview serve the new bytes but the tab paints the old behavior",
+   "The same URL behaves correctly in a private window or a new origin port"
+  ],
+  "applicability": "A static browser game or site whose changed JavaScript module graph is served with no-cache revalidation while an already-running tab was never reloaded.",
+  "diagnostics": [
+   "Compare the tag archive and served index/JS/Wasm bytes before touching the camera or view code.",
+   "Check the page title and What's New build stamp in the reporting tab; an old title means the module graph never reloaded.",
+   "Open the same URL in a private window or a fresh origin port and reproduce the behavior there.",
+   "Separate a persisted UI setting (for example a saved square viewport plus a narrow width) from the same visual symptom."
+  ],
+  "confidence": "confirmed",
+  "remedy": "Verify the release server-side, then require a fresh client: close and reopen the tab, use a private window, or use a new origin port. Judge behavior only after the title/build stamp matches the release; do not debug the product from a stale module graph.",
+  "verification": "Brightwick v3.0.4 archive and both public hosts matched 99 files. Ports 3002, 3025 and 3031 served the same index, fit-aspect main.js and Wasm hash. A fresh Chrome cropped at 50% with the mat and walker at the same scale, and the reporter confirmed it works in a private window.",
+  "verification_scope": "runtime",
+  "limitations": "An existing tab still needs one manual reload; server headers cannot force a live module map to refresh. The exploratory saved-square case was reverted and did not ship.",
+  "sources": [
+   "5222746a0b58692025ea844a795b4a1361701cfdb92803e606e69629e32a0377"
+  ]
  }
  ],
  "reports": [
@@ -9353,6 +9379,15 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "Existing Brightwick toolchain guidance covers this verified workaround. Blood v0.0.25 matched the math pin and passed the release suite."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-dev-preview.md"
+   ],
+   "sha256": "e9a8cec6e5e740635dbe2620608657a3b706533d5d0a884e30342be7a5af10f9",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "Existing Brightwick inventory checkout guidance covers the toolchain. Keep hidden button styling local to the game."
   },
   {
    "aliases": [
@@ -9730,6 +9765,43 @@
    "decision": "No new automation. Vercel CLI 59.1.3 documents --dry for inspecting uploads. Verified the direct release against the pushed commit and live files."
   },
   {
+   "sha256": "025273fa35442dcded39fad3bfff1fb6aa2fd953385f58704df497605b71efdb",
+   "aliases": [
+    "/home/kevin/coding/blood/bsrc/.worktrees/bsrc-bench-tune/docs/postmortem/2026-12-27-bench-export.md",
+    "/home/kevin/coding/blood/bsrc/docs/postmortem/2026-12-27-bench-export.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No extra global automation. The bsrc runner now checks its archived inventory before timing and the project records the Git working-directory rule."
+  },
+  {
+   "sha256": "08ea1f2e51e419df26548d2c68183796470a5dee50335a610f3a0d98f9f6ddf2",
+   "aliases": [
+    "/home/kevin/coding/blood/bsrc/docs/postmortem/2026-12-27-mine-workspace.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No extra automation. The bsrc install script now exercises author selection from outside multiple checkouts before installing. The scoped lesson lives in bsrc."
+  },
+  {
+   "sha256": "ae2c077438ef24ba138b07ff33dfa9c2cdf5e8d7bd12bb67d5c657f3785773a3",
+   "aliases": [
+    "/home/kevin/coding/blood/bsrc/docs/postmortem/2026-12-27-cli.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new automation. The bsrc release smoke check covers the host capability declaration and Git authorship."
+  },
+  {
+   "sha256": "b29c76203fd1c0b68e8fc3bb0cdb40e25bc29237744a568f6c7b2515e2d8aba1",
+   "aliases": [
+    "/home/kevin/coding/blood/bsrc/docs/postmortem/2026-12-27-pin.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new automation. The isolated bsrc build verifies a matched compiler and standard library. Inspect exact Git paths before extraction."
+  },
+  {
    "sha256": "52d4a3cb299b2276b68d504d9a92d760435e74d3bf975ffac508ee86b0debebd",
    "aliases": [
     "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-brightwick-routing.md"
@@ -9785,12 +9857,66 @@
   },
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-preview-webgl.md"
+   ],
+   "sha256": "5053e84ad8c93f77fcff726096cb4e8cad035c4ba3fe1073846dcb1bea4ff21d",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new cross-project guidance. Existing WebGL readiness advice covers the renderer check. The stale tab and bridge selection notes stay with the preview."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-helen-talk.md"
    ],
    "sha256": "d47cf87c112d1df173d2ffe00966aebf3e17e71bf99c5a8e7a36c1dabd8702c1",
    "reviewed_on": "2026-12-27",
    "findings": [],
    "decision": "No new general rule. A game-specific patrol and speaker selection regression is covered by native and Wasm tests."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-pine-verification-gate.md"
+   ],
+   "sha256": "75527baec62f925d15fb4285f290eb4797a2a7324656b15cf95cc46a67055bfb",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The full-index scan caught existing private-range Wi-Fi test data. Documentation addresses preserved the test behavior and passed the same gate."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-preview-tag.md"
+   ],
+   "sha256": "20d15268077b1c385f07b10be6a6e2ccbdf9a1c4720711b7d600b3993e68f8bd",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The existing scoped delivery instructions cover concurrent checkout changes. Remote tag verified against the independently tested commit."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-release-copy.md"
+   ],
+   "sha256": "adaae7cb72db57b596b8df6d79fad90b6d71be9dbd5cda1cf44a658b311e47cf",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new rule. Git hard links share the known filesystem boundary. Independent object copies worked for this release."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-preview-deployment.md"
+   ],
+   "sha256": "a85106d1094fe37b931644e6f626eee96381f2c87277d4fa4d051632cebc70c0",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new rule. Scoped repository lookup and deployment inspection cover this CLI-specific lookup failure. Automatic Git builds remain unverified."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-title-transport.md"
+   ],
+   "sha256": "90bf600a00aabf1464464d417a8b8ca8992a6261b24248730d680c29c5c37f23",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new rule. The title service was unreachable and the documented unavailable-service fallback already covers this."
   },
   {
    "sha256": "6584b1ecef26a37dd30c9b3bf88da697f3bf5370e4cfdce852fcaca5c9a4fce5",
@@ -9818,6 +9944,24 @@
    "reviewed_on": "2026-12-27",
    "findings": [],
    "decision": "No new general rule. The preview watcher regression covers one warning per outage and reprinting unchanged links after recovery. The underlying compiler failure remains unconfirmed."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-portrait-reset.md"
+   ],
+   "sha256": "b9cfb1d7cce761167ce182bd7fabf973ca76bb1eda732ea5d551b19dbdb0e8d3",
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. Brightwick benchmark slot 7 kept the gallery pose until reset each frame. The desktop and two touch routes now include the reset check."
+  },
+  {
+   "sha256": "60a0e7cb024bc3507082586845da20e9f88aaabda0216f747dfd67483653cc9a",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-visibility.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The wrapper documents its own supported repository selectors and returns visibility without extra flags."
   },
   {
    "sha256": "c8786acbbadfeefea15221b7d701a03fd49ae1bec7454d85df140dc0c87f8981",
@@ -9901,6 +10045,24 @@
    "decision": "No new general rule. The PTY fixture selects the first process explicitly after changing views and after a child exits."
   },
   {
+   "sha256": "a7c61622cdeeb494a78c3405ef27599332a5d1b2f1c614ea220e0495b47adfd1",
+   "aliases": [
+    "/home/kevin/coding/blood/blitzcord/docs/postmortem/2026-12-27-invite.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. ext-channel-access-onboarding already covers invite guidance. The verified scoped link leaves authorization to the server manager."
+  },
+  {
+   "sha256": "71e9f8c88f34f5659ab17aa53fc1d253c61d601dedac99fe5eb13a9c712557eb",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-27-vercel-git-link.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. The GitHub\u2013Vercel skill already covers missing app access. The project remains unlinked pending installation."
+  },
+  {
    "sha256": "d2205852a01a3badea28fdce6125b83d39a0740ca867fe0c573c46326d32945b",
    "aliases": [
     "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-pinned-layout.md"
@@ -9908,6 +10070,15 @@
    "reviewed_on": "2026-12-27",
    "findings": [],
    "decision": "No new general rule. Inline GPU height is specific to the btop comparison. Both reference variants passed the heading check."
+  },
+  {
+   "sha256": "5e0cd84da2f2c1b7dd034c02f06f8b213e2951ec6a923fa71e49888b34806918",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-pns.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "Existing local-fish-abbr-not-callable covers this case. The managed executable also needed its standard sync-paths entry. Fresh Fish and Bash checks passed."
   },
   {
    "aliases": [
@@ -9925,7 +10096,7 @@
    "sha256": "fc642a0208acc487fa958e4448d7a0381e04c3a07dd6cf8573f27fdeac42b538",
    "reviewed_on": "2026-12-27",
    "findings": [],
-   "decision": "No general rule change. The desktop-specific i3 include, dock reservations and socket-scoped rollback are exercised by the bar project’s nested i3 fixture."
+   "decision": "No general rule change. The desktop-specific i3 include, dock reservations and socket-scoped rollback are exercised by the bar project\u2019s nested i3 fixture."
   },
   {
    "sha256": "542e807e0ebe0b962bad74a63695a17d0e0a1db255cf498af257f5866696e7db",
@@ -9946,6 +10117,15 @@
    "decision": "No new general rule. GCC 13 lacks std::ranges::to. The verified release binary has a different revision and no GPU support."
   },
   {
+   "sha256": "c02fafe95c53e4562d3989422edd3e5579f5bfab47ab9b89a10bda851f3fa151",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-native-link.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No general linker policy change. The pinned compiler exported memory by default for this package. The repository verifies native linkage and browser exports separately."
+  },
+  {
    "sha256": "b2f5d561cfe43d3733c43b56ec54ce69a71fbcff4a11fed85edab4e4b2083c53",
    "aliases": [
     "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-install-receipts.md"
@@ -9955,6 +10135,24 @@
    "decision": "No new general rule. Bps uses a temporary install directory while preserving the compiler environment. The PTY check passed after the build completed."
   },
   {
+   "sha256": "26d8e484be67045f51223b7b9b8dd418cf5cec832083913552870c41bd4756b1",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-label-check.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new reusable remedy. The browser assertion targeted a zero-height layout wrapper. The local regression checks each rendered name."
+  },
+  {
+   "sha256": "f99029fde96e62cd8a45a028b44bd9b37734da864facdf5a3cabcb999cf018fe",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-hack-path.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general rule. Current source retrieval covers the font path. The card origin and animation timing checks are specific to bloodstack and passed locally."
+  },
+  {
    "sha256": "1a8b29277ef9a1e8a932ffba6c4a85e495c997a60ea2141981c609d1581ea3bf",
    "aliases": [
     "/home/kevin/coding/blood/bps/docs/postmortem/2026-12-27-child-exit.md"
@@ -9962,15 +10160,6 @@
    "reviewed_on": "2026-12-27",
    "findings": [],
    "decision": "No new general rule. Fixture-specific readiness and exit waits passed twelve uncached runs and the full bps suite. The transient name was not captured."
-  },
-  {
-   "sha256": "71e9f8c88f34f5659ab17aa53fc1d253c61d601dedac99fe5eb13a9c712557eb",
-   "aliases": [
-    "/home/kevin/linux-config/docs/postmortem/2026-12-27-vercel-git-link.md"
-   ],
-   "reviewed_on": "2026-12-27",
-   "findings": [],
-   "decision": "No new general rule. The GitHub–Vercel skill already covers missing app access. The project remains unlinked pending installation."
   },
   {
    "sha256": "05c39e1bb1ee99438953de8dca32e070daf0ef5afdd32e07fd3422b94d6ca870",
@@ -19188,6 +19377,42 @@
    "decision": "No new general fix. The ranking capture used a pinned HTML revision and full-page clip coordinates. No application change was required."
   },
   {
+   "sha256": "7cdf7373a8ff355a4e747135273f946d33a3ffa6ed39ce3a8b618dd8173564ea",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-buzz-check.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general learning. The known filesystem boundary also applies to local Git object links. A copy without hard links passed the isolated build."
+  },
+  {
+   "sha256": "9c32a498458ea57f9c91fce5d2c5ee4b67e4325bf3a4efa128a3d8fe2b31e6c8",
+   "aliases": [
+    "/home/kevin/coding/blood/bloodstack/docs/postmortem/2026-12-27-brightwick-release-copy.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new learning. The known cross-device limit applies to local clone hard links. Copying objects preserved the release commit."
+  },
+  {
+   "sha256": "a74f6d385b4251a970da802be339405cde7a5b9348826d608d09e5452d924502",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-27-narrow-chat.md"
+   ],
+   "reviewed_on": "2026-12-27",
+   "findings": [],
+   "decision": "No new general automation. Brightwick-specific pressed-state hit testing is covered in the mobile browser check and project lessons."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bxyt/docs/postmortem/2026-12-27-blood-card-checks.md"
+   ],
+   "sha256": "7d311c72dcf0e3ea5e20ec6bfeb7bef7a421283fbbce13348cd472ca7d6bb3cc",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. The compiler already explains typed Option handling for multiple failures. The staging audit needed a newline in a transient shell command."
+  },
+  {
    "aliases": [
     "/home/kevin/coding/blood/bite/docs/postmortem/2026-12-28-blood-bootstrap.md"
    ],
@@ -19204,6 +19429,87 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "The existing tmux binding transport remedy applies. Xvfb setup, xclip interoperability and signal handling are covered by project-specific regression probes. Physical scaling is unresolved."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bmux/docs/postmortem/2026-12-28-wave1.md"
+   ],
+   "sha256": "11153bb2f38adcd1af6c060ba6afac5b15b73add26891e93cf4480c586e93ca8",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Distinct delimiters restored prompt generation. After exit 143 the original session resumed with its files intact and 29 tests passed. No evidence identifying the signal source or new reusable remedy."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/blink/docs/postmortem/2026-12-28-discovery.md"
+   ],
+   "sha256": "141fb42ea7eeb93c62376f2b5dfb8dfc46790cf2b4e2a0972ba0ed503bc38ed0",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Workspace and CLI usage only. Pinned blood check and OpenCode run worked. No new general guidance."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/blink/docs/postmortem/2026-12-28-gzip.md"
+   ],
+   "sha256": "4c5eeae8153c7a84423c935d04ab26d8a85b4b1c4a8367d818ec91e6b4404520",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Project-specific curl flag and capture bound verified by scripts/check-http. No new general finding."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bite/docs/postmortem/2026-12-28-short-wheel.md"
+   ],
+   "sha256": "be7e3c045762886f67790a2cea29b923b08ce3bfc5c954d8ce58da802b2191ea",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Bite-specific 61.25x pacing improved median moving frames under Xvfb. Site stalls remain. No new general guidance."
+  },
+  {
+   "sha256": "f837fe09a0d9a02ce74cc8ad3bd8fb40c438aebe4712532e4bbf94d96aeda0db",
+   "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-readme.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general finding. Bullet used the existing README_SKILL_DIR override for gh-publish and passed the installed checker."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bmux/docs/postmortem/2026-12-28-listener-path.md"
+   ],
+   "sha256": "e2174332282d8af8c14b42d726e54ba3a44961865309e359c47bc7e20c552600",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "The bmux-specific stale Unix socket contract and disconnected peer behavior are covered by TempDir regressions and 25 passing native tests. No new harness guidance."
+  },
+  {
+   "sha256": "f648139519ec294253def9f76c2e6b418be002940e530416f841ee76fc06131b",
+   "aliases": [
+    "/home/kevin/coding/blood/bullet/docs/postmortem/2026-12-28-link-preview.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new general remedy. Bullet needs its own static social tags and public asset. Blink verified both routes and scripts/check-preview.mjs checks the public bytes."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bmux/docs/postmortem/2026-12-28-session-worker.md"
+   ],
+   "sha256": "501e217b16ba79f918a622b4f8565fd46398311e49b1fd31a9be16e266507ed8",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No signal source was identified. The existing handoff retry procedure sufficed after verifying a clean checkout and no surviving worker. No new remedy."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bmux/docs/postmortem/2026-12-28-public-asset.md"
+   ],
+   "sha256": "0400e80117a1a26c89f90526d88818627f9159875f75b2ee541742e71c96f120",
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "Base64 Contents API verification confirmed the files matched. Insufficient evidence to generalize a raw-output transport issue to other GitHub clients."
   },
   {
    "aliases": [
@@ -19285,6 +19591,15 @@
    "reviewed_on": "2026-12-28",
    "findings": [],
    "decision": "The existing literal emission guidance covers the temporary capture script. Blood reported the required minimum pin and the profile now uses that workspace pin directly."
+  },
+  {
+   "sha256": "6986f7333aff9b0102dd2d6f20f4a81cdf13e67969e76a4a651b7c23014bffca",
+   "aliases": [
+    "/home/kevin/coding/blood/boutme/docs/postmortem/2026-12-28-share-card.md"
+   ],
+   "reviewed_on": "2026-12-28",
+   "findings": [],
+   "decision": "No new shared remedy. Missing og:image and card type are covered per project; the reusable detail is that Vercel .vercelignore does not honour ! re-includes for build inputs, so an ignored source directory must be dropped instead. The boutme metadata test and build copy cover it."
   },
   {
    "aliases": [
@@ -19425,6 +19740,24 @@
   },
   {
    "aliases": [
+    "/home/kevin/coding/blood/bspotify/docs/postmortem/2026-12-30-playback-boundaries.md"
+   ],
+   "sha256": "ce42b723ca05836c41a27be329a9e8012b74581e74547337b8085029ef477782",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new shared fix. Same-track restarts with a buffering callback remain unresolved in the playback state machine. The project audit records the failing trace."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/bspotify/docs/postmortem/2026-12-30-reader-scratch-files.md"
+   ],
+   "sha256": "e8f0a30003413ae129c14f863c9588ed7fe23be66e3cfacce46074ccd13b3178",
+   "reviewed_on": "2026-12-30",
+   "findings": [],
+   "decision": "No new shared fix. Existing read-only rules cover redirection outside the checkout. The two restricted source reads were repeated with pipes."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-30-gh-publish-blood.md"
    ],
    "sha256": "78eed513c83a89c44f7836264207084920eba470f19a38a5768dd1d52b7eb8f8",
@@ -19559,7 +19892,17 @@
    "reviewed_on": "2026-12-30",
    "findings": [],
    "decision": "No new learning. The known cross-device link boundary also applied to a temporary clone. Git transport cloning avoided hard links and preserved the tested commit."
-  }
+  },
+  {
+  "aliases": [
+   "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-view-width-crop.md"
+  ],
+  "sha256": "5222746a0b58692025ea844a795b4a1361701cfdb92803e606e69629e32a0377",
+  "reviewed_on": "2026-12-30",
+  "findings": [
+   "local-browser-stale-module-graph-after-deploy"
+  ]
+ }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",

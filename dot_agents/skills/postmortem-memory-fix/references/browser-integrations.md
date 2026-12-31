@@ -280,3 +280,16 @@ active plan. Source: docs/postmortem/2026-11-06-lavish-feedback-listener.md.
 ## local-scoped-browser-role-locator
 
 A replay can match both a mutation control and dynamic listing labels with the same suffix. Inspect the names from the strict-mode error and scope the role query to the intended group inside the dialog. Keep strict uniqueness enabled. The corrected RotFinders replay completed 104 checkpoints at desktop and phone widths. This result covers local fixtures. [Incident report](/home/kevin/coding/rotfinder-reverse-engineer/docs/postmortem/2026-12-01-sold-comp-replay-selector.md)
+
+## local-browser-stale-module-graph-after-deploy
+
+- Status: verified_workaround
+- Confidence: confirmed
+- Verification scope: runtime
+- Symptoms: A released fix still looks unshipped in the reporter's existing browser tab.; Public hosts and local preview serve the new bytes but the tab paints the old behavior.; The same URL behaves correctly in a private window or a new origin port.
+- Applicability: A static browser game or site whose changed JavaScript module graph is served with no-cache revalidation while an already-running tab was never reloaded.
+- Diagnostics: Compare the tag archive and served index/JS/Wasm bytes before touching product code.; Check the page title and What's New build stamp in the reporting tab; an old title means the module graph never reloaded.; Open the same URL in a private window or a fresh origin port and reproduce the behavior there.; Separate a persisted UI setting from the same visual symptom.
+- Remedy: Verify the release server-side, then require a fresh client: close and reopen the tab, use a private window, or use a new origin port. Judge behavior only after the title/build stamp matches the release.
+- Verification: Brightwick v3.0.4 archive and both public hosts matched 99 files. Ports 3002, 3025 and 3031 served the same index, fit-aspect main.js and Wasm hash. A fresh Chrome cropped at 50% with the mat and walker at the same scale, and the reporter confirmed it works in a private window.
+- Limitations: An existing tab still needs one manual reload; server headers cannot force a live module map to refresh. The exploratory saved-square case was reverted and did not ship.
+- Source: [2026-12-30-view-width-crop.md](/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-view-width-crop.md); reviewed hash retained in sources.json.
