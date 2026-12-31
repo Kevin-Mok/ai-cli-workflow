@@ -9392,7 +9392,32 @@
   "sources": [
    "3534f4d5ccbdc75fb8c077aa6c959c16ac01403995440dea81feff50b7cb16a1"
   ]
- }
+ },
+  {
+   "id": "local-wasm-ui-state-changed-not-drawn",
+   "topic": "artifact-verification",
+   "reference": "references/artifact-verification.md#local-wasm-ui-state-changed-not-drawn",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "A Blood Wasm or PoraUI page stays blank or on its old frame although the exported message call returned true",
+    "Host tests against a fake runtime pass while the real page draws nothing",
+    "WebGPU screenshots are blank in headless Chrome"
+   ],
+   "applicability": "Browser hosts where a message changes Wasm state and a separate step draws it, such as the Blood ui.web runtime.",
+   "diagnostics": [
+    "Check that the host calls send() from onStart after every successful message.",
+    "Compare a control page that only clears a canvas to red; if it is blank too, the capture is at fault, not the app.",
+    "Check that the fake runtime tracks drawn state separately from received messages."
+   ],
+   "remedy": "Call send() after each accepted message. Make the fake runtime show a message only after a step, and assert that every message is drawn. Check WebGPU pixels in a visible window and Canvas 2D with navigator.gpu removed.",
+   "verification": "The drawn-message test failed on the broken host and passes on the fixed one. Burn 0.2.0 drew live data with WebGPU in visible Chrome and with Canvas 2D on an emulated phone.",
+   "limitations": "Headless WebGPU capture was only shown to fail on this machine. What lost the GPU in the first run is unknown.",
+   "sources": [
+    "d6d1146b380ce041bbeaafd16886b53bab42041ab0ab7125682a9947faafa642"
+   ]
+  }
  ],
  "reports": [
   {
@@ -20084,7 +20109,18 @@
    "local-spotify-blank-window-recovery"
   ],
   "decision": "New finding: a snap client can hold its single-instance lock without ever painting, so pixel verification and a forced clean plus relaunch are the durable recovery; cache size below the launcher threshold is why the existing cleanup did not fire."
- }
+ },
+  {
+   "sha256": "d6d1146b380ce041bbeaafd16886b53bab42041ab0ab7125682a9947faafa642",
+   "aliases": [
+    "/home/kevin/coding/blood/burn/docs/postmortem/2026-12-31-web-gate-blank-page.md"
+   ],
+   "reviewed_on": "2026-12-31",
+   "findings": [
+    "local-wasm-ui-state-changed-not-drawn"
+   ],
+   "decision": "New finding: state change and drawing are separate steps, and a fake runtime that hides this lets a blank page pass its tests."
+  }
  ],
  "review": {
   "method": "Full unique-report reads by bounded reviewers; independent hash/alias reconciliation and evidence/status review.",

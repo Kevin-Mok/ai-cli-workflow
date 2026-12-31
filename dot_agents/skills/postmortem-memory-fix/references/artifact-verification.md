@@ -702,3 +702,14 @@ For aligned inputs, remove replicated pixels before contour reconstruction. Pres
 - Verification: Watcher unit tests (staleness detection, rebuild-on-save, rebuild-on-start, `--no-watch`) plus a live probe: an inserted temp paragraph appeared on the preview after one auto-rebuild and disappeared after the next.
 - Limitations: The rebuild costs a full build (~10 s) and the preview serves the previous export until it finishes; a failed build keeps the previous export but may leave it partially rewritten. Only the watched content directories trigger rebuilds; code, config, and non-watched asset changes still need a manual build. Recursive `fs.watch` is Linux/Node 20+ only.
 - Source: [Stale static export incident](/home/kevin/coding/b-christmas-card-26/docs/postmortem/2026-12-22-stale-export-content.md) (SHA-256 `48531a5cca56c705b344968c294d3e610204ecec4bcce3d65de47abdee367eab`).
+
+## local-wasm-ui-state-changed-not-drawn
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: A Blood Wasm or PoraUI page stays blank or on its old frame although the exported message call returned true; Host tests against a fake runtime pass while the real page draws nothing; WebGPU screenshots are blank in headless Chrome.
+- Applicability: Browser hosts where a message changes Wasm state and a separate step draws it, such as the Blood ui.web runtime.
+- Diagnostic checks: Check that the host calls send() from onStart after every successful message. Compare a control page that only clears a canvas to red; if it is blank too, the capture is at fault, not the app. Check that the fake runtime tracks drawn state separately from received messages.
+- Remedy: Call send() after each accepted message. Make the fake runtime show a message only after a step, and assert that every message is drawn. Check WebGPU pixels in a visible window and Canvas 2D with navigator.gpu removed.
+- Verification: The drawn-message test failed on the broken host and passes on the fixed one. Burn 0.2.0 drew live data with WebGPU in visible Chrome and with Canvas 2D on an emulated phone.
+- Limitations: Headless WebGPU capture was only shown to fail on this machine. What lost the GPU in the first run is unknown.
+- Source: [Burn blank page](/home/kevin/coding/blood/burn/docs/postmortem/2026-12-31-web-gate-blank-page.md) (SHA-256 `d6d1146b380ce041bbeaafd16886b53bab42041ab0ab7125682a9947faafa642`).
