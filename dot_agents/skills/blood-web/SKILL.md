@@ -33,10 +33,13 @@ serve, deploy or card job; it holds the exact commands, probes and failure modes
   core and native packages into `.blood/brightwick.inputs`, and returns `current`
   for an unchanged tree.
 - Prove the module outside the browser (`beat/scripts/verify.mjs`).
-- `web/index.html` plus hand-written CSS, no framework (`bullet/web`;
+- `web/index.html` plus hand-written CSS, no JavaScript framework (`bullet/web`;
   `blink/core/web.blood` keeps the sheet in a `const CSS: str`). `:root` roles
   come from the token table with `color-scheme: dark`, and variant palettes keep
   the same role names (`bullet/web/style.css`, `blunge/web/src/styles.css`).
+- For apps full of controls or charts, use [PoraUI](https://github.com/Porabuild/PoraUI)
+  (`burn/web/`). Read [poraui](references/poraui.md) first: choice, setup,
+  known failures.
 - Head: OG 1280x640 with width and height, `twitter:card`
   `summary_large_image`, `theme-color` equal to the ground, `favicon.svg`
   (`bullet/web/index.html`), canonical URL (`brightwick/web/index.html`).
@@ -91,9 +94,6 @@ const CSS: str = """
 - Do not write into `web/<name>.wasm` directly; rename from `.blood/`
   (`bullet/scripts/build.mjs`) or keep a stamp as
   `brightwick/scripts/prepare.mjs` does.
-- Do not edit `scripts/serve.mjs` to dodge a busy port; the wrapper scans
-  (`bullet/scripts/serve.mjs`) and the start contract lives in
-  `/home/kevin/linux-config/references/cli-and-shell.md`.
 - Do not call a preview ready on the loopback URL alone; the run probes the
   tailnet URL too (`beat/scripts/serve.mjs`).
 - Do not hand-place a card or a README shot; run
@@ -101,7 +101,8 @@ const CSS: str = """
 - Do not capture in Firefox; `bullet/scripts/chrome.cjs` and
   `bullet/scripts/social-preview.mjs` launch Chrome.
 - Do not open a game README with setup; `brightwick/docs/user/` opens with the
-  play link and the first key.- Do not restate palette hexes; they belong to
+  play link and the first key.
+- Do not restate palette hexes; they belong to
   `/home/kevin/coding/blood/bskills/skills/blood-ux/references/tokens.md`, which
   `blink/core/web.blood` and `bullet/web/style.css` already follow.
 

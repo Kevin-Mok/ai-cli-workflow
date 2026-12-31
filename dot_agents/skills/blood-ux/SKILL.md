@@ -126,7 +126,7 @@ with reduced motion on.
 - `dark-theme` owns the GitHub dark palette for Lavish artifacts and dashboards;
   Blood surfaces do not take it.
 - `cli-output` owns emoji hierarchy, `--plain`, `--json` and progress on stderr.
-- `tui` owns OpenTUI behaviour; this skill mirrors its state and focus list.
+- `tui` owns OpenTUI behaviour; `blood-web` owns PoraUI web apps.
 - `frontend-design` owns generic frontend craft and the AI-slop test.
 - `tailscale-preview` owns the phone and Tailscale preview path.
 - `gh-publish` owns GitHub surfaces, screenshots and the social preview card.

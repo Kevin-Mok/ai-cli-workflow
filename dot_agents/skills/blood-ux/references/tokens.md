@@ -33,6 +33,7 @@ in the rule colour (blink). No light branch.
 | OpenMono Kinky 400 / Cond 500 | bouncer (`bouncer/assets/fonts/`), Cond for the uppercase wordmark |
 | JetBrains Mono | boutme (`boutme/web/desktop.css`) |
 | system-ui + Georgia headings | brightwick (`brightwick/web/style.css`) |
+| Inter, only for text PoraUI draws | burn (`burn/web/host/style.css`); its browser text metrics need it |
 | Arial, tabular-nums, skewed wordmark | blunge (`blunge/web/src/styles.css`) |
 
 Body sizes sit at 15-17 px on web with `clamp()`; terminal faces stay 13-16 px.
