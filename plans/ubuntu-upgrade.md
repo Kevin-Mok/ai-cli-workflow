@@ -76,7 +76,7 @@ Untracked: `docs/handoffs/2026-12-24-bmoi*.md`, `plans/blood-upgrade.md`,
 - [x] Card `restore-tty`: ERASE prompt reads `/dev/tty`; pty regression tests; docs/incident updated.
 - [x] Card `ubuntu-upgrade-check`: `preflight` and `postflight` plus unittest.
 - [ ] Card `ubuntu-upgrade-backup`: `backup`, `inventory`, `sources` plus unittest.
-- [ ] Card `ubuntu-upgrade-docs`: runbook, smoke checks, README row.
+- [x] Card `ubuntu-upgrade-docs`: runbook, smoke checks, README row.
 - [ ] Card `run-upgrade`: operator runs backup and upgrade; evidence recorded here.
 - [ ] Card `backup-pc-26`: accept 24.04 and 26.04 in `backup-pc`; tests and docs.
 - [ ] Fetch-rebase-push after every orchestration commit; final report with status line.
@@ -503,6 +503,13 @@ hardware: full restore boot on a spare disk and Secure Boot.
   documented test hook `UBUNTU_UPGRADE_ASSUME_ROOT=1` bypasses only the sudo
   gate; root gate is skipped when `--apt-root` is not `/etc/apt` so tests can
   write a temp root; `--quiet` also hides dry-run diff lines.
+- Card `ubuntu-upgrade-docs` done, commit `9c807d8d` (3 owned files, +260).
+  `docs/ubuntu-upgrade.md` runbook (227 lines), `docs/smoke-tests.md`
+  `## Ubuntu 26.04 Upgrade` (5 grouped entries), one README row.
+  Done-check `grep -c ubuntu-upgrade docs/ubuntu-upgrade.md docs/smoke-tests.md
+  README.md` → 13 / 7 / 1; `git diff --check` → 0; `python3 -B -m unittest
+  tests/test_ubuntu_upgrade.py` → `OK`, 30 tests. No `refresh-config` needed
+  (repo docs only).
 
 ## Review notes
 
