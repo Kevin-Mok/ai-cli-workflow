@@ -43,6 +43,31 @@ and handoff workflows instead of removing their safeguards.
   observable acceptance criteria, goal, evidence review and progress note; hand
   off strict criterion-by-criterion evidence after interruption or compression.
 
+## Blood House Style
+
+Nine skills capture Kevin's Blood house style beyond layout and gates. Each rule
+cites the project file it came from; `blood-app` keeps project layout, manifests
+and gates.
+
+- [`blood-cli`](blood-cli/SKILL.md): Own the Blood CLI entry, flags, help text,
+  exit codes and stdout/stderr contract.
+- [`blood-tui`](blood-tui/SKILL.md): Draw a full-screen Blood terminal frame with
+  the `pkg/tui` stack, live keys and the five view states.
+- [`blood-gui`](blood-gui/SKILL.md): Build or change a native X11 Blood GUI by
+  vendoring `pkg/ui` and carrying each change as a patch.
+- [`blood-web`](blood-web/SKILL.md): Build, serve and verify a Blood WebAssembly
+  web app or browser game, including the OG card.
+- [`blood-publish`](blood-publish/SKILL.md): Publish a Blood project to the
+  `blood-stack` org with the Blink audit, the card, the inventory and a changelog.
+- [`blood-taste`](blood-taste/SKILL.md): Write Blood names, comments, help,
+  README, CHANGELOG and commit text in Kevin's voice.
+- [`blood-ux`](blood-ux/SKILL.md): Style any Blood surface from the identity
+  tokens and the cross-cutting UX floor; owns `references/tokens.md`.
+- [`blood-shot`](blood-shot/SKILL.md): Make a Bloodshot launch trailer or demo
+  film, with the Linux install and proof by frame hash.
+- [`blood-heroui`](blood-heroui/SKILL.md): Choose and use BloodHeroUI (PoraUI)
+  components in a Blood GUI, including the Linux host setup.
+
 ## Git And Delivery
 
 Delivery remains best-effort within verified scope. Planning-only requests stay

@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "6232a97f27d1c009a70564fe8307e55a6047e52a65a9a69a22be8011a9ceb6c6",
-  "catalog_sha256": "848acb552790d23b31949221ad713ff23ec5918046e25dc23dfeb39f1d5b9cd1",
-  "case_count": 87,
-  "exact_matches": 79,
-  "exact_match_accuracy": 0.9080459770114943,
-  "micro_precision": 0.9459459459459459,
-  "micro_recall": 0.9459459459459459,
-  "micro_f1": 0.9459459459459459,
+  "cases_sha256": "ee658b26ceec7838af6dd051ecc3f6e833fcd794a781b4fcae9b2ccf76efc920",
+  "catalog_sha256": "7c06b5eb1ec993bafe8f24d0ec738183f0c1e5e7fc570caf7fc10d7ac6d4f8a3",
+  "case_count": 96,
+  "exact_matches": 87,
+  "exact_match_accuracy": 0.90625,
+  "micro_precision": 0.9397590361445783,
+  "micro_recall": 0.9397590361445783,
+  "micro_f1": 0.9397590361445783,
   "per_case": [
     {
       "id": "brand-kit",
@@ -117,7 +117,7 @@
     },
     {
       "id": "intake-readme",
-      "exact_match": true
+      "exact_match": false
     },
     {
       "id": "intake-session",
@@ -358,9 +358,45 @@
     {
       "id": "gauntlet-eval",
       "exact_match": true
+    },
+    {
+      "id": "blood-cli-flag-contract",
+      "exact_match": true
+    },
+    {
+      "id": "blood-tui-frame",
+      "exact_match": true
+    },
+    {
+      "id": "blood-gui-patch",
+      "exact_match": true
+    },
+    {
+      "id": "blood-web-wasm",
+      "exact_match": true
+    },
+    {
+      "id": "blood-publish-surfaces",
+      "exact_match": true
+    },
+    {
+      "id": "blood-taste-voice",
+      "exact_match": true
+    },
+    {
+      "id": "blood-ux-tokens",
+      "exact_match": true
+    },
+    {
+      "id": "blood-shot-film",
+      "exact_match": true
+    },
+    {
+      "id": "blood-heroui-choice",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added web-fps FPS and quality routing. Added gauntlet loop routing. Added unified gauntlet and evaluation-only requests.",
-  "gate_errors": [],
-  "baseline_accuracy": 0.9058823529411765
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added web-fps FPS and quality routing. Added gauntlet loop routing. Added unified gauntlet and evaluation-only requests. Added nine blood-* house-style routing cases (2026-12-31); all nine route exactly, denominator grew 87 -> 96.",
+  "gate_errors": 0,
+  "baseline_accuracy": 0.9080459770114943
 }

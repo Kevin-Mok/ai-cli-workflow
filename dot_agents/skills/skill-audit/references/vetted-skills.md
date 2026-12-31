@@ -90,6 +90,15 @@ were not individually ranked and do not create extra rows here.
 | existing:night | 2 | 2 | 289 | 1759 | 116 | 5.16 | Small explicit overnight workflow | L1; overnight task coordination | none |
 | existing:gh-publish | 4 | 2 | 219 | 8432 | 265.55 | 3.77 | Owns GitHub launch surfaces and the blood-stack default for Blood apps | 2026-12-26 user request; README audit and screenshots merged in; L110/F109 | none |
 | existing:blood-app | 5 | 2 | 355 | 9788 | 333.45 | 3.60 | Blood-first project creation, ports and gates | 2026-12-30 bspotify and picom | Supersedes existing:blood-rewrite |
+| existing:blood-tui | 4 | 2 | 160 | 6791 | 209.8 | 4.77 | Own Blood pkg/tui frames, keys, states and the scriptable path. | Nine blood skills merged; TUI work spans banger, bmux, bitty, bps and behold. | none |
+| existing:blood-gui | 4 | 2 | 191 | 6656 | 214.2 | 4.67 | Own vendored pkg/ui, patches, focus and desktop theme sources. | Nine blood skills merged; native GUI work spans bond, bouncer, bar, bitty, burst, bvid and bring. | none |
+| existing:blood-cli | 4 | 2 | 192 | 6646 | 214.2 | 4.67 | Own the Blood CLI entry, flags, help, exit codes and stdout contract. | Nine blood skills merged; the CLI entry is the most frequent Blood change. | none |
+| existing:blood-web | 4 | 2 | 161 | 6786 | 209.9 | 4.76 | Own the wasm build, serve, verify and OG card pipeline. | Nine blood skills merged; wasm apps ship from bullet, beat, brightwick, bloodstack, blink and boutme. | none |
+| existing:blood-ux | 4 | 2 | 198 | 6754 | 218.3 | 4.58 | Own the Blood identity tokens and the cross-cutting UX floor. | Nine blood skills merged; identity and UX floor spanned every Blood surface. | none |
+| existing:blood-publish | 4 | 2 | 223 | 6626 | 221.4 | 4.52 | Own the Blood publish layer: org, Blink audit, card, inventory, changelog. | Nine blood skills merged; bloodstack.dev rules lived only in AGENTS.md before this. | none |
+| existing:blood-heroui | 4 | 2 | 223 | 6721 | 223.8 | 4.47 | Own the BloodHeroUI choice, Linux setup and typed component API. | Nine blood skills merged; BloodHeroUI v0.4.0 at 4fb221b adds 82 controls and needs a choice rule. | none |
+| existing:blood-taste | 4 | 2 | 233 | 6699 | 225.7 | 4.43 | Own Blood naming, comments, help, README and changelog voice. | Nine blood skills merged; naming and README voice was relearned per project. | none |
+| existing:blood-shot | 4 | 2 | 316 | 6628 | 244.7 | 4.09 | Own Bloodshot films, Linux install and film project shape. | Nine blood skills merged; Bloodshot upstream at 6429ad0 plus launch films in the X hand-off. | none |
 | existing:blood-rewrite | 5 | 2 | 355 | 8703 | 306.33 | 3.92 | Owns Kevin's Blood project layout, port procedure and dev gates | 2026-12-26 picom rewrite request; house style in `/home/kevin/coding/blood` | none |
 | existing:second-brain-session | 3 | 2 | 267 | 3651 | 158 | 5.06 | Distinct session-context workflow | L6/F5; workflow repos | none |
 | existing:commit-dirty | 5 | 1 | 355 | 5815 | 234 | 4.70 | Single-shot dirty-work committer | L8/F7/X142; broad commit scope | none |
@@ -289,7 +298,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "external:higgsfield:higgsfield-soul-id": {
       "candidate": "external:higgsfield:higgsfield-soul-id",
-      "description": "Train a Soul Character \u2014 a personalized model on a person's face that Higgsfield uses for identity-faithful image and video generation. Use when: \"create my Soul\", \"train my face\", \"make my digital twin\", \"build me an avatar\", \"learn my appearance\", \"create a character of me\", \"set up identity for video\", \"I want my face in generated images\". Chain: train Soul (one-time, returns reference_id) \u2192 use in higgsfield-generate via `--soul-id <id>` with models like `text2image_soul_v2` or `soul_cinematic`. NOT for: one-shot face swaps (use higgsfield-generate with --image), named-character / non-photo avatars (use higgsfield-generate with prompt).",
+      "description": "Train a Soul Character — a personalized model on a person's face that Higgsfield uses for identity-faithful image and video generation. Use when: \"create my Soul\", \"train my face\", \"make my digital twin\", \"build me an avatar\", \"learn my appearance\", \"create a character of me\", \"set up identity for video\", \"I want my face in generated images\". Chain: train Soul (one-time, returns reference_id) → use in higgsfield-generate via `--soul-id <id>` with models like `text2image_soul_v2` or `soul_cinematic`. NOT for: one-shot face swaps (use higgsfield-generate with --image), named-character / non-photo avatars (use higgsfield-generate with prompt).",
       "description_sha256": "5f3dcc0e7d41e1520c82eb285da87dc91b74bd3b39a34fe4bac1ae13c5edfe09",
       "job": "Train a personalized face model for consistent identity in generated media.",
       "scopes": [
@@ -307,7 +316,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "external:higgsfield:higgsfield-websites": {
       "candidate": "external:higgsfield:higgsfield-websites",
-      "description": "Build, edit, and deploy full-stack websites, apps and games via the Higgsfield CLI (`higgsfield website \u2026`). Each is a React 19 + TanStack Start SSR app in one Cloudflare Worker (D1/R2/KV/DO/Containers). THREE product types, picked via `--type` on create: `website` (standalone, no Higgsfield integration \u2014 references/website-flow.md), `app` (Sign in with Higgsfield + fnf SDK, Quanta \u2014 references/app-flow.md), `game` (realtime multiplayer rooms \u2014 references/game-flow.md). Routes to the right flow; each carries its own rules and deploy/publish gates. Use when: \"build me a website\", \"make a landing page\", \"create a web app\", \"build a SaaS dashboard / portfolio\", \"make me a game\", \"deploy this site\", \"publish\". Also owns GAME ART: \"make a spritesheet\", \"tileable texture\", \"animate a 3D character\", game music/SFX \u2014 see the game-* references. NOT for: single image/video/audio generation (higgsfield-generate), product photos (higgsfield-product-photoshoot), marketplace cards (higgsfield-marketplace-cards).",
+      "description": "Build, edit, and deploy full-stack websites, apps and games via the Higgsfield CLI (`higgsfield website …`). Each is a React 19 + TanStack Start SSR app in one Cloudflare Worker (D1/R2/KV/DO/Containers). THREE product types, picked via `--type` on create: `website` (standalone, no Higgsfield integration — references/website-flow.md), `app` (Sign in with Higgsfield + fnf SDK, Quanta — references/app-flow.md), `game` (realtime multiplayer rooms — references/game-flow.md). Routes to the right flow; each carries its own rules and deploy/publish gates. Use when: \"build me a website\", \"make a landing page\", \"create a web app\", \"build a SaaS dashboard / portfolio\", \"make me a game\", \"deploy this site\", \"publish\". Also owns GAME ART: \"make a spritesheet\", \"tileable texture\", \"animate a 3D character\", game music/SFX — see the game-* references. NOT for: single image/video/audio generation (higgsfield-generate), product photos (higgsfield-product-photoshoot), marketplace cards (higgsfield-marketplace-cards).",
       "description_sha256": "60f80305e53f1a2fc1bb462daf51c763965c51b2530af4f003e11a538918882a",
       "job": "Build and deploy websites, web apps and games through a hosted CLI.",
       "scopes": [
@@ -859,7 +868,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:systemd-service": {
       "candidate": "existing:systemd-service",
-      "description": "Use when creating, installing, hardening, testing or reviving a long-running service or daemon on this machine \u2014 bot, API, watcher, tunnel, agent loop \u2014 with systemd units that must survive crashes, logout and reboot and keep passing a health probe.",
+      "description": "Use when creating, installing, hardening, testing or reviving a long-running service or daemon on this machine — bot, API, watcher, tunnel, agent loop — with systemd units that must survive crashes, logout and reboot and keep passing a health probe.",
       "description_sha256": "1c342fc35605413730faf7b03b3077ae8a24a65a490f6fc68ec7e6965c36c34f",
       "job": "Create, install and prove systemd services that survive crashes, logout and reboot and keep passing a health probe.",
       "scopes": [
@@ -959,6 +968,96 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ],
       "verdict": "KEEP"
+    },
+    "repo:blood-cli": {
+      "candidate": "existing:blood-cli",
+      "description": "Use when adding or changing a Blood CLI entry point, its flags, help text, exit codes or stdout and stderr output. Not for script emoji hierarchy and NO_COLOR rules outside Blood (cli-output).",
+      "description_sha256": "911913ee65b2932e03fc45947bc4f74ba4cb1cf6c64148759349d90227be25db",
+      "job": "Own the Blood CLI entry, flags, help, exit codes and stdout contract.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-tui": {
+      "candidate": "existing:blood-tui",
+      "description": "Use when building or changing a Blood terminal UI that draws a full-screen frame. Not for one-shot script output (cli-output) or TypeScript and Rust TUIs (tui).",
+      "description_sha256": "0862e249e20114abdf96d5aa10d3ef316472c03654a1411c8b28e7410834c4c9",
+      "job": "Own Blood pkg/tui frames, keys, states and the scriptable path.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-gui": {
+      "candidate": "existing:blood-gui",
+      "description": "Use when building or changing a native X11 or desktop GUI in Blood, including a change to the first-party pkg/ui stack. Not for choosing or using the BloodHeroUI component API (blood-heroui).",
+      "description_sha256": "499e546cfd95941bd9ea169f9c049590337caf96cda7afd7a539b692955834f2",
+      "job": "Own vendored pkg/ui, patches, focus and desktop theme sources.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-web": {
+      "candidate": "existing:blood-web",
+      "description": "Use when building, serving or verifying a Blood web app or browser game that compiles to WebAssembly. Not for native desktop windows or GUI toolkits (blood-gui).",
+      "description_sha256": "54ff691788c23a1e3c0124bcbc20997c206dab1907c9448827f71b71ace68e43",
+      "job": "Own the wasm build, serve, verify and OG card pipeline.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-publish": {
+      "candidate": "existing:blood-publish",
+      "description": "Use when publishing or refreshing a Blood project's public surfaces (blood-stack origin, Blink audit, OG card, bloodstack.dev inventory, changelog, live check). Not for README, About or topic polish on its own (gh-publish).",
+      "description_sha256": "158541015654f84c5fa5c982099341ee41a6bddc07f8f96b6472693bdf2c088f",
+      "job": "Own the Blood publish layer: org, Blink audit, card, inventory, changelog.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-taste": {
+      "candidate": "existing:blood-taste",
+      "description": "Use when naming, commenting on, or writing help, README, CHANGELOG or commit text in Kevin's Blood projects, so short b-names, one-sentence comments, measured status and terse help match the house voice. Not for chat voice (caveman).",
+      "description_sha256": "c0134d91e1431b7745c9d150e452e0bd4753ace71dc218ad03ba99c2974903d6",
+      "job": "Own Blood naming, comments, help, README and changelog voice.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-ux": {
+      "candidate": "existing:blood-ux",
+      "description": "Use when styling or adding interaction to any Blood surface, web, GUI, TUI or CLI, so it keeps the fixed identity and the cross-cutting UX floor. Not for Lavish artifacts or dashboards (dark-theme).",
+      "description_sha256": "d7395543e98fe4ff7817852758688ffcf999dec1f370aa1f4278bc72cea4e324",
+      "job": "Own the Blood identity tokens and the cross-cutting UX floor.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-shot": {
+      "candidate": "existing:blood-shot",
+      "description": "Use when a Blood project needs a launch trailer, demo film, README hero video or recorded walkthrough. Bloodshot is the code-first film studio, a film is a function of time to image, and this skill carries the Linux install, the film project shape and proof by frame hash. Not for stills, GIFs or OG cards (img-gen).",
+      "description_sha256": "7197450dbfd392756966ad778bda8ccdb1e3a8219faa7ebab15a74c77b34c6c9",
+      "job": "Own Bloodshot films, Linux install and film project shape.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-heroui": {
+      "candidate": "existing:blood-heroui",
+      "description": "Use when a Blood GUI needs many typed controls, charts or icons and you must choose between first-party pkg/ui and BloodHeroUI (PoraUI) on Linux, macOS, Windows or web. Not for retheming the shared Blood palette (blood-ux).",
+      "description_sha256": "f812c9d7a9afda7d58e2103d97eecaabd3116bedbc8f50d921873221d04e5f93",
+      "job": "Own the BloodHeroUI choice, Linux setup and typed component API.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
     }
   },
   "history": [
@@ -1558,9 +1657,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "builtin:openai-docs": {
-      "description": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge\u2014including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex\u2014and for OpenAI APIs/products and ChatGPT Work. Also use for model choice/migration, prompting, SDKs, Responses, Realtime, agents, evals, and Chat/Work/Codex comparisons. Do not use for generic app/software tasks that merely mention Codex.",
+      "description": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge—including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex—and for OpenAI APIs/products and ChatGPT Work. Also use for model choice/migration, prompting, SDKs, Responses, Realtime, agents, evals, and Chat/Work/Codex comparisons. Do not use for generic app/software tasks that merely mention Codex.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge\u2014including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex\u2014and for OpenAI APIs/products and ChatGPT Work.",
+      "job": "Use for Codex models/pricing, scheduled tasks, skills, settings, setup, troubleshooting, customization, automations, and self-knowledge—including 'you,' 'your,' 'this app,' or 'this coding agent' when they refer to Codex—and for OpenAI APIs/products and ChatGPT Work.",
       "verdict": "UNSCORED"
     },
     "builtin:review-agent": {
@@ -1624,7 +1723,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:higgsfield:higgsfield-soul-id": {
-      "description": "Train a Soul Character \u2014 a personalized model on a person's face that Higgsfield uses for identity-faithful image and video generation. Use when: \"create my Soul\", \"train my face\", \"make my digital twin\", \"build me an avatar\", \"learn my appearance\", \"create a character of me\", \"set up identity for video\", \"I want my face in generated images\". Chain: train Soul (one-time, returns reference_id) \u2192 use in higgsfield-generate via `--soul-id <id>` with models like `text2image_soul_v2` or `soul_cinematic`. NOT for: one-shot face swaps (use higgsfield-generate with --image), named-character / non-photo avatars (use higgsfield-generate with prompt).",
+      "description": "Train a Soul Character — a personalized model on a person's face that Higgsfield uses for identity-faithful image and video generation. Use when: \"create my Soul\", \"train my face\", \"make my digital twin\", \"build me an avatar\", \"learn my appearance\", \"create a character of me\", \"set up identity for video\", \"I want my face in generated images\". Chain: train Soul (one-time, returns reference_id) → use in higgsfield-generate via `--soul-id <id>` with models like `text2image_soul_v2` or `soul_cinematic`. NOT for: one-shot face swaps (use higgsfield-generate with --image), named-character / non-photo avatars (use higgsfield-generate with prompt).",
       "description_basis": "detected public skill frontmatter",
       "job": "Train a personalized face model for consistent identity in generated media.",
       "verdict": "UNSCORED"
@@ -1636,7 +1735,7 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:higgsfield:higgsfield-websites": {
-      "description": "Build, edit, and deploy full-stack websites, apps and games via the Higgsfield CLI (`higgsfield website \u2026`). Each is a React 19 + TanStack Start SSR app in one Cloudflare Worker (D1/R2/KV/DO/Containers). THREE product types, picked via `--type` on create: `website` (standalone, no Higgsfield integration \u2014 references/website-flow.md), `app` (Sign in with Higgsfield + fnf SDK, Quanta \u2014 references/app-flow.md), `game` (realtime multiplayer rooms \u2014 references/game-flow.md). Routes to the right flow; each carries its own rules and deploy/publish gates. Use when: \"build me a website\", \"make a landing page\", \"create a web app\", \"build a SaaS dashboard / portfolio\", \"make me a game\", \"deploy this site\", \"publish\". Also owns GAME ART: \"make a spritesheet\", \"tileable texture\", \"animate a 3D character\", game music/SFX \u2014 see the game-* references. NOT for: single image/video/audio generation (higgsfield-generate), product photos (higgsfield-product-photoshoot), marketplace cards (higgsfield-marketplace-cards).",
+      "description": "Build, edit, and deploy full-stack websites, apps and games via the Higgsfield CLI (`higgsfield website …`). Each is a React 19 + TanStack Start SSR app in one Cloudflare Worker (D1/R2/KV/DO/Containers). THREE product types, picked via `--type` on create: `website` (standalone, no Higgsfield integration — references/website-flow.md), `app` (Sign in with Higgsfield + fnf SDK, Quanta — references/app-flow.md), `game` (realtime multiplayer rooms — references/game-flow.md). Routes to the right flow; each carries its own rules and deploy/publish gates. Use when: \"build me a website\", \"make a landing page\", \"create a web app\", \"build a SaaS dashboard / portfolio\", \"make me a game\", \"deploy this site\", \"publish\". Also owns GAME ART: \"make a spritesheet\", \"tileable texture\", \"animate a 3D character\", game music/SFX — see the game-* references. NOT for: single image/video/audio generation (higgsfield-generate), product photos (higgsfield-product-photoshoot), marketplace cards (higgsfield-marketplace-cards).",
       "description_basis": "detected public skill frontmatter",
       "job": "Build and deploy websites, web apps and games through a hosted CLI.",
       "verdict": "UNSCORED"
@@ -1648,27 +1747,27 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:review-animations:animate": {
-      "description": "Build an animation from scratch, making the decisions in the order that determines whether it feels right \u2014 should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits. Writes the implementation. Use when asked to animate something, add motion, make a component feel alive, or build a transition. For critiquing existing motion use review-animations; for auditing a whole codebase use improve-animations.",
+      "description": "Build an animation from scratch, making the decisions in the order that determines whether it feels right — should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits. Writes the implementation. Use when asked to animate something, add motion, make a component feel alive, or build a transition. For critiquing existing motion use review-animations; for auditing a whole codebase use improve-animations.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Build an animation from scratch, making the decisions in the order that determines whether it feels right \u2014 should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits.",
+      "job": "Build an animation from scratch, making the decisions in the order that determines whether it feels right — should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:animate-expo": {
-      "description": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right \u2014 should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades. Writes the implementation with Reanimated, Gesture Handler, Expo Router and expo-haptics. Use when animating anything in an Expo app, adding gestures, sheets, screen transitions, press feedback or haptics, or fixing motion that stutters on device. For web animation use `animate`.",
+      "description": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right — should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades. Writes the implementation with Reanimated, Gesture Handler, Expo Router and expo-haptics. Use when animating anything in an Expo app, adding gestures, sheets, screen transitions, press feedback or haptics, or fixing motion that stutters on device. For web animation use `animate`.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right \u2014 should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades.",
+      "job": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right — should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:animation-performance": {
-      "description": "Keep web animations inside the frame budget \u2014 animate composite-only properties, keep motion off the main thread when the page is busy, and find the cause when an animation drops frames. Covers the layout/paint/composite pipeline, cheaper property swaps, CSS vs WAAPI vs requestAnimationFrame, Framer Motion's hardware-accelerated path, React re-rendering per frame, inherited CSS variable recalculation, blur cost, and when `will-change` actually helps. Use when an animation is janky, choppy, stutters, or drops frames; when choosing which property to animate; when deciding between CSS and JS animation on performance grounds; or when reaching for `will-change` or GPU layers. For choosing easing, duration, or whether to animate at all use animate; for reviewing motion as a whole use review-animations.",
+      "description": "Keep web animations inside the frame budget — animate composite-only properties, keep motion off the main thread when the page is busy, and find the cause when an animation drops frames. Covers the layout/paint/composite pipeline, cheaper property swaps, CSS vs WAAPI vs requestAnimationFrame, Framer Motion's hardware-accelerated path, React re-rendering per frame, inherited CSS variable recalculation, blur cost, and when `will-change` actually helps. Use when an animation is janky, choppy, stutters, or drops frames; when choosing which property to animate; when deciding between CSS and JS animation on performance grounds; or when reaching for `will-change` or GPU layers. For choosing easing, duration, or whether to animate at all use animate; for reviewing motion as a whole use review-animations.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Keep web animations inside the frame budget \u2014 animate composite-only properties, keep motion off the main thread when the page is busy, and find the cause when an animation drops frames.",
+      "job": "Keep web animations inside the frame budget — animate composite-only properties, keep motion off the main thread when the page is busy, and find the cause when an animation drops frames.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:animation-vocabulary": {
-      "description": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" \u2192 Pop in; \"the iOS rubber-band scroll\" \u2192 Rubber-banding). Use when the user asks \"what's it called when\u2026\", or describes a motion effect without knowing its name and wants the right word to prompt an AI or designer with. For naming an effect, not designing or building one.",
+      "description": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" → Pop in; \"the iOS rubber-band scroll\" → Rubber-banding). Use when the user asks \"what's it called when…\", or describes a motion effect without knowing its name and wants the right word to prompt an AI or designer with. For naming an effect, not designing or building one.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" \u2192 Pop in; \"the iOS rubber-band scroll\" \u2192 Rubber-banding).",
+      "job": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" → Pop in; \"the iOS rubber-band scroll\" → Rubber-banding).",
       "verdict": "UNSCORED"
     },
     "external:review-animations:apple-design": {
@@ -1678,15 +1777,15 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:review-animations:ask-sonner": {
-      "description": "Guide to Sonner, the React toast library \u2014 install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters. Use when working with Sonner or troubleshooting it \u2014 toasts that don't appear, appear twice, lose their styles, ignore Tailwind classes, sit behind a modal, or don't follow dark mode.",
+      "description": "Guide to Sonner, the React toast library — install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters. Use when working with Sonner or troubleshooting it — toasts that don't appear, appear twice, lose their styles, ignore Tailwind classes, sit behind a modal, or don't follow dark mode.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Guide to Sonner, the React toast library \u2014 install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters.",
+      "job": "Guide to Sonner, the React toast library — install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:break-ui": {
-      "description": "Try to break a piece of UI by feeding it worst-case data \u2014 long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers \u2014 then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each. Use when the user asks to stress-test, break, or find edge cases in a component or screen, or to \"try the worst case\". For visual design critique use emil-design-eng; for motion use review-animations.",
+      "description": "Try to break a piece of UI by feeding it worst-case data — long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers — then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each. Use when the user asks to stress-test, break, or find edge cases in a component or screen, or to \"try the worst case\". For visual design critique use emil-design-eng; for motion use review-animations.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Try to break a piece of UI by feeding it worst-case data \u2014 long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers \u2014 then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each.",
+      "job": "Try to break a piece of UI by feeding it worst-case data — long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers — then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:emil-design-eng": {
@@ -1702,21 +1801,21 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:review-animations:improve-animations": {
-      "description": "Survey a codebase's animation and motion code as a senior motion advisor, then produce a prioritized audit and self-contained implementation plans for other agents (or cheaper models) to execute. Read-only on source code \u2014 it plans improvements, it does not apply them. Use when the user asks to \"improve the animations\", \"audit the motion\", \"make this app feel better\", or wants a roadmap of animation fixes rather than a review of a single diff.",
+      "description": "Survey a codebase's animation and motion code as a senior motion advisor, then produce a prioritized audit and self-contained implementation plans for other agents (or cheaper models) to execute. Read-only on source code — it plans improvements, it does not apply them. Use when the user asks to \"improve the animations\", \"audit the motion\", \"make this app feel better\", or wants a roadmap of animation fixes rather than a review of a single diff.",
       "description_basis": "detected public skill frontmatter",
       "job": "Survey a codebase's animation and motion code as a senior motion advisor, then produce a prioritized audit and self-contained implementation plans for other agents (or cheaper models) to execute.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:mobile-native": {
-      "description": "Make a web app feel native on a phone \u2014 the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed. Covers sticky hover states, tap highlight flashes, the 100vh bug, inputs that zoom the page, laggy taps, pull-to-refresh hijacking scroll, content under the notch, long-press selecting button text, carousels that scroll the wrong way, mismatched status bars, and the rule that you test on real hardware. Use when a web app is being built for or reviewed on mobile, when something \"works in Chrome but feels wrong on my phone\", when building a PWA, a bottom sheet, a carousel, a full-screen layout, or any touch interaction. For motion itself use animate; for React Native use animate-expo.",
+      "description": "Make a web app feel native on a phone — the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed. Covers sticky hover states, tap highlight flashes, the 100vh bug, inputs that zoom the page, laggy taps, pull-to-refresh hijacking scroll, content under the notch, long-press selecting button text, carousels that scroll the wrong way, mismatched status bars, and the rule that you test on real hardware. Use when a web app is being built for or reviewed on mobile, when something \"works in Chrome but feels wrong on my phone\", when building a PWA, a bottom sheet, a carousel, a full-screen layout, or any touch interaction. For motion itself use animate; for React Native use animate-expo.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Make a web app feel native on a phone \u2014 the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed.",
+      "job": "Make a web app feel native on a phone — the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:pick-ui-library": {
-      "description": "Pick the right library for a given frontend task from a curated, opinionated list \u2014 numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more. Only runs when explicitly invoked; it does not trigger on its own.",
+      "description": "Pick the right library for a given frontend task from a curated, opinionated list — numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more. Only runs when explicitly invoked; it does not trigger on its own.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Pick the right library for a given frontend task from a curated, opinionated list \u2014 numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more.",
+      "job": "Pick the right library for a given frontend task from a curated, opinionated list — numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more.",
       "verdict": "UNSCORED"
     },
     "external:review-animations:prototype": {
@@ -1726,9 +1825,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "UNSCORED"
     },
     "external:review-animations:write-swift": {
-      "description": "How to write modern Swift well \u2014 modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet. Use when writing, reviewing, or migrating Swift, or when a concurrency error, a hang, a data race, a retain cycle, or a performance problem needs fixing.",
+      "description": "How to write modern Swift well — modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet. Use when writing, reviewing, or migrating Swift, or when a concurrency error, a hang, a data race, a retain cycle, or a performance problem needs fixing.",
       "description_basis": "detected public skill frontmatter",
-      "job": "How to write modern Swift well \u2014 modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet.",
+      "job": "How to write modern Swift well — modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet.",
       "verdict": "UNSCORED"
     },
     "external:superpowers:brainstorming": {
@@ -1738,9 +1837,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "CULL"
     },
     "external:superpowers:diagnosing-superpowers": {
-      "description": "Use when a superpowers session went wrong and your human partner wants to know why \u2014 repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" \u2014 or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
+      "description": "Use when a superpowers session went wrong and your human partner wants to know why — repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" — or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
       "description_basis": "detected public skill frontmatter",
-      "job": "Use when a superpowers session went wrong and your human partner wants to know why \u2014 repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" \u2014 or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
+      "job": "Use when a superpowers session went wrong and your human partner wants to know why — repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" — or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
       "verdict": "CULL"
     },
     "external:superpowers:dispatching-parallel-agents": {
@@ -1750,9 +1849,9 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "verdict": "CULL"
     },
     "external:superpowers:executing-plans": {
-      "description": "Use when executing an implementation plan in the current session as the implementer yourself \u2014 your human partner chose inline execution, or no subagent tool is available",
+      "description": "Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available",
       "description_basis": "detected public skill frontmatter",
-      "job": "Use when executing an implementation plan in the current session as the implementer yourself \u2014 your human partner chose inline execution, or no subagent tool is available.",
+      "job": "Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available.",
       "verdict": "CULL"
     },
     "external:superpowers:finishing-a-development-branch": {
@@ -1946,6 +2045,78 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "job": "Source mirror.",
       "description": "Review React and Next.js performance using pinned Vercel Engineering guidance.",
       "description_basis": "detected public skill frontmatter"
+    },
+    "installed:agents:blood-cli": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-cli": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:agents:blood-tui": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-tui": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:agents:blood-gui": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-gui": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:agents:blood-web": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-web": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:agents:blood-publish": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-publish": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:agents:blood-taste": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-taste": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:agents:blood-ux": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-ux": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:agents:blood-shot": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-shot": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:agents:blood-heroui": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
+    },
+    "installed:claude:blood-heroui": {
+      "verdict": "UNSCORED",
+      "job": "Source mirror."
     }
   }
 }

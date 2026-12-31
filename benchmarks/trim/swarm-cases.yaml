@@ -578,6 +578,69 @@
       "expected": [
         "gauntlet"
       ]
+    },
+    {
+      "id": "blood-cli-flag-contract",
+      "prompt": "Add a --json flag and an exit code contract to a Blood CLI entry point.",
+      "expected": [
+        "blood-cli"
+      ]
+    },
+    {
+      "id": "blood-tui-frame",
+      "prompt": "Draw a full-screen terminal frame with the Blood pkg/tui stack, a key footer and the five view states.",
+      "expected": [
+        "blood-tui"
+      ]
+    },
+    {
+      "id": "blood-gui-patch",
+      "prompt": "Change a button colour in a native Blood X11 GUI by patching pkg/ui.",
+      "expected": [
+        "blood-gui"
+      ]
+    },
+    {
+      "id": "blood-web-wasm",
+      "prompt": "Build a Blood web app compiled to WebAssembly with a generated OG card.",
+      "expected": [
+        "blood-web"
+      ]
+    },
+    {
+      "id": "blood-publish-surfaces",
+      "prompt": "Publish a Blood project: blood-stack origin, Blink audit and OG card.",
+      "expected": [
+        "blood-publish"
+      ]
+    },
+    {
+      "id": "blood-taste-voice",
+      "prompt": "Write the README and changelog voice for a Blood project named bfoo.",
+      "expected": [
+        "blood-taste"
+      ]
+    },
+    {
+      "id": "blood-ux-tokens",
+      "prompt": "Style a Blood surface with the fixed identity palette, sharp corners and no shadow.",
+      "expected": [
+        "blood-ux"
+      ]
+    },
+    {
+      "id": "blood-shot-film",
+      "prompt": "Plan a launch trailer film in Blood with Bloodshot.",
+      "expected": [
+        "blood-shot"
+      ]
+    },
+    {
+      "id": "blood-heroui-choice",
+      "prompt": "Choose BloodHeroUI PoraUI components for a Blood GUI on Linux.",
+      "expected": [
+        "blood-heroui"
+      ]
     }
   ]
 }

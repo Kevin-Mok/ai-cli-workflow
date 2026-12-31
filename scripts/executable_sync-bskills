@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Mirror the bskills skill sources into linux-config and refresh live copies.
+
+bskills at /home/kevin/coding/blood/bskills is the source of truth. This helper
+copies every skills/<name>/ into dot_agents/skills/<name>, runs the bskills
+sync gate, then refreshes the live ~/.agents/skills copies through bmoi.
+
+Exit 0 means every skill matched the source; 2 is usage; 3 is a failed copy or
+gate. --dry-run prints the same table and changes nothing.
+"""
+
+import argparse
+import filecmp
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+DEFAULT_SOURCE = Path('/home/kevin/coding/blood/bskills')
+
+
+def default_repo():
+    return os.environ.get('LINUX_CONFIG_SOURCE') or str(Path.home() / 'linux-config')
+LINT = 'scripts/lint-skill'
+
+
+def plain_arg():
+    return os.environ.get('CLI_PLAIN') == '1' or '--plain' in sys.argv
+
+
+def message(icon, text, plain=None):
+    plain = plain_arg() if plain is None else plain
+    print(('' if plain else icon + ' ') + text)
+
+
+def parse(argv):
+    parser = argparse.ArgumentParser(
+        prog='sync-bskills',
+        description='Copy bskills skill sources into linux-config and refresh live skills.',
+    )
+    parser.add_argument('--repo', type=Path, default=Path(default_repo()),
+                        help='linux-config checkout (default: LINUX_CONFIG_SOURCE or ~/linux-config)')
+    parser.add_argument('--source', type=Path, default=DEFAULT_SOURCE,
+                        help='bskills checkout (default: /home/kevin/coding/blood/bskills)')
+    parser.add_argument('--dry-run', '-n', action='store_true', help='report the copy plan only')
+    parser.add_argument('--plain', action='store_true', help='ASCII output without glyphs')
+    parser.add_argument('--no-live', action='store_true', help='skip the bmoi live refresh')
+    parser.add_argument('--json', action='store_true', help='machine-readable result, no live refresh')
+    return parser.parse_args(argv)
+
+
+def differing_files(source, dest):
+    """Yield (relative path, state) for every file that differs or is missing."""
+    for path in sorted(source.rglob('*')):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(source)
+        target = dest / relative
+        if not target.is_file():
+            yield relative, 'missing'
+        elif not filecmp.cmp(path, target, shallow=False):
+            yield relative, 'differs'
+
+
+def sync_skill(source, dest):
+    rows = []
+    for relative, state in differing_files(source, dest):
+        rows.append((relative, state))
+        if state == 'missing':
+            (dest / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / relative, dest / relative)
+        else:
+            shutil.copy2(source / relative, dest / relative)
+    return rows
+
+
+def main(argv=None):
+    args = parse(argv)
+    source = args.source.resolve()
+    repo = args.repo.resolve()
+    skills = source / 'skills'
+    catalog = repo / 'dot_agents' / 'skills'
+    if not skills.is_dir():
+        message('❌', f'bskills source missing: {skills}', plain=True)
+        return 3
+    if not catalog.is_dir():
+        message('❌', f'linux-config catalog missing: {catalog}', plain=True)
+        return 3
+
+    names = sorted(path.name for path in skills.iterdir() if (path / 'SKILL.md').is_file())
+    if not names:
+        message('❌', f'no skills under {skills}', plain=True)
+        return 3
+
+    plan, changed = [], []
+    for name in names:
+        rows = list(differing_files(skills / name, catalog / name))
+        plan.append((name, rows))
+        if rows:
+            changed.append(name)
+    if args.json:
+        import json
+        print(json.dumps({'skills': [{'name': name, 'files': [{'path': str(p), 'state': s} for p, s in rows]}
+                                     for name, rows in plan]}, indent=2))
+        return 0
+    for name, rows in plan:
+        if not rows:
+            message('✅', f'{name  }: current')
+        elif args.dry_run:
+            message('⚠️ ', f'{name}: {len(rows)} file(s) would change', plain=args.plain)
+            for relative, state in rows:
+                print(f'      {relative} ({state})')
+        else:
+            for relative, state in rows:
+                print(f'  {name}/{relative} {state}')
+    if not changed:
+        message('✅', f'{len(names)} skills current; nothing copied', plain=args.plain)
+    elif args.dry_run:
+        message('⚠️ ', f'dry run: {len(changed)} skill(s) would change: {", ".join(changed)}', plain=args.plain)
+        return 0
+    else:
+        for name in changed:
+            sync_skill(skills / name, catalog / name)
+        message('✅', f'copied {len(changed)} skill(s): {", ".join(changed)}', plain=args.plain)
+
+    lint = source / LINT
+    gate = subprocess.run([str(lint), '--sync-check'], cwd=source, capture_output=True, text=True)
+    last = (gate.stdout.strip().splitlines() or [''])[-1]
+    if gate.returncode != 0:
+        message('❌', f'sync gate failed: {last}', plain=True)
+        return 3
+    message('✅', last, plain=args.plain)
+
+    if args.no_live or not changed:
+        return 0
+    bmoi = shutil.which('bmoi')
+    if not bmoi:
+        message('⚠️ ', 'bmoi not on PATH; live copies stay stale until the next refresh', plain=args.plain)
+        return 3
+    live = subprocess.run([bmoi], cwd=repo, capture_output=True, text=True)
+    tail = (live.stdout.strip().splitlines() or [''])[-1]
+    if live.returncode not in (0, 3):
+        message('❌', f'live refresh failed: {tail}', plain=True)
+        return 3
+    message('✅', f'live refresh: {tail}', plain=args.plain)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

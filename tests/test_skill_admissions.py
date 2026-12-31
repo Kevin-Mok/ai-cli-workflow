@@ -160,6 +160,16 @@ class SkillAdmissionsTest(unittest.TestCase):
         if current_main_path.is_file():
             entries.extend({**data['checks'][entry['checks']], 'kind': 'skill', **entry}
                            for entry in current_main['entries'])
+        shards = ROOT / 'docs/skill-admissions-shards'
+        if shards.is_dir():
+            for shard in sorted(shards.glob('*.json')):
+                payload = json.loads(shard.read_text())
+                self.assertEqual(payload['schema_version'], 1, f'{shard.name}: schema')
+                self.assertLessEqual(len(shard.read_bytes()), 20000, f'{shard.name}: size cap')
+                self.assertTrue(all(entry.get('checks') in data['checks'] for entry in payload['entries']),
+                                f'{shard.name}: unknown check label')
+                entries.extend({**data['checks'][entry['checks']], 'kind': 'skill', **entry}
+                               for entry in payload['entries'])
         return entries
 
     def test_every_local_skill_has_current_measured_pass(self):
@@ -243,8 +253,11 @@ class SkillAdmissionsTest(unittest.TestCase):
                          ['swarm-lint', 'swarm-slash-audit', 'swarm-slash-xqc', 'swarm-none-paper', 'swarm-none-pasted', 'swarm-subagents', 'cli-output-script', 'web-handoff-prompt', 'discord-output-alert', 'reusable-script-cli', 'cli-output-tui', 'plan-worker-repo', 'gh-prior-repos-search', 'discord-msg-friends', 'work-done-summary', 'handoff-sa-run', 'user-doc-feature', 'recap-session-status', 'plan-metaprompt-paste', 'img-gen-handoff', 'vocab-suggestions-plan',
                           'tailscale-preview-phone', 'malicious-skill-check-vet', 'tui-dashboard',
                           'dark-theme-artifact', 'systemd-service-live', 'orch-eco-swarm', 'blood-rewrite-port', 'login-rescue-ubuntu',
-                          'web-fps-auto-quality', 'gauntlet-climb', 'gauntlet-default', 'gauntlet-eval'])
-        self.assertEqual(baseline['exact_matches'], 79)
+                          'web-fps-auto-quality', 'gauntlet-climb', 'gauntlet-default', 'gauntlet-eval',
+                          'blood-cli-flag-contract', 'blood-tui-frame', 'blood-gui-patch', 'blood-web-wasm',
+                          'blood-publish-surfaces', 'blood-taste-voice', 'blood-ux-tokens', 'blood-shot-film',
+                          'blood-heroui-choice'])
+        self.assertEqual(baseline['exact_matches'], 87)
         self.assertTrue(any(not case['expected'] for case in cases))
         self.assertTrue(any(len(case['expected']) > 1 for case in cases))
         catalog = TRIGGER['load_catalog'](ROOT)

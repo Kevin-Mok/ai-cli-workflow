@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "scope": "Blood house-style skills admitted 2026-12-31 from /home/kevin/coding/blood/bskills; measured against dot_agents/skills copies.",
+  "entries": [
+    {
+      "date": "2026-12-31",
+      "name": "blood-cli",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 192,
+      "body_bytes": 6646,
+      "description_tokens": 48.0,
+      "body_tokens": 1661.5,
+      "weighted_cost": 214.15,
+      "score": 4.669624095260331,
+      "evidence": "Nine blood skills built and merged from 29 real project sources; a CLI entry point is the most frequent Blood change.",
+      "distinct": "Owns the Blood CLI entry, flag, help and exit-code contract; cli-output owns script emoji and --plain doctrine.",
+      "case_ids": [
+        "blood-cli-flag-contract"
+      ],
+      "precedents": [
+        "existing:blood-app",
+        "existing:cli-output",
+        "existing:reusable-script"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "blood-tui",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 160,
+      "body_bytes": 6791,
+      "description_tokens": 40.0,
+      "body_tokens": 1697.75,
+      "weighted_cost": 209.775,
+      "score": 4.767012275056608,
+      "evidence": "Nine blood skills merged from real project sources; TUI work appears in banger, bmux, bitty, bps and behold.",
+      "distinct": "Owns Blood pkg/tui frame, keys, states and scriptable path; tui owns OpenTUI in TypeScript and Rust.",
+      "case_ids": [
+        "blood-tui-frame"
+      ],
+      "precedents": [
+        "existing:blood-app",
+        "existing:tui",
+        "existing:cli-output"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "blood-gui",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 191,
+      "body_bytes": 6656,
+      "description_tokens": 47.75,
+      "body_tokens": 1664.0,
+      "weighted_cost": 214.15,
+      "score": 4.669624095260331,
+      "evidence": "Nine blood skills merged; native GUI work spans bond, bouncer, bar, bitty, burst, bvid and bring.",
+      "distinct": "Owns vendored pkg/ui, patches/ui, focus and desktop theme sources; dark-theme owns the Lavish palette.",
+      "case_ids": [
+        "blood-gui-patch"
+      ],
+      "precedents": [
+        "existing:blood-app",
+        "existing:dark-theme",
+        "existing:frontend-design"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "blood-web",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 161,
+      "body_bytes": 6786,
+      "description_tokens": 40.25,
+      "body_tokens": 1696.5,
+      "weighted_cost": 209.9,
+      "score": 4.764173415912339,
+      "evidence": "Nine blood skills merged; wasm web apps ship from bullet, beat, brightwick, bloodstack, blink and boutme.",
+      "distinct": "Owns the wasm build, serve, verify and OG pipeline; tailscale-preview owns the phone preview path.",
+      "case_ids": [
+        "blood-web-wasm"
+      ],
+      "precedents": [
+        "existing:blood-app",
+        "existing:tailscale-preview",
+        "existing:cli-output"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "blood-publish",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 223,
+      "body_bytes": 6626,
+      "description_tokens": 55.75,
+      "body_tokens": 1656.5,
+      "weighted_cost": 221.4,
+      "score": 4.5167118337850045,
+      "evidence": "Nine blood skills merged; bloodstack.dev publishing rules lived only in linux-config AGENTS.md before this.",
+      "distinct": "Owns the Blood publish layer: blood-stack org, Blink audit, card, inventory, changelog; gh-publish owns repo polish.",
+      "case_ids": [
+        "blood-publish-surfaces"
+      ],
+      "precedents": [
+        "existing:gh-publish",
+        "existing:blood-app",
+        "existing:reusable-script"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "blood-taste",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 233,
+      "body_bytes": 6699,
+      "description_tokens": 58.25,
+      "body_tokens": 1674.75,
+      "weighted_cost": 225.725,
+      "score": 4.430169453981615,
+      "evidence": "Nine blood skills merged; naming, comment and README voice was relearned per project from bond, bitty, bls and bar.",
+      "distinct": "Owns Blood naming, comment, README, changelog and commit voice; gh-publish owns GitHub surfaces.",
+      "case_ids": [
+        "blood-taste-voice"
+      ],
+      "precedents": [
+        "existing:blood-app",
+        "existing:gh-publish",
+        "existing:cli-output"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "blood-ux",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 198,
+      "body_bytes": 6754,
+      "description_tokens": 49.5,
+      "body_tokens": 1688.5,
+      "weighted_cost": 218.35,
+      "score": 4.579803068468056,
+      "evidence": "Nine blood skills merged; the fixed identity and cross-cutting UX floor spanned every Blood surface.",
+      "distinct": "Owns the Blood identity tokens and UX floor; dark-theme owns Lavish artifacts and cli-output owns script emoji.",
+      "case_ids": [
+        "blood-ux-tokens"
+      ],
+      "precedents": [
+        "existing:dark-theme",
+        "existing:cli-output",
+        "existing:tui"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "blood-shot",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 316,
+      "body_bytes": 6628,
+      "description_tokens": 79.0,
+      "body_tokens": 1657.0,
+      "weighted_cost": 244.7,
+      "score": 4.086636697997548,
+      "evidence": "Nine blood skills merged; motion work now has Bloodshot upstream at 6429ad0 and launch films in the X hand-off.",
+      "distinct": "Owns Bloodshot films, Linux install and film project shape; img-gen owns generated stills.",
+      "case_ids": [
+        "blood-shot-film"
+      ],
+      "precedents": [
+        "existing:blood-app",
+        "existing:img-gen",
+        "existing:smoke-test-capture"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "blood-heroui",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 223,
+      "body_bytes": 6721,
+      "description_tokens": 55.75,
+      "body_tokens": 1680.25,
+      "weighted_cost": 223.775,
+      "score": 4.468774438610211,
+      "evidence": "Nine blood skills merged; BloodHeroUI v0.4.0 at 4fb221b adds 82 typed controls and needs a choice rule.",
+      "distinct": "Owns the BloodHeroUI choice, Linux setup and typed component API; blood-gui owns first-party pkg/ui with patches.",
+      "case_ids": [
+        "blood-heroui-choice"
+      ],
+      "precedents": [
+        "existing:blood-app",
+        "existing:tui",
+        "existing:dark-theme"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Pull bskills changes every 10 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/10:00
+Persistent=true
+AccuracySec=1s
+Unit=bskills-sync.service
+
+[Install]
+WantedBy=timers.target

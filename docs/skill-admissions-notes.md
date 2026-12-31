@@ -27,3 +27,13 @@ Dated rule admissions recorded beside the structured ledger in
 - `profile-showcase-gifs` — PASS 2026-12-28. V4 U2, 224 bytes excluding the newline, body 0, cost 56.0, score 17.857. Featured profile projects shipped as static art while the live demos moved. Closest precedents are `existing:smoke-test-capture`, `existing:gh-publish` and `existing:playwright`. Gate manual: the structured ledger admits only standing rules already wired into `test_skill_admissions.py`.
 - `web-fps` — PASS 2026-12-28. V4 U2, desc 248B=62t, body 10021B, cost 312.5, score 3.1997. The user asked to generalize Bullet's FPS meter, Auto quality controller and low/medium/high/epic ladder so any page or game can hold 60fps. Closest precedents are `existing:tailscale-preview`, `existing:frontend-design` and `existing:playwright`; no survivor owns frame delivery measurement or quality ladders. Routing case `web-fps-auto-quality`. See [web-fps admission](postmortem/2026-12-28-web-fps-admission.md).
 - PASS · 2026-12-30 · Open assets rule extension. V4 U1, 232 bytes, cost 58, score 15.52. Brightwick prop review showed the existing Open assets and Brightwick direction rules omit Fab. Check Quixel separately from open-source options.
+
+## Sharded ledgers (2026-12-31)
+
+The main ledger sits within 8 bytes of its 20000-byte cap, so new groups land in
+`docs/skill-admissions-shards/<group>.json` with the same
+`schema_version`/`scope`/`entries` shape and a 20000-byte cap of their own.
+`tests/test_skill_admissions.py` merges main, `skill-admissions-current-main.json`
+and every shard before validating, so no admission escapes the gate.
+`docs/skill-admissions-shards/blood-skills.json` holds the nine Blood house-style
+skills admitted 2026-12-31.

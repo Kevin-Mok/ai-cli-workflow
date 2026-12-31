@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Install, check or remove the bskills pull timer.
+# Exit 0 ready, 2 usage, 3 not ready.
+set -euo pipefail
+
+plain=0
+[ "${CLI_PLAIN:-0}" = 1 ] && plain=1
+say() { [ "$plain" = 1 ] && printf '%s\n' "$2" || printf '%s %s\n' "$1" "$2"; }
+
+usage() {
+  cat <<'USAGE'
+Usage: setup-bskills-timer [--check|--enable|--disable]
+
+--check    verify the units exist and the timer is enabled (default)
+--enable   enable and start bskills-sync.timer
+--disable  stop and disable bskills-sync.timer
+USAGE
+}
+
+mode=check
+case "${1:-}" in
+  --check) mode=check ;;
+  --enable) mode=enable ;;
+  --disable) mode=disable ;;
+  -h|--help) usage; exit 0 ;;
+  "") ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+command -v systemctl >/dev/null || { say "❌" "systemctl missing"; exit 3; }
+units="$HOME/.config/systemd/user"
+for unit in bskills-sync.service bskills-sync.timer; do
+  if [ ! -f "$units/$unit" ]; then
+    say "❌" "missing $units/$unit; run refresh-config first"
+    exit 3
+  fi
+done
+helper="$HOME/scripts/sync-bskills"
+[ -x "$helper" ] || { say "❌" "missing $helper; run refresh-config first"; exit 3; }
+
+case "$mode" in
+  enable)
+    systemctl --user daemon-reload
+    systemctl --user enable --now bskills-sync.timer
+    ;;
+  disable)
+    systemctl --user disable --now bskills-sync.timer
+    ;;
+esac
+
+state=$(systemctl --user is-enabled bskills-sync.timer 2>/dev/null || true)
+active=$(systemctl --user is-active bskills-sync.timer 2>/dev/null || true)
+next=$(systemctl --user list-timers bskills-sync.timer --no-pager --plain 2>/dev/null | sed -n 2p || true)
+if [ "$mode" = disable ]; then
+  say "✅" "timer disabled (state=$state active=$active)"
+  exit 0
+fi
+if [ "$state" = enabled ] && [ "$active" = active ]; then
+  say "✅" "timer $state and $active; next: ${next:-unknown}"
+  exit 0
+fi
+say "⚠️ " "timer state=$state active=$active; run --enable"
+exit 3

@@ -1,0 +1,12 @@
+[Unit]
+Description=Mirror bskills skill sources into linux-config and live skills
+
+[Service]
+Type=oneshot
+ExecStart=%h/scripts/sync-bskills
+Environment=LINUX_CONFIG_SOURCE=%h/linux-config
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bskills-sync
