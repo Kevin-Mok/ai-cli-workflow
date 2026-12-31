@@ -20,6 +20,27 @@ Exit codes: `0` done, `2` usage, `3` Hex is not running or refused, `130`
 interrupt. `--json` prints the state, `--plain` keeps the output ASCII,
 `--quiet` prints nothing.
 
+## Terminal and Vim paste
+
+Hex pastes each dictation with `Ctrl+V`. Discord and other browser-style apps
+accept that, but kitty, Vim and nvim treat `Ctrl+V` as literal-next, so the
+text never lands there. Turn on Hex's Terminal paste setting so dictation sends
+`Ctrl+Shift+V` instead:
+
+```bash
+~/scripts/fix-hex-terminal-paste            # turn it on, idempotent
+~/scripts/fix-hex-terminal-paste --dry-run  # show the change only
+```
+
+The setting is `paste_with_shift`; `hex settings get paste_with_shift` reads it
+and `hex settings set paste_with_shift true` is the script's one write. Rerun the
+script after a Hex reinstall or a settings reset.
+
+Tradeoffs: apps that do not accept `Ctrl+Shift+V` need the setting off again.
+Terminals, Vim, browsers, Discord and VS Code accept it. While it is on, Labs ›
+Transform typed text refuses to run, because its `Ctrl+V` would become
+`Ctrl+Shift+V`.
+
 ## Bindings
 
 - i3: the **Menu** key (right app key) runs `hex-dictation toggle`; `Super+Menu`
@@ -45,6 +66,7 @@ signal=1
 
 ```bash
 python3 -m unittest tests.test_hex_dictation -v
+python3 -m unittest tests.test_fix_hex_terminal_paste -v
 mic-level --seconds 4    # the input Hex will hear; healthy peak >= -20 dBFS
 ```
 

@@ -1243,6 +1243,9 @@ Preview the existing disk configuration, install the UUID-specific rules once wi
 - Action: Press Super+Shift+Space twice on a desktop with Hex running, then click the `[mic]` status-bar block once and right-click it once.
   Expected: Each key press starts or stops a dictation, the dunst popup reads `dictating` when a recording starts and `dictated` when it ends, the `[mic]` block reads `🔴 dictating` while recording and back to `🎙 idle` after the transcript lands, left click toggles the same recording, and right click opens Hex's window. A refusal, missing model, or stopped Hex reads `🚫 no model` in the block and raises a dunst notice instead of failing silently.
 
+- Action: Dictate one sentence with the plain dictation shortcut into Discord, then into a kitty terminal and into Vim/nvim opened in kitty.
+  Expected: The transcript appears in all three. Discord takes Hex's default `Ctrl+V` paste, while kitty, Vim and nvim need Terminal paste on (`hex settings get paste_with_shift` reads `true`, applied by `~/scripts/fix-hex-terminal-paste`); with it off the terminal receives nothing.
+
 - Action: Run `mic-level --seconds 4` and speak a sentence while it records, then repeat with `--analyze /tmp/opencode/jfk.wav` and with `--devices`.
   Expected: The verdict reflects the speech: a normal voice reads `healthy` and exits 0 with peak near or above −20 dBFS and mean above −45 dBFS, while room noise alone reads `quiet` and exits 4. `--analyze` and `--devices` need no capture, `--plain` prints ASCII only, `--json` parses, and an unknown flag exits 2. A quiet verdict on a speaking voice means the input needs gain, a closer mic, or a different device before Hex dictation can hear it.
 

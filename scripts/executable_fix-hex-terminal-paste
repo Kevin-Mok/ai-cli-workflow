@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Make Hex dictation paste into terminals, Vim and nvim.
+
+Hex pastes each dictation with Ctrl+V. Terminal emulators such as kitty treat
+Ctrl+V as a literal-next key, so the text never lands in a terminal or in Vim
+running there, while a browser-style app like Discord accepts it. Hex's
+Terminal paste setting (`paste_with_shift`) sends Ctrl+Shift+V instead.
+
+  fix-hex-terminal-paste              turn Terminal paste on and verify it
+  fix-hex-terminal-paste --dry-run    show the change without writing it
+
+Exit codes: 0 done or nothing to change, 2 usage, 3 Hex is missing, not
+running, or refused the change.
+"""
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+
+PROG = 'fix-hex-terminal-paste'
+KEY = 'paste_with_shift'
+
+
+class Failure(Exception):
+    """A runtime failure with the exit code and message to report."""
+
+    def __init__(self, message, code=3):
+        super().__init__(message)
+        self.code = code
+
+
+def hex_call(*arguments):
+    """Run one `hex` command and return its finished process."""
+    return subprocess.run(['hex', *arguments], capture_output=True, text=True,
+                          timeout=60)
+
+
+def read_setting():
+    """Return the current Terminal paste value, starting Hex if it is down."""
+    result = hex_call('settings', 'get', KEY)
+    if result.returncode == 3:
+        started = hex_call('start')
+        if started.returncode != 0:
+            raise Failure(f'Hex is not running and `hex start` failed: '
+                          f'{started.stderr.strip() or started.stdout.strip()}')
+        result = hex_call('settings', 'get', KEY)
+    if result.returncode != 0:
+        raise Failure(f'`hex settings get {KEY}` failed: '
+                      f'{result.stderr.strip() or result.stdout.strip()}')
+    value = result.stdout.strip().lower()
+    if value not in ('true', 'false'):
+        raise Failure(f'`hex settings get {KEY}` returned {value!r}, '
+                      f'not true or false')
+    return value == 'true'
+
+
+def write_setting():
+    """Set Terminal paste on and confirm Hex persisted it."""
+    result = hex_call('settings', 'set', KEY, 'true')
+    if result.returncode != 0:
+        raise Failure(f'`hex settings set {KEY} true` failed: '
+                      f'{result.stderr.strip() or result.stdout.strip()}')
+    if not read_setting():
+        raise Failure(f'Hex accepted `{KEY} true` but still reports it off')
+
+
+def report(changed, current, dry_run, arguments):
+    """Print the human or JSON result for the run."""
+    if arguments.json:
+        print(json.dumps({'setting': KEY, 'value': current,
+                          'changed': changed, 'dry_run': dry_run}))
+        return
+    if arguments.quiet:
+        return
+    if arguments.plain:
+        if changed and dry_run:
+            print(f'{KEY} off: would set on (plan only).')
+        elif changed:
+            print(f'{KEY} set on. Hex pastes with Ctrl+Shift+V now, '
+                  f'so terminals, Vim and nvim accept dictation.')
+        else:
+            print(f'{KEY} already on. Terminals, Vim and nvim '
+                  f'accept dictation.')
+        return
+    if changed and dry_run:
+        print(f'Plan: `hex settings set {KEY} true` (now off).')
+    elif changed:
+        print(f'✅ {KEY}: off → on. Hex pastes with Ctrl+Shift+V, so kitty, '
+              f'Vim and nvim accept dictation.')
+    else:
+        print(f'✅ {KEY} already on. Terminals, Vim and nvim accept '
+              f'dictation.')
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description='Turn on Hex\'s Terminal paste setting so dictation '
+                    'lands in terminals, Vim and nvim.',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=f'examples:\n  {PROG}\n  {PROG} --dry-run\n'
+               f'exit codes: 0 done or nothing to change, 2 usage, '
+               f'3 Hex missing, not running, or refused')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='show the change without writing it')
+    parser.add_argument('--json', action='store_true',
+                        help='print the result as JSON')
+    parser.add_argument('--plain', action='store_true',
+                        help='keep the human output ASCII')
+    parser.add_argument('--quiet', action='store_true',
+                        help='print nothing unless a step fails')
+    arguments = parser.parse_args(argv)
+
+    try:
+        if shutil.which('hex') is None:
+            raise Failure('hex is not on PATH; install Hex before running '
+                          f'{PROG}')
+        current = read_setting()
+        changed = not current
+        if changed and not arguments.dry_run:
+            write_setting()
+            current = True
+        report(changed, current, arguments.dry_run, arguments)
+    except Failure as failure:
+        print(f'{PROG}: {failure}', file=sys.stderr)
+        return failure.code
+    except subprocess.TimeoutExpired:
+        print(f'{PROG}: hex did not answer in 60 s', file=sys.stderr)
+        return 3
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

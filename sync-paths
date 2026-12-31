@@ -1061,6 +1061,7 @@
 "scripts/executable_fix-audio"
 "scripts/executable_fix-aux-speaker-audio"
 "scripts/executable_fix-codex-fnm.sh"
+"scripts/executable_fix-hex-terminal-paste"
 "scripts/executable_fix-opendesign-service"
 "scripts/executable_fix-ss-screensaver-shortcut"
 "scripts/executable_flavibot-browser"
