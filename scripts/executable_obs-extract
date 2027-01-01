@@ -20,7 +20,9 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, NoReturn
 
 MODEL = os.environ.get("OBS_EXTRACT_MODEL", "medium.en")
 DEVICE = os.environ.get("OBS_EXTRACT_DEVICE", "auto")
@@ -29,12 +31,12 @@ EXIT_USAGE = 2
 EXIT_FAIL = 3
 
 
-def fail(msg, code=EXIT_FAIL):
+def fail(msg: str, code: int = EXIT_FAIL) -> NoReturn:
     print(f"error: {msg}", file=sys.stderr)
     raise SystemExit(code)
 
 
-def run(cmd, dry, log):
+def run(cmd: list[str], dry: bool, log: Callable[[str], None]) -> tuple[int, str]:
     if dry:
         print("+ " + " ".join(cmd))
         return 0, ""
@@ -45,7 +47,7 @@ def run(cmd, dry, log):
     return proc.returncode, error
 
 
-def probe_duration(path):
+def probe_duration(path: Path) -> float:
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
          "-of", "csv=p=0", str(path)],
@@ -57,7 +59,7 @@ def probe_duration(path):
         return 0.0
 
 
-def resolve_device(device):
+def resolve_device(device: str) -> str:
     if device != "auto":
         return device
     code = "import torch,sys;sys.exit(0 if torch.cuda.is_available() else 1)"
@@ -65,7 +67,7 @@ def resolve_device(device):
     return "cuda" if probe.returncode == 0 else "cpu"
 
 
-def make_mp3(video, target, dry, log):
+def make_mp3(video: Path, target: Path, dry: bool, log: Callable[[str], None]) -> tuple[int, str]:
     return run([
         "ffmpeg", "-y", "-hide_banner", "-v", "error", "-nostdin",
         "-i", str(video), "-vn", "-map", "0:a:0",
@@ -73,7 +75,8 @@ def make_mp3(video, target, dry, log):
     ], dry, log)
 
 
-def make_srt(source, target, args, device, dry, log):
+def make_srt(source: Path, target: Path, args: argparse.Namespace, device: str,
+              dry: bool, log: Callable[[str], None]) -> int:
     cmd = [
         "whisper", str(source),
         "--model", args.model,
@@ -97,7 +100,7 @@ def make_srt(source, target, args, device, dry, log):
     return 0
 
 
-def build_plan(files, out, args):
+def build_plan(files: list[Path], out: Path, args: argparse.Namespace) -> list[dict[str, Any]]:
     entries = []
     for video in files:
         stem = video.stem
@@ -113,7 +116,8 @@ def build_plan(files, out, args):
     return entries
 
 
-def process(entry, args, device, dry, log):
+def process(entry: dict[str, Any], args: argparse.Namespace, device: str,
+            dry: bool, log: Callable[[str], None]) -> dict[str, Any]:
     mp3_ok = srt_ok = True
     if entry["want_mp3"]:
         mp3_ok = make_mp3(entry["video"], entry["mp3"], dry, log)[0] == 0
@@ -130,7 +134,7 @@ def process(entry, args, device, dry, log):
     }
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="obs-extract",
         description="Extract MP3 audio and Whisper SRT subtitles from video recordings.",
@@ -185,9 +189,9 @@ def main(argv=None):
         out.mkdir(parents=True, exist_ok=True)
 
     device = resolve_device(args.device)
-    logs = []
+    logs: list[str] = []
 
-    def log(msg):
+    def log(msg: str) -> None:
         logs.append(msg)
         print(msg, file=sys.stderr)
 
@@ -197,7 +201,7 @@ def main(argv=None):
         mode = "dry-run" if args.dry_run else f"{device}, {args.model}"
         print(f"{len(files)} video(s) in {src}, {len(todo)} to process ({mode})")
 
-    results = []
+    results: list[dict[str, Any]] = []
     if args.jobs == 1:
         for entry in todo:
             results.append(process(entry, args, device, args.dry_run, log))
