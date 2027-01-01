@@ -2,14 +2,15 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "d01af1ecdc59ec28d2b1108873b58cc0bcc3b119ce83eac8264c28ca17eab692",
-  "catalog_sha256": "6a502cf7aface0bbcf11f1028111e6ee57104a9b77510889d5f92d4175a898ed",
-  "case_count": 97,
-  "exact_matches": 88,
-  "exact_match_accuracy": 0.9072164948453608,
-  "micro_precision": 0.9404761904761905,
-  "micro_recall": 0.9404761904761905,
-  "micro_f1": 0.9404761904761905,
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
+  "cases_sha256": "fc6c20c56c850cb48d44bab30e7ac67712d92f1b353e9e462f0c4b383a72a63a",
+  "catalog_sha256": "d3e033ce50ed45730150031768cbf40b161c691bd7c15d3c8221930631e228c0",
+  "case_count": 98,
+  "exact_matches": 89,
+  "exact_match_accuracy": 0.9081632653061225,
+  "micro_precision": 0.9411764705882353,
+  "micro_recall": 0.9411764705882353,
+  "micro_f1": 0.9411764705882353,
   "per_case": [
     {
       "id": "brand-kit",
@@ -398,11 +399,10 @@
     {
       "id": "twitter-docs-capture",
       "exact_match": true
+    },
+    {
+      "id": "game-feel-systems",
+      "exact_match": true
     }
-  ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
-  "gate_errors": [
-    "case set differs from frozen baseline"
-  ],
-  "baseline_accuracy": 0.90625
+  ]
 }

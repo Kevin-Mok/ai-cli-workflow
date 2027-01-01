@@ -648,6 +648,13 @@
       "expected": [
         "twitter-docs"
       ]
+    },
+    {
+      "id": "game-feel-systems",
+      "prompt": "My canvas shooter feels stiff and cheap: hits have no weight, the camera snaps onto the player, bullets spawn a new object every shot and stutter when the screen fills, and the enemies all aim at where I am right now. Make it feel like a real game.",
+      "expected": [
+        "browser-game-feel"
+      ]
     }
   ]
 }

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "scope": "Browser game feel skill admitted 2027-01-01, measured against dot_agents/skills/browser-game-feel.",
+  "entries": [
+    {
+      "date": "2027-01-01",
+      "name": "browser-game-feel",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 393,
+      "body_bytes": 9880,
+      "description_tokens": 98.25,
+      "body_tokens": 2470,
+      "weighted_cost": 345.25,
+      "score": 2.896451846488052,
+      "evidence": "2027-01-01 Discord unfurl of a Wojak Codes field-notes thread: eight gameplay systems, each with a named failure. The user asked for a skill from that message ID plus related media.",
+      "distinct": "web-fps owns frame delivery, quality presets and GPU cost. No installed skill owns gameplay systems: pooling, camera follow, impact shake, spatial hashing, state machines, predictive aim or pitch variation. Twitter-docs captures the source media only.",
+      "case_ids": [
+        "game-feel-systems"
+      ],
+      "precedents": [
+        "existing:web-fps",
+        "existing:frontend-design",
+        "existing:twitter-docs"
+      ],
+      "checks": "public"
+    }
+  ]
+}

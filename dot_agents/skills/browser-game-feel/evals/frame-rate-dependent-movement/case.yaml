@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: frame-rate-dependent-movement
+expected_outcome: |
+  Gameplay advances in fixed 60 Hz steps fed by an accumulator, the raw frame
+  delta is clamped and the step count bounded, and rendering receives the
+  leftover fraction instead of physics consuming seconds-based deltas, so player,
+  bullet and enemy speeds match at 30, 60 and 144 fps.

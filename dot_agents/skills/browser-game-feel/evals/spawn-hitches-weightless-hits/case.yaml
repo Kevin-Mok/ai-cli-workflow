@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: spawn-hitches-weightless-hits
+expected_outcome: |
+  Bullets and particles are drawn from preallocated pools whose objects are fully
+  reset on release, so firing no longer allocates per-shot objects, and hits gain
+  a force-scaled exponentially decaying camera-only shake plus randomised sound
+  pitch, with gameplay unchanged and shake kept small and switchable.

@@ -18,6 +18,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 - Brightwick direction rule (PASS). Keep the named cozy game influences and the originality requirement specific to Brightwick.
 - Tweet docs capture (PASS). Use `twitter-docs` to merge Discord unfurls by tweet ID and save original images with `post.txt` and `images.txt`. [Admission](../../../../docs/skill-admissions-shards/2027-01-01-twitter-docs.json)
 
+- Game feel systems (PASS). Use `browser-game-feel` to route a stiffness complaint to one of eight gameplay systems and fix the cause instead of adding effects. `web-fps` keeps frame delivery and quality presets. [Admission](../../../../docs/skill-admissions-shards/2027-01-01-browser-game-feel.json)
+
 - Game README rule (PASS). Teach new players the story and core mechanics before setup. Refresh for each minor or major release.
 
 - Brightwick preview rule (PASS). Post each tested build with verified PC, Wi-Fi and Tailscale links. Keep the Discord channel ID private.
@@ -143,6 +145,7 @@ were not individually ranked and do not create extra rows here.
 | pr-37:feedback-memory | unknown | unknown | unknown | unknown | unknown | unknown | Keeper update; no new catalog slot | not scored; unchanged description; +~1.2 KB body/~30 weighted tok; keeper L32/F28 | none |
 | pr-55:file-size-guard | unknown | unknown | 0 | unknown | unknown | unknown | Hook complements on-demand size audit | not scored; zero recurring tokens; commit-time file cap | none |
 | existing:twitter-docs | 3 | 2 | 253 | 3042 | 139.3 | 5.74 | Only skill owning tweet media capture and docs provenance | 2027-01-01 four X posts, 40 images via Discord unfurls | none |
+| existing:browser-game-feel | 4 | 2 | 393 | 9880 | 345.25 | 2.90 | Only skill owning gameplay feel and game systems; web-fps keeps performance | 2027-01-01 eight field-note cards via a Discord message ID; three eval cases with baselines | none |
 
 ## REJECT
 
@@ -515,6 +518,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use for logo design, brand identity, color palette, typography pairing, SVG logo, favicon, Open Graph assets or a brand guide for a product or repo. Not for general UI implementation.",
       "description_sha256": "3bb6fec8b3f7094a31be0ae5e3b429804aa61796ecd1210f8db66c32ff1462a6",
       "job": "Design brand identity, logo, typography, favicon and social assets.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:browser-game-feel": {
+      "candidate": "existing:browser-game-feel",
+      "description": "Use when a browser game feels stiff, floaty or like a demo: object pooling, fixed-timestep gameplay, screen shake, camera lerp with deadzone, spatial-hashed collisions, state-machine enemies, predictive aiming, pitch-varied sound. Also for frame-rate-dependent movement, weightless hits, jittery camera, collision scaling, or stutter under load. Not frame-rate or quality presets: see web-fps.",
+      "description_sha256": "8a57035352523c8afd145756662dc3578fd8826cfb39a51758bc42533db94683",
+      "job": "Route a game-feel complaint to one gameplay system and fix its cause.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

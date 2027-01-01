@@ -39,5 +39,7 @@ and every shard before validating, so no admission escapes the gate.
 `docs/skill-admissions-shards/blood-skills.json` holds the nine Blood house-style
 skills admitted 2026-12-31.
 
+- `browser-game-feel` — PASS 2027-01-01. V4 U2, desc 393B, body 9880B, cost 345.25, score 2.90. Eight gameplay systems came from a Discord unfurl of a Wojak Codes field-notes thread (message `1588613495078002702`, 8 orig cards, OCR'd into `references/field-notes.md`). Closest precedents are `existing:web-fps` (frame delivery, quality presets: no gameplay systems), `existing:frontend-design` and `existing:twitter-docs` (media capture only). Routing case `game-feel-systems` matched on first pass; three eval cases ran with and without the skill. See [admission shard](skill-admissions-shards/2027-01-01-browser-game-feel.json).
+
 PASS · Beat Bloodshot recaps (2026-12-31). Value 4, uniqueness 2, 201 rule bytes, cost 50.25, score 19.90. The eight-day recap needs an organization filter and daily commit counts. Blood-shot covers rendering, blood-app covers setup and blood-publish covers release surfaces.
 - PASS · 2026-12-31 · Open assets rule extension. V4 U1, 224 bytes, cost 56.0, score 16.07. Open assets and img-gen omit the requested OpenVFX catalog. Its camping pack matches existing tent and light models.

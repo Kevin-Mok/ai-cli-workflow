@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: enemy-logic-collision-scale
+expected_outcome: |
+  Bullet-versus-enemy checks query a per-tick spatial grid or hash of the nearby
+  cells instead of every pair, enemy aiming solves for the target's future
+  position with time-to-impact, and enemy behaviour is a named state machine with
+  an explicit transition allowlist rather than one if-chain.
