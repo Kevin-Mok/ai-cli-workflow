@@ -9422,6 +9422,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-duplicate-chart.md"
+   ],
+   "sha256": "d384d1965a2921f9cf44efacbb637031228e26ba8ca2f5b84ec57ec48146815b",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new machine repair. Beat now tests count labels across the complete film."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-31-beat-rule.md"
    ],
    "sha256": "69849ceec2ea9d7cfa6df34f88eb4898c5a4e1e2dcb39b3f874091a79d97269d",
