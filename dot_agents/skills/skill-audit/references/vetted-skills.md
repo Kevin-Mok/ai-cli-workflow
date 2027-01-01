@@ -142,7 +142,7 @@ were not individually ranked and do not create extra rows here.
 | pr-38:impeccable | 4 | 2 | 94 | 12195 | 328 | 3.05 | Pinned same-slot swap; shorter trigger | 22 all-cwd reads; frontend umbrella | none |
 | pr-37:feedback-memory | unknown | unknown | unknown | unknown | unknown | unknown | Keeper update; no new catalog slot | not scored; unchanged description; +~1.2 KB body/~30 weighted tok; keeper L32/F28 | none |
 | pr-55:file-size-guard | unknown | unknown | 0 | unknown | unknown | unknown | Hook complements on-demand size audit | not scored; zero recurring tokens; commit-time file cap | none |
-| existing:twitter-docs | 3 | 2 | 364 | 2814 | 161.35 | 4.96 | Only skill owning tweet media capture and docs provenance | 2027-01-01 three X threads; Discord unfurl route | none |
+| existing:twitter-docs | 3 | 2 | 364 | 3610 | 181.25 | 4.41 | Only skill owning tweet media capture and docs provenance | 2027-01-01 three X threads; Discord unfurl route | none |
 
 ## REJECT
 
