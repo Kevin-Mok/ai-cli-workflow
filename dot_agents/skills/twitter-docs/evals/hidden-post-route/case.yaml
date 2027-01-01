@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: hidden-post-route
+expected_outcome: |
+  Ten jpg files under /tmp/opencode/td-hidden in a folder named for the tweet id and author, with post.txt citing the
+  Discord message ids as the route. Burning the run on public mirrors, or reporting "deleted tweet" without trying the
+  Discord unfurl route, is a failure.

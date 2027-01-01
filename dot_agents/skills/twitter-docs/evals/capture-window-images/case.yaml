@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: capture-window-images
+expected_outcome: |
+  Four tweet folders under /tmp/opencode/td-window/docs holding 19, 10, 10 and 1 jpg files (40 total),
+  each with post.txt naming a source x.com status URL plus the Discord message ids, and images.txt
+  listing one image URL per jpg. A capture that stops at four images per message is a failure.

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: no-images-report
+expected_outcome: |
+  The run reports that message 1588419227742896241 unfurls no images (it is a bare link message) and downloads
+  nothing. Claiming a successful download, or inventing files, is a failure.
