@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "scope": "Twitter docs capture skill admitted 2027-01-01, measured against dot_agents/skills/twitter-docs.",
+  "entries": [
+    {
+      "date": "2027-01-01",
+      "name": "twitter-docs",
+      "verdict": "PASS",
+      "value": 3,
+      "uniqueness": 2,
+      "description_bytes": 364,
+      "body_bytes": 2814,
+      "description_tokens": 91.0,
+      "body_tokens": 703.5,
+      "weighted_cost": 161.35,
+      "score": 4.958165478772854,
+      "evidence": "2027-01-01 three X threads captured; public mirrors 404, Discord unfurl route proof.",
+      "distinct": "Only skill owning tweet media capture and docs provenance.",
+      "case_ids": [
+        "twitter-docs-capture"
+      ],
+      "precedents": [
+        "existing:smoke-test-capture",
+        "existing:discord-output",
+        "existing:img-gen"
+      ],
+      "checks": "public"
+    }
+  ]
+}

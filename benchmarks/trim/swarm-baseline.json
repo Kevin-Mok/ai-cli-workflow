@@ -2,14 +2,14 @@
   "schema_version": 1,
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
-  "cases_sha256": "ee658b26ceec7838af6dd051ecc3f6e833fcd794a781b4fcae9b2ccf76efc920",
-  "catalog_sha256": "7c06b5eb1ec993bafe8f24d0ec738183f0c1e5e7fc570caf7fc10d7ac6d4f8a3",
-  "case_count": 96,
-  "exact_matches": 87,
-  "exact_match_accuracy": 0.90625,
-  "micro_precision": 0.9397590361445783,
-  "micro_recall": 0.9397590361445783,
-  "micro_f1": 0.9397590361445783,
+  "cases_sha256": "d01af1ecdc59ec28d2b1108873b58cc0bcc3b119ce83eac8264c28ca17eab692",
+  "catalog_sha256": "6a502cf7aface0bbcf11f1028111e6ee57104a9b77510889d5f92d4175a898ed",
+  "case_count": 97,
+  "exact_matches": 88,
+  "exact_match_accuracy": 0.9072164948453608,
+  "micro_precision": 0.9404761904761905,
+  "micro_recall": 0.9404761904761905,
+  "micro_f1": 0.9404761904761905,
   "per_case": [
     {
       "id": "brand-kit",
@@ -394,9 +394,15 @@
     {
       "id": "blood-heroui-choice",
       "exact_match": true
+    },
+    {
+      "id": "twitter-docs-capture",
+      "exact_match": true
     }
   ],
-  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy. Added web-fps FPS and quality routing. Added gauntlet loop routing. Added unified gauntlet and evaluation-only requests. Added nine blood-* house-style routing cases (2026-12-31); all nine route exactly, denominator grew 87 -> 96.",
-  "gate_errors": 0,
-  "baseline_accuracy": 0.9080459770114943
+  "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
+  "gate_errors": [
+    "case set differs from frozen baseline"
+  ],
+  "baseline_accuracy": 0.90625
 }

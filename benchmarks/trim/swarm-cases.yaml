@@ -641,6 +641,13 @@
       "expected": [
         "blood-heroui"
       ]
+    },
+    {
+      "id": "twitter-docs-capture",
+      "prompt": "Pull the images from this X thread into our docs folder and keep the source links: https://x.com/Kong_Hank/status/2138970278717804911",
+      "expected": [
+        "twitter-docs"
+      ]
     }
   ]
 }

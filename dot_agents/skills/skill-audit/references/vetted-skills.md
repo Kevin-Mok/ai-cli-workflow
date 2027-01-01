@@ -16,6 +16,7 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Brightwick family rule (PASS). All four walkers can lead and contribute to every activity. Refresh design preferences at task start.
 - Brightwick direction rule (PASS). Keep the named cozy game influences and the originality requirement specific to Brightwick.
+- Tweet docs capture (PASS). Discord unfurls are the route to the images of deleted, protected or NSFW-flagged posts; capture originals into `docs/tweets/<tweet-id>-<author>/` with a `post.txt` provenance file (skill `twitter-docs`).
 
 - Game README rule (PASS). Teach new players the story and core mechanics before setup. Refresh for each minor or major release.
 
@@ -141,6 +142,7 @@ were not individually ranked and do not create extra rows here.
 | pr-38:impeccable | 4 | 2 | 94 | 12195 | 328 | 3.05 | Pinned same-slot swap; shorter trigger | 22 all-cwd reads; frontend umbrella | none |
 | pr-37:feedback-memory | unknown | unknown | unknown | unknown | unknown | unknown | Keeper update; no new catalog slot | not scored; unchanged description; +~1.2 KB body/~30 weighted tok; keeper L32/F28 | none |
 | pr-55:file-size-guard | unknown | unknown | 0 | unknown | unknown | unknown | Hook complements on-demand size audit | not scored; zero recurring tokens; commit-time file cap | none |
+| existing:twitter-docs | 3 | 2 | 364 | 2814 | 161.35 | 4.96 | Only skill owning tweet media capture and docs provenance | 2027-01-01 three X threads; Discord unfurl route | none |
 
 ## REJECT
 
@@ -418,6 +420,96 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:blood-cli": {
+      "candidate": "existing:blood-cli",
+      "description": "Use when adding or changing a Blood CLI entry point, its flags, help text, exit codes or stdout and stderr output. Not for script emoji hierarchy and NO_COLOR rules outside Blood (cli-output).",
+      "description_sha256": "911913ee65b2932e03fc45947bc4f74ba4cb1cf6c64148759349d90227be25db",
+      "job": "Own the Blood CLI entry, flags, help, exit codes and stdout contract.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-gui": {
+      "candidate": "existing:blood-gui",
+      "description": "Use when building or changing a native X11 or desktop GUI in Blood, including a change to the first-party pkg/ui stack. Not for choosing or using the BloodHeroUI component API (blood-heroui).",
+      "description_sha256": "499e546cfd95941bd9ea169f9c049590337caf96cda7afd7a539b692955834f2",
+      "job": "Own vendored pkg/ui, patches, focus and desktop theme sources.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-heroui": {
+      "candidate": "existing:blood-heroui",
+      "description": "Use when a Blood GUI needs many typed controls, charts or icons and you must choose between first-party pkg/ui and BloodHeroUI (PoraUI) on Linux, macOS, Windows or web. Not for retheming the shared Blood palette (blood-ux).",
+      "description_sha256": "f812c9d7a9afda7d58e2103d97eecaabd3116bedbc8f50d921873221d04e5f93",
+      "job": "Own the BloodHeroUI choice, Linux setup and typed component API.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-publish": {
+      "candidate": "existing:blood-publish",
+      "description": "Use when publishing or refreshing a Blood project's public surfaces (blood-stack origin, Blink audit, OG card, bloodstack.dev inventory, changelog, live check). Not for README, About or topic polish on its own (gh-publish).",
+      "description_sha256": "158541015654f84c5fa5c982099341ee41a6bddc07f8f96b6472693bdf2c088f",
+      "job": "Own the Blood publish layer: org, Blink audit, card, inventory, changelog.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-shot": {
+      "candidate": "existing:blood-shot",
+      "description": "Use when a Blood project needs a launch trailer, demo film, README hero video or recorded walkthrough. Bloodshot is the code-first film studio, a film is a function of time to image, and this skill carries the Linux install, the film project shape and proof by frame hash. Not for stills, GIFs or OG cards (img-gen).",
+      "description_sha256": "7197450dbfd392756966ad778bda8ccdb1e3a8219faa7ebab15a74c77b34c6c9",
+      "job": "Own Bloodshot films, Linux install and film project shape.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-taste": {
+      "candidate": "existing:blood-taste",
+      "description": "Use when naming, commenting on, or writing help, README, CHANGELOG or commit text in Kevin's Blood projects, so short b-names, one-sentence comments, measured status and terse help match the house voice. Not for chat voice (caveman).",
+      "description_sha256": "c0134d91e1431b7745c9d150e452e0bd4753ace71dc218ad03ba99c2974903d6",
+      "job": "Own Blood naming, comments, help, README and changelog voice.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-tui": {
+      "candidate": "existing:blood-tui",
+      "description": "Use when building or changing a Blood terminal UI that draws a full-screen frame. Not for one-shot script output (cli-output) or TypeScript and Rust TUIs (tui).",
+      "description_sha256": "0862e249e20114abdf96d5aa10d3ef316472c03654a1411c8b28e7410834c4c9",
+      "job": "Own Blood pkg/tui frames, keys, states and the scriptable path.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-ux": {
+      "candidate": "existing:blood-ux",
+      "description": "Use when styling or adding interaction to any Blood surface, web, GUI, TUI or CLI, so it keeps the fixed identity and the cross-cutting UX floor. Not for Lavish artifacts or dashboards (dark-theme).",
+      "description_sha256": "d7395543e98fe4ff7817852758688ffcf999dec1f370aa1f4278bc72cea4e324",
+      "job": "Own the Blood identity tokens and the cross-cutting UX floor.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:blood-web": {
+      "candidate": "existing:blood-web",
+      "description": "Use when building, serving or verifying a Blood web app or browser game that compiles to WebAssembly. Not for native desktop windows or GUI toolkits (blood-gui).",
+      "description_sha256": "54ff691788c23a1e3c0124bcbc20997c206dab1907c9448827f71b71ace68e43",
+      "job": "Own the wasm build, serve, verify and OG card pipeline.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:brand-system-designer": {
       "candidate": "existing:brand-system-designer",
       "description": "Use for logo design, brand identity, color palette, typography pairing, SVG logo, favicon, Open Graph assets or a brand guide for a product or repo. Not for general UI implementation.",
@@ -433,16 +525,6 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when asked to build, create, change or review any script or CLI that prints human-facing terminal output, to apply emoji hierarchy, aligned labels and actionable errors.",
       "description_sha256": "dfaa86507b15d3d200e6a564baed607c5991c46e6fc0029532beea08292325cc",
       "job": "Guide human-facing CLI/script output UX with emoji hierarchy, aligned labels and --plain/--details.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:tui": {
-      "candidate": "existing:tui",
-      "description": "Use whenever asked to make, build, change, review or debug a TUI, terminal UI, interactive terminal app or full-screen dashboard; builds it with OpenTUI from a tested starter.",
-      "description_sha256": "427476ab332da86b50d3c5464b83acd8ba709b273f4af0ee5d64acab937e64d0",
-      "job": "Build and verify terminal UIs with OpenTUI from a tested starter.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -498,6 +580,19 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:dark-theme": {
+      "candidate": "existing:dark-theme",
+      "description": "Use whenever you build or restyle a Lavish artifact, HTML page, dashboard, mockup, chart, slide or web UI and the user named no other look, so every surface lands on the GitHub dark palette (#0d1117 canvas, #161b22 panels, #30363d borders, #f0f6fc text).",
+      "description_sha256": "08e0d6ad1f654fcdaaf580d9aa42890297a7b73eccd1752b359c62e05bf6b82c",
+      "job": "Own the GitHub dark palette for Lavish artifacts, dashboards, charts and pages.",
+      "kind": "repo",
+      "name": "dark-theme",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ],
+      "verdict": "KEEP"
+    },
     "repo:discord-msg": {
       "candidate": "existing:discord-msg",
       "description": "Use when the user wants a short casual Discord message for friends summarizing anything (\"discord-msg\", \"tldr for the group chat\", \"make it a Discord msg\"); not bot alerts or webhooks.",
@@ -548,11 +643,31 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:gauntlet": {
+      "candidate": "existing:gauntlet",
+      "description": "Use for a gauntlet or hill climb across scored cases. Evaluate, then optimize unless asked to evaluate only.",
+      "description_sha256": "12b1ebca639a6df6b981d5ec8b2a6076df103c846f8b59ddf31961e404af7f66",
+      "job": "Compare single changes across cases and validate the winner on unseen inputs.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:gh-prior-repos": {
       "candidate": "existing:gh-prior-repos",
       "description": "Use before building a new tool, feature or integration, or when asked to find open-source GitHub repos with code relevant to a task; search, rank, license-check and extract what to reuse.",
       "description_sha256": "373d3cca33513345c009541af2cc89f27a5b483e8e3d35b6cfe03340d9085711",
       "job": "Find, rank, license-check and reuse prior-art GitHub repositories and code.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:gh-publish": {
+      "candidate": "existing:gh-publish",
+      "description": "Polish a GitHub repository’s README, About, topics, screenshots and release presentation. Create, update or critique its social preview image with feedback at sharing size. Excludes app deployment and marketing sites.",
+      "description_sha256": "4cb61d14db4883375e423a20e9eb5601c23b55290a9b423748d0cdc3dc22e035",
+      "job": "Own public GitHub launch surfaces: README truth, About, topics, screenshots and social preview.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -628,31 +743,21 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:skill-audit": {
-      "candidate": "repo:skill-audit",
-      "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
-      "description_sha256": "d536265bd0463cd0eb04a9b0d2e438fd1effb119382b61240e1c8c569249fee4",
-      "job": "Measure, admit, trim and remove instructions and skills.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:gauntlet": {
-      "candidate": "existing:gauntlet",
-      "description": "Use for a gauntlet or hill climb across scored cases. Evaluate, then optimize unless asked to evaluate only.",
-      "description_sha256": "12b1ebca639a6df6b981d5ec8b2a6076df103c846f8b59ddf31961e404af7f66",
-      "job": "Compare single changes across cases and validate the winner on unseen inputs.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
     "repo:login-rescue": {
       "candidate": "existing:login-rescue",
       "description": "Use when the login screen, GDM, bouncer or the desktop session is broken, frozen or missing, or when asked to revert to the Ubuntu login or start i3 directly: runs login-rescue.",
       "description_sha256": "6fc1fc754dfdc8cdb8ce3edeb40cd387a6590bd82708a77300ee72598b08fa31",
       "job": "Restore Ubuntu login or start i3 while protecting open desktop sessions.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:malicious-skill-check": {
+      "candidate": "existing:malicious-skill-check",
+      "description": "Use before installing any third-party agent skill, or when asked to vet, audit or rescan installed skills for malicious content; static read-only triage returns PASS, REVIEW or DENY with file and line evidence.",
+      "description_sha256": "fb39c272ca954f849b0905b9986e16075f3970aa903a7c7b7c55abc7641f4796",
+      "job": "Vet third-party agent skills before install and rescan installed skill trees for malicious content.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -673,16 +778,6 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when the user invokes $metaprompt-run, /metaprompt-run, or Metaprompt & Run, or explicitly requests prompt optimization followed by execution of the resulting task immediately in a new conversation with fresh context.",
       "description_sha256": "8faefb02ea232c78a629dccf8d7838d761ed0e8e2fa738765627efba244381a3",
       "job": "Improve a prompt then execute the resulting task in fresh context.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:malicious-skill-check": {
-      "candidate": "existing:malicious-skill-check",
-      "description": "Use before installing any third-party agent skill, or when asked to vet, audit or rescan installed skills for malicious content; static read-only triage returns PASS, REVIEW or DENY with file and line evidence.",
-      "description_sha256": "fb39c272ca954f849b0905b9986e16075f3970aa903a7c7b7c55abc7641f4796",
-      "job": "Vet third-party agent skills before install and rescan installed skill trees for malicious content.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -798,16 +893,6 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:gh-publish": {
-      "candidate": "existing:gh-publish",
-      "description": "Polish a GitHub repository’s README, About, topics, screenshots and release presentation. Create, update or critique its social preview image with feedback at sharing size. Excludes app deployment and marketing sites.",
-      "description_sha256": "4cb61d14db4883375e423a20e9eb5601c23b55290a9b423748d0cdc3dc22e035",
-      "job": "Own public GitHub launch surfaces: README truth, About, topics, screenshots and social preview.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
     "repo:recap": {
       "candidate": "existing:recap",
       "description": "Use for `recap`, \"status\", \"where are we\" or \"summarize this conversation\": read-only recap of this conversation with open loops and proof commands. Not commit summaries (`work-done`) or resume briefs (`context-handoff`).",
@@ -843,6 +928,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Manage shadcn/ui components, project context, registries, presets and updates with the pinned CLI.",
       "description_sha256": "97e7636e1c1e596678ef4b6eb841cbb04e89e148a2b4c0e75034f440cd7f7fff",
       "job": "Manage shadcn/ui components, project context, registries, presets and updates with the pinned CLI.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:skill-audit": {
+      "candidate": "repo:skill-audit",
+      "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
+      "description_sha256": "d536265bd0463cd0eb04a9b0d2e438fd1effb119382b61240e1c8c569249fee4",
+      "job": "Measure, admit, trim and remove instructions and skills.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -888,6 +983,26 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
+    "repo:tui": {
+      "candidate": "existing:tui",
+      "description": "Use whenever asked to make, build, change, review or debug a TUI, terminal UI, interactive terminal app or full-screen dashboard; builds it with OpenTUI from a tested starter.",
+      "description_sha256": "427476ab332da86b50d3c5464b83acd8ba709b273f4af0ee5d64acab937e64d0",
+      "job": "Build and verify terminal UIs with OpenTUI from a tested starter.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:twitter-docs": {
+      "candidate": "existing:twitter-docs",
+      "description": "Use when capturing the images of X/Twitter posts into a repository docs directory (\"save this tweet to docs\", \"pull the images from this thread\", \"capture tweet 1588417384480252050\"), especially posts that the public web hides. Reads Discord message ids through Discord unfurls because deleted, protected and NSFW-flagged posts return no body from the public APIs.",
+      "description_sha256": "bb1b165ae78b5e3ccfd97734ef1101fbf938a2369517df0ee3e0bf60d7a1af78",
+      "job": "Capture X/Twitter post media into repository docs through Discord unfurls.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
     "repo:user-doc": {
       "candidate": "existing:user-doc",
       "description": "Use when asked to write a simple feature-specific testing doc: usage close to current flow, smoke check, expected output and Markdown viewer steps.",
@@ -918,21 +1033,21 @@ A commit cannot embed its own SHA; keep pending evidence honest.
         "repo-authored"
       ]
     },
-    "repo:web-handoff": {
-      "candidate": "existing:web-handoff",
-      "description": "Use when asked \"to web ai\" to hand off context or a diagnostic to a web AI (Gemini, ChatGPT, Claude web) and draft a paste-ready prompt with one decision question.",
-      "description_sha256": "7e7b443e5b4568be203eb20fedeb0f0c57bd00ca62b9726ebbc7cabbe0587100",
-      "job": "Turn current sanitized context into a paste-ready web-AI diagnostic prompt with one decision question.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
     "repo:web-fps": {
       "candidate": "existing:web-fps",
       "description": "Use when a web page or game stutters, drops below 60 fps, needs an on-screen FPS meter, or needs Low/Medium/High/Epic graphics presets with auto detection: add a frame meter and hold 60 Hz by scaling resolution and effects from measured frame time.",
       "description_sha256": "7d04eb2a2953b41a570f59affbc6930ee0faea1e4353ec5a03c8e027444e5c8d",
       "job": "Measure web frame delivery, show an FPS meter, and scale graphics levels to hold 60 fps.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:web-handoff": {
+      "candidate": "existing:web-handoff",
+      "description": "Use when asked \"to web ai\" to hand off context or a diagnostic to a web AI (Gemini, ChatGPT, Claude web) and draft a paste-ready prompt with one decision question.",
+      "description_sha256": "7e7b443e5b4568be203eb20fedeb0f0c57bd00ca62b9726ebbc7cabbe0587100",
+      "job": "Turn current sanitized context into a paste-ready web-AI diagnostic prompt with one decision question.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -953,109 +1068,6 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
       "description_sha256": "aee6996a6f506f43061e9806cc00784814b7218b222efb19d918587197f99f26",
       "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:dark-theme": {
-      "candidate": "existing:dark-theme",
-      "description": "Use whenever you build or restyle a Lavish artifact, HTML page, dashboard, mockup, chart, slide or web UI and the user named no other look, so every surface lands on the GitHub dark palette (#0d1117 canvas, #161b22 panels, #30363d borders, #f0f6fc text).",
-      "description_sha256": "08e0d6ad1f654fcdaaf580d9aa42890297a7b73eccd1752b359c62e05bf6b82c",
-      "job": "Own the GitHub dark palette for Lavish artifacts, dashboards, charts and pages.",
-      "kind": "repo",
-      "name": "dark-theme",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ],
-      "verdict": "KEEP"
-    },
-    "repo:blood-cli": {
-      "candidate": "existing:blood-cli",
-      "description": "Use when adding or changing a Blood CLI entry point, its flags, help text, exit codes or stdout and stderr output. Not for script emoji hierarchy and NO_COLOR rules outside Blood (cli-output).",
-      "description_sha256": "911913ee65b2932e03fc45947bc4f74ba4cb1cf6c64148759349d90227be25db",
-      "job": "Own the Blood CLI entry, flags, help, exit codes and stdout contract.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:blood-tui": {
-      "candidate": "existing:blood-tui",
-      "description": "Use when building or changing a Blood terminal UI that draws a full-screen frame. Not for one-shot script output (cli-output) or TypeScript and Rust TUIs (tui).",
-      "description_sha256": "0862e249e20114abdf96d5aa10d3ef316472c03654a1411c8b28e7410834c4c9",
-      "job": "Own Blood pkg/tui frames, keys, states and the scriptable path.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:blood-gui": {
-      "candidate": "existing:blood-gui",
-      "description": "Use when building or changing a native X11 or desktop GUI in Blood, including a change to the first-party pkg/ui stack. Not for choosing or using the BloodHeroUI component API (blood-heroui).",
-      "description_sha256": "499e546cfd95941bd9ea169f9c049590337caf96cda7afd7a539b692955834f2",
-      "job": "Own vendored pkg/ui, patches, focus and desktop theme sources.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:blood-web": {
-      "candidate": "existing:blood-web",
-      "description": "Use when building, serving or verifying a Blood web app or browser game that compiles to WebAssembly. Not for native desktop windows or GUI toolkits (blood-gui).",
-      "description_sha256": "54ff691788c23a1e3c0124bcbc20997c206dab1907c9448827f71b71ace68e43",
-      "job": "Own the wasm build, serve, verify and OG card pipeline.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:blood-publish": {
-      "candidate": "existing:blood-publish",
-      "description": "Use when publishing or refreshing a Blood project's public surfaces (blood-stack origin, Blink audit, OG card, bloodstack.dev inventory, changelog, live check). Not for README, About or topic polish on its own (gh-publish).",
-      "description_sha256": "158541015654f84c5fa5c982099341ee41a6bddc07f8f96b6472693bdf2c088f",
-      "job": "Own the Blood publish layer: org, Blink audit, card, inventory, changelog.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:blood-taste": {
-      "candidate": "existing:blood-taste",
-      "description": "Use when naming, commenting on, or writing help, README, CHANGELOG or commit text in Kevin's Blood projects, so short b-names, one-sentence comments, measured status and terse help match the house voice. Not for chat voice (caveman).",
-      "description_sha256": "c0134d91e1431b7745c9d150e452e0bd4753ace71dc218ad03ba99c2974903d6",
-      "job": "Own Blood naming, comments, help, README and changelog voice.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:blood-ux": {
-      "candidate": "existing:blood-ux",
-      "description": "Use when styling or adding interaction to any Blood surface, web, GUI, TUI or CLI, so it keeps the fixed identity and the cross-cutting UX floor. Not for Lavish artifacts or dashboards (dark-theme).",
-      "description_sha256": "d7395543e98fe4ff7817852758688ffcf999dec1f370aa1f4278bc72cea4e324",
-      "job": "Own the Blood identity tokens and the cross-cutting UX floor.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:blood-shot": {
-      "candidate": "existing:blood-shot",
-      "description": "Use when a Blood project needs a launch trailer, demo film, README hero video or recorded walkthrough. Bloodshot is the code-first film studio, a film is a function of time to image, and this skill carries the Linux install, the film project shape and proof by frame hash. Not for stills, GIFs or OG cards (img-gen).",
-      "description_sha256": "7197450dbfd392756966ad778bda8ccdb1e3a8219faa7ebab15a74c77b34c6c9",
-      "job": "Own Bloodshot films, Linux install and film project shape.",
-      "scopes": [
-        "installer:run_after_install-claude-skills.sh.tmpl",
-        "repo-authored"
-      ]
-    },
-    "repo:blood-heroui": {
-      "candidate": "existing:blood-heroui",
-      "description": "Use when a Blood GUI needs many typed controls, charts or icons and you must choose between first-party pkg/ui and BloodHeroUI (PoraUI) on Linux, macOS, Windows or web. Not for retheming the shared Blood palette (blood-ux).",
-      "description_sha256": "f812c9d7a9afda7d58e2103d97eecaabd3116bedbc8f50d921873221d04e5f93",
-      "job": "Own the BloodHeroUI choice, Linux setup and typed component API.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
@@ -1614,44 +1626,35 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     {
       "candidate": "repo:ai-ux-deslop",
-      "date": "2026-11-01",
-      "scope": "repo source consolidated",
       "commit": "pending: refactor(skills): consolidate AI UX review checks",
-      "reason": "User approved merging secondary-text and comprehension checks into frontend-design.",
+      "date": "2026-11-01",
       "evidence": "plans/consolidate-ai-ux-deslop.md; original source at978696a",
-      "survivor": "frontend-design",
-      "installed_cleanup": "Verified unchanged installed copy removed; hash and recovery evidence in plan."
+      "installed_cleanup": "Verified unchanged installed copy removed; hash and recovery evidence in plan.",
+      "reason": "User approved merging secondary-text and comprehension checks into frontend-design.",
+      "scope": "repo source consolidated",
+      "survivor": "frontend-design"
     },
     {
       "candidate": "repo:postmortem-memory-fix",
-      "date": "2026-12-21",
-      "scope": "repo source renamed; alias kept",
       "commit": "pending: refactor(skills): rename postmortem memory and add permanent fixes",
-      "reason": "User approved rename with a thin alias plus a permanent-fix registry.",
+      "date": "2026-12-21",
       "evidence": "plans/postmortem-memory-fix.md; trigger baseline swarm-baseline-pre-rename.json",
+      "reason": "User approved rename with a thin alias plus a permanent-fix registry.",
+      "scope": "repo source renamed; alias kept",
       "survivor": "postmortem-memory-fix"
     },
     {
       "candidate": "repo:postmortem-fix",
-      "date": "2026-12-22",
-      "scope": "repo alias added",
       "commit": "pending: feat(skills): alias postmortem-fix to postmortem-memory-fix",
-      "reason": "User requested the short postmortem-fix name as an alias of postmortem-memory-fix.",
+      "date": "2026-12-22",
       "evidence": "dot_agents/skills/postmortem-fix/SKILL.md; admission gate alias exception",
+      "reason": "User requested the short postmortem-fix name as an alias of postmortem-memory-fix.",
+      "scope": "repo alias added",
       "survivor": "postmortem-memory-fix"
     }
   ],
   "schema_version": 1,
   "unranked": {
-    "installed:agents:coordinated-plan": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "repo:coordinated-plan": {
-      "verdict": "PASS",
-      "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.",
-      "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor."
-    },
     "builtin:imagegen": {
       "description": "Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts. Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector. Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas.",
       "description_basis": "detected public skill frontmatter",
@@ -1922,6 +1925,150 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "job": "Use when creating new skills, editing existing skills, or verifying skills work before deployment.",
       "verdict": "CULL"
     },
+    "installed:agents:blood-cli": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:blood-gui": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:blood-heroui": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:blood-publish": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:blood-shot": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:blood-taste": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:blood-tui": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:blood-ux": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:blood-web": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:coordinated-plan": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:github-vercel": {
+      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:grok-cli-handoff": {
+      "description": "Use for Grok Bot or remote assistant delegation to local Codex or Claude Code, cross-host CLI transfers, or delegated STOP.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:hallmark": {
+      "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Design skill for websites and new pages that look designed, not generated. Use when the user asks to build or design something new, or names Hallmark. Never use it on an existing design unless the user names Hallmark, as in `/hallmark redesign <path>`.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:shadcn": {
+      "description": "Manage shadcn/ui components, project context, registries, presets and updates with the pinned CLI.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:skill-audit": {
+      "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:skill-eval": {
+      "description": "Evaluate and improve a named skill with real tasks, human-calibrated binary grading, and blind comparisons.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:twitter-docs": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:vercel-react-best-practices": {
+      "description": "Review React and Next.js performance using pinned Vercel Engineering guidance.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:agents:xqc-swarm": {
+      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-cli": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-gui": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-heroui": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-publish": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-shot": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-taste": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-tui": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-ux": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:blood-web": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:github-vercel": {
+      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:twitter-docs": {
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
+    "installed:claude:xqc-swarm": {
+      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Source mirror.",
+      "verdict": "UNSCORED"
+    },
     "plugin:ponytail:ponytail:ponytail": {
       "description": "Lazy senior dev mode: the smallest change that fully solves the task, and a reply a busy human understands in one read. Use on any coding task (writing, fixing, refactoring, reviewing, choosing dependencies) and when the user says \"ponytail\", \"be lazy\", \"simplest solution\", \"yagni\", or complains about over-engineering or bloat. Levels: lite, full (default), ultra.",
       "description_basis": "detected public skill frontmatter",
@@ -1958,167 +2105,40 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "job": "Review a code change for correctness, risk, performance and unnecessary code.",
       "verdict": "UNSCORED"
     },
+    "repo:coordinated-plan": {
+      "description": "Use for a Dot and Firstmate coordinated plan with an Astra Max planning pass and a decision-complete Sol implementation handoff. Plans only; does not start execution.",
+      "job": "Coordinate a decision-complete Dot/Firstmate plan for a separate executor.",
+      "verdict": "PASS"
+    },
+    "repo:github-vercel": {
+      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Provision and verify automatic Vercel production deployments from GitHub.",
+      "verdict": "PASS"
+    },
+    "repo:hallmark": {
+      "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Explicit deterministic Hallmark theme/scaffold/lint workflow.",
+      "verdict": "PASS"
+    },
+    "repo:orch-eco": {
+      "description": "Use for `orch-eco N`, \"orch-eco swarm\" (max 3) or \"orch-eco zerg\" (10x): the current session becomes orchestrator of eco subagents, fans out, verifies each report, and never implements a shard itself.",
+      "description_basis": "detected public skill frontmatter",
+      "job": "Orchestrate a user-sized fan-out of eco subagents without implementing a shard.",
+      "verdict": "PASS"
+    },
     "repo:skill-audit": {
       "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
       "description_basis": "detected public skill frontmatter",
       "job": "Measure, admit, trim and remove instructions and skills.",
       "verdict": "UNSCORED"
     },
-    "repo:github-vercel": {
-      "verdict": "PASS",
-      "job": "Provision and verify automatic Vercel production deployments from GitHub.",
-      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
-      "description_basis": "detected public skill frontmatter"
-    },
     "repo:xqc-swarm": {
-      "verdict": "PASS",
+      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
+      "description_basis": "detected public skill frontmatter",
       "job": "Fan one named task out to bounded parallel subagents, verify each report, merge as one writer.",
-      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "repo:orch-eco": {
-      "verdict": "PASS",
-      "job": "Orchestrate a user-sized fan-out of eco subagents without implementing a shard.",
-      "description": "Use for `orch-eco N`, \"orch-eco swarm\" (max 3) or \"orch-eco zerg\" (10x): the current session becomes orchestrator of eco subagents, fans out, verifies each report, and never implements a shard itself.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "repo:hallmark": {
-      "verdict": "PASS",
-      "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
-      "description_basis": "detected public skill frontmatter",
-      "job": "Explicit deterministic Hallmark theme/scaffold/lint workflow."
-    },
-    "installed:agents:github-vercel": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:claude:github-vercel": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Use when publishing a local web app to GitHub and linking it to a Vercel project for automatic production deployments.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:agents:xqc-swarm": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:claude:xqc-swarm": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Use for $XQC-SWARM, /swarm, /xqc-swarm, xQc coding slang (bare swarm, swarm it harder, giga cook, Astra'd/Astrid), or before you launch 2+ parallel subagents; resolve the task, coordinate agents, execute code and show proof.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:agents:hallmark": {
-      "description": "Use only when asked for Hallmark to design new websites/pages or audit/redesign existing designs.",
-      "description_basis": "detected public skill frontmatter",
-      "job": "Design skill for websites and new pages that look designed, not generated. Use when the user asks to build or design something new, or names Hallmark. Never use it on an existing design unless the user names Hallmark, as in `/hallmark redesign <path>`.",
-      "verdict": "UNSCORED"
-    },
-    "installed:agents:grok-cli-handoff": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Use for Grok Bot or remote assistant delegation to local Codex or Claude Code, cross-host CLI transfers, or delegated STOP.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:agents:skill-audit": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Use to audit, trim or cull all skills, or before adding, editing or removing a skill or AGENTS.md rule.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:agents:shadcn": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Manage shadcn/ui components, project context, registries, presets and updates with the pinned CLI.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:agents:skill-eval": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Evaluate and improve a named skill with real tasks, human-calibrated binary grading, and blind comparisons.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:agents:vercel-react-best-practices": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror.",
-      "description": "Review React and Next.js performance using pinned Vercel Engineering guidance.",
-      "description_basis": "detected public skill frontmatter"
-    },
-    "installed:agents:blood-cli": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-cli": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:agents:blood-tui": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-tui": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:agents:blood-gui": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-gui": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:agents:blood-web": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-web": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:agents:blood-publish": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-publish": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:agents:blood-taste": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-taste": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:agents:blood-ux": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-ux": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:agents:blood-shot": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-shot": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:agents:blood-heroui": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
-    },
-    "installed:claude:blood-heroui": {
-      "verdict": "UNSCORED",
-      "job": "Source mirror."
+      "verdict": "PASS"
     }
   }
 }

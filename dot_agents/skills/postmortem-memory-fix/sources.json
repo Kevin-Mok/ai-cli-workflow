@@ -9430,6 +9430,15 @@
    "decision": "No new incident class. The filesystem boundary diagnosis is already documented for Git operations. The report records a scoped clone workaround without changing global behavior."
   },
   {
+   "sha256": "7660a2810ecac5372cdb09df15f407414620c410f4437b4f8a04832bb3f40506",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/pbr-models/docs/postmortem/2027-01-01-pbr-gallery.md"
+   ],
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new shared remedy. One Brightwick portrait was insufficient to establish repeated WebGL drawing. The matching Chrome gallery is a scoped workaround. The hall and bedroom guards are specific to the game."
+  },
+  {
    "sha256": "3b661fb1dc6c2908178a8cec10f6687e1f9197c2b25d83f2a671b4b234d14065",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/.worktrees/pbr-models/docs/postmortem/2027-01-01-pbr-preview-bytes.md"
