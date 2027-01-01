@@ -7,6 +7,8 @@ set -a
 
 SINK_SYMB="🔉"
 
+BT_SINK_SYMB=${BT_SINK_SYMB:-'📶'}
+
 AUDIO_HIGH_SYMBOL=${AUDIO_HIGH_SYMBOL:-'🔊'}
 
 AUDIO_MED_THRESH=${AUDIO_MED_THRESH:-50}
@@ -126,7 +128,25 @@ function set_default_playback_device_next {
 }
 
 function get_sink {
-    local sink
+    local sink bt
+    # Bluetooth wins while it actually plays: the sink exists only while connected.
+    bt=$(pactl list short sinks 2>/dev/null | awk '$2 ~ /^bluez_output\./ && $NF == "RUNNING" { print $2; exit }')
+    # A parked app stream keeps Bluetooth selected while playback is paused.
+    if [[ -z "$bt" ]]; then
+        local bt_index
+        bt_index=$(pactl list short sinks 2>/dev/null | awk '$2 ~ /^bluez_output\./ { print $1; exit }')
+        if [[ -n "$bt_index" ]] && pactl list short sink-inputs 2>/dev/null | awk -v i="$bt_index" '$2 == i { f=1 } END { exit !f }'; then
+            bt=$(pactl list short sinks 2>/dev/null | awk -v i="$bt_index" '$1 == i { print $2; exit }')
+        fi
+    fi
+    if [[ -z "$bt" ]]; then
+        bt=$(pactl get-default-sink 2>/dev/null)
+        [[ "$bt" == bluez_output.* ]] || bt=""
+    fi
+    if [[ -n "$bt" ]]; then
+        printf '%s' "$bt"
+        return
+    fi
     sink=$(pactl list short sinks 2>/dev/null | awk -v hw="$HARDWARE_SINK" '$2 == hw { print $2; exit }')
     [[ -n "$sink" ]] || sink=$(pactl get-default-sink 2>/dev/null)
     printf '%s' "$sink"
@@ -208,8 +228,8 @@ function print_format {
             ;;
     esac
     case $JACK_OUTPUT in
-        headphones) SINK_SYMB="🎧" ;;
-        speakers) SINK_SYMB="🔊" ;;
+        headphones) [[ $SINK == bluez_output.* ]] || SINK_SYMB="🎧" ;;
+        speakers) [[ $SINK == bluez_output.* ]] || SINK_SYMB="🔊" ;;
     esac
     eval "echo \"$1\""
 }
@@ -222,6 +242,7 @@ function print_block {
     JACK_OUTPUT=$("$JACK_HELPER" --output 2>/dev/null)
     # Use the same PipeWire sink and 0-300% to 0-100% mapping as volmix.
     SINK=$(get_sink)
+    [[ $SINK == bluez_output.* ]] && SINK_SYMB="$BT_SINK_SYMB"
     RAW_VOL=$(sink_percent "$SINK")
     VOL=$(slider_for_gain "${RAW_VOL:-0}")
     (( VOL > 100 )) && VOL=100

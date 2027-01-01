@@ -17,6 +17,31 @@ def stream(index, app=None, volume=100, mute=False, corked=False):
             'properties': {'application.name': app} if app else {'node.name': 'loopback'}}
 
 
+class ActiveSinkTest(unittest.TestCase):
+    BT = "bluez_output.5C_D1_9C_AE_8D_E6.1"
+    HW = "alsa_output.pci-0000_30_00.6.pro-output-0"
+
+    def test_running_bluetooth_wins(self):
+        sinks = {self.HW: {"state": "RUNNING"}, self.BT: {"state": "RUNNING"}}
+        self.assertEqual(volmix.active_sink(sinks, "alc897_dual_output"), self.BT)
+
+    def test_idle_bluetooth_loses_to_running_hardware(self):
+        sinks = {self.HW: {"state": "RUNNING"}, self.BT: {"state": "IDLE"}}
+        self.assertEqual(volmix.active_sink(sinks, "alc897_dual_output"), self.HW)
+
+    def test_bluetooth_wins_when_default_and_idle(self):
+        sinks = {self.HW: {"state": "RUNNING"}, self.BT: {"state": "IDLE"}}
+        self.assertEqual(volmix.active_sink(sinks, self.BT), self.BT)
+
+    def test_without_bluetooth_hardware_sink_wins(self):
+        sinks = {self.HW: {"state": "RUNNING"}, "alc897_dual_output": {"state": "IDLE"}}
+        self.assertEqual(volmix.active_sink(sinks, "alc897_dual_output"), self.HW)
+
+    def test_falls_back_to_default_sink(self):
+        sinks = {"alsa_output.other": {"state": "RUNNING"}}
+        self.assertEqual(volmix.active_sink(sinks, "alsa_output.other"), "alsa_output.other")
+
+
 class VolmixTest(unittest.TestCase):
     def test_streams_group_by_app_and_hide_loopbacks(self):
         apps = volmix.group([stream(1), stream(2, 'opencode', 40, corked=True), stream(3, 'opencode', 60)])

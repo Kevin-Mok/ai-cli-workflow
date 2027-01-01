@@ -61,6 +61,29 @@ Exit codes are `0` success, `2` usage, `3` runtime failure (not found, pairing
 refused, link down), `130` interrupt. `--json`, `--plain`, `--quiet` and
 `--details` control output; progress goes to stderr.
 
+After connecting it also sets the Bluetooth sink as the default and moves every
+real application stream onto it (`--no-route` leaves routing alone), then prints
+the sink name, for example `bluez_output.5C_D1_9C_AE_8D_E6.1`.
+
+Some speakers advertise two identities for the same box: one classic BR/EDR
+endpoint that carries A2DP, and one LE endpoint for app control. Pairing the LE
+one links without any audio sink. `bt-pair` scores candidates and prefers the
+classic audio endpoint, printing `N devices match` when it has to choose;
+`bt-pair --list --plain` marks each known device `classic` or `le`.
+
+The bar volume block now follows that sink: while a Bluetooth sink is running,
+has an application stream parked on it, or is the default, it shows the `📶`
+symbol and its volume, and clicks and scrolls control the Bluetooth sink.
+Middle click still toggles the jack pair. `volmix` picks the same sink for its
+Master column, so a connected speaker is what Super+V adjusts; the hardware jack
+reappears as Master as soon as the speaker stops and is no longer default.
+
+To send Spotify back to its own cable, move its stream by index:
+
+```sh
+pactl move-sink-input "$(pactl list short sink-inputs | awk '/Spotify/{print $1}')" spotify_cable
+```
+
 The `soundcore Boom 2` has no 3.5 mm AUX and its USB-C port carries no audio, so
 Bluetooth is the only route. Because the speaker advertises SBC only, expect
 roughly 150-250 ms latency: fine for music, visibly late for video. A USB

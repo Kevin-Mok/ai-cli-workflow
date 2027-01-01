@@ -114,13 +114,30 @@ def apply(row, volume=None, mute=None):
             run('pactl', f'set-{kind}-mute', target, '1' if mute else '0')
 
 
+def active_sink(sinks, default):
+    """Bluetooth while it plays, else the hardware jack, else the default sink.
+
+    A bluez_output sink exists only while a Bluetooth device is connected, so a
+    running one is the output the user just chose.
+    """
+    running = sorted(
+        name for name, sink in sinks.items()
+        if name.startswith('bluez_output.') and sink.get('state') == 'RUNNING'
+    )
+    if running:
+        return running[0]
+    if default.startswith('bluez_output.') and default in sinks:
+        return default
+    return HARDWARE_SINK if HARDWARE_SINK in sinks else default
+
+
 def refresh(history):
     sinks = {s['name']: s for s in json.loads(run('pactl', '-f', 'json', 'list', 'sinks'))}
     apps = group(json.loads(run('pactl', '-f', 'json', 'list', 'sink-inputs')))
     for name, volume, mute in update(history, apps, time.time()):
         apply({'kind': 'app', 'ids': apps[name]['ids']}, volume, mute)
     default = run('pactl', 'get-default-sink').strip()
-    master = HARDWARE_SINK if HARDWARE_SINK in sinks else default
+    master = active_sink(sinks, default)
     rows = []
     if master in sinks:
         rows.append({'name': 'Master', 'kind': 'sink', 'sink': master,

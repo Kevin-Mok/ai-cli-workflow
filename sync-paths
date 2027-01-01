@@ -845,6 +845,7 @@
 "dot_config/i3blocks/scripts/executable_dnd"
 "dot_config/i3blocks/scripts/executable_now_playing_mpris"
 "dot_config/i3blocks/scripts/executable_redshift"
+"dot_config/i3blocks/scripts/executable_volume"
 "dot_config/kitty/kitty.conf"
 "dot_config/kitty/monitor_font.py"
 "dot_config/kitty/notification_markdown.py"

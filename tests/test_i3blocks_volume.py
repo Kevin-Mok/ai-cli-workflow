@@ -15,8 +15,11 @@ pactl() {
         "list short sinks")
             printf '306\t%s\tPipeWire\ts32le 4ch 48000Hz\tRUNNING\n' "${TEST_HW_SINK-__HW__}"
             printf '44\talc897_dual_output\tPipeWire\tfloat32le 2ch 48000Hz\tRUNNING\n'
+            if [[ -n "${TEST_BT_SINK-}" ]]; then
+                printf '2977\t%s\tPipeWire\ts16le 2ch 48000Hz\t%s\n' "$TEST_BT_SINK" "${TEST_BT_STATE-SUSPENDED}"
+            fi
             ;;
-        "get-default-sink") echo alc897_dual_output ;;
+        "get-default-sink") echo "${TEST_DEFAULT_SINK-alc897_dual_output}" ;;
         "get-sink-volume "*)
             printf 'Volume: aux0: 100 / %s / 0.00 dB\n' "${TEST_SINK_VOL:-100%%}"
             ;;
@@ -97,6 +100,30 @@ class VolumeBlock(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         self.assertIn("PACTL: set-sink-volume alc897_dual_output 120%\n", result.stdout)
+
+    def test_bluetooth_sink_wins_while_it_runs(self):
+        bt = "bluez_output.5C_D1_9C_AE_8D_E6.1"
+        for state, icon, volume in [("RUNNING", "📶", "100%"), ("SUSPENDED", "🔉", "100%")]:
+            with self.subTest(state=state):
+                result = subprocess.run(
+                    ["bash", "-c", PACTL_MOCK + AMIXER_MOCK + 'source "$1"\n', "volume-test", str(SCRIPT)],
+                    env={**os.environ, "HOME": "/nonexistent", "BLOCK_BUTTON": "", "SUBSCRIBE": "0",
+                         "TEST_BT_SINK": bt, "TEST_BT_STATE": state, "TEST_SINK_VOL": volume},
+                    capture_output=True, text=True, check=True,
+                )
+                self.assertEqual(result.stdout.splitlines()[0], f"{icon}50%")
+
+    def test_bluetooth_wins_when_it_is_the_default_sink(self):
+        bt = "bluez_output.5C_D1_9C_AE_8D_E6.1"
+        result = subprocess.run(
+            ["bash", "-c", PACTL_MOCK + AMIXER_MOCK + 'source "$1"\n', "volume-test", str(SCRIPT)],
+            env={**os.environ, "HOME": "/nonexistent", "BLOCK_BUTTON": "4", "SUBSCRIBE": "0",
+                 "TEST_BT_SINK": bt, "TEST_BT_STATE": "IDLE", "TEST_DEFAULT_SINK": bt,
+                 "TEST_SINK_VOL": "100%"},
+            capture_output=True, text=True, check=True,
+        )
+        self.assertIn(f"PACTL: set-sink-volume {bt} 120%\n", result.stdout)
+        self.assertIn("📶50%", result.stdout.splitlines())
 
     def run_block(self, button, output):
         with tempfile.TemporaryDirectory() as home:
