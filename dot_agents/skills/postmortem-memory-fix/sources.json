@@ -9422,6 +9422,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-openvfx.md"
+   ],
+   "sha256": "e717561300924eec85a198745d391cc775712da4df3ef67b47b5a3892267f5a3",
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new general guidance. The room-specific render check exercises the actual lift hook. Blood diagnostics describe the syntax and capability boundary."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-bath-crown.md"
    ],
    "sha256": "b85c25d47ce2999317b97219f9d1d534d5c716b5aa6e6014e7a829b796c9c5c6",
