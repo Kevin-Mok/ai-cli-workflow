@@ -9422,6 +9422,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-bath-crown.md"
+   ],
+   "sha256": "b85c25d47ce2999317b97219f9d1d534d5c716b5aa6e6014e7a829b796c9c5c6",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new shared remedy. Brightwick checks the height of the exposed crown and eye placement alongside the silhouette."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-31-openvfx.md"
    ],
    "sha256": "1c901774b3ad3aecb9d2826ece4d7749b8b1eab8467fa95a9d45cb977dc4ede5",
