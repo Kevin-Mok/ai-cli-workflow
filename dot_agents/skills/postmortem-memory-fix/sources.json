@@ -9421,6 +9421,15 @@
  ],
  "reports": [
   {
+   "sha256": "3b661fb1dc6c2908178a8cec10f6687e1f9197c2b25d83f2a671b4b234d14065",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/pbr-models/docs/postmortem/2027-01-01-pbr-preview-bytes.md"
+   ],
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No shared repair. Brightwick verifies its protected PBR preview against the branch commit and permits only its deployment-specific feedback tag. Public release checks remain byte-exact."
+  },
+  {
    "sha256": "4d82deceefc3ef65b6f0f8b3306ef30b0408e911932fb90ba1cadba19271fb11",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-visibility.md"
