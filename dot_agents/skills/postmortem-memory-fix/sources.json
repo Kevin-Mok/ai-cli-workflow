@@ -9422,6 +9422,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-fish-species.md"
+   ],
+   "sha256": "5befc6c6ebece7c2e9d691591d183cc9cbc9ccbb0235769cb235f3fba1d24906",
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new general guidance. The silhouette comparison and the pond fish color contract are specific to Brightwick. Its local tests and lessons cover both."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-canoe-motion.md"
    ],
    "sha256": "5e751aa26a1ba95f13948f5f88e11abcb55fe075f53e89346c77e6d51bf2cd4c",
