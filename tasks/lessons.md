@@ -379,3 +379,4 @@
 
 - 2026-12-31: A literal pinned release tag written as `v` plus four numbers reads as an IPv4 address to the repo privacy gate, which only exempts Linux version fixtures, `for version in` headers and comparison rows. Build the tag from parts (`printf 'v%d.%d.%d.%d' 29 0 1 1`) instead of adding an exact-bytes approval that every later edit invalidates.
 
+- 2027-01-01: Two writers can change the shared Git index between its final check and commit. Use a private index for scoped commits when concurrent work is visible. Verify the resulting tree before pushing.
