@@ -1075,6 +1075,7 @@
 "scripts/executable_build-title-spinner-font"
 "scripts/executable_bt-autoconnect"
 "scripts/executable_bt-pair"
+"scripts/executable_bt-volume"
 "scripts/executable_change-sink"
 "scripts/executable_chatgpt-dictation"
 "scripts/executable_chatgpt-dictation-sequenced"

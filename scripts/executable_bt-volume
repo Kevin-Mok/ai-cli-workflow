@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""bt-volume — show the volume of a connected Bluetooth speaker.
+
+Reads the PipeWire sink behind a Bluetooth device, reports its volume per
+channel, mute state, codec, default-sink status and live connection state. It
+never changes anything: routing and pairing belong to `bt-pair` and
+`bt-autoconnect`.
+
+Usage examples:
+  bt-volume                          # default target: "soundcore Boom 2"
+  bt-volume --name "Boom 2"
+  bt-volume 5C:D1:9C:AE:8D:E6         # by MAC
+  bt-volume --sink bluez_output.5C_D1_9C_AE_8D_E6.1
+  bt-volume --list                   # every Bluetooth sink and its volume
+  bt-volume --json --plain           # machine-readable, no glyphs
+
+Environment overrides (flags win):
+  BT_VOLUME_NAME          default target name substring ("soundcore Boom 2")
+  BT_VOLUME_PACTL         pactl binary ("pactl" from PATH)
+  BT_VOLUME_BLUETOOTHCTL  bluetoothctl binary ("bluetoothctl" from PATH)
+
+Exit codes: 0 connected and reported, 2 usage error, 3 runtime failure or
+device not connected, 130 interrupt.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+PROG = "bt-volume"
+DEFAULT_NAME = "soundcore Boom 2"
+MAC_RE = re.compile(r"^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$", re.IGNORECASE)
+CONNECT_HINT = "connect it with bt-autoconnect (or bt-pair), then rerun"
+
+
+class UsageError(Exception):
+    """Bad invocation: exit 2."""
+
+
+class RuntimeFailure(Exception):
+    """Missing tool or unreadable audio state: exit 3."""
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description=(
+            "Show the volume, mute state and codec of the PipeWire sink behind a "
+            "Bluetooth speaker. Read-only."
+        ),
+        epilog=(
+            "examples:\n"
+            f"  {PROG}\n"
+            f'  {PROG} --name "Boom 2" --plain\n'
+            f"  {PROG} 5C:D1:9C:AE:8D:E6\n"
+            f"  {PROG} --list --json\n"
+            "exit codes: 0 ok, 2 usage, 3 not connected or runtime, 130 interrupt"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "target",
+        nargs="?",
+        help="MAC address or name substring; a MAC overrides --name",
+    )
+    parser.add_argument(
+        "--name",
+        default=os.environ.get("BT_VOLUME_NAME", DEFAULT_NAME),
+        help=f"name substring to match (default: {DEFAULT_NAME!r})",
+    )
+    parser.add_argument("--mac", help="explicit MAC address; skips name matching")
+    parser.add_argument(
+        "--sink",
+        help="exact PipeWire sink name (e.g. bluez_output.5C_D1_9C_AE_8D_E6.1)",
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="list every Bluetooth sink with its volume and exit",
+    )
+    parser.add_argument("--json", action="store_true", help="print JSON result")
+    parser.add_argument(
+        "--plain", action="store_true", help="ASCII output, no emoji glyphs"
+    )
+    parser.add_argument("--quiet", action="store_true", help="errors only")
+    parser.add_argument(
+        "--details", action="store_true", help="per-channel dB and raw sink metadata"
+    )
+    ns = parser.parse_args(argv)
+
+    if ns.mac and not MAC_RE.match(ns.mac):
+        raise UsageError(
+            f"--mac expects a MAC address like 5C:D1:9C:AE:8D:E6, got {ns.mac!r}"
+        )
+    if ns.target and not MAC_RE.match(ns.target):
+        looks_like_mac = ns.target.count(":") >= 2 or ns.target.count("-") >= 2
+        if looks_like_mac:
+            raise UsageError(
+                f"target looks like a malformed MAC address: {ns.target!r}"
+            )
+        if not ns.target.strip():
+            raise UsageError("empty target; pass a name substring or a MAC address")
+    return ns
+
+
+def requested_mac(ns: argparse.Namespace) -> str | None:
+    """MAC from --mac or from a positional that looks like a MAC."""
+    for value in (ns.mac, ns.target):
+        if value and MAC_RE.match(value):
+            return value.upper().replace("-", ":")
+    return None
+
+
+def requested_name(ns: argparse.Namespace) -> str:
+    """Name substring from --name or from a positional that is not a MAC."""
+    if ns.target and not MAC_RE.match(ns.target):
+        return ns.target.strip()
+    return (ns.name or "").strip()
+
+
+def glyphs(plain: bool) -> dict[str, str]:
+    if plain:
+        return {"ok": "[ok]", "fail": "[error]", "info": "[info]", "vol": "volume", "step": "  -"}
+    return {"ok": "✅", "fail": "❌", "info": "ℹ️", "vol": "🔊", "step": "  •"}
+
+
+def run_json(binary: str, *args: str) -> list[dict]:
+    proc = subprocess.run(
+        [binary, *args], capture_output=True, text=True, check=False
+    )
+    if proc.returncode != 0:
+        raise RuntimeFailure(
+            f"{binary} {' '.join(args)} failed: {proc.stderr.strip() or proc.returncode}"
+        )
+    try:
+        return json.loads(proc.stdout or "[]")
+    except json.JSONDecodeError as exc:
+        raise RuntimeFailure(f"{binary} returned unparsable JSON: {exc}") from exc
+
+
+def is_bluetooth_sink(sink: dict) -> bool:
+    props = sink.get("properties") or {}
+    name = sink.get("name", "")
+    return name.startswith("bluez_output.") or bool(props.get("api.bluez5.address"))
+
+
+def volume_of(sink: dict) -> dict:
+    """Per-channel volume, plus the one percent a reader actually wants."""
+    channels = {}
+    for channel, info in (sink.get("volume") or {}).items():
+        percent = info.get("value_percent") or "0%"
+        channels[channel] = {
+            "percent": percent,
+            "value": info.get("value"),
+            "db": info.get("db"),
+        }
+    percents = sorted({c["percent"] for c in channels.values()})
+    return {
+        "channels": channels,
+        "percent": percents[0] if len(percents) == 1 else max(percents, key=_pct_value),
+        "balanced": len(percents) <= 1,
+    }
+
+
+def _pct_value(percent: str) -> int:
+    try:
+        return int(percent.rstrip("%"))
+    except ValueError:
+        return 0
+
+
+def summarise(sink: dict) -> dict:
+    props = sink.get("properties") or {}
+    volume = volume_of(sink)
+    return {
+        "sink": sink.get("name"),
+        "description": sink.get("description") or props.get("device.description") or "",
+        "mac": (props.get("api.bluez5.address") or "").upper() or None,
+        "index": sink.get("index"),
+        "state": sink.get("state"),
+        "mute": bool(sink.get("mute")),
+        "codec": props.get("api.bluez5.codec") or None,
+        "profile": props.get("api.bluez5.profile") or None,
+        "percent": volume["percent"],
+        "balanced": volume["balanced"],
+        "channels": volume["channels"],
+    }
+
+
+def connected_devices(bluetoothctl: str) -> set[str]:
+    proc = subprocess.run(
+        [bluetoothctl, "devices", "Connected"],
+        capture_output=True, text=True, check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeFailure(
+            f"{bluetoothctl} devices Connected failed: "
+            f"{proc.stderr.strip() or proc.returncode}"
+        )
+    macs = set()
+    for line in proc.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] == "Device" and MAC_RE.match(parts[1]):
+            macs.add(parts[1].upper().replace("-", ":"))
+    return macs
+
+
+def matches(entry: dict, mac: str | None, name: str) -> bool:
+    if mac:
+        return (entry.get("mac") or "").upper() == mac.upper()
+    needle = name.lower()
+    return bool(needle) and (
+        needle in (entry.get("description") or "").lower()
+        or needle in (entry.get("sink") or "").lower()
+    )
+
+
+def pick(entries: list[dict], ns: argparse.Namespace) -> tuple[dict | None, list[dict]]:
+    """Best match, preferring a connected sink, then the default sink."""
+    if ns.sink:
+        exact = [e for e in entries if e["sink"] == ns.sink]
+        if not exact:
+            raise RuntimeFailure(
+                f"no sink named {ns.sink!r}; run '{PROG} --list' to see the "
+                "Bluetooth sinks that exist"
+            )
+        return exact[0], exact
+    mac = requested_mac(ns)
+    name = requested_name(ns)
+    found = [e for e in entries if matches(e, mac, name)]
+    if not found:
+        return None, []
+    ranked = sorted(
+        found,
+        key=lambda e: (bool(e.get("connected")), bool(e.get("default"))),
+        reverse=True,
+    )
+    return ranked[0], found
+
+
+def default_sink(pactl: str) -> str:
+    proc = subprocess.run(
+        [pactl, "get-default-sink"], capture_output=True, text=True, check=False
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def render(result: dict, ns: argparse.Namespace) -> str:
+    if ns.json:
+        return json.dumps(result, indent=2, sort_keys=True)
+    if ns.quiet:
+        return ""
+    g = glyphs(ns.plain)
+    if result.get("error"):
+        lines = [f"{g['fail']} {result['error']}"]
+        if result.get("hint"):
+            lines.append(f"{g['step']} {result['hint']}")
+        for candidate in result.get("candidates") or []:
+            lines.append(
+                f"{g['step']} {candidate['sink']}  {candidate['percent']}"
+                f"  [{candidate['state'] or 'unknown'}]"
+            )
+        return "\n".join(lines)
+    if result.get("action") == "list":
+        lines = [f"{g['info']} {len(result['sinks'])} Bluetooth sink(s)"]
+        for sink in result["sinks"]:
+            flags = []
+            if sink["default"]:
+                flags.append("default")
+            if sink["mute"]:
+                flags.append("muted")
+            flags.append("connected" if sink["connected"] else "not connected")
+            lines.append(
+                f"{g['step']} {sink['percent']:>4}  {sink['description'] or sink['sink']}"
+                f"  [{', '.join(flags)}]"
+            )
+        return "\n".join(lines)
+    sink = result["sink"]
+    lines = [f"{g['vol']} {sink['percent']}  {sink['description'] or sink['sink']}"]
+    flags = []
+    if sink["mute"]:
+        flags.append("muted")
+    if sink["default"]:
+        flags.append("default sink")
+    flags.append("connected" if result["connected"] else "not connected")
+    lines.append(f"{g['step']} {', '.join(flags)}")
+    if not sink["balanced"] and not ns.quiet:
+        for channel, info in sink["channels"].items():
+            lines.append(f"{g['step']} {channel}: {info['percent']}")
+    if ns.details:
+        if sink["codec"]:
+            lines.append(f"{g['step']} codec: {sink['codec']}, profile: {sink['profile']}")
+        lines.append(f"{g['step']} sink: {sink['sink']} (index {sink['index']}, {sink['state']})")
+        for channel, info in sink["channels"].items():
+            lines.append(f"{g['step']} {channel}: {info['percent']} ({info['db']})")
+    if not result["connected"]:
+        lines.append(f"{g['info']} {CONNECT_HINT}")
+    return "\n".join(lines)
+
+
+def collect(ns: argparse.Namespace) -> dict:
+    pactl = os.environ.get("BT_VOLUME_PACTL", "pactl")
+    bluetoothctl = os.environ.get("BT_VOLUME_BLUETOOTHCTL", "bluetoothctl")
+    for binary in (pactl, bluetoothctl):
+        if shutil.which(binary) is None and not os.path.exists(binary):
+            raise RuntimeFailure(
+                f"{binary} not found; install it (sudo apt install bluez pipewire-pulse)"
+            )
+    sinks = run_json(pactl, "--format", "json", "list", "sinks")
+    entries = [summarise(s) for s in sinks if is_bluetooth_sink(s)]
+    connected = connected_devices(bluetoothctl)
+    current_default = default_sink(pactl)
+    for entry in entries:
+        entry["connected"] = bool(entry["mac"]) and entry["mac"] in connected
+        entry["default"] = entry["sink"] == current_default
+
+    if ns.list:
+        return {"action": "list", "sinks": entries}
+
+    best, all_matches = pick(entries, ns)
+    if best is None:
+        target = ns.sink or requested_mac(ns) or (requested_name(ns) or DEFAULT_NAME)
+        return {
+            "error": f"no Bluetooth sink matched {target!r}",
+            "hint": CONNECT_HINT,
+            "candidates": entries,
+        }
+    result = {
+        "action": "volume",
+        "sink": best,
+        "connected": best["connected"],
+        "matches": len(all_matches),
+    }
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    ns = None
+    try:
+        ns = parse_args(sys.argv[1:] if argv is None else argv)
+        result = collect(ns)
+    except UsageError as exc:
+        print(f"{glyphs(False)['fail']} {exc}", file=sys.stderr)
+        print(f"run '{PROG} --help' for usage", file=sys.stderr)
+        return 2
+    except SystemExit as exc:  # argparse already printed help/usage
+        return 0 if exc.code == 0 else 2
+    except RuntimeFailure as exc:
+        print(f"{glyphs(False)['fail']} {exc}", file=sys.stderr)
+        return 3
+    except KeyboardInterrupt:
+        print(f"{glyphs(False)['fail']} interrupted", file=sys.stderr)
+        return 130
+
+    if result.get("error"):
+        print(render(result, ns))
+        return 3
+    text = render(result, ns)
+    if text:
+        print(text)
+    if result.get("action") == "list":
+        return 0
+    return 0 if result.get("connected") else 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

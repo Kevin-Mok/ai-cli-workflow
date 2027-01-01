@@ -78,6 +78,19 @@ Middle click still toggles the jack pair. `volmix` picks the same sink for its
 Master column, so a connected speaker is what Super+V adjusts; the hardware jack
 reappears as Master as soon as the speaker stops and is no longer default.
 
+`bt-volume` reads that speaker volume straight from PipeWire without changing
+anything:
+
+```sh
+bt-volume                                # default target
+bt-volume --name "Boom 2" --details      # per-channel dB and codec
+bt-volume 5C:D1:9C:AE:8D:E6 --json       # by MAC, machine-readable
+bt-volume --list --plain                 # every Bluetooth sink and its volume
+```
+
+It prints the percent, mute and default-sink flags, codec and connection state,
+and exits `3` with the `bt-autoconnect` hint when the speaker is not connected.
+
 To send Spotify back to its own cable, move its stream by index:
 
 ```sh
