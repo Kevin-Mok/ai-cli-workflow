@@ -9422,6 +9422,24 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-31-beat-rule.md"
+   ],
+   "sha256": "69849ceec2ea9d7cfa6df34f88eb4898c5a4e1e2dcb39b3f874091a79d97269d",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new machine repair. Local ledger size already enforced by test_skill_admissions.py."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-chart-geometry.md"
+   ],
+   "sha256": "8560d87c443cdf43c38c99cffc2c406f837cbd63c5b84ca968ec8223176682b7",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new machine repair. Beat now checks its Bloodshot rectangles directly in the generator."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-31-beat-clone.md"
    ],
    "sha256": "526022c0c5e303244bfca200417e720c98f6808822afca957680065425d32e8b",

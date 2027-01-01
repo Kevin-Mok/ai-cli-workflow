@@ -8,6 +8,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 ## Patterns
 
+- Beat Bloodshot recaps (PASS). Scope activity to blood-stack and distinguish commits from calendar contributions.
+
 - Required downloads (PASS). An approved task covers fetching and updating its required public inputs within version pins. See [admission notes](../../../../docs/skill-admissions-notes.md).
 
 - Open assets rule (PASS). Check open-source textures and models before creating assets. Also scan Quixel Megascans for models and verify license and fit.

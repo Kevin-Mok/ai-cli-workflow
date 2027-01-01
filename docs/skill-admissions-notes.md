@@ -38,3 +38,5 @@ The main ledger sits within 8 bytes of its 20000-byte cap, so new groups land in
 and every shard before validating, so no admission escapes the gate.
 `docs/skill-admissions-shards/blood-skills.json` holds the nine Blood house-style
 skills admitted 2026-12-31.
+
+PASS · Beat Bloodshot recaps (2026-12-31). Value 4, uniqueness 2, 201 rule bytes, cost 50.25, score 19.90. The eight-day recap needs an organization filter and daily commit counts. Blood-shot covers rendering, blood-app covers setup and blood-publish covers release surfaces.
