@@ -20246,6 +20246,15 @@
     "local-wasm-ui-state-changed-not-drawn"
    ],
    "decision": "New finding: state change and drawing are separate steps, and a fake runtime that hides this lets a blank page pass its tests."
+  },
+  {
+   "sha256": "82092ede0c68002ff970770d9621e7918c3e179e40803f7ed47169630f050ae1",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-wisteria-budget.md"
+   ],
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new shared remedy. Brightwick's full wardrobe and scenery test caught a geometry overrun. Wall-facing fans restored the existing triangle budget. The daylight check now taps the visible hall exit. The game suite and three viewport checks passed."
   }
  ],
  "review": {
