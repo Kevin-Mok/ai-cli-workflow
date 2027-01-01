@@ -12,4 +12,4 @@ PASS · [Game README, Brightwick, releases and gauntlet](skill-admissions-curren
 
 PASS · [Blink and Blood app publishing](skill-admissions-gh-publish.md)
 
-PASS · [Quixel, Beat](skill-admissions-notes.md)
+PASS · [Quixel, Beat, OpenVFX](skill-admissions-notes.md)

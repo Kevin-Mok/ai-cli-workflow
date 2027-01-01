@@ -106,7 +106,7 @@ def admission_errors(entries, root=ROOT):
                 'brightwick-family-rule': '- For every Brightwick activity,',
                 'game-readme-rule': '- For games, make README.md',
                 'version-changelog-rule': '- For every version bump,',
-                'open-asset-rule': '- Before creating textures',
+                'open-asset-rule': '- Before creating assets',
                 'brightwick-direction-rule': '- For Brightwick, draw inspiration',
                 'vercel-preview-rule': '- For Vercel projects,',
                 'brightwick-live-rule': '- Deploy every Brightwick',
@@ -218,7 +218,7 @@ class SkillAdmissionsTest(unittest.TestCase):
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'game-readme-rule')['verdict'], 'PASS')
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-live-rule')['verdict'], 'PASS')
         self.assertIn('- When a project specifies a configured Vercel target, deploy there by default and verify the live build.', source.splitlines())
-        self.assertIn('- Before creating textures or 3D models from scratch, check open-source options. For models, also scan [Quixel Megascans](https://www.fab.com/sellers/Quixel%20Megascans) for reusable objects. Check licenses and fit for both sources.', source.splitlines())
+        self.assertIn('- Before creating assets, check [OpenVFX](https://openvfx.ai/zh/assets/). Check open-source textures and 3D models, plus [Quixel Megascans](https://www.fab.com/sellers/Quixel%20Megascans) for models. Verify licenses and fit.', source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'open-asset-rule')['verdict'], 'PASS')
         self.assertIn('- For Brightwick, draw inspiration from Animal Crossing, Stardew Valley, Disney Dreamlight Valley, Heartopia, Petit Planet, My Time at Sandrock, Story of Seasons, and Hogwarts Legacy. Keep Brightwick’s characters, art, music and world original.', source.splitlines())
         self.assertEqual(next(e for e in self.ledger() if e['name'] == 'brightwick-direction-rule')['verdict'], 'PASS')

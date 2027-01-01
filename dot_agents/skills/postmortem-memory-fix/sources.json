@@ -9422,6 +9422,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-31-openvfx.md"
+   ],
+   "sha256": "1c901774b3ad3aecb9d2826ece4d7749b8b1eab8467fa95a9d45cb977dc4ede5",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new general guidance. Client-specific download result with no established server cause."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-bath-motion.md"
    ],
    "sha256": "da8ba897e80fd8803beafa2f22437650b807a281e3b58bd120078ebd68ef5fa4",

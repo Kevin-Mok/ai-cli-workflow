@@ -46,7 +46,7 @@ the canonical `feedback.log` when durable preferences may apply, and relevant
 - When the user writes `a.md` in a prompt, interpret it as this canonical `AGENTS.md`.
 - `/home/kevin/coding/blood/` groups every Blood checkout: `blood-code` (the Blood compiler repo, formerly `~/coding/blood`), `blooddisk`, `blooddisk-fork`, `blood-home`, `vid-backend-blood`, `banger`, `bitty`, `bls`, `bmoi`, `bond`, `brash`, `bring`, `bssh`, `bvid`. A bare project name means `~/coding/blood/<name>`; old `~/coding/<name>` refs in prompts or notes mean the same.
 
-- Before creating textures or 3D models from scratch, check open-source options. For models, also scan [Quixel Megascans](https://www.fab.com/sellers/Quixel%20Megascans) for reusable objects. Check licenses and fit for both sources.
+- Before creating assets, check [OpenVFX](https://openvfx.ai/zh/assets/). Check open-source textures and 3D models, plus [Quixel Megascans](https://www.fab.com/sellers/Quixel%20Megascans) for models. Verify licenses and fit.
 - For every Brightwick activity, include Kevin and Helen (husband and wife), Harry Pawter (teddy bear) and Filippe (seal). Let any of the four lead and give each a meaningful role throughout. At each Brightwick task start, refresh [Helen’s preferences](references/brightwick.md) and this rule.
 - For Brightwick, draw inspiration from Animal Crossing, Stardew Valley, Disney Dreamlight Valley, Heartopia, Petit Planet, My Time at Sandrock, Story of Seasons, and Hogwarts Legacy. Keep Brightwick’s characters, art, music and world original.
 - For public link previews, run `~/coding/blood/blink/target/blink URL --all --audit` before and after changes. Always open previews in Google Chrome, never Firefox.

@@ -40,3 +40,4 @@ and every shard before validating, so no admission escapes the gate.
 skills admitted 2026-12-31.
 
 PASS · Beat Bloodshot recaps (2026-12-31). Value 4, uniqueness 2, 201 rule bytes, cost 50.25, score 19.90. The eight-day recap needs an organization filter and daily commit counts. Blood-shot covers rendering, blood-app covers setup and blood-publish covers release surfaces.
+- PASS · 2026-12-31 · Open assets rule extension. V4 U1, 224 bytes, cost 56.0, score 16.07. Open assets and img-gen omit the requested OpenVFX catalog. Its camping pack matches existing tent and light models.
