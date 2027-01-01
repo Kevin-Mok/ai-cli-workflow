@@ -611,6 +611,8 @@
 "dot_agents/skills/tui/assets/starter/theme.ts"
 "dot_agents/skills/tui/assets/starter/tsconfig.json"
 "dot_agents/skills/tui/assets/starter/tui.tsx"
+"dot_agents/skills/twitter-docs/SKILL.md"
+"dot_agents/skills/twitter-docs/scripts/capture-tweets.py"
 "dot_agents/skills/user-doc/SKILL.md"
 "dot_agents/skills/vercel-react-best-practices/LICENSE"
 "dot_agents/skills/vercel-react-best-practices/SKILL.md"

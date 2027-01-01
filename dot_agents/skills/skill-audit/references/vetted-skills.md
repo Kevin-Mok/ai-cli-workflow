@@ -16,7 +16,7 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Brightwick family rule (PASS). All four walkers can lead and contribute to every activity. Refresh design preferences at task start.
 - Brightwick direction rule (PASS). Keep the named cozy game influences and the originality requirement specific to Brightwick.
-- Tweet docs capture (PASS). Discord unfurls are the route to the images of deleted, protected or NSFW-flagged posts; capture originals into `docs/tweets/<tweet-id>-<author>/` with a `post.txt` provenance file (skill `twitter-docs`).
+- Tweet docs capture (PASS). Use `twitter-docs` to merge Discord unfurls by tweet ID and save original images with `post.txt` and `images.txt`. [Admission](../../../../docs/skill-admissions-shards/2027-01-01-twitter-docs.json)
 
 - Game README rule (PASS). Teach new players the story and core mechanics before setup. Refresh for each minor or major release.
 
@@ -142,7 +142,7 @@ were not individually ranked and do not create extra rows here.
 | pr-38:impeccable | 4 | 2 | 94 | 12195 | 328 | 3.05 | Pinned same-slot swap; shorter trigger | 22 all-cwd reads; frontend umbrella | none |
 | pr-37:feedback-memory | unknown | unknown | unknown | unknown | unknown | unknown | Keeper update; no new catalog slot | not scored; unchanged description; +~1.2 KB body/~30 weighted tok; keeper L32/F28 | none |
 | pr-55:file-size-guard | unknown | unknown | 0 | unknown | unknown | unknown | Hook complements on-demand size audit | not scored; zero recurring tokens; commit-time file cap | none |
-| existing:twitter-docs | 3 | 2 | 364 | 3610 | 181.25 | 4.41 | Only skill owning tweet media capture and docs provenance | 2027-01-01 three X threads; Discord unfurl route | none |
+| existing:twitter-docs | 3 | 2 | 253 | 3042 | 139.3 | 5.74 | Only skill owning tweet media capture and docs provenance | 2027-01-01 four X posts, 40 images via Discord unfurls | none |
 
 ## REJECT
 
@@ -995,8 +995,8 @@ A commit cannot embed its own SHA; keep pending evidence honest.
     },
     "repo:twitter-docs": {
       "candidate": "existing:twitter-docs",
-      "description": "Use when capturing the images of X/Twitter posts into a repository docs directory (\"save this tweet to docs\", \"pull the images from this thread\", \"capture tweet 1588417384480252050\"), especially posts that the public web hides. Reads Discord message ids through Discord unfurls because deleted, protected and NSFW-flagged posts return no body from the public APIs.",
-      "description_sha256": "bb1b165ae78b5e3ccfd97734ef1101fbf938a2369517df0ee3e0bf60d7a1af78",
+      "description": "Use for \"capture tweet images\", \"tweet into docs\" or \"unfurl thread images\". Resolve Discord message IDs through Discord unfurls to save X/Twitter originals from pbs.twimg.com with source links when public mirrors return 404 or no body for hidden posts.",
+      "description_sha256": "3816544998d7ab6c2f1f8ccfc7eb9f89e691527755897610a603fa176c4fd034",
       "job": "Capture X/Twitter post media into repository docs through Discord unfurls.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
