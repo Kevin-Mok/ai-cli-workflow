@@ -9421,6 +9421,15 @@
  ],
  "reports": [
   {
+   "sha256": "a99f6799072be007a636d1233c367011dd0aa64a34d0e2f633a7aa9bfa5432b0",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2027-01-01-local-clone.md"
+   ],
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new incident class. The filesystem boundary diagnosis is already documented for Git operations. The report records a scoped clone workaround without changing global behavior."
+  },
+  {
    "sha256": "3b661fb1dc6c2908178a8cec10f6687e1f9197c2b25d83f2a671b4b234d14065",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/.worktrees/pbr-models/docs/postmortem/2027-01-01-pbr-preview-bytes.md"
