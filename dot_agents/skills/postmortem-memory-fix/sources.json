@@ -9422,6 +9422,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-bath-motion.md"
+   ],
+   "sha256": "da8ba897e80fd8803beafa2f22437650b807a281e3b58bd120078ebd68ef5fa4",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new shared remedy. Brightwick tests projected bare-face proportions against town and samples bath poses across beat boundaries. The rig and timing details belong to the game."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/beat/docs/postmortem/2026-12-31-duplicate-chart.md"
    ],
    "sha256": "d384d1965a2921f9cf44efacbb637031228e26ba8ca2f5b84ec57ec48146815b",
