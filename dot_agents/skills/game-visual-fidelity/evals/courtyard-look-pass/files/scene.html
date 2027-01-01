@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Courtyard</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block}</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three'
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x8899aa)
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200)
+camera.position.set(6, 4, 8)
+camera.lookAt(0, 0.8, 0)
+
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.setSize(innerWidth, innerHeight)
+renderer.setPixelRatio(devicePixelRatio)
+document.body.appendChild(renderer.domElement)
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2))
+const key = new THREE.DirectionalLight(0xffffff, 1.5)
+key.position.set(4, 8, 3)
+scene.add(key)
+
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x8a8175, roughness: 0.5, metalness: 0 })
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x9c9488, roughness: 0.5, metalness: 0 })
+const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.5, metalness: 0 })
+const barrelMat = new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.4, metalness: 0.8 })
+const lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0, emissive: 0xffd9a0, emissiveIntensity: 1 })
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), floorMat)
+floor.rotation.x = -Math.PI / 2
+scene.add(floor)
+
+function wall(x, z, ry) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(10, 3, 0.4), wallMat)
+  mesh.position.set(x, 1.5, z)
+  mesh.rotation.y = ry
+  return mesh
+}
+scene.add(wall(0, -5, 0), wall(-5, 0, Math.PI / 2), wall(5, 0, -Math.PI / 2))
+
+for (const [x, z, r] of [[-2, 1, 0.2], [-1, 2, -0.4], [1.4, -1, 0.1], [2.5, 0.4, 0.7], [0.2, -3, -0.2]]) {
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), crateMat)
+  crate.position.set(x, 0.5, z)
+  crate.rotation.y = r
+  scene.add(crate)
+}
+
+const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1, 16), barrelMat)
+barrel.position.set(-3.2, 0.5, -1.5)
+scene.add(barrel)
+
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), lampMat)
+lamp.position.set(2.2, 2.4, -4.6)
+scene.add(lamp)
+
+const clock = new THREE.Clock()
+function frame() {
+  requestAnimationFrame(frame)
+  const t = clock.getElapsedTime()
+  camera.position.set(Math.cos(t * 0.15) * 8, 4 + Math.sin(t * 0.3) * 0.3, Math.sin(t * 0.15) * 8)
+  camera.lookAt(0, 0.8, 0)
+  renderer.render(scene, camera)
+}
+frame()
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(innerWidth, innerHeight)
+})
+</script>

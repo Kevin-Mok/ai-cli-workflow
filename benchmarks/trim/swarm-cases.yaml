@@ -655,6 +655,13 @@
       "expected": [
         "browser-game-feel"
       ]
+    },
+    {
+      "id": "game-visual-fidelity-pass",
+      "prompt": "Our game scene looks flat and plastic: the props look pasted on, the materials have no surface response, and there are no contact shadows. Make the look read real at thumbnail size.",
+      "expected": [
+        "game-visual-fidelity"
+      ]
     }
   ]
 }

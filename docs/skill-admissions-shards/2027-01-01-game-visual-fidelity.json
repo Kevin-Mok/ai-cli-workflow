@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "scope": "Game visual fidelity skill admitted 2027-01-01, measured against dot_agents/skills/game-visual-fidelity.",
+  "entries": [
+    {
+      "date": "2027-01-01",
+      "name": "game-visual-fidelity",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 4,
+      "uniqueness": 2,
+      "description_bytes": 379,
+      "body_bytes": 9736,
+      "description_tokens": 94.75,
+      "body_tokens": 2434,
+      "weighted_cost": 338.15,
+      "score": 2.9572674848440044,
+      "evidence": "2027-01-01: the user pasted a 21-lever fidelity checklist (materials, lighting, geometry, camera and post) and asked for a game dev skill to think about it, naming the skill. Closest precedents are browser-game-feel (gameplay systems only), web-fps (frame delivery only) and frontend-design (web UI only).",
+      "distinct": "browser-game-feel owns gameplay systems; web-fps owns frame budget and quality presets; frontend-design owns web UI; img-gen runs one image job. No installed skill owns the look pass: material response, grounding, light shape, silhouette detail and camera/post, or the same levers applied to texture and model prompts.",
+      "case_ids": [
+        "game-visual-fidelity-pass"
+      ],
+      "precedents": [
+        "existing:browser-game-feel",
+        "existing:web-fps",
+        "existing:frontend-design"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "cost_basis": "measured UTF-8 bytes/4",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    }
+  ]
+}

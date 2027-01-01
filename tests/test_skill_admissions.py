@@ -256,8 +256,9 @@ class SkillAdmissionsTest(unittest.TestCase):
                           'web-fps-auto-quality', 'gauntlet-climb', 'gauntlet-default', 'gauntlet-eval',
                           'blood-cli-flag-contract', 'blood-tui-frame', 'blood-gui-patch', 'blood-web-wasm',
                           'blood-publish-surfaces', 'blood-taste-voice', 'blood-ux-tokens', 'blood-shot-film',
-                          'blood-heroui-choice', 'twitter-docs-capture', 'game-feel-systems'])
-        self.assertEqual(baseline['exact_matches'], 89)
+                          'blood-heroui-choice', 'twitter-docs-capture', 'game-feel-systems',
+                          'game-visual-fidelity-pass'])
+        self.assertEqual(baseline['exact_matches'], 90)
         self.assertTrue(any(not case['expected'] for case in cases))
         self.assertTrue(any(len(case['expected']) > 1 for case in cases))
         catalog = TRIGGER['load_catalog'](ROOT)

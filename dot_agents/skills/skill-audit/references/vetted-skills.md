@@ -20,6 +20,8 @@ states. An approved ADD is not proof that private-branch intake has landed.
 
 - Game feel systems (PASS). Use `browser-game-feel` to route a stiffness complaint to one of eight gameplay systems and fix the cause instead of adding effects. `web-fps` keeps frame delivery and quality presets. [Admission](../../../../docs/skill-admissions-shards/2027-01-01-browser-game-feel.json)
 
+- Visual fidelity levers (PASS). Use `game-visual-fidelity` for a flat, plastic or prototype-looking game scene, prop or generated asset: material response, grounding, light shape, silhouette and camera/post, plus texture and model prompts. `browser-game-feel` keeps gameplay systems and `web-fps` keeps frame budget. [Admission](../../../../docs/skill-admissions-shards/2027-01-01-game-visual-fidelity.json)
+
 - Game README rule (PASS). Teach new players the story and core mechanics before setup. Refresh for each minor or major release.
 
 - Brightwick preview rule (PASS). Post each tested build with verified PC, Wi-Fi and Tailscale links. Keep the Discord channel ID private.
@@ -146,6 +148,7 @@ were not individually ranked and do not create extra rows here.
 | pr-55:file-size-guard | unknown | unknown | 0 | unknown | unknown | unknown | Hook complements on-demand size audit | not scored; zero recurring tokens; commit-time file cap | none |
 | existing:twitter-docs | 3 | 2 | 253 | 3042 | 139.3 | 5.74 | Only skill owning tweet media capture and docs provenance | 2027-01-01 four X posts, 40 images via Discord unfurls | none |
 | existing:browser-game-feel | 4 | 2 | 393 | 9880 | 345.25 | 2.90 | Only skill owning gameplay feel and game systems; web-fps keeps performance | 2027-01-01 eight field-note cards via a Discord message ID; three eval cases with baselines | none |
+| existing:game-visual-fidelity | 4 | 2 | 379 | 9736 | 338.15 | 2.96 | Only skill owning game look fidelity; feel and frame budget stay separate | 2027-01-01 user-pasted 21-lever fidelity checklist; three eval cases with baselines | none |
 
 ## REJECT
 
@@ -528,6 +531,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when a browser game feels stiff, floaty or like a demo: object pooling, fixed-timestep gameplay, screen shake, camera lerp with deadzone, spatial-hashed collisions, state-machine enemies, predictive aiming, pitch-varied sound. Also for frame-rate-dependent movement, weightless hits, jittery camera, collision scaling, or stutter under load. Not frame-rate or quality presets: see web-fps.",
       "description_sha256": "8a57035352523c8afd145756662dc3578fd8826cfb39a51758bc42533db94683",
       "job": "Route a game-feel complaint to one gameplay system and fix its cause.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:game-visual-fidelity": {
+      "candidate": "existing:game-visual-fidelity",
+      "description": "Use when a game scene, prop, character or generated asset looks flat, plastic or washed out. Covers PBR response, normal maps, weathering, decals, HDRI, contact shadows, AO, rim light, subsurface, micro-bevels, panel seams, silhouette, clutter, ACES, fog, bloom, DOF, plus prompts for textures, models and renders. Not gameplay feel (browser-game-feel) or frame budget (web-fps).",
+      "description_sha256": "4335aa8561aaa84f9c4b2679e70fc122a882f6b689b520d63593ff9faa870f9e",
+      "job": "Run the material, lighting, geometry and camera fidelity pass on game looks and asset prompts.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"
