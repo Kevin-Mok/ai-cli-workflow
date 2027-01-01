@@ -9421,6 +9421,15 @@
  ],
  "reports": [
   {
+   "sha256": "74a32a1c2c54dcaf31df1910889555146e6cbf35a1fffacc800b27d893b70ec0",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-window-preview.md"
+   ],
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new learning. A free CDP port and isolated saved room reproduced the window check without changing browser defaults."
+  },
+  {
    "sha256": "a99f6799072be007a636d1233c367011dd0aa64a34d0e2f633a7aa9bfa5432b0",
    "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2027-01-01-local-clone.md"
