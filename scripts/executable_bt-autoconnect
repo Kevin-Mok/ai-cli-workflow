@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""bt-autoconnect — take the speaker back whenever it is in pairing mode.
+
+The speaker is only discoverable while it is in pairing mode (or unowned), so a
+successful scan means somebody just asked to connect. This daemon polls: while
+the speaker is disconnected it scans, and the moment the speaker advertises it
+runs `bt-pair`, which pairs, connects, routes the default sink and moves app
+streams. While the speaker is connected it only re-checks, so it never steals
+audio from a phone that is still playing.
+
+Usage examples:
+  bt-autoconnect                     # background loop for the default speaker
+  bt-autoconnect --once              # one cycle, then exit
+  bt-autoconnect --name "Boom 2" --retry 8
+  bt-autoconnect --dry-run --once    # print the plan, run nothing
+
+Environment overrides (flags win):
+  BT_AUTOCONNECT_NAME   default target name substring ("soundcore Boom 2")
+  BT_AUTOCONNECT_MAC    default target MAC (empty means match by name)
+  BT_AUTOCONNECT_HELPER bt-pair executable ("bt-pair" from PATH)
+
+Exit codes: 0 connected, 2 usage error, 3 runtime failure or not connected, 130 interrupt.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+PROG = "bt-autoconnect"
+DEFAULT_NAME = "soundcore Boom 2"
+MAC_RE = re.compile(r"^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$", re.IGNORECASE)
+
+
+class UsageError(Exception):
+    """Bad invocation: exit 2."""
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description=(
+            "Watch for a Bluetooth speaker entering pairing mode and run bt-pair "
+            "to claim it, then keep quiet while it stays connected."
+        ),
+        epilog=(
+            "examples:\n"
+            f"  {PROG}\n"
+            f"  {PROG} --once --plain\n"
+            f'  {PROG} --name "Boom 2" --retry 8\n'
+            "exit codes: 0 connected, 2 usage, 3 not connected, 130 interrupt"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--name",
+        default=os.environ.get("BT_AUTOCONNECT_NAME", DEFAULT_NAME),
+        help=f"name substring to watch (default: {DEFAULT_NAME!r})",
+    )
+    parser.add_argument(
+        "--mac",
+        default=os.environ.get("BT_AUTOCONNECT_MAC", ""),
+        help="exact MAC to watch; empty matches by name",
+    )
+    parser.add_argument(
+        "--helper",
+        default=os.environ.get(
+            "BT_AUTOCONNECT_HELPER", os.path.expanduser("~/scripts/bt-pair")
+        ),
+        help="bt-pair command to run on appearance (default: ~/scripts/bt-pair)",
+    )
+    parser.add_argument(
+        "--scan-timeout",
+        type=float,
+        default=8.0,
+        help="seconds bt-pair may scan each attempt (default: 8)",
+    )
+    parser.add_argument(
+        "--retry",
+        type=float,
+        default=12.0,
+        help="seconds between attempts while disconnected (default: 12)",
+    )
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=30.0,
+        help="seconds between connected re-checks (default: 30)",
+    )
+    parser.add_argument("--once", action="store_true", help="run one cycle and exit")
+    parser.add_argument("--dry-run", action="store_true", help="print the plan, run nothing")
+    parser.add_argument("--json", action="store_true", help="print JSON events")
+    parser.add_argument("--plain", action="store_true", help="ASCII output, no emoji glyphs")
+    parser.add_argument("--quiet", action="store_true", help="errors only")
+    ns = parser.parse_args(argv)
+
+    if ns.mac and not MAC_RE.match(ns.mac):
+        raise UsageError(f"--mac expects a MAC like 5C:D1:9C:AE:8D:E6, got {ns.mac!r}")
+    if not ns.mac and not ns.name.strip():
+        raise UsageError("pass --name or --mac; both are empty")
+    for flag in ("scan_timeout", "retry", "interval"):
+        if getattr(ns, flag) <= 0:
+            raise UsageError(f"--{flag.replace('_', '-')} must be greater than 0")
+    return ns
+
+
+def glyphs(plain: bool) -> dict[str, str]:
+    if plain:
+        return {"ok": "[ok]", "fail": "[error]", "info": "[info]", "wait": "[..]"}
+    return {"ok": "✅", "fail": "❌", "info": "ℹ️", "wait": "🔄"}
+
+
+def helper_command(ns: argparse.Namespace) -> list[str]:
+    path = shutil.which(ns.helper) or os.path.expanduser(ns.helper)
+    if not path or not os.access(path, os.X_OK):
+        raise UsageError(
+            f"bt-pair not found at {ns.helper!r}; install linux-config scripts or pass --helper"
+        )
+    command = [
+        path, "--scan-timeout", str(int(ns.scan_timeout)), "--quiet",
+        "--json", "--sink-wait", "5",
+    ]
+    if ns.mac:
+        command += ["--mac", ns.mac]
+    else:
+        command += ["--name", ns.name]
+    return command
+
+
+def attempt(command: list[str], ns: argparse.Namespace) -> dict:
+    """Run bt-pair once and return its JSON result, whatever the exit code."""
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=ns.scan_timeout + 60,
+                                check=False)
+    except subprocess.TimeoutExpired:
+        return {"error": "bt-pair timed out", "connected": False}
+    except OSError as exc:
+        return {"error": f"could not run bt-pair: {exc}", "connected": False}
+    text = result.stdout.strip()
+    if not text:
+        return {"error": result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "no output",
+                "connected": False}
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return {"error": f"bt-pair printed no JSON: {text.splitlines()[0]}", "connected": False}
+    payload["connected"] = bool(payload.get("connected"))
+    return payload
+
+
+def connected_from_info(text: str) -> bool:
+    """True when `bluetoothctl info` reports an established link."""
+    return any(line.strip() == "Connected: yes" for line in text.splitlines())
+
+
+def is_connected(mac: str) -> bool:
+    """Cheap check so a connected speaker costs one short call per interval."""
+    out = subprocess.run(
+        ["bluetoothctl", "info", mac], capture_output=True, text=True, timeout=15, check=False
+    ).stdout
+    return connected_from_info(out)
+
+
+def emit(payload: dict, ns: argparse.Namespace) -> None:
+    if ns.quiet and not payload.get("error"):
+        return
+    if ns.json:
+        print(json.dumps(payload, sort_keys=True), flush=True)
+        return
+    g = glyphs(ns.plain)
+    if payload.get("error"):
+        print(f"{g['fail']} {payload['error']}", file=sys.stderr, flush=True)
+        return
+    if payload.get("connected"):
+        print(f"{g['ok']} connected {payload.get('name', '')} ({payload.get('mac', '')})", flush=True)
+    else:
+        print(f"{g['wait']} waiting: {payload.get('hint', 'speaker not in pairing mode')}", flush=True)
+
+
+def cycle(ns: argparse.Namespace, known_mac: str) -> tuple[bool, str]:
+    """One poll: re-check a known MAC, otherwise scan and connect."""
+    if known_mac and is_connected(known_mac):
+        emit({"connected": True, "mac": known_mac, "name": ns.name}, ns)
+        return True, known_mac
+    payload = attempt(helper_command(ns), ns)
+    emit(payload, ns)
+    if payload.get("connected"):
+        return True, payload.get("mac", known_mac) or known_mac
+    return False, known_mac
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        ns = parse_args(sys.argv[1:] if argv is None else argv)
+        command = helper_command(ns)
+    except UsageError as exc:
+        print(f"{glyphs(False)['fail']} {exc}", file=sys.stderr)
+        print(f"run '{PROG} --help' for usage", file=sys.stderr)
+        return 2
+    except SystemExit as exc:  # argparse already printed help/usage
+        return 0 if exc.code == 0 else 2
+
+    if ns.dry_run:
+        plan = {
+            "action": "plan",
+            "target": ns.mac or ns.name,
+            "helper": command[0],
+            "retry": ns.retry,
+            "interval": ns.interval,
+            "connected_check": f"bluetoothctl info {ns.mac}" if ns.mac else "none until first connect",
+        }
+        if ns.json:
+            print(json.dumps(plan, indent=2, sort_keys=True))
+        elif not ns.quiet:
+            g = glyphs(ns.plain)
+            print(f"{g['info']} dry run: watch {plan['target']}, run {plan['helper']} while disconnected")
+            print(f"{g['info']} retry {int(ns.retry)}s, connected re-check {int(ns.interval)}s")
+        return 0
+
+    known = ns.mac.upper()
+    failures = 0
+    try:
+        while True:
+            connected, known = cycle(ns, known)
+            if ns.once:
+                return 0 if connected else 3
+            failures = 0 if connected else failures + 1
+            sleep_for = ns.interval if connected else ns.retry * min(failures, 3)
+            time.sleep(sleep_for)
+    except KeyboardInterrupt:
+        print(f"{glyphs(ns.plain)['fail']} interrupted", file=sys.stderr)
+        return 130
+    except UsageError as exc:
+        print(f"{glyphs(ns.plain)['fail']} {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

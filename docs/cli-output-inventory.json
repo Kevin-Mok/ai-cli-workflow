@@ -776,6 +776,11 @@
       "classification": "third-party-only"
     },
     {
+      "path": "scripts/executable_bt-autoconnect",
+      "language": "python",
+      "classification": "new tool; emoji state lines, --plain ASCII, --json events, --quiet"
+    },
+    {
       "path": "scripts/executable_bt-pair",
       "language": "python",
       "classification": "new tool; emoji default, --plain ASCII, --json, progress on stderr"

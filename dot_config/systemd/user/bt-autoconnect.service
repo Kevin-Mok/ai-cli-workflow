@@ -1,0 +1,15 @@
+# X-Repo-Managed=true
+[Unit]
+Description=Reclaim the Bluetooth speaker when it is in pairing mode
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=%h/scripts/bt-autoconnect
+Environment="PATH=%h/.local/bin:%h/scripts:/usr/local/bin:/usr/bin:/bin"
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

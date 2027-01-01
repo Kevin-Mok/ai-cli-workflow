@@ -84,6 +84,26 @@ To send Spotify back to its own cable, move its stream by index:
 pactl move-sink-input "$(pactl list short sink-inputs | awk '/Spotify/{print $1}')" spotify_cable
 ```
 
+### Reclaim the speaker automatically
+
+`bt-autoconnect.service` keeps `bt-pair` running in the background. While the
+speaker is connected it only re-checks every 30 s; while it is disconnected it
+scans every ~12 s and claims the speaker as soon as it advertises, which is what
+the speaker does when you press its pairing button to switch away from a phone.
+A connected phone is not discoverable, so the desktop does not steal a playing
+link. Check or steer it with:
+
+```sh
+systemctl --user status bt-autoconnect
+journalctl --user -u bt-autoconnect -n 20
+systemctl --user stop bt-autoconnect      # stop reclaiming on purpose
+bt-autoconnect --once --plain            # one manual cycle
+```
+
+Verify a reclaim by disconnecting and watching the journal: the service
+reports `✅ connected soundcore Boom 2` and the `bluez_output` sink returns
+within about half a minute.
+
 The `soundcore Boom 2` has no 3.5 mm AUX and its USB-C port carries no audio, so
 Bluetooth is the only route. Because the speaker advertises SBC only, expect
 roughly 150-250 ms latency: fine for music, visibly late for video. A USB
