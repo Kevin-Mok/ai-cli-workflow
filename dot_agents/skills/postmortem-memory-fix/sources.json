@@ -9422,6 +9422,15 @@
  "reports": [
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-canoe-motion.md"
+   ],
+   "sha256": "5e751aa26a1ba95f13948f5f88e11abcb55fe075f53e89346c77e6d51bf2cd4c",
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new general guidance. The dressed rig, paddle stations and shoe clearance are specific to Brightwick. The game regression verifies contact in the hull frame and the existing browser fallback covers the failed draw."
+  },
+  {
+   "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-openvfx.md"
    ],
    "sha256": "e717561300924eec85a198745d391cc775712da4df3ef67b47b5a3892267f5a3",
