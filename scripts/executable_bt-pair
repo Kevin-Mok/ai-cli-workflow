@@ -105,6 +105,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="seconds to allow each BlueZ call (default: 30)",
     )
     parser.add_argument(
+        "--no-route",
+        dest="route",
+        action="store_false",
+        help="leave the default sink and app streams alone after connecting",
+    )
+    parser.add_argument(
         "--sink-wait",
         type=float,
         default=8.0,
@@ -198,13 +204,20 @@ def render(result: dict, plain: bool, quiet: bool, as_json: bool) -> str:
         lines.append(f"{g['info']} {len(result['devices'])} known device(s)")
         for dev in result["devices"]:
             state = "connected" if dev.get("connected") else "paired" if dev.get("paired") else "seen"
-            lines.append(f"{g['step']} {dev.get('mac', '-')}  {dev.get('name', '(unnamed)')}  [{state}]")
+            transport = "classic" if dev.get("class") else "le"
+            lines.append(
+                f"{g['step']} {dev.get('mac', '-')}  {dev.get('name', '(unnamed)')}"
+                f"  [{state}, {transport}]"
+            )
         return "\n".join(lines)
     if result.get("action") == "plan":
         lines.append(f"{g['info']} dry run: no BlueZ changes made")
         lines.append(f"{g['step']} adapter: {result['adapter']}")
         lines.append(f"{g['step']} target:  {result.get('mac') or result.get('name')}")
-        lines.append(f"{g['step']} pair, trust={result['trust']}, connect={result['connect']}")
+        lines.append(
+            f"{g['step']} pair, trust={result['trust']}, connect={result['connect']}, "
+            f"route={result['route']}"
+        )
         return "\n".join(lines)
     if result.get("error"):
         lines.append(f"{g['fail']} {result['error']}")
@@ -217,6 +230,10 @@ def render(result: dict, plain: bool, quiet: bool, as_json: bool) -> str:
     lines.append(f"{g['step']} trusted: {result['trusted']}  connected: {result['connected']}")
     if result.get("sink"):
         lines.append(f"{g['step']} audio sink: {result['sink']}")
+        if result.get("default_sink"):
+            lines.append(f"{g['step']} default sink: {result['default_sink']}")
+        if result.get("moved") is not None:
+            lines.append(f"{g['step']} app streams moved: {result['moved']}")
     elif result["connected"] and not plain:
         lines.append(
             f"{g['info']} Bluetooth link is up but no A2DP sink appeared: the device "
@@ -243,6 +260,38 @@ def require_tools() -> None:
         import gi  # noqa: F401
     except ImportError as exc:
         raise RuntimeFailure(f"python3-gi missing ({exc}); sudo apt install python3-gi") from exc
+
+
+A2DP_SINK_UUID = "0000110b-0000-1000-8000-00805f9b34fb"
+A2DP_SOURCE_UUID = "0000110a-0000-1000-8000-00805f9b34fb"
+CLASSIC_SCORE = 4
+
+
+def score_device(device: dict) -> int:
+    """Prefer a classic BR/EDR audio endpoint over an LE-only twin."""
+    score = 0
+    if device.get("class", 0):
+        score += CLASSIC_SCORE
+    uuids = set(device.get("uuids") or [])
+    if A2DP_SINK_UUID in uuids or A2DP_SOURCE_UUID in uuids:
+        score += 8
+    if device.get("icon") == "audio-card":
+        score += 2
+    if device.get("connected"):
+        score += 1
+    return score
+
+
+def pick_device(candidates: list[dict]) -> tuple[dict | None, list[dict]]:
+    """Best-scoring candidate, plus every candidate so a caller can report twins."""
+    if not candidates:
+        return None, []
+    ranked = sorted(
+        candidates,
+        key=lambda device: (score_device(device), device.get("paired", False)),
+        reverse=True,
+    )
+    return ranked[0], candidates
 
 
 class _Agent:
@@ -362,6 +411,7 @@ def _pair_flow(ns: argparse.Namespace) -> dict:
         announced = 0.0
         while time.monotonic() < deadline:
             objects = manager.GetManagedObjects()
+            candidates = []
             for path, interfaces in objects.items():
                 dev = interfaces.get("org.bluez.Device1")
                 if dev is None:
@@ -372,17 +422,24 @@ def _pair_flow(ns: argparse.Namespace) -> dict:
                     "name": str(dev.get("Name") or dev.get("Alias") or ""),
                     "paired": bool(dev.get("Paired", False)),
                     "connected": bool(dev.get("Connected", False)),
+                    "class": int(dev.get("Class", 0)),
+                    "icon": str(dev.get("Icon", "")),
+                    "uuids": [str(u).lower() for u in dev.get("UUIDs", [])],
                 }
                 if matches(candidate, mac, name):
-                    found = candidate
-                    break
-            if found:
+                    candidates.append(candidate)
+            best, all_matches = pick_device(candidates)
+            if best is not None and score_device(best) >= CLASSIC_SCORE:
+                found = best
                 break
+            if best is not None and time.monotonic() >= deadline:
+                found = best
             now = time.monotonic()
             if now - announced >= 5 and not ns.quiet:
+                seen = len([i for i in objects.values() if "org.bluez.Device1" in i])
                 progress(
-                    f"still scanning, {int(deadline - now)}s left, "
-                    f"{len([i for i in objects.values() if 'org.bluez.Device1' in i])} device(s) seen",
+                    f"still scanning, {int(deadline - now)}s left, {seen} device(s) seen, "
+                    f"{len(all_matches)} name match(es)",
                     ns,
                 )
                 announced = now
@@ -402,6 +459,12 @@ def _pair_flow(ns: argparse.Namespace) -> dict:
             f"{int(ns.scan_timeout)}s"
         )
 
+    if len(all_matches) > 1 and not ns.quiet:
+        progress(
+            f"{len(all_matches)} devices match {name!r}; using {found['mac']} "
+            "(classic audio endpoint preferred)",
+            ns,
+        )
     progress(f"pairing {found['name']} ({found['mac']})", ns)
     try:
         device = bus.get_object("org.bluez", found["path"])
@@ -460,7 +523,65 @@ def _pair_flow(ns: argparse.Namespace) -> dict:
         loop_thread.join(timeout=2)
 
     result["sink"] = wait_for_sink(ns)
+    result["default_sink"] = None
+    result["moved"] = None
+    if result["sink"] and ns.route:
+        result["default_sink"] = set_default_sink(result["sink"], ns)
+        result["moved"] = move_app_streams(result["sink"], ns)
     return result
+
+
+def _pactl(*args: str) -> str:
+    if shutil.which("pactl") is None:
+        return ""
+    try:
+        return subprocess.run(
+            ["pactl", *args], capture_output=True, text=True, timeout=10, check=False
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def set_default_sink(sink: str, ns: argparse.Namespace) -> str | None:
+    _pactl("set-default-sink", sink)
+    current = _pactl("get-default-sink").strip()
+    return current or None
+
+
+def _app_streams() -> list[tuple[int, str | None, bool]]:
+    """(index, application name, is_loopback) for every sink input."""
+    streams: list[tuple[int, str | None, bool]] = []
+    index = None
+    app = None
+    loopback = False
+    for line in _pactl("list", "sink-inputs").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("Sink Input #"):
+            if index is not None:
+                streams.append((index, app, loopback))
+            index = int(stripped.split("#", 1)[1])
+            app = None
+            loopback = False
+        elif stripped.startswith("application.name"):
+            app = stripped.split("=", 1)[1].strip().strip('"')
+        elif stripped.startswith("media.name") and "loopback" in stripped.lower():
+            loopback = True
+    if index is not None:
+        streams.append((index, app, loopback))
+    return streams
+
+
+def move_app_streams(sink: str, ns: argparse.Namespace) -> int:
+    """Move real application streams (not loopbacks) onto the new sink."""
+    moved = 0
+    for index, app, loopback in _app_streams():
+        if app is None or loopback:
+            continue
+        if _pactl("move-sink-input", str(index), sink) is not None:
+            moved += 1
+    if moved and not ns.quiet:
+        progress(f"moved {moved} app stream(s) to {sink}", ns)
+    return moved
 
 
 def wait_for_sink(ns: argparse.Namespace) -> str | None:
@@ -508,6 +629,9 @@ def list_devices() -> dict:
             "name": str(dev.get("Name") or dev.get("Alias") or ""),
             "paired": bool(dev.get("Paired", False)),
             "connected": bool(dev.get("Connected", False)),
+            "class": int(dev.get("Class", 0)),
+            "icon": str(dev.get("Icon", "")),
+            "uuids": [str(u).lower() for u in dev.get("UUIDs", [])],
         })
     devices.sort(key=lambda item: item["name"].lower())
     return {"action": "list", "devices": devices}
@@ -531,6 +655,7 @@ def main(argv: list[str] | None = None) -> int:
             "name": None if requested_mac(ns) else requested_name(ns),
             "trust": ns.trust,
             "connect": ns.connect,
+            "route": ns.route,
         }
         if ns.json or not ns.quiet:
             print(render(result, ns.plain, ns.quiet, ns.json))
@@ -557,8 +682,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{glyphs(ns.plain)['fail']} interrupted", file=sys.stderr)
         return 130
     except Exception as exc:  # unexpected BlueZ/D-Bus shape
+        import traceback
+
         details = f"{type(exc).__name__}: {exc}"
-        payload = {"error": "unexpected failure", "details": details if ns.details else None}
+        payload = {
+            "error": f"unexpected failure ({details})",
+            "hint": "Rerun with --details to see the full traceback.",
+        }
+        if ns.details:
+            payload["details"] = traceback.format_exc()
         if ns.json:
             print(render(payload, True, False, True))
         else:

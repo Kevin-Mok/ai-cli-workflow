@@ -136,6 +136,34 @@ class HelperTests(unittest.TestCase):
         self.assertTrue(text.isascii(), text)
         self.assertIn("[ok]", text)
 
+    def test_classic_audio_candidate_beats_le_twin(self) -> None:
+        le_twin = {"mac": "5C:D1:9C:B0:FD:68", "name": "soundcore Boom 2",
+                   "paired": True, "class": 0, "icon": "", "uuids": []}
+        classic = {"mac": "5C:D1:9C:AE:8D:E6", "name": "soundcore Boom 2",
+                   "paired": False, "class": 0x240404, "icon": "audio-card",
+                   "uuids": ["0000110b-0000-1000-8000-00805f9b34fb"]}
+        self.assertGreater(self.module.score_device(classic), self.module.score_device(le_twin))
+        best, all_matches = self.module.pick_device([le_twin, classic])
+        self.assertEqual(len(all_matches), 2)
+        self.assertEqual(best["mac"], "5C:D1:9C:AE:8D:E6")
+
+    def test_pick_device_empty(self) -> None:
+        best, all_matches = self.module.pick_device([])
+        self.assertIsNone(best)
+        self.assertEqual(all_matches, [])
+
+    def test_list_render_shows_transport(self) -> None:
+        result = {"action": "list", "devices": [
+            {"mac": "5C:D1:9C:AE:8D:E6", "name": "soundcore Boom 2",
+             "paired": True, "connected": True, "class": 0x240404},
+            {"mac": "5C:D1:9C:B0:FD:68", "name": "soundcore Boom 2",
+             "paired": True, "connected": False, "class": 0},
+        ]}
+        text = self.module.render(result, True, False, False)
+        self.assertIn("classic]", text)
+        self.assertIn(", le]", text)
+        self.assertTrue(text.isascii(), text)
+
     def test_error_render_plain_has_no_glyphs(self) -> None:
         text = self.module.render({"error": "no device", "hint": "press pair"}, True, False, False)
         self.assertTrue(text.isascii(), text)
