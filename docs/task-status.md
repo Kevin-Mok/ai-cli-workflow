@@ -608,3 +608,7 @@ Recorded the verified editor check in incident memory. The brief opened in Neovi
 ## feat(fish): map bu to Bullet
 
 Preserve the Buku shortcut as a comment. Verify interactive expansion with check-fish-abbr before commit.
+
+## Brightwick drawing room brief check
+
+Recorded the successful Neovim check and verified the handoff copies. Existing backup and terminal records block the shared ledger checker. Keep the shell command simple.
