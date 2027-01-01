@@ -1103,6 +1103,7 @@
 "scripts/executable_mute-gba.sh"
 "scripts/executable_notification-font-test"
 "scripts/executable_notification-markdown-test"
+"scripts/executable_obs-extract"
 "scripts/executable_passmenu"
 "scripts/executable_privacy-gate"
 "scripts/executable_pywal-readable"

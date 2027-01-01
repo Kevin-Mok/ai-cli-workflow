@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Extract MP3 audio and transcribe SRT subtitles from video recordings.
+
+Usage:
+  obs-extract DIR                        # mp3 + srt for every mp4 in DIR
+  obs-extract DIR --out OUTDIR           # write results elsewhere
+  obs-extract DIR --dry-run              # show what would run
+  obs-extract DIR --model base.en --jobs 2
+  obs-extract "clip.mp4" --audio-only
+
+Each input video yields `<name>.mp3` (libmp3lame VBR q2) and `<name>.srt`
+(OpenAI Whisper). Existing sidecar files are kept unless --overwrite is given,
+so reruns only process missing outputs. Env overrides: OBS_EXTRACT_MODEL,
+OBS_EXTRACT_DEVICE, OBS_EXTRACT_LANGUAGE.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+MODEL = os.environ.get("OBS_EXTRACT_MODEL", "medium.en")
+DEVICE = os.environ.get("OBS_EXTRACT_DEVICE", "auto")
+LANGUAGE = os.environ.get("OBS_EXTRACT_LANGUAGE", "en")
+EXIT_USAGE = 2
+EXIT_FAIL = 3
+
+
+def fail(msg, code=EXIT_FAIL):
+    print(f"error: {msg}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def run(cmd, dry, log):
+    if dry:
+        print("+ " + " ".join(cmd))
+        return 0, ""
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    error = proc.stderr.strip()[-400:]
+    if proc.returncode != 0:
+        log(f"failed: {' '.join(cmd)}\n{error}")
+    return proc.returncode, error
+
+
+def probe_duration(path):
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True,
+    )
+    try:
+        return max(0.0, float(out.stdout.strip()))
+    except ValueError:
+        return 0.0
+
+
+def resolve_device(device):
+    if device != "auto":
+        return device
+    code = "import torch,sys;sys.exit(0 if torch.cuda.is_available() else 1)"
+    probe = subprocess.run([sys.executable, "-c", code], capture_output=True)
+    return "cuda" if probe.returncode == 0 else "cpu"
+
+
+def make_mp3(video, target, dry, log):
+    return run([
+        "ffmpeg", "-y", "-hide_banner", "-v", "error", "-nostdin",
+        "-i", str(video), "-vn", "-map", "0:a:0",
+        "-c:a", "libmp3lame", "-q:a", "2", str(target),
+    ], dry, log)
+
+
+def make_srt(source, target, args, device, dry, log):
+    cmd = [
+        "whisper", str(source),
+        "--model", args.model,
+        "--model_dir", args.model_dir,
+        "--device", device,
+        "--output_format", "srt",
+        "--output_dir", str(target.parent),
+        "--language", args.language,
+        "--task", args.task,
+        "--verbose", "False",
+    ]
+    code, error = run(cmd, dry, log)
+    if code != 0 or dry:
+        if code != 0 and device == "cuda" and "out of memory" in error:
+            log("hint: GPU is full; free it or rerun with --model base.en "
+                "or --device cpu")
+        return code
+    if not target.exists():
+        log(f"failed: whisper wrote no {target.name} in {target.parent}")
+        return EXIT_FAIL
+    return 0
+
+
+def build_plan(files, out, args):
+    entries = []
+    for video in files:
+        stem = video.stem
+        mp3 = out / (stem + ".mp3")
+        srt = out / (stem + ".srt")
+        entries.append({
+            "video": video,
+            "mp3": mp3,
+            "srt": srt,
+            "want_mp3": not args.subtitles_only and (args.overwrite or not mp3.exists()),
+            "want_srt": not args.audio_only and (args.overwrite or not srt.exists()),
+        })
+    return entries
+
+
+def process(entry, args, device, dry, log):
+    mp3_ok = srt_ok = True
+    if entry["want_mp3"]:
+        mp3_ok = make_mp3(entry["video"], entry["mp3"], dry, log)[0] == 0
+    source = entry["video"] if args.subtitles_only else entry["mp3"]
+    if entry["want_srt"] and (mp3_ok or source.exists()):
+        srt_ok = make_srt(source, entry["srt"], args, device, dry, log) == 0
+    return {
+        "video": str(entry["video"]),
+        "mp3": str(entry["mp3"]),
+        "srt": str(entry["srt"]),
+        "mp3_ok": mp3_ok,
+        "srt_ok": srt_ok,
+        "seconds": round(probe_duration(entry["video"]), 1),
+    }
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="obs-extract",
+        description="Extract MP3 audio and Whisper SRT subtitles from video recordings.",
+        epilog="example: obs-extract /mnt/usb-8tb/obs/12.31.26-karaoke",
+    )
+    ap.add_argument("input", help="directory of videos, or a single video file")
+    ap.add_argument("--out", help="output directory (default: beside the input)")
+    ap.add_argument("--ext", default="mp4", help="input extension without dot (default: mp4)")
+    ap.add_argument("--model", default=MODEL, help=f"whisper model (default: {MODEL})")
+    ap.add_argument("--model-dir", default=os.path.expanduser("~/.cache/whisper"),
+                    help="whisper model directory (default: ~/.cache/whisper)")
+    ap.add_argument("--device", default=DEVICE, choices=["auto", "cuda", "cpu"],
+                    help=f"whisper device (default: {DEVICE})")
+    ap.add_argument("--language", default=LANGUAGE, help=f"whisper language (default: {LANGUAGE})")
+    ap.add_argument("--task", default="transcribe", choices=["transcribe", "translate"])
+    ap.add_argument("--jobs", type=int, default=1, help="parallel files (default: 1)")
+    ap.add_argument("--audio-only", action="store_true", help="skip subtitles")
+    ap.add_argument("--subtitles-only", action="store_true", help="skip audio extraction")
+    ap.add_argument("--overwrite", action="store_true", help="replace existing mp3/srt")
+    ap.add_argument("--dry-run", action="store_true", help="print commands, change nothing")
+    ap.add_argument("--json", action="store_true", help="machine-readable summary")
+    ap.add_argument("--quiet", action="store_true", help="progress on stderr only")
+    ap.add_argument("--plain", action="store_true", help="no emoji or colour")
+    args = ap.parse_args(argv)
+
+    for tool in ("ffmpeg", "ffprobe"):
+        if not shutil.which(tool):
+            fail(f"{tool} not found. install hint: sudo apt install ffmpeg", EXIT_USAGE)
+    need_whisper = not args.audio_only
+    if need_whisper and not shutil.which("whisper"):
+        fail("whisper not found. install hint: pipx install openai-whisper", EXIT_USAGE)
+    if args.jobs < 1:
+        fail("--jobs must be 1 or greater", EXIT_USAGE)
+    if args.audio_only and args.subtitles_only:
+        fail("--audio-only and --subtitles-only are mutually exclusive", EXIT_USAGE)
+
+    src = Path(args.input).expanduser()
+    if not src.exists():
+        fail(f"input not found: {src}", EXIT_USAGE)
+    if src.is_dir():
+        files = sorted(p for p in src.iterdir() if p.suffix.lower() == f".{args.ext.lower()}")
+    else:
+        if src.suffix.lower() != f".{args.ext.lower()}":
+            fail(f"input is not a .{args.ext} file: {src}", EXIT_USAGE)
+        files = [src]
+    if not files:
+        fail(f"no .{args.ext} files in {src}", EXIT_USAGE)
+
+    out = Path(args.out).expanduser() if args.out else (
+        src if src.is_dir() else src.parent)
+    if not args.dry_run:
+        out.mkdir(parents=True, exist_ok=True)
+
+    device = resolve_device(args.device)
+    logs = []
+
+    def log(msg):
+        logs.append(msg)
+        print(msg, file=sys.stderr)
+
+    plan = build_plan(files, out, args)
+    todo = [e for e in plan if e["want_mp3"] or e["want_srt"]]
+    if not args.quiet and not args.json:
+        mode = "dry-run" if args.dry_run else f"{device}, {args.model}"
+        print(f"{len(files)} video(s) in {src}, {len(todo)} to process ({mode})")
+
+    results = []
+    if args.jobs == 1:
+        for entry in todo:
+            results.append(process(entry, args, device, args.dry_run, log))
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            futures = [pool.submit(process, e, args, device, args.dry_run, log)
+                       for e in todo]
+            for future in futures:
+                results.append(future.result())
+
+    bad = [r for r in results if not (r["mp3_ok"] and r["srt_ok"])]
+    summary = {
+        "input": str(src),
+        "out": str(out),
+        "device": device,
+        "model": args.model,
+        "total": len(files),
+        "processed": len(results),
+        "failed": len(bad),
+        "results": results,
+        "errors": logs,
+    }
+
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    elif not args.quiet:
+        mark_fail = "[FAIL]" if args.plain else "\u274c"
+        mark_ok = "[OK]" if args.plain else "\u2705"
+        for r in results:
+            flag = mark_ok if r["mp3_ok"] and r["srt_ok"] else mark_fail
+            print(f"{flag} {Path(r['video']).name} ({r['seconds']}s)")
+        print(f"{len(results) - len(bad)}/{len(results)} done, {len(bad)} failed -> {out}")
+
+    if args.dry_run:
+        return 0
+    return EXIT_FAIL if bad else 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        raise SystemExit(130)
