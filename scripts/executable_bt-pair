@@ -1,0 +1,574 @@
+#!/usr/bin/env python3
+"""bt-pair — pair, trust and connect a Bluetooth device from one command.
+
+Finds a device by MAC or name substring, pairs it through a BlueZ
+NoInputNoOutput agent (no manual passkey typing), then trusts, connects and
+reports the resulting audio sink.
+
+Usage examples:
+  bt-pair                             # default target: "soundcore Boom 2"
+  bt-pair --name "Boom 2"
+  bt-pair 5C:D1:9C:AE:8D:E6
+  bt-pair --list                      # show known devices, pair nothing
+  bt-pair --dry-run --name "Boom 2"   # show the plan, touch nothing
+  bt-pair --json --quiet              # machine-readable result
+
+Environment overrides (flags win):
+  BT_PAIR_NAME     default target name substring ("soundcore Boom 2")
+  BT_PAIR_ADAPTER  default adapter ("hci0")
+
+Exit codes: 0 success, 2 usage error, 3 runtime failure, 130 interrupt.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+PROG = "bt-pair"
+DEFAULT_NAME = "soundcore Boom 2"
+MAC_RE = re.compile(r"^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$", re.IGNORECASE)
+AGENT_PATH = "/org/bluez/btpair_agent"
+
+PAIR_OK_ERRORS = {"org.bluez.Error.AlreadyExists"}
+NOT_FOUND_HINT = (
+    "Put the device in pairing mode (hold its pair button until the light "
+    "flashes), then rerun."
+)
+PAIR_HINT = (
+    "Keep the device powered on and near the PC. To pair fresh, hold its pair "
+    "button until its light flashes, and disconnect it from any phone or tablet."
+)
+
+
+class UsageError(Exception):
+    """Bad invocation: exit 2."""
+
+
+class RuntimeFailure(Exception):
+    """Environment or BlueZ failure: exit 3."""
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog=PROG,
+        description=(
+            "Pair, trust and connect a Bluetooth device by MAC or name "
+            "substring, using a BlueZ NoInputNoOutput agent."
+        ),
+        epilog=(
+            "examples:\n"
+            f"  {PROG}\n"
+            f'  {PROG} --name "Boom 2"\n'
+            f"  {PROG} 5C:D1:9C:AE:8D:E6\n"
+            f"  {PROG} --list --plain\n"
+            "exit codes: 0 ok, 2 usage, 3 runtime, 130 interrupt"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "target",
+        nargs="?",
+        help="MAC address or name substring; overrides --name when it is a MAC",
+    )
+    parser.add_argument(
+        "--name",
+        default=os.environ.get("BT_PAIR_NAME", DEFAULT_NAME),
+        help=f"name substring to match (default: {DEFAULT_NAME!r})",
+    )
+    parser.add_argument(
+        "--mac",
+        help="explicit MAC address; skips name matching",
+    )
+    parser.add_argument(
+        "--adapter",
+        default=os.environ.get("BT_PAIR_ADAPTER", "hci0"),
+        help="BlueZ adapter name (default: hci0)",
+    )
+    parser.add_argument(
+        "--scan-timeout",
+        type=float,
+        default=20.0,
+        help="seconds to search for the device (default: 20)",
+    )
+    parser.add_argument(
+        "--pair-timeout",
+        type=float,
+        default=30.0,
+        help="seconds to allow each BlueZ call (default: 30)",
+    )
+    parser.add_argument(
+        "--sink-wait",
+        type=float,
+        default=8.0,
+        help="seconds to wait for the Bluetooth audio sink to appear (default: 8)",
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="list known devices and exit",
+    )
+    parser.add_argument(
+        "--no-trust",
+        dest="trust",
+        action="store_false",
+        help="do not mark the device trusted after pairing",
+    )
+    parser.add_argument(
+        "--no-connect",
+        dest="connect",
+        action="store_false",
+        help="pair only; skip the connect step",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print the plan without changing anything",
+    )
+    parser.add_argument("--json", action="store_true", help="print JSON result")
+    parser.add_argument(
+        "--plain",
+        action="store_true",
+        help="ASCII output, no emoji glyphs",
+    )
+    parser.add_argument("--quiet", action="store_true", help="errors only")
+    parser.add_argument(
+        "--details",
+        action="store_true",
+        help="include raw BlueZ/D-Bus diagnostics",
+    )
+    ns = parser.parse_args(argv)
+
+    if ns.mac and not MAC_RE.match(ns.mac):
+        raise UsageError(f"--mac expects a MAC address like 5C:D1:9C:AE:8D:E6, got {ns.mac!r}")
+    if ns.target and not MAC_RE.match(ns.target) and not ns.name:
+        raise UsageError("empty --name; pass a name substring or a MAC address")
+    if ns.scan_timeout <= 0:
+        raise UsageError("--scan-timeout must be greater than 0")
+    if ns.pair_timeout <= 0:
+        raise UsageError("--pair-timeout must be greater than 0")
+    if ns.sink_wait < 0:
+        raise UsageError("--sink-wait must be 0 or greater")
+    return ns
+
+
+def requested_mac(ns: argparse.Namespace) -> str | None:
+    """MAC from --mac or from a positional that looks like a MAC."""
+    for value in (ns.mac, ns.target):
+        if value and MAC_RE.match(value):
+            return value.upper()
+    return None
+
+
+def requested_name(ns: argparse.Namespace) -> str:
+    """Name substring from --name or from a positional that is not a MAC."""
+    if ns.target and not MAC_RE.match(ns.target):
+        return ns.target
+    return ns.name
+
+
+def matches(device: dict, mac: str | None, name: str) -> bool:
+    if mac:
+        return device.get("mac", "").upper() == mac.upper()
+    needle = name.strip().lower()
+    return bool(needle) and needle in device.get("name", "").lower()
+
+
+def glyphs(plain: bool) -> dict[str, str]:
+    if plain:
+        return {"ok": "[ok]", "fail": "[error]", "info": "[info]", "wait": "[..]", "step": "  -"}
+    return {"ok": "✅", "fail": "❌", "info": "ℹ️", "wait": "🔄", "step": "  •"}
+
+
+def render(result: dict, plain: bool, quiet: bool, as_json: bool) -> str:
+    if as_json:
+        return json.dumps(result, indent=2, sort_keys=True)
+    if quiet:
+        return ""
+    g = glyphs(plain)
+    lines = []
+    if result.get("action") == "list":
+        lines.append(f"{g['info']} {len(result['devices'])} known device(s)")
+        for dev in result["devices"]:
+            state = "connected" if dev.get("connected") else "paired" if dev.get("paired") else "seen"
+            lines.append(f"{g['step']} {dev.get('mac', '-')}  {dev.get('name', '(unnamed)')}  [{state}]")
+        return "\n".join(lines)
+    if result.get("action") == "plan":
+        lines.append(f"{g['info']} dry run: no BlueZ changes made")
+        lines.append(f"{g['step']} adapter: {result['adapter']}")
+        lines.append(f"{g['step']} target:  {result.get('mac') or result.get('name')}")
+        lines.append(f"{g['step']} pair, trust={result['trust']}, connect={result['connect']}")
+        return "\n".join(lines)
+    if result.get("error"):
+        lines.append(f"{g['fail']} {result['error']}")
+        if result.get("hint"):
+            lines.append(f"{g['step']} {result['hint']}")
+        if result.get("details"):
+            lines.append(f"{g['step']} {result['details']}")
+        return "\n".join(lines)
+    lines.append(f"{g['ok']} paired {result['name']} ({result['mac']})")
+    lines.append(f"{g['step']} trusted: {result['trusted']}  connected: {result['connected']}")
+    if result.get("sink"):
+        lines.append(f"{g['step']} audio sink: {result['sink']}")
+    elif result["connected"] and not plain:
+        lines.append(
+            f"{g['info']} Bluetooth link is up but no A2DP sink appeared: the device "
+            "may still be linked to a phone/tablet, or PipeWire has no bluez5 node"
+        )
+    return "\n".join(lines)
+
+
+def progress(message: str, ns: argparse.Namespace) -> None:
+    if ns.quiet or ns.json:
+        return
+    print(f"{glyphs(ns.plain)['wait']} {message}", file=sys.stderr, flush=True)
+
+
+def require_tools() -> None:
+    if shutil.which("bluetoothctl") is None:
+        raise RuntimeFailure("bluetoothctl not found; install bluez (sudo apt install bluez)")
+    try:
+        import dbus  # noqa: F401
+        from dbus.mainloop.glib import DBusGMainLoop  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeFailure(f"python3-dbus missing ({exc}); sudo apt install python3-dbus") from exc
+    try:
+        import gi  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeFailure(f"python3-gi missing ({exc}); sudo apt install python3-gi") from exc
+
+
+class _Agent:
+    """BlueZ Agent1 that confirms everything without user interaction."""
+
+    def __init__(self) -> None:
+        import dbus.service
+
+        self._service_module = dbus.service
+
+    def register(self, bus) -> None:
+        svc = self._service_module
+
+        class Agent(svc.Object, svc.Interface):
+            _iface = "org.bluez.Agent1"
+
+            @svc.method(_iface, in_signature="", out_signature="")
+            def Release(self):
+                return None
+
+            @svc.method(_iface, in_signature="o", out_signature="s")
+            def RequestPinCode(self, device):
+                raise svc.dbus.exceptions.DBusException(
+                    "no PIN entry available", name="org.bluez.Error.Rejected"
+                )
+
+            @svc.method(_iface, in_signature="o", out_signature="u")
+            def RequestPasskey(self, device):
+                raise svc.dbus.exceptions.DBusException(
+                    "no passkey entry available", name="org.bluez.Error.Rejected"
+                )
+
+            @svc.method(_iface, in_signature="ouq", out_signature="")
+            def DisplayPasskey(self, device, passkey, entered):
+                return None
+
+            @svc.method(_iface, in_signature="os", out_signature="")
+            def DisplayPinCode(self, device, pincode):
+                return None
+
+            @svc.method(_iface, in_signature="ou", out_signature="")
+            def RequestConfirmation(self, device, passkey):
+                return None
+
+            @svc.method(_iface, in_signature="o", out_signature="")
+            def RequestAuthorization(self, device):
+                return None
+
+            @svc.method(_iface, in_signature="os", out_signature="")
+            def AuthorizeService(self, device, uuid):
+                return None
+
+            @svc.method(_iface, in_signature="", out_signature="")
+            def Cancel(self):
+                return None
+
+        self._object = Agent(bus, AGENT_PATH)
+        self._bus = bus
+
+    def unregister(self) -> None:
+        try:
+            manager = self._bus.get_object("org.bluez", "/org/bluez")
+            manager.UnregisterAgent(AGENT_PATH, dbus_interface="org.bluez.AgentManager1")
+        except Exception:
+            pass
+        try:
+            self._object.remove_from_connection()
+        except Exception:
+            pass
+
+
+def _pair_flow(ns: argparse.Namespace) -> dict:
+    import dbus
+
+    from dbus.mainloop.glib import DBusGMainLoop
+    from gi.repository import GLib
+
+    dbus.mainloop.glib.threads_init()
+    DBusGMainLoop(set_as_default=True)
+    bus = dbus.SystemBus()
+    root = bus.get_object("org.bluez", "/org/bluez")
+    adapter_path = f"/org/bluez/{ns.adapter}"
+    try:
+        adapter = bus.get_object("org.bluez", adapter_path)
+        dbus.Interface(adapter, "org.freedesktop.DBus.Properties").GetAll("org.bluez.Adapter1")
+    except dbus.exceptions.DBusException as exc:
+        raise RuntimeFailure(
+            f"adapter {ns.adapter} not found or bluetoothd is down: {exc.get_dbus_name()}"
+        ) from exc
+
+    props = dbus.Interface(adapter, "org.freedesktop.DBus.Properties")
+    if not bool(props.Get("org.bluez.Adapter1", "Powered")):
+        progress(f"powering on {ns.adapter}", ns)
+        props.Set("org.bluez.Adapter1", "Powered", dbus.Boolean(True))
+
+    agent = _Agent()
+    agent.register(bus)
+    root.RegisterAgent(AGENT_PATH, "NoInputNoOutput", dbus_interface="org.bluez.AgentManager1")
+    root.RequestDefaultAgent(AGENT_PATH, dbus_interface="org.bluez.AgentManager1")
+
+    loop = GLib.MainLoop()
+    loop_thread = threading.Thread(target=loop.run, daemon=True)
+    loop_thread.start()
+
+    mac = requested_mac(ns)
+    name = requested_name(ns)
+    found: dict | None = None
+    try:
+        manager = dbus.Interface(
+            bus.get_object("org.bluez", "/"),
+            "org.freedesktop.DBus.ObjectManager",
+        )
+        adapter_iface = dbus.Interface(adapter, "org.bluez.Adapter1")
+        progress(f"scanning up to {int(ns.scan_timeout)}s for {mac or name}", ns)
+        adapter_iface.StartDiscovery()
+        deadline = time.monotonic() + ns.scan_timeout
+        announced = 0.0
+        while time.monotonic() < deadline:
+            objects = manager.GetManagedObjects()
+            for path, interfaces in objects.items():
+                dev = interfaces.get("org.bluez.Device1")
+                if dev is None:
+                    continue
+                candidate = {
+                    "path": str(path),
+                    "mac": str(dev.get("Address", "")),
+                    "name": str(dev.get("Name") or dev.get("Alias") or ""),
+                    "paired": bool(dev.get("Paired", False)),
+                    "connected": bool(dev.get("Connected", False)),
+                }
+                if matches(candidate, mac, name):
+                    found = candidate
+                    break
+            if found:
+                break
+            now = time.monotonic()
+            if now - announced >= 5 and not ns.quiet:
+                progress(
+                    f"still scanning, {int(deadline - now)}s left, "
+                    f"{len([i for i in objects.values() if 'org.bluez.Device1' in i])} device(s) seen",
+                    ns,
+                )
+                announced = now
+            time.sleep(0.5)
+    finally:
+        try:
+            adapter_iface.StopDiscovery()
+        except Exception:
+            pass
+        if found is None:
+            loop.quit()
+            agent.unregister()
+
+    if found is None:
+        raise RuntimeFailure(
+            f"no device matching {mac or name!r} advertised within "
+            f"{int(ns.scan_timeout)}s"
+        )
+
+    progress(f"pairing {found['name']} ({found['mac']})", ns)
+    try:
+        device = bus.get_object("org.bluez", found["path"])
+        dev_iface = dbus.Interface(device, "org.bluez.Device1")
+        devprops = dbus.Interface(device, "org.freedesktop.DBus.Properties")
+        if not found["paired"]:
+            pair_error = ""
+            try:
+                dev_iface.Pair(timeout=ns.pair_timeout)
+            except dbus.exceptions.DBusException as exc:
+                pair_error = exc.get_dbus_name() or str(exc)
+                if pair_error not in PAIR_OK_ERRORS:
+                    progress(
+                        f"pair failed ({pair_error}); trying connect, which pairs implicitly",
+                        ns,
+                    )
+                    if not ns.connect:
+                        raise RuntimeFailure(
+                            f"pairing failed: {pair_error}"
+                        ) from exc
+                    try:
+                        dev_iface.Connect(timeout=ns.pair_timeout)
+                    except dbus.exceptions.DBusException:
+                        pass
+            if not bool(devprops.Get("org.bluez.Device1", "Paired")):
+                raise RuntimeFailure(
+                    "device did not pair"
+                    + (f": {pair_error}" if pair_error else "")
+                )
+        if ns.trust:
+            devprops.Set("org.bluez.Device1", "Trusted", dbus.Boolean(True))
+        if ns.connect:
+            try:
+                dev_iface.Connect(timeout=ns.pair_timeout)
+            except dbus.exceptions.DBusException as exc:
+                if exc.get_dbus_name() not in PAIR_OK_ERRORS:
+                    connected_now = bool(
+                        devprops.Get("org.bluez.Device1", "Connected")
+                    )
+                    if not connected_now:
+                        raise RuntimeFailure(
+                            "paired, but the link did not come up: "
+                            f"{exc.get_dbus_name() or exc}"
+                        ) from exc
+        result = {
+            "action": "pair",
+            "mac": found["mac"],
+            "name": found["name"],
+            "paired": bool(devprops.Get("org.bluez.Device1", "Paired")),
+            "trusted": bool(devprops.Get("org.bluez.Device1", "Trusted")),
+            "connected": bool(devprops.Get("org.bluez.Device1", "Connected")),
+        }
+    finally:
+        loop.quit()
+        agent.unregister()
+        loop_thread.join(timeout=2)
+
+    result["sink"] = wait_for_sink(ns)
+    return result
+
+
+def wait_for_sink(ns: argparse.Namespace) -> str | None:
+    deadline = time.monotonic() + ns.sink_wait
+    while True:
+        sink = find_sink(ns)
+        if sink or time.monotonic() >= deadline:
+            return sink
+        time.sleep(0.5)
+
+
+def find_sink(ns: argparse.Namespace) -> str | None:
+    if shutil.which("pactl") is None:
+        return None
+    try:
+        out = subprocess.run(
+            ["pactl", "list", "short", "sinks"],
+            capture_output=True, text=True, timeout=5, check=False,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in out.splitlines():
+        if "bluez" in line:
+            fields = line.split("\t")
+            if len(fields) >= 2:
+                return fields[1]
+    return None
+
+
+def list_devices() -> dict:
+    import dbus
+
+    bus = dbus.SystemBus()
+    manager = dbus.Interface(
+        bus.get_object("org.bluez", "/"),
+        "org.freedesktop.DBus.ObjectManager",
+    )
+    devices = []
+    for _path, interfaces in manager.GetManagedObjects().items():
+        dev = interfaces.get("org.bluez.Device1")
+        if dev is None:
+            continue
+        devices.append({
+            "mac": str(dev.get("Address", "")),
+            "name": str(dev.get("Name") or dev.get("Alias") or ""),
+            "paired": bool(dev.get("Paired", False)),
+            "connected": bool(dev.get("Connected", False)),
+        })
+    devices.sort(key=lambda item: item["name"].lower())
+    return {"action": "list", "devices": devices}
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        ns = parse_args(sys.argv[1:] if argv is None else argv)
+    except UsageError as exc:
+        print(f"{glyphs(False)['fail']} {exc}", file=sys.stderr)
+        print(f"run '{PROG} --help' for usage", file=sys.stderr)
+        return 2
+    except SystemExit as exc:  # argparse already printed help/usage
+        return 0 if exc.code == 0 else 2
+
+    if ns.dry_run:
+        result = {
+            "action": "plan",
+            "adapter": ns.adapter,
+            "mac": requested_mac(ns),
+            "name": None if requested_mac(ns) else requested_name(ns),
+            "trust": ns.trust,
+            "connect": ns.connect,
+        }
+        if ns.json or not ns.quiet:
+            print(render(result, ns.plain, ns.quiet, ns.json))
+        return 0
+
+    try:
+        require_tools()
+        if ns.list:
+            result = list_devices()
+        else:
+            result = _pair_flow(ns)
+    except UsageError as exc:
+        print(f"{glyphs(ns.plain)['fail']} {exc}", file=sys.stderr)
+        return 2
+    except RuntimeFailure as exc:
+        hint = PAIR_HINT if "pair" in str(exc).lower() else NOT_FOUND_HINT
+        payload = {"error": str(exc), "hint": hint}
+        if ns.json:
+            print(render(payload, True, False, True))
+        else:
+            print(render(payload, ns.plain, False, False), file=sys.stderr)
+        return 3
+    except KeyboardInterrupt:
+        print(f"{glyphs(ns.plain)['fail']} interrupted", file=sys.stderr)
+        return 130
+    except Exception as exc:  # unexpected BlueZ/D-Bus shape
+        details = f"{type(exc).__name__}: {exc}"
+        payload = {"error": "unexpected failure", "details": details if ns.details else None}
+        if ns.json:
+            print(render(payload, True, False, True))
+        else:
+            print(render(payload, ns.plain, False, False), file=sys.stderr)
+        return 3
+
+    if ns.json or not ns.quiet:
+        print(render(result, ns.plain, ns.quiet, ns.json))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

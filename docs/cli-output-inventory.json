@@ -776,6 +776,11 @@
       "classification": "third-party-only"
     },
     {
+      "path": "scripts/executable_bt-pair",
+      "language": "python",
+      "classification": "new tool; emoji default, --plain ASCII, --json, progress on stderr"
+    },
+    {
       "path": "scripts/executable_change-sink",
       "language": "shell",
       "classification": "protocol/data-only"

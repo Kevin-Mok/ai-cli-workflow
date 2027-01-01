@@ -41,6 +41,32 @@ mixer has no daemon, so history and queued volumes update only while it is open.
 Master stays pinned on the left. App columns sort currently playing apps first,
 newest playback first, then inactive apps by recency, with no fixed app pins.
 
+## Bluetooth speaker pairing
+
+`~/scripts/bt-pair` pairs, trusts and connects a Bluetooth speaker in one
+command, using a BlueZ `NoInputNoOutput` agent so no passkey prompt appears. It
+finds the device by name substring (default `soundcore Boom 2`, override with
+`--name`, `BT_PAIR_NAME`) or by MAC, then reports the audio sink once PipeWire
+opens it.
+
+```sh
+bt-pair                                  # default target
+bt-pair --name "Boom 2" --scan-timeout 30
+bt-pair 5C:D1:9C:B0:FD:68                # explicit MAC
+bt-pair --list --plain                   # known devices, no pairing
+bt-pair --dry-run --json                 # plan only, machine-readable
+```
+
+Exit codes are `0` success, `2` usage, `3` runtime failure (not found, pairing
+refused, link down), `130` interrupt. `--json`, `--plain`, `--quiet` and
+`--details` control output; progress goes to stderr.
+
+The `soundcore Boom 2` has no 3.5 mm AUX and its USB-C port carries no audio, so
+Bluetooth is the only route. Because the speaker advertises SBC only, expect
+roughly 150-250 ms latency: fine for music, visibly late for video. A USB
+Bluetooth dongle sold as a "receiver" (3.5 mm in, wireless out) does not help;
+this PC's built-in adapter already exposes the Audio Source profile.
+
 ## Cava replacement
 
 The distro `/usr/bin/cava` 0.7.4 segfaults on this PipeWire/PulseAudio host.
