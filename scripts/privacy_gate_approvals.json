@@ -1024,6 +1024,14 @@
         "ip_address"
       ],
       "reason": "Reviewed Bloodstack synthetic URL rejection checks for local or metadata addresses for the Brightwick 4.3 listing. Any byte edit requires review."
+    },
+    {
+      "path_ref": "92bb68fe1e72",
+      "content_sha256": "28aa10dbcb6e95317f6fe7c76d311c1981839e95de0bcd448d37c7f2fb16c37c",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed the published bflame demo server at a0f55aa. Matches are the three RFC 1918 network prefixes used to restrict binding. Any byte edit requires review."
     }
 
   ]
