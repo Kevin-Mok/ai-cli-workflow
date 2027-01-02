@@ -9464,6 +9464,30 @@
    "sources": [
     "868e694f8c2819da0c2b062c3f6bb93cda41ae02a8068065c8fec9b40b24f0ca"
    ]
+  },
+  {
+   "id": "visual-look-flag-reused-tests-pass",
+   "topic": "artifact-verification",
+   "reference": "references/artifact-verification.md#visual-look-flag-reused-tests-pass",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "rendering looks worse after an update but all tests pass",
+    "effect became flat or dull after a preset or default changed",
+    "visual quality regression blamed on a library update"
+   ],
+   "applicability": "Canvas, WebGL or game visuals where a flag made for one kind of content is switched on for another, and tests check controls instead of pixels.",
+   "diagnostics": [
+    "Extract each published version and hash its engine or library to confirm or rule it out.",
+    "Render every version side by side headlessly, then read the diff of the first bad one."
+   ],
+   "remedy": "Give the content its own setting, then add a pixel measurement that fails on the bad version and passes on the fixed one.",
+   "verification": "bflame flames above text measured 19.6% of picture height before, 5.3% in the regression and 12.5% to 12.9% after the fix. Live bytes matched the commit.",
+   "limitations": "The threshold is specific to one preset. Blood Browser can cut slow draws at 350 ms, so judge seams in Chrome.",
+   "sources": [
+    "862ac62ffb320d777c34d4f8299c2343bd677681a0c159a7af5a9d1d68589db1"
+   ]
   }
  ],
  "reports": [
@@ -20405,6 +20429,16 @@
    "reviewed_on": "2027-01-02",
    "findings": [],
    "decision": "No new general remedy. Disposable Brightwick test input opened Settings and declined an intentional exit confirmation. The corrected route belongs in project lessons. The existing supervised game service covers preview lifetime. Camp mesh staging limits are specific to the Brightwick model contract."
+  },
+  {
+   "sha256": "862ac62ffb320d777c34d4f8299c2343bd677681a0c159a7af5a9d1d68589db1",
+   "aliases": [
+    "/home/kevin/coding/blood/bflame/docs/postmortem/2027-01-02-text-lost-its-flames.md"
+   ],
+   "reviewed_on": "2027-01-02",
+   "findings": [
+    "visual-look-flag-reused-tests-pass"
+   ]
   }
  ],
  "review": {

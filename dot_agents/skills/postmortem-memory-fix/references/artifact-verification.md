@@ -713,3 +713,12 @@ For aligned inputs, remove replicated pixels before contour reconstruction. Pres
 - Verification: The drawn-message test failed on the broken host and passes on the fixed one. Burn 0.2.0 drew live data with WebGPU in visible Chrome and with Canvas 2D on an emulated phone.
 - Limitations: Headless WebGPU capture was only shown to fail on this machine. What lost the GPU in the first run is unknown.
 - Source: [Burn blank page](/home/kevin/coding/blood/burn/docs/postmortem/2026-12-31-web-gate-blank-page.md) (SHA-256 `d6d1146b380ce041bbeaafd16886b53bab42041ab0ab7125682a9947faafa642`).
+
+## visual-look-flag-reused-tests-pass
+
+- Symptoms: rendering looks worse after an update but all tests pass; effect became flat or dull after a preset or default changed; visual quality regression blamed on a library update
+- Applicability: Canvas, WebGL or game visuals where a flag made for one kind of content is switched on for another, and tests check controls instead of pixels.
+- Diagnostics: Extract each published version and hash its engine or library to confirm or rule it out. Render every version side by side headlessly, then read the diff of the first bad one.
+- Remedy: Give the content its own setting, then add a pixel measurement that fails on the bad version and passes on the fixed one.
+- Verification evidence: bflame flames above text measured 19.6% of picture height before, 5.3% in the regression and 12.5% to 12.9% after the fix. Live bytes matched the commit.
+- Limitations: The threshold is specific to one preset. Blood Browser can cut slow draws at 350 ms, so judge seams in Chrome.
