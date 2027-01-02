@@ -9421,6 +9421,15 @@
  ],
  "reports": [
   {
+   "sha256": "29c7b366af256cb4c6e261d0b5e47fe6f16a748905b5a0d28ae6b6c0f1764512",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/booca-motion/docs/postmortem/2027-01-01-star-lake-knees.md"
+   ],
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new cross-project learning. Brightwick records the knee ring and inclined seat regression in its geometry checks and project lessons."
+  },
+  {
    "sha256": "5c9d8e5f135b4f3582fa27a210ca2dd865d3b8087b353b5b3da1b4b830660fbc",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-01-drawing-room-prompt-check.md"
