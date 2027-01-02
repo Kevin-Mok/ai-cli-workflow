@@ -9486,7 +9486,7 @@
    "verification": "bflame flames above text measured 19.6% of picture height before, 5.3% in the regression and 12.5% to 12.9% after the fix. Live bytes matched the commit.",
    "limitations": "The threshold is specific to one preset. Blood Browser can cut slow draws at 350 ms, so judge seams in Chrome.",
    "sources": [
-    "862ac62ffb320d777c34d4f8299c2343bd677681a0c159a7af5a9d1d68589db1"
+    "76a0719fb77a295eade86e3587cc1bac6e7e89ca8b4c1938ac38895d8ad4de8f"
    ]
   }
  ],
@@ -20431,7 +20431,7 @@
    "decision": "No new general remedy. Disposable Brightwick test input opened Settings and declined an intentional exit confirmation. The corrected route belongs in project lessons. The existing supervised game service covers preview lifetime. Camp mesh staging limits are specific to the Brightwick model contract."
   },
   {
-   "sha256": "862ac62ffb320d777c34d4f8299c2343bd677681a0c159a7af5a9d1d68589db1",
+   "sha256": "76a0719fb77a295eade86e3587cc1bac6e7e89ca8b4c1938ac38895d8ad4de8f",
    "aliases": [
     "/home/kevin/coding/blood/bflame/docs/postmortem/2027-01-02-text-lost-its-flames.md"
    ],
