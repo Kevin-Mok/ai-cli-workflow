@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "scope": "Original beats and animation timing with blood-sound.",
+  "entries": [
+    {
+      "date": "2027-01-01",
+      "name": "sound-create",
+      "kind": "skill",
+      "verdict": "PASS",
+      "value": 2,
+      "uniqueness": 2,
+      "description_bytes": 106,
+      "body_bytes": 904,
+      "description_tokens": 26.5,
+      "body_tokens": 226,
+      "weighted_cost": 49.1,
+      "score": 12.219959266802444,
+      "evidence": "Brightwick drawing room dance beat rendered from original MIDI.",
+      "distinct": "Blood app and CLI skills cover programming. Transcribe extracts speech. This skill renders audio and checks loop timing.",
+      "case_ids": [
+        "sound-create-beat"
+      ],
+      "precedents": [
+        "existing:blood-cli",
+        "existing:blood-app",
+        "existing:transcribe"
+      ],
+      "checks": "public",
+      "trigger_first": true,
+      "size_budget": "PASS",
+      "cost_basis": "measured UTF-8 bytes/4",
+      "budget_reference": "benchmarks/trim/BUDGETS.json",
+      "privacy_reference": "dot_codex/AGENTS.md",
+      "nonregression": "intake-baseline.json; lexical proxy only"
+    }
+  ]
+}

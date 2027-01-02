@@ -99,6 +99,7 @@ were not individually ranked and do not create extra rows here.
 | existing:blood-app | 5 | 2 | 355 | 9788 | 333.45 | 3.60 | Blood-first project creation, ports and gates | 2026-12-30 bspotify and picom | Supersedes existing:blood-rewrite |
 | existing:blood-tui | 4 | 2 | 160 | 6791 | 209.8 | 4.77 | Own Blood pkg/tui frames, keys, states and the scriptable path. | Nine blood skills merged; TUI work spans banger, bmux, bitty, bps and behold. | none |
 | existing:blood-gui | 4 | 2 | 191 | 6656 | 214.2 | 4.67 | Own vendored pkg/ui, patches, focus and desktop theme sources. | Nine blood skills merged; native GUI work spans bond, bouncer, bar, bitty, burst, bvid and bring. | none |
+| existing:sound-create | 2 | 2 | 106 | 904 | 49.1 | 12.22 | Render original blood-sound beats | Brightwick dance | blood-cli, blood-app, transcribe |
 | existing:blood-cli | 4 | 2 | 192 | 6646 | 214.2 | 4.67 | Own the Blood CLI entry, flags, help, exit codes and stdout contract. | Nine blood skills merged; the CLI entry is the most frequent Blood change. | none |
 | existing:blood-web | 4 | 2 | 161 | 6785 | 209.9 | 4.76 | Own the wasm build, serve, verify and OG card pipeline. | Nine blood skills merged; wasm apps ship from bullet, beat, brightwick, bloodstack, blink and boutme; PoraUI apps from burn/web (2026-12-31 user request). | none |
 | existing:blood-ux | 4 | 2 | 198 | 6743 | 218.1 | 4.59 | Own the Blood identity tokens and the cross-cutting UX floor. | Nine blood skills merged; identity and UX floor spanned every Blood surface. | none |
@@ -421,6 +422,16 @@ A commit cannot embed its own SHA; keep pending evidence honest.
       "description": "Use when porting or rewriting a project into Blood, or starting a new Blood app in Kevin's house style. Triggers on \"rewrite X in Blood\", \"Blood port\", \"port picom/fondly to Blood\", a new Blood project under /home/kevin/coding/blood, a checkout with workspace.blood, or any work that must match the bond, bitty, blooddisk, bls, burst and bvid conventions.",
       "description_sha256": "fd3131256da678e67b9481bd791dfb72ece34d39371d125e662598826322b443",
       "job": "Build Blood apps and port projects with pinned dependencies and tested platform boundaries.",
+      "scopes": [
+        "installer:run_after_install-claude-skills.sh.tmpl",
+        "repo-authored"
+      ]
+    },
+    "repo:sound-create": {
+      "candidate": "existing:sound-create",
+      "description": "Use when composing original beats, scoring animation or rendering MIDI and sound effects with blood-sound.",
+      "description_sha256": "f70e7ae4df1252ea1d026b526d8a040e6bc1626c7eacd50eb3fdaa0cde4d4eb5",
+      "job": "Render original blood-sound beats and synchronize motion.",
       "scopes": [
         "installer:run_after_install-claude-skills.sh.tmpl",
         "repo-authored"

@@ -656,6 +656,7 @@
 "dot_agents/skills/skill-eval/references/session-inputs.md"
 "dot_agents/skills/smoke-test-capture/SKILL.md"
 "dot_agents/skills/smoke-test-capture/agents/openai.yaml"
+"dot_agents/skills/sound-create/SKILL.md"
 "dot_agents/skills/systemd-service/SKILL.md"
 "dot_agents/skills/systemd-service/scripts/systemd-service.py"
 "dot_agents/skills/tailscale-preview/SKILL.md"

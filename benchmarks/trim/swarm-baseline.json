@@ -3,14 +3,14 @@
   "method": "deterministic lexical proxy; not model triggering",
   "algorithm": "tfidf-cosine-v1-min0.20-relative0.90",
   "scope": "Approved ai-ux-deslop consolidation: frozen coordinated-plan cases plus xqc-swarm, cli-output, web-handoff, discord-output and reusable-script, cli-output TUI, plan, gh-prior-repos, discord-msg, work-done, handoff-sa, user-doc, recap, plan-metaprompt, img-gen, vocab-suggestions and tui cases. Two swarm-topic negatives are known lexical-proxy misses: the scorer sees only names/descriptions, so command-vs-topic routing lives in the skill body. Deterministic lexical proxy.",
-  "cases_sha256": "4cbec52a749c0e3d802f7daec595bebf868f48d0e090f908b5bcc728dc700034",
-  "catalog_sha256": "bfd06201e6d996753f637858e7802c714a77fa2ed63d0b1efc3cc40a8e5d44cb",
-  "case_count": 99,
-  "exact_matches": 90,
-  "exact_match_accuracy": 0.9090909090909091,
-  "micro_precision": 0.9418604651162791,
-  "micro_recall": 0.9418604651162791,
-  "micro_f1": 0.9418604651162791,
+  "cases_sha256": "f36e87f5775d6c3c48c5230d0c5198488ddc6d6d26600ace46734a8686e47a4d",
+  "catalog_sha256": "ae72b664229984f34f16a8c6924c12fdac8dc185d99f0e30f2b912359a649c43",
+  "case_count": 100,
+  "exact_matches": 91,
+  "exact_match_accuracy": 0.91,
+  "micro_precision": 0.9425287356321839,
+  "micro_recall": 0.9425287356321839,
+  "micro_f1": 0.9425287356321839,
   "per_case": [
     {
       "id": "brand-kit",
@@ -406,6 +406,10 @@
     },
     {
       "id": "game-visual-fidelity-pass",
+      "exact_match": true
+    },
+    {
+      "id": "sound-create-beat",
       "exact_match": true
     }
   ]

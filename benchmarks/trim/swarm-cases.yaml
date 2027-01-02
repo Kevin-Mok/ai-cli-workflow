@@ -662,6 +662,13 @@
       "expected": [
         "game-visual-fidelity"
       ]
+    },
+    {
+      "id": "sound-create-beat",
+      "prompt": "Render an original MIDI dance beat with blood-sound and sync the animation to it.",
+      "expected": [
+        "sound-create"
+      ]
     }
   ]
 }
