@@ -9468,6 +9468,15 @@
  ],
  "reports": [
   {
+   "sha256": "3b0e34443f76c4947f0fc1a4b1f6bcc1836316ef59331e66e983a7a05f4e1ff3",
+   "aliases": [
+    "/home/kevin/coding/blood/bflame/docs/postmortem/2027-01-02-fire-fixture-move.md"
+   ],
+   "reviewed_on": "2027-01-02",
+   "findings": [],
+   "decision": "No new general remedy. ext-optional-path-discovery covers concurrent moves. The bflame checks located the identical WebP in assets and verified the corrected bundle manifest."
+  },
+  {
    "sha256": "9c36cecd5b18e59f4a742ce3d64a287d4c252adcd5e43eb87c0b1afcaf775dd4",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/.worktrees/booca-motion/docs/postmortem/2027-01-01-motion-vercel-quota.md"
