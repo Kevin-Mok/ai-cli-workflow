@@ -777,7 +777,7 @@
    ],
    "id": "local-backup-restore-stdin-confirmation",
    "limitations": "No implementation fix; dry-run returns before prompt and cannot establish interactive readiness. Do not edit checksummed bundle helper or bypass consent.",
-   "reference": "references/backup-restore-confirmation.md#local-backup-restore-stdin-confirmation",
+   "reference": "references/backup-restore-confirmation.md#local-backup-restore-stdin-confirmation--resolved",
    "remedy": "Pending: separate Python source transport from interactive confirmation, retain explicit erase consent, and test through the actual launcher before disposable-VM restore acceptance.",
    "sources": [
     "1d3dd7eb6140d1fbb8c7a583ab7a5e82aacf4fc0a98d75afc95add8fc8720e1f"
@@ -9292,56 +9292,79 @@
     "4671386d57a5ced07efbc7b2220534a3ff7b68a1d16fcac468a8ec90e35761ed"
    ]
   },
- {
-  "id": "local-hex-service-x-restart-headless",
-  "topic": "operational-drift",
-  "reference": "references/operational-drift.md#local-hex-service-x-restart-headless",
-  "status": "verified_fix",
-  "confidence": "confirmed",
-  "verification_scope": "runtime",
-  "symptoms": [
-   "Hex dictation keeps working but its window and recording HUD are gone",
-   "hex window show answers unavailable with a Failed to open connection to X server message"
-  ],
-  "applicability": "X11 sessions where a systemd Hex service restarts after the X server crash or restart, or starts at login from a leftover autostart entry instead of the graphical session target.",
-  "diagnostics": [
-   "Compare journal times for the X connection break, the hex.service restart and the new Xorg start; a hex start before the new server answers leaves the window dead.",
-   "Confirm dictation and notifications still work and hex window show returns code unavailable, so the failure is the window event loop rather than the dictation helper.",
-   "Check systemctl --user is-enabled hex.service and graphical-session.target state before assuming the login daemon owns the session."
-  ],
-  "remedy": "Add an ExecStartPre wait for the display to the Hex unit (hex-wait-display waits up to 30s, then starts Hex anyway), enable hex.service into graphical-session.target, and start an i3-graphical-session.service from the i3 config so the session target is pulled in as a dependency. Remove the duplicate autostart entry.",
-  "verification": "The wait tests pass (skip without display, immediate answer, late display, timeout starts anyway); in the live chain a stopped graphical-session.target left Hex inactive and starting i3-graphical-session.service brought the target and Hex active with the wait line and Started hex.service in the journal; hex window show answered done and hex status reported window open.",
-  "limitations": "The wait activates only on the next hex.service start and a live window still needs one restart. A display that never returns leaves Hex running headless. Units that are only PartOf the target are stopped by a full target stop and must be started by their own triggers.",
-  "sources": [
-   "492a8a14314bbad95d3baab8534aeb89e4a542bb84e14ed0d86c2d32d6b4eabd"
-  ]
- },
   {
-  "id": "local-browser-stale-module-graph-after-deploy",
-  "topic": "browser-integrations",
-  "reference": "references/browser-integrations.md#local-browser-stale-module-graph-after-deploy",
-  "status": "verified_workaround",
-  "symptoms": [
-   "A released fix still looks unshipped in the reporter's existing browser tab",
-   "Public hosts and local preview serve the new bytes but the tab paints the old behavior",
-   "The same URL behaves correctly in a private window or a new origin port"
-  ],
-  "applicability": "A static browser game or site whose changed JavaScript module graph is served with no-cache revalidation while an already-running tab was never reloaded.",
-  "diagnostics": [
-   "Compare the tag archive and served index/JS/Wasm bytes before touching the camera or view code.",
-   "Check the page title and What's New build stamp in the reporting tab; an old title means the module graph never reloaded.",
-   "Open the same URL in a private window or a fresh origin port and reproduce the behavior there.",
-   "Separate a persisted UI setting (for example a saved square viewport plus a narrow width) from the same visual symptom."
-  ],
-  "confidence": "confirmed",
-  "remedy": "Verify the release server-side, then require a fresh client: close and reopen the tab, use a private window, or use a new origin port. Judge behavior only after the title/build stamp matches the release; do not debug the product from a stale module graph.",
-  "verification": "Brightwick v3.0.4 archive and both public hosts matched 99 files. Ports 3002, 3025 and 3031 served the same index, fit-aspect main.js and Wasm hash. A fresh Chrome cropped at 50% with the mat and walker at the same scale, and the reporter confirmed it works in a private window.",
-  "verification_scope": "runtime",
-  "limitations": "An existing tab still needs one manual reload; server headers cannot force a live module map to refresh. The exploratory saved-square case was reverted and did not ship.",
-  "sources": [
-   "5222746a0b58692025ea844a795b4a1361701cfdb92803e606e69629e32a0377"
-  ]
- },
+   "id": "local-hex-service-x-restart-headless",
+   "topic": "operational-drift",
+   "reference": "references/operational-drift.md#local-hex-service-x-restart-headless",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "Hex dictation keeps working but its window and recording HUD are gone",
+    "hex window show answers unavailable with a Failed to open connection to X server message"
+   ],
+   "applicability": "X11 sessions where a systemd Hex service restarts after the X server crash or restart, or starts at login from a leftover autostart entry instead of the graphical session target.",
+   "diagnostics": [
+    "Compare journal times for the X connection break, the hex.service restart and the new Xorg start; a hex start before the new server answers leaves the window dead.",
+    "Confirm dictation and notifications still work and hex window show returns code unavailable, so the failure is the window event loop rather than the dictation helper.",
+    "Check systemctl --user is-enabled hex.service and graphical-session.target state before assuming the login daemon owns the session."
+   ],
+   "remedy": "Add an ExecStartPre wait for the display to the Hex unit (hex-wait-display waits up to 30s, then starts Hex anyway), enable hex.service into graphical-session.target, and start an i3-graphical-session.service from the i3 config so the session target is pulled in as a dependency. Remove the duplicate autostart entry.",
+   "verification": "The wait tests pass (skip without display, immediate answer, late display, timeout starts anyway); in the live chain a stopped graphical-session.target left Hex inactive and starting i3-graphical-session.service brought the target and Hex active with the wait line and Started hex.service in the journal; hex window show answered done and hex status reported window open.",
+   "limitations": "The wait activates only on the next hex.service start and a live window still needs one restart. A display that never returns leaves Hex running headless. Units that are only PartOf the target are stopped by a full target stop and must be started by their own triggers.",
+   "sources": [
+    "492a8a14314bbad95d3baab8534aeb89e4a542bb84e14ed0d86c2d32d6b4eabd"
+   ]
+  },
+  {
+   "id": "local-browser-stale-module-graph-after-deploy",
+   "topic": "browser-integrations",
+   "reference": "references/browser-integrations.md#local-browser-stale-module-graph-after-deploy",
+   "status": "verified_workaround",
+   "symptoms": [
+    "A released fix still looks unshipped in the reporter's existing browser tab",
+    "Public hosts and local preview serve the new bytes but the tab paints the old behavior",
+    "The same URL behaves correctly in a private window or a new origin port"
+   ],
+   "applicability": "A static browser game or site whose changed JavaScript module graph is served with no-cache revalidation while an already-running tab was never reloaded.",
+   "diagnostics": [
+    "Compare the tag archive and served index/JS/Wasm bytes before touching the camera or view code.",
+    "Check the page title and What's New build stamp in the reporting tab; an old title means the module graph never reloaded.",
+    "Open the same URL in a private window or a fresh origin port and reproduce the behavior there.",
+    "Separate a persisted UI setting (for example a saved square viewport plus a narrow width) from the same visual symptom."
+   ],
+   "confidence": "confirmed",
+   "remedy": "Verify the release server-side, then require a fresh client: close and reopen the tab, use a private window, or use a new origin port. Judge behavior only after the title/build stamp matches the release; do not debug the product from a stale module graph.",
+   "verification": "Brightwick v3.0.4 archive and both public hosts matched 99 files. Ports 3002, 3025 and 3031 served the same index, fit-aspect main.js and Wasm hash. A fresh Chrome cropped at 50% with the mat and walker at the same scale, and the reporter confirmed it works in a private window.",
+   "verification_scope": "runtime",
+   "limitations": "An existing tab still needs one manual reload; server headers cannot force a live module map to refresh. The exploratory saved-square case was reverted and did not ship.",
+   "sources": [
+    "5222746a0b58692025ea844a795b4a1361701cfdb92803e606e69629e32a0377"
+   ]
+  },
+  {
+   "id": "local-canvas-vs-window-activity-framing",
+   "topic": "browser-integrations",
+   "reference": "references/browser-integrations.md#local-canvas-vs-window-activity-framing",
+   "status": "verified_fix",
+   "symptoms": [
+    "A cropped or square canvas squeezes activity close-ups and dance framing while the walking view, greenhouse and camera remain correct.",
+    "Close-ups at View width below 100% or Square show the subject narrower than the room."
+   ],
+   "applicability": "Browser games with a Graphics view that sizes a WebGL canvas smaller than the window, where activity cameras build their own projection instead of reading the render viewport.",
+   "diagnostics": [
+    "Measure pixel scale per axis as canvas.clientWidth * |camera x axis| and canvas.clientHeight * |camera y axis|. Before the fix Brightwick read 123 against 219 (ratio 0.562) at 640 \u00d7 720 and in Square, while the 100% walk view read 1.000.",
+    "Search activity update code for innerWidth/innerHeight passed into close-up or camera builders, and compare with the already-correct greenhouse path that reads the render viewport."
+   ],
+   "confidence": "confirmed",
+   "remedy": "Pass the live render viewport dimensions (view.width/view.height) into every activity close-up and dance camera call site, falling back to the window only when no viewport exists. Fit curated compositions to that canvas; keep the walking camera's untrimmed-scale crop for View width.",
+   "verification": "Node axis test passed across 1280\u00d7720, 640\u00d7720, 720\u00d7720, 390\u00d7844, 390\u00d7390 and 568\u00d7320 for bench and dance, and asserted that a window-sized projection into a 640 px canvas squeezes. Chrome passed 100/75/50% width \u00d7 Square on/off \u00d7 three viewports for bench and dance.",
+   "verification_scope": "runtime",
+   "limitations": "Curated close-ups fit the canvas, so a 50%-width dance shows a smaller complete group rather than cropping members; full-suite verification was blocked by an unrelated concurrent wardrobe working set.",
+   "sources": [
+    "699c82bc3f8e59315dfbb2253306a6f12e0156204454648fb65f0c69dfe8aaad"
+   ]
+  },
   {
    "id": "local-hex-terminal-paste-keeps-dictation",
    "topic": "operational-drift",
@@ -9362,37 +9385,36 @@
    ],
    "remedy": "Turn on Hex's Terminal paste setting so dictation sends Ctrl+Shift+V: run ~/scripts/fix-hex-terminal-paste (idempotent, --dry-run supported) or hex settings set paste_with_shift true, then read it back with hex settings get paste_with_shift. Rerun after a Hex reinstall or a settings reset.",
    "verification": "Live Hex 3.9.1: paste_with_shift read false, was set true, and read true afterwards; Kevin then dictated with the normal shortcut into a terminal and Vim and the text landed. tests.test_fix_hex_terminal_paste passes 12/12 against a stubbed Hex, and upstream Hex docs name Terminal paste as the terminal requirement.",
-   "verification_scope": "runtime",
    "limitations": "The agent session could not synthesize the paste keys; the live check came from Kevin dictating after the change. The setting is global, so an app that rejects Ctrl+Shift+V needs it off again, and Labs Transform typed text refuses while it is on.",
    "sources": [
     "58aca6a538c5dbf6130c5158e1215735d12d48c76cad1a5cf2557e1559a228aa"
    ]
   },
- {
-  "id": "local-spotify-blank-window-recovery",
-  "topic": "operational-drift",
-  "reference": "references/operational-drift.md#local-spotify-blank-window-recovery",
-  "status": "verified_workaround",
-  "symptoms": [
-   "Spotify is running but its window is a uniform dark rectangle and clicking or relaunching it changes nothing",
-   "Spotify window stays black with no UI while the process ignores SIGTERM and later launches say Opening in existing browser session"
-  ],
-  "applicability": "Snap Spotify on X11 where the client holds its single-instance lock without painting; the window must be the visible one because a covered window reports the covering window pixels.",
-  "diagnostics": [
-   "Capture the window screen area and read its standard deviation: a blank window measures 1-2, real UI above 20.",
-   "Compare renderer CPU time and wait channel with process elapsed time; a wedged renderer stays near 2 CPU seconds after an hour.",
-   "Check whether ~/snap/spotify/common/.config was ever written; a missing prefs file means startup never completed.",
-   "Compare the cache size with the spotify-clean 2048MB auto-clean threshold, then verify the process ignores SIGTERM before escalating."
-  ],
-  "confidence": "supported",
-  "remedy": "Run ~/scripts/spotify-fix: it SIGKILLs the snap process tree, runs spotify-clean --clean-only, relaunches through spotify-clean, waits for a painted window and focuses it with [class=\"(?i)^spotify$\"]. Fix the i3 workspace assignment to the same case-insensitive class, because WM_CLASS is (\"spotify\", \"Spotify\") and i3 class regexes are case-sensitive.",
-  "verification": "tests/test_spotify_fix.sh passes help and argument checks, healthy focus without a kill, read-only --check, kill/clean/relaunch/repaint, --dry-run without mutation, --json parsing, ASCII --plain, and launching a stopped app; reverting the focus criteria makes it fail. Live recovery painted 60s after a forced clean (std 10 to 52), the deployed script reported paint_std=50.498, i3 -C exited 0, and refresh-config deployed the source.",
-  "verification_scope": "runtime",
-  "limitations": "The paint metric is a heuristic and requires the window to be on top; recovery can take up to 240s on a loaded machine and loses playback position; the load, swap and VRAM pressure around the wedge are not addressed; a reloaded i3 config keeps the machine-preserved copy as a separate edit.",
-  "sources": [
-   "3534f4d5ccbdc75fb8c077aa6c959c16ac01403995440dea81feff50b7cb16a1"
-  ]
- },
+  {
+   "id": "local-spotify-blank-window-recovery",
+   "topic": "operational-drift",
+   "reference": "references/operational-drift.md#local-spotify-blank-window-recovery",
+   "status": "verified_workaround",
+   "symptoms": [
+    "Spotify is running but its window is a uniform dark rectangle and clicking or relaunching it changes nothing",
+    "Spotify window stays black with no UI while the process ignores SIGTERM and later launches say Opening in existing browser session"
+   ],
+   "applicability": "Snap Spotify on X11 where the client holds its single-instance lock without painting; the window must be the visible one because a covered window reports the covering window pixels.",
+   "diagnostics": [
+    "Capture the window screen area and read its standard deviation: a blank window measures 1-2, real UI above 20.",
+    "Compare renderer CPU time and wait channel with process elapsed time; a wedged renderer stays near 2 CPU seconds after an hour.",
+    "Check whether ~/snap/spotify/common/.config was ever written; a missing prefs file means startup never completed.",
+    "Compare the cache size with the spotify-clean 2048MB auto-clean threshold, then verify the process ignores SIGTERM before escalating."
+   ],
+   "confidence": "supported",
+   "remedy": "Run ~/scripts/spotify-fix: it SIGKILLs the snap process tree, runs spotify-clean --clean-only, relaunches through spotify-clean, waits for a painted window and focuses it with [class=\"(?i)^spotify$\"]. Fix the i3 workspace assignment to the same case-insensitive class, because WM_CLASS is (\"spotify\", \"Spotify\") and i3 class regexes are case-sensitive.",
+   "verification": "tests/test_spotify_fix.sh passes help and argument checks, healthy focus without a kill, read-only --check, kill/clean/relaunch/repaint, --dry-run without mutation, --json parsing, ASCII --plain, and launching a stopped app; reverting the focus criteria makes it fail. Live recovery painted 60s after a forced clean (std 10 to 52), the deployed script reported paint_std=50.498, i3 -C exited 0, and refresh-config deployed the source.",
+   "verification_scope": "runtime",
+   "limitations": "The paint metric is a heuristic and requires the window to be on top; recovery can take up to 240s on a loaded machine and loses playback position; the load, swap and VRAM pressure around the wedge are not addressed; a reloaded i3 config keeps the machine-preserved copy as a separate edit.",
+   "sources": [
+    "3534f4d5ccbdc75fb8c077aa6c959c16ac01403995440dea81feff50b7cb16a1"
+   ]
+  },
   {
    "id": "local-wasm-ui-state-changed-not-drawn",
    "topic": "artifact-verification",
@@ -9416,6 +9438,31 @@
    "limitations": "Headless WebGPU capture was only shown to fail on this machine. What lost the GPU in the first run is unknown.",
    "sources": [
     "d6d1146b380ce041bbeaafd16886b53bab42041ab0ab7125682a9947faafa642"
+   ]
+  },
+  {
+   "id": "local-tailscale-serve-dead-backend-502",
+   "topic": "network-connectivity",
+   "reference": "references/network-connectivity.md#local-tailscale-serve-dead-backend-502",
+   "status": "verified_fix",
+   "confidence": "confirmed",
+   "verification_scope": "runtime",
+   "symptoms": [
+    "my tailscale isn't working but tailscale status looks fine",
+    "tailnet URL answers 502 while the Tailscale daemon is healthy",
+    "phone preview on https://host.tailnet.ts.net/ stopped loading"
+   ],
+   "applicability": "A host whose tailscale serve route proxies to a local port whose backend process died, typically one started by hand with nohup in an older session. The proxy route outlives the backend.",
+   "diagnostics": [
+    "Read tailscale serve status --json and compare every proxy target port with ss -ltnp and curl http://127.0.0.1:<port>/.",
+    "Keep the daemon as a control: tailscale status, tailscale netcheck and tailscale ping must stay healthy, and a DERP-only pong is a relay note, not the failure.",
+    "Find the stale route owner in shell history (sudo tailscale serve --bg <port>) before restarting anything."
+   ],
+   "remedy": "Restart the backend that the route proxies to, then take the route over with tailscale-serve-supervise --port <port> --exec \"<backend command>\" --workdir <dir> [--path <dir>] [--requires-mount <path>] [--replace], which enables tailscale-serve-backend-<port>.service with Restart=always. --status --json reports health, --dry-run previews and --uninstall removes it.",
+   "verification": "443 returned 502 with no listener on 8787, then 200 after a manual backend restart. The installed unit reported enabled, active and listening with a live 200, and kill -9 on the supervised backend gave a brief 502 before systemd restored the listener and 443 answered 200 again. tests/test_tailscale_serve_supervise.sh passes 13 mocked scenarios; shellcheck -S warning and bash -n are clean.",
+   "limitations": "The proxy answers 502 for a few seconds during each restart. Reboot survival is unverified until the next real restart. A USB-hosted backend keeps the URL down when its disk fails. A user unit needs linger to survive logout, and the user manager PATH omits user tool directories, so a backend that needs bun or similar requires --path.",
+   "sources": [
+    "868e694f8c2819da0c2b062c3f6bb93cda41ae02a8068065c8fec9b40b24f0ca"
    ]
   }
  ],
@@ -19928,7 +19975,7 @@
    "sha256": "6e6bdd7e52655e0651166a2259bf034bb44c9a3162c0b061fc89a0e7bdb07bac",
    "reviewed_on": "2026-12-29",
    "findings": [],
-   "decision": "No new general remedy. The placement, path adjacency and particle batching fixes depend on Brightwick’s world and renderer. Keep the regressions in that project. Existing release checks already distinguish a protected preview from production and compare deployed files."
+   "decision": "No new general remedy. The placement, path adjacency and particle batching fixes depend on Brightwick\u2019s world and renderer. Keep the regressions in that project. Existing release checks already distinguish a protected preview from production and compare deployed files."
   },
   {
    "aliases": [
@@ -20129,7 +20176,7 @@
    "sha256": "6ab0c26a0af05513f77895d28af8019d41dd3b6a7139590a3a670a64fda7cd42",
    "reviewed_on": "2026-12-30",
    "findings": [],
-   "decision": "No new general guidance. Brightwick’s package lock requires Blood v0.0.25 for this preview. The project report records the verified Wasm rebuild and camp trail test."
+   "decision": "No new general guidance. Brightwick\u2019s package lock requires Blood v0.0.25 for this preview. The project report records the verified Wasm rebuild and camp trail test."
   },
   {
    "aliases": [
@@ -20138,7 +20185,7 @@
    "sha256": "e8bdfa4a53dbcbe91376822688ba59a024e41e4b1d2c77ef332caaf525c64e38",
    "reviewed_on": "2026-12-30",
    "findings": [],
-   "decision": "No new general guidance. A fresh Chrome profile with software WebGL rendered the Brightwick review. The original session’s driver condition and hardware performance remain unknown."
+   "decision": "No new general guidance. A fresh Chrome profile with software WebGL rendered the Brightwick review. The original session\u2019s driver condition and hardware performance remain unknown."
   },
   {
    "aliases": [
@@ -20156,7 +20203,7 @@
    "sha256": "d3b118b39bd37bd7ce62bbf797819690d6a3f1120570cb6c1c2d0ae2ea9fb38d",
    "reviewed_on": "2026-12-30",
    "findings": [],
-   "decision": "No new general guidance. The public texture downloads succeeded with curl and passed local integrity checks. The cause of the first client’s HTTP 403 remains unknown."
+   "decision": "No new general guidance. The public texture downloads succeeded with curl and passed local integrity checks. The cause of the first client\u2019s HTTP 403 remains unknown."
   },
   {
    "aliases": [
@@ -20194,16 +20241,16 @@
    "findings": [],
    "decision": "No new guidance. The existing Brightwick toolchain lesson applies to both the runtime comparison and the preview server."
   },
- {
-  "aliases": [
-   "/home/kevin/linux-config/docs/postmortem/2026-12-30-hex-service-x-restart-headless.md"
-  ],
-  "sha256": "492a8a14314bbad95d3baab8534aeb89e4a542bb84e14ed0d86c2d32d6b4eabd",
-  "reviewed_on": "2026-12-30",
-  "findings": [
-   "local-hex-service-x-restart-headless"
-  ]
- },
+  {
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-30-hex-service-x-restart-headless.md"
+   ],
+   "sha256": "492a8a14314bbad95d3baab8534aeb89e4a542bb84e14ed0d86c2d32d6b4eabd",
+   "reviewed_on": "2026-12-30",
+   "findings": [
+    "local-hex-service-x-restart-headless"
+   ]
+  },
   {
    "sha256": "5ec9f4bbcc392b594c93376919e9b761df83d05d0c375fe76771e95f7bdf5933",
    "aliases": [
@@ -20214,15 +20261,15 @@
    "decision": "No new learning. The known cross-device link boundary also applied to a temporary clone. Git transport cloning avoided hard links and preserved the tested commit."
   },
   {
-  "aliases": [
-   "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-view-width-crop.md"
-  ],
-  "sha256": "5222746a0b58692025ea844a795b4a1361701cfdb92803e606e69629e32a0377",
-  "reviewed_on": "2026-12-30",
-  "findings": [
-   "local-browser-stale-module-graph-after-deploy"
-  ]
- },
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-view-width-crop.md"
+   ],
+   "sha256": "5222746a0b58692025ea844a795b4a1361701cfdb92803e606e69629e32a0377",
+   "reviewed_on": "2026-12-30",
+   "findings": [
+    "local-browser-stale-module-graph-after-deploy"
+   ]
+  },
   {
    "sha256": "3c0ab69799662240dd48dd78f1fcc643d7c4376c364e032ae750eb61dfb4bef6",
    "aliases": [
@@ -20252,6 +20299,35 @@
   },
   {
    "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-wardrobe.md"
+   ],
+   "sha256": "203364d7aa78dda5fb422febc2c6ccf5eae967bddec3c73644ca2dc4add7bc49",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new shared repair. Brightwick preserves retired entries by slot, binds its shadow map explicitly and reuses its atlas raster settings. The two-pixel portrait difference remains unresolved in both orientations."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-activity-view.md"
+   ],
+   "sha256": "699c82bc3f8e59315dfbb2253306a6f12e0156204454648fb65f0c69dfe8aaad",
+   "reviewed_on": "2026-12-31",
+   "findings": [
+    "local-canvas-vs-window-activity-framing"
+   ],
+   "decision": "Activity close-ups and dance framing now read the live canvas viewport instead of the window, matching the greenhouse precedent."
+  },
+  {
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-wardrobe-release.md"
+   ],
+   "sha256": "9f4cbd9fbddb1369136c616e99df83e783bbd81bbca09dbcab1ebd1c9b87792a",
+   "reviewed_on": "2026-12-31",
+   "findings": [],
+   "decision": "No new shared repair. The existing release history and tag were preserved by a merge-preserving rebase. The combined build passed and both public routes matched all 103 tagged files."
+  },
+  {
+   "aliases": [
     "/home/kevin/linux-config/docs/postmortem/2026-12-31-hex-terminal-paste.md"
    ],
    "sha256": "58aca6a538c5dbf6130c5158e1215735d12d48c76cad1a5cf2557e1559a228aa",
@@ -20261,17 +20337,17 @@
    ],
    "decision": "New shared repair: Hex drops dictation into Ctrl+V-averse terminals until Terminal paste (Ctrl+Shift+V) is on. Kevin confirmed live terminal and Vim dictation after the change; the repo fix script reruns safely."
   },
- {
-  "sha256": "3534f4d5ccbdc75fb8c077aa6c959c16ac01403995440dea81feff50b7cb16a1",
-  "aliases": [
-   "/home/kevin/linux-config/docs/postmortem/2026-12-31-spotify-blank-window.md"
-  ],
-  "reviewed_on": "2026-12-31",
-  "findings": [
-   "local-spotify-blank-window-recovery"
-  ],
-  "decision": "New finding: a snap client can hold its single-instance lock without ever painting, so pixel verification and a forced clean plus relaunch are the durable recovery; cache size below the launcher threshold is why the existing cleanup did not fire."
- },
+  {
+   "sha256": "3534f4d5ccbdc75fb8c077aa6c959c16ac01403995440dea81feff50b7cb16a1",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2026-12-31-spotify-blank-window.md"
+   ],
+   "reviewed_on": "2026-12-31",
+   "findings": [
+    "local-spotify-blank-window-recovery"
+   ],
+   "decision": "New finding: a snap client can hold its single-instance lock without ever painting, so pixel verification and a forced clean plus relaunch are the durable recovery; cache size below the launcher threshold is why the existing cleanup did not fire."
+  },
   {
    "sha256": "d6d1146b380ce041bbeaafd16886b53bab42041ab0ab7125682a9947faafa642",
    "aliases": [
@@ -20291,6 +20367,17 @@
    "reviewed_on": "2027-01-01",
    "findings": [],
    "decision": "No new shared remedy. Brightwick's full wardrobe and scenery test caught a geometry overrun. Wall-facing fans restored the existing triangle budget. The daylight check now taps the visible hall exit. The game suite and three viewport checks passed."
+  },
+  {
+   "sha256": "868e694f8c2819da0c2b062c3f6bb93cda41ae02a8068065c8fec9b40b24f0ca",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2027-01-01-tailscale-serve-dead-backend-502.md"
+   ],
+   "reviewed_on": "2027-01-01",
+   "findings": [
+    "local-tailscale-serve-dead-backend-502"
+   ],
+   "decision": "New incident class: a tailscale serve route outlives its backend, so the tailnet URL 502s while the daemon is healthy. Diagnose the serve layer, restart the backend, and supervise it with a user systemd unit."
   }
  ],
  "review": {

@@ -141,6 +141,23 @@
    "verified_on": "2026-12-31",
    "destructive": true,
    "limits": "X11 only: the paint check captures the on-screen area, so the window must be the visible one. Kills the running Spotify process tree and relaunches it, losing playback position; on a loaded machine the relaunch can take minutes. Requires ~/scripts/spotify-fix deployed and xdotool, xwininfo, imagemagick and i3. Does not address the load, swap or VRAM pressure that accompanied the wedge."
+  },
+  {
+   "id": "local-tailscale-serve-dead-backend-502",
+   "symptoms": [
+    "my tailscale isn't working but the daemon is fine",
+    "tailnet URL answers 502",
+    "tailscale serve proxy points at a dead backend",
+    "serve backend died after a reboot or crash"
+   ],
+   "finding_ids": [
+    "local-tailscale-serve-dead-backend-502"
+   ],
+   "script": "scripts/executable_tailscale-serve-supervise.sh",
+   "verification_scope": "code",
+   "verified_on": "2027-01-01",
+   "destructive": false,
+   "limits": "Linux with systemd user units and linger enabled. Supervises one backend port that an existing tailscale serve route already proxies; it never creates or changes the serve route itself. --replace stops only the non-unit listeners on that port. Restarts leave a few seconds of 502, reboot survival needs a real restart, and a backend on an unmounted disk stays down."
   }
  ],
  "schema_version": 1

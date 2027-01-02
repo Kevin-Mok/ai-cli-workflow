@@ -293,3 +293,16 @@ A replay can match both a mutation control and dynamic listing labels with the s
 - Verification: Brightwick v3.0.4 archive and both public hosts matched 99 files. Ports 3002, 3025 and 3031 served the same index, fit-aspect main.js and Wasm hash. A fresh Chrome cropped at 50% with the mat and walker at the same scale, and the reporter confirmed it works in a private window.
 - Limitations: An existing tab still needs one manual reload; server headers cannot force a live module map to refresh. The exploratory saved-square case was reverted and did not ship.
 - Source: [2026-12-30-view-width-crop.md](/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-30-view-width-crop.md); reviewed hash retained in sources.json.
+
+## local-canvas-vs-window-activity-framing
+
+- Status: verified_fix
+- Confidence: confirmed
+- Verification scope: runtime
+- Symptoms: A cropped or square canvas squeezes activity close-ups and dance framing while the walking view, greenhouse and camera remain correct.; Close-ups at View width below 100% or Square show the subject narrower than the room.
+- Applicability: Browser games with a Graphics view that sizes a WebGL canvas smaller than the window, where activity cameras build their own projection instead of reading the render viewport.
+- Diagnostics: Measure pixel scale per axis as `canvas.clientWidth * |camera x axis|` and `canvas.clientHeight * |camera y axis|`. Before the fix Brightwick read 123 against 219 (ratio 0.562) at 640 × 720 and in Square, while the 100% walk view read 1.000.; Search activity update code for `innerWidth`/`innerHeight` passed into close-up or camera builders, and compare with the already-correct greenhouse path that reads the render viewport.
+- Remedy: Pass the live render viewport dimensions (`view.width`/`view.height`) into every activity close-up and dance camera call site, falling back to the window only when no viewport exists. Fit curated compositions to that canvas; keep the walking camera's untrimmed-scale crop for View width.
+- Verification: Node axis test passed across 1280×720, 640×720, 720×720, 390×844, 390×390 and 568×320 for bench and dance, and asserted that a window-sized projection into a 640 px canvas squeezes. Chrome passed 100/75/50% width × Square on/off × three viewports for bench and dance.
+- Limitations: Curated close-ups fit the canvas, so a 50%-width dance shows a smaller complete group rather than cropping members; full-suite verification was blocked by an unrelated concurrent wardrobe working set.
+- Source: [2026-12-31-activity-view.md](/home/kevin/coding/blood/brightwick/docs/postmortem/2026-12-31-activity-view.md); reviewed hash retained in sources.json.

@@ -15,3 +15,15 @@ scope and limits explicit.
 - Limitations: no live root timer was installed and no real dropout has been observed recovering automatically, so activation is pending. Public ICMP filtering makes DNS the only outage signal, repairs briefly interrupt SSH/Tailscale, and cable, router, DHCP or ISP failures are only retried and backed off, not fixed. Uninstall with `sudo scripts/executable_install-ethernet-watchdog --uninstall`.
 
 Source: [2026-12-21 Ethernet dropout postmortem](../../../../docs/postmortem/2026-12-21-ethernet-dropout-watchdog.md).
+
+## local-tailscale-serve-dead-backend-502
+
+- Status: **verified_fix**; root-cause confidence: **confirmed**; verification scope: **runtime**.
+- Symptoms: "Tailscale isn't working" while `tailscale status` and `tailscale ping` are healthy; the machine's own tailnet URL answers 502; phone previews and remote links fail on `https://<host>.<tailnet>.ts.net/`; other serve or funnel ports may still answer normally.
+- Applicability: a host whose `tailscale serve` route proxies to a local port whose server process died, typically started by hand with `nohup` in an older session. The proxy outlives its backend, so the route keeps forwarding to a closed port.
+- Diagnostic checks: `tailscale serve status --json` to read each proxy target; `ss -ltnp` and `curl -v http://127.0.0.1:<port>/` to confirm the target has no listener; `tailscale status`, `tailscale netcheck` and `tailscale ping <peer>` to prove the daemon, DNS, DERP and peer reachability are fine before blaming Tailscale. `tailscale ping` answering "via DERP" with "direct connection not established" is a relay note, not the failure.
+- Remedy: restart the backend, then take the route over with `tailscale-serve-supervise --port <port> --exec "<backend command>" --workdir <dir> [--path <dir>] [--requires-mount <path>] [--replace]`, which writes and enables `tailscale-serve-backend-<port>.service` with `Restart=always`. `--status --json` reports health, `--dry-run` previews, `--uninstall` removes it.
+- Verification evidence: 443 turned from 502 to 200 after a manual restart; the installed unit reported enabled, active and listening with a live 200; `kill -9` on the supervised backend produced a brief 502, then systemd restarted it within about 5 seconds and 443 answered 200 again; 13 mocked scenarios, `shellcheck -S warning` and `bash -n` passed.
+- Limitations: the proxy answers 502 for a few seconds during each restart. Reboot survival is unverified until the next real restart. A USB-hosted backend keeps the URL down if its disk fails. A user unit needs `linger` to survive logout. The first unit attempt failed with `status=127` until `--path ~/.bun/bin` was added, because the user manager's PATH omits user tool directories.
+
+Source: [2027-01-01 Tailscale serve dead backend postmortem](../../../../docs/postmortem/2027-01-01-tailscale-serve-dead-backend-502.md).
