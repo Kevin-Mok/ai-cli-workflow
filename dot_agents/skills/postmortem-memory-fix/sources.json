@@ -9421,6 +9421,15 @@
  ],
  "reports": [
   {
+   "sha256": "9c36cecd5b18e59f4a742ce3d64a287d4c252adcd5e43eb87c0b1afcaf775dd4",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/.worktrees/booca-motion/docs/postmortem/2027-01-01-motion-vercel-quota.md"
+   ],
+   "reviewed_on": "2027-01-01",
+   "findings": [],
+   "decision": "No new cross-project remedy. The Vercel daily limit remains active. Brightwick records the protected preview check in its delivery notes."
+  },
+  {
    "sha256": "29c7b366af256cb4c6e261d0b5e47fe6f16a748905b5a0d28ae6b6c0f1764512",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/.worktrees/booca-motion/docs/postmortem/2027-01-01-star-lake-knees.md"
