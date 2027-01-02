@@ -20378,6 +20378,15 @@
     "local-tailscale-serve-dead-backend-502"
    ],
    "decision": "New incident class: a tailscale serve route outlives its backend, so the tailnet URL 502s while the daemon is healthy. Diagnose the serve layer, restart the backend, and supervise it with a user systemd unit."
+  },
+  {
+   "sha256": "9b4897858c57d29b35a3237ba31726d86745fe8ca4ce236e65608c972870de07",
+   "aliases": [
+    "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-02-physics-playtest.md"
+   ],
+   "reviewed_on": "2027-01-02",
+   "findings": [],
+   "decision": "No new general remedy. Disposable Brightwick test input opened Settings and declined an intentional exit confirmation. The corrected test route belongs in project lessons."
   }
  ],
  "review": {
