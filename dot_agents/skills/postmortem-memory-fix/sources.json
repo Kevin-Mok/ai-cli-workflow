@@ -9468,6 +9468,15 @@
  ],
  "reports": [
   {
+   "sha256": "45c0796e39e9e63a4163f2325661c9ab68e99eedab37aed275fb016771029ec3",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2027-01-02-cross-device-clone.md"
+   ],
+   "reviewed_on": "2027-01-02",
+   "findings": [],
+   "decision": "The existing same-filesystem guidance covers the cause. A transient shared clone avoided hardlinks here, but cannot replace an independent backup."
+  },
+  {
    "sha256": "3b0e34443f76c4947f0fc1a4b1f6bcc1836316ef59331e66e983a7a05f4e1ff3",
    "aliases": [
     "/home/kevin/coding/blood/bflame/docs/postmortem/2027-01-02-fire-fixture-move.md"
