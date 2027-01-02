@@ -20380,13 +20380,13 @@
    "decision": "New incident class: a tailscale serve route outlives its backend, so the tailnet URL 502s while the daemon is healthy. Diagnose the serve layer, restart the backend, and supervise it with a user systemd unit."
   },
   {
-   "sha256": "1483214e55018c7cf2784817432a624c0e734f4c1e24a2dc532416809ec5c342",
+   "sha256": "cbbf4439bab29b7690e74abca88fe679874fcefe25113a14a4325efcfbe8d359",
    "aliases": [
     "/home/kevin/coding/blood/brightwick/docs/postmortem/2027-01-02-physics-playtest.md"
    ],
    "reviewed_on": "2027-01-02",
    "findings": [],
-   "decision": "No new general remedy. Disposable Brightwick test input opened Settings and declined an intentional exit confirmation. The corrected route belongs in project lessons. The existing supervised game service covers preview lifetime."
+   "decision": "No new general remedy. Disposable Brightwick test input opened Settings and declined an intentional exit confirmation. The corrected route belongs in project lessons. The existing supervised game service covers preview lifetime. Camp mesh staging limits are specific to the Brightwick model contract."
   }
  ],
  "review": {
