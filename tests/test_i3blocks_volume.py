@@ -141,9 +141,9 @@ class VolumeBlock(unittest.TestCase):
             calls = (Path(home) / "calls").read_text().splitlines()
             return result.stdout, calls
 
-    def test_middle_click_toggles_jack(self):
+    def test_middle_click_cycles_audio_output(self):
         stdout, calls = self.run_block("2", "headphones")
-        self.assertIn("--toggle-output", calls)
+        self.assertIn("--cycle-output", calls)
         self.assertNotIn("PACTL: set-", stdout)
 
     def test_icon_follows_jack(self):

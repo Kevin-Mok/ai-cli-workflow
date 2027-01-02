@@ -11,6 +11,10 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/executable_set-dual-jack
 HW = 'alsa_output.pci-0000_30_00.6.pro-output-0'
 CARD = 'alsa_card.pci-0000_30_00.6'
 ALC = 'card 3: Generic [HD-Audio], device 0: ALC897 Analog'
+BT = 'bluez_output.5C_D1_9C_AE_8D_E6.1'
+JACK_SINKS = f'{HW}\n306\talc897_dual_output\tPipeWire\tfloat32le 2ch 48000Hz\tRUNNING'
+BT_SINK_LINE = f'2977\t{BT}\tPipeWire\ts16le 2ch 48000Hz\tSUSPENDED'
+STREAMS = 'Sink Input #51\n\tSink: 306\n\t\tmedia.name = "loopback-2786-13 output"\nSink Input #52\n\tSink: 306\n\t\tapplication.name = "Spotify"\n\t\tmedia.name = "Spotify"'
 
 
 class DualJackAudioTest(unittest.TestCase):
@@ -28,6 +32,7 @@ class DualJackAudioTest(unittest.TestCase):
                 'if [ "$1" = get-default-sink ]; then printf "%s\\n" "$DEFAULT_SINK"; fi\n'
                 'if [ "$*" = "list short sinks" ]; then printf "%s\\n" "$SINKS"; cat "$REVIVED" 2>/dev/null; fi\n'
                 'if [ "$3" = pro-audio ] && [ "$REVIVE" = 1 ]; then printf "%s\\n" "$HW" > "$REVIVED"; fi\n'
+                'if [ "$*" = "list sink-inputs" ]; then printf "%s\\n" "$STREAMS"; fi\n'
             )
             (root / 'sleep').write_text('#!/bin/sh\n')
             for name in ('aplay', 'amixer', 'pactl', 'sleep'):
@@ -40,7 +45,7 @@ class DualJackAudioTest(unittest.TestCase):
                        CARD_LIST=listing, CALL_LOG=str(root / 'calls'),
                        MIXER_FAIL=str(int(fail)), DEFAULT_SINK=default_sink,
                        SINKS=sinks, HW=HW, REVIVE=str(int(revive)),
-                       REVIVED=str(root / 'revived'))
+                       STREAMS=STREAMS, REVIVED=str(root / 'revived'))
             result = subprocess.run(['bash', str(SCRIPT), *args], env=env,
                                     text=True, capture_output=True)
             calls = (root / 'calls').read_text() if (root / 'calls').exists() else ''
@@ -125,6 +130,59 @@ class DualJackAudioTest(unittest.TestCase):
                 self.assertIn(f'-q -c 3 sset Front {front}', calls.splitlines())
                 self.assertIn(f'-q -c 3 sset Surround {surround}', calls.splitlines())
                 self.assertEqual(self.saved, target)
+
+    def test_cycle_walks_speakers_and_headphones_without_bluetooth(self):
+        for on, target, front, surround in [
+            (('Front', 'Surround'), 'speakers', 'mute', 'unmute'),
+            (('Surround',), 'headphones', 'unmute', 'mute'),
+            (('Front',), 'speakers', 'mute', 'unmute'),
+        ]:
+            with self.subTest(on=on):
+                result, calls = self.run_script(
+                    ALC, False, '--cycle-output', on=on, sinks=JACK_SINKS,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('pactl set-default-sink alc897_dual_output', calls.splitlines())
+                self.assertIn(f'-q -c 3 sset Front {front}', calls.splitlines())
+                self.assertIn(f'-q -c 3 sset Surround {surround}', calls.splitlines())
+                self.assertIn('pactl move-sink-input 52 alc897_dual_output', calls.splitlines())
+                self.assertNotIn('pactl move-sink-input 51 alc897_dual_output', calls.splitlines())
+                self.assertEqual(self.saved, target)
+
+    def test_cycle_adds_bluetooth_when_the_speaker_is_connected(self):
+        result, calls = self.run_script(
+            ALC, False, '--cycle-output', on=('Front',),
+            sinks=JACK_SINKS + '\n' + BT_SINK_LINE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f'pactl set-default-sink {BT}', calls.splitlines())
+        self.assertIn(f'pactl move-sink-input 52 {BT}', calls.splitlines())
+        self.assertNotIn(f'pactl move-sink-input 51 {BT}', calls.splitlines())
+        self.assertNotIn('-q -c 3 sset Front mute', calls.splitlines())
+        self.assertIsNone(self.saved)
+        self.assertIn('Audio output: bluetooth', result.stdout)
+
+    def test_cycle_leaves_bluetooth_for_speakers(self):
+        result, calls = self.run_script(
+            ALC, False, '--cycle-output', default_sink=BT,
+            sinks=JACK_SINKS + '\n' + BT_SINK_LINE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('pactl set-default-sink alc897_dual_output', calls.splitlines())
+        self.assertIn('-q -c 3 sset Front mute', calls.splitlines())
+        self.assertIn('-q -c 3 sset Surround unmute', calls.splitlines())
+        self.assertEqual(self.saved, 'speakers')
+
+    def test_cycle_moves_the_real_stream_and_keeps_loopbacks(self):
+        result, calls = self.run_script(
+            ALC, False, '--cycle-output', on=('Surround',),
+            sinks=JACK_SINKS + '\n' + BT_SINK_LINE,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('pactl set-default-sink alc897_dual_output', calls.splitlines())
+        self.assertIn('pactl move-sink-input 52 alc897_dual_output', calls.splitlines())
+        self.assertNotIn('pactl move-sink-input 51 alc897_dual_output', calls.splitlines())
+        self.assertEqual(self.saved, 'headphones')
 
     def test_plain_run_restores_saved_output(self):
         result, calls = self.run_script(ALC, saved='headphones')

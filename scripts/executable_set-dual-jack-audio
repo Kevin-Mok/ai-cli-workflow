@@ -7,11 +7,12 @@ if [[ ${1:-} == --plain ]]; then
   shift
 fi
 if [[ ${1:-} == --help ]]; then
-  printf '%sUsage: set-dual-jack-audio [--plain] [--restore-headphone-gain | --restore-hardware-gain | --toggle-output | --output [both|headphones|speakers]]\n' "$prefix"
+  printf '%sUsage: set-dual-jack-audio [--plain] [--restore-headphone-gain | --restore-hardware-gain | --toggle-output | --cycle-output | --output [both|headphones|speakers]]\n' "$prefix"
   printf 'Unmute ALC897 front headphones and rear speakers without changing volume.\n'
   printf 'With --restore-headphone-gain, start at 50%% desktop volume and restore 0 dB hardware gain. Pause playback first.\n'
   printf 'With --restore-hardware-gain, restore 0 dB hardware gain and keep desktop volume.\n'
   printf 'With --toggle-output, switch between rear speakers only and front headphones only; later plain runs keep it.\n'
+  printf 'With --cycle-output, swap inside the jack pair, and add the connected Bluetooth sink between headphones and speakers.\n'
   printf 'With --output, print speakers, headphones or both; --output NAME selects that output and saves it.\n'
   printf 'Requires alsa-utils and the installed dual-jack HDA retask mapping. No sudo.\n'
   exit 0
@@ -20,7 +21,7 @@ restore_gain=0
 hardware_gain=0
 mode=
 target=
-if [[ ${1:-} == --toggle-output || ${1:-} == --output ]]; then
+if [[ ${1:-} == --toggle-output || ${1:-} == --output || ${1:-} == --cycle-output ]]; then
   mode=$1
   shift
 fi
@@ -73,8 +74,78 @@ apply_output() {
     headphones | speakers) select_output "$1" ;;
   esac
 }
+card_name=alsa_card.pci-0000_30_00.6
+hw_sink=alsa_output.pci-0000_30_00.6.pro-output-0
+has_hw_sink() { [[ $(pactl list short sinks 2>/dev/null) == *"$hw_sink"* ]]; }
+jack_sink() {
+  local sinks
+  if ! sinks=$(pactl list short sinks 2>/dev/null); then return 1; fi
+  if grep -qE "$(printf '\t')alc897_dual_output$(printf '\t')" <<< "$sinks"; then
+    printf 'alc897_dual_output'; return 0
+  fi
+  if grep -qF "$hw_sink" <<< "$sinks"; then printf '%s' "$hw_sink"; return 0; fi
+  return 1
+}
+bt_sink() { pactl list short sinks 2>/dev/null | awk '$2 ~ /^bluez_output\./ { print $2; exit }'; }
+on_bluetooth() {
+  local sink
+  sink=$(pactl get-default-sink 2>/dev/null)
+  [[ -n $sink && $sink == bluez_output.* && $sink == "$(bt_sink)" ]]
+}
+current_route() {
+  if on_bluetooth; then echo bluetooth; else current_output; fi
+}
+# Only real application streams move; the dual-jack drop-in parks module
+# loopbacks on the analog sink and those must stay there.
+app_streams() {
+  pactl list sink-inputs 2>/dev/null | awk '
+    /^Sink Input #/ { if (id != "" && app && !loop) print id; id = substr($3, 2); app = 0; loop = 0; next }
+    /^[[:space:]]*application\.name[[:space:]]*=/ { app = 1 }
+    /^[[:space:]]*media\.name[[:space:]]*=/ && tolower($0) ~ /loopback/ { loop = 1 }
+    END { if (id != "" && app && !loop) print id }
+  '
+}
+route_streams() {
+  local sink=$1 index
+  for index in $(app_streams); do
+    pactl move-sink-input "$index" "$sink" >/dev/null 2>&1 || true
+  done
+}
+select_route() {
+  local sink
+  case $1 in
+    bluetooth)
+      sink=$(bt_sink)
+      [[ -n $sink ]] || return 1
+      pactl set-default-sink "$sink" >/dev/null 2>&1 || return 1
+      route_streams "$sink" ;;
+    both | headphones | speakers)
+      sink=$(jack_sink) || return 1
+      pactl set-default-sink "$sink" >/dev/null 2>&1 || return 1
+      route_streams "$sink"
+      apply_output "$1" ;;
+    *) return 1 ;;
+  esac
+}
 if [[ $mode == --output && -z $target ]]; then
   current_output
+  exit 0
+fi
+if [[ $mode == --cycle-output ]]; then
+  next=speakers
+  case $(current_route) in
+    speakers) next=headphones ;;
+    headphones) if [[ -n $(bt_sink) ]]; then next=bluetooth; fi ;;
+  esac
+  if ! select_route "$next"; then
+    printf '%sCould not switch to %s output.\n' "$prefix" "$next" >&2
+    exit 1
+  fi
+  if [[ $next != bluetooth ]]; then
+    mkdir -p "${state_file%/*}"
+    printf '%s\n' "$next" > "$state_file"
+  fi
+  printf '%sAudio output: %s.\n' "$prefix" "$next"
   exit 0
 fi
 if [[ $mode == --toggle-output ]]; then
@@ -97,9 +168,6 @@ if (( restore_gain )); then
 fi
 # PipeWire drops the analog output when the device is busy at login; the jacks
 # then stay silent until the card profile is cycled.
-card_name=alsa_card.pci-0000_30_00.6
-hw_sink=alsa_output.pci-0000_30_00.6.pro-output-0
-has_hw_sink() { [[ $(pactl list short sinks 2>/dev/null) == *"$hw_sink"* ]]; }
 if command -v pactl >/dev/null; then
   for _ in 1 2 3 4 5; do
     has_hw_sink && break

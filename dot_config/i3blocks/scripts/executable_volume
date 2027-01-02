@@ -201,7 +201,7 @@ SINK=$(get_sink)
 case "$BLOCK_BUTTON" in
     1) [[ -n "$SINK" ]] && pactl set-sink-mute "$SINK" 0 ;;
     # 2) pactl set-sink-mute "$SINK" toggle ;;
-    2) if "$JACK_HELPER" --toggle-output >/dev/null 2>&1; then
+    2) if "$JACK_HELPER" --cycle-output >/dev/null 2>&1; then
            pkill -RTMIN+1 i3blocks
        else
            notify-send -a Audio '🔇 Audio' 'Could not switch output' 2>/dev/null

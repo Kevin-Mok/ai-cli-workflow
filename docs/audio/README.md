@@ -4,11 +4,16 @@ The desktop plays the same stereo sound through front/top headphones and rear gr
 
 ## Switch jacks and mix applications
 
-Middle-click the volume block, or press `o` in the mixer, to play on the rear
-speakers only or the front headphones only. The choice is saved in
+Middle-click the volume block to cycle the output: rear speakers only, then
+front headphones only, then the connected Bluetooth speaker (selecting it
+becomes the default sink and moves real app streams onto it, so music follows),
+and back to the rear speakers. With no Bluetooth sink present the cycle stays
+between the two jack states. The jack choice is saved in
 `~/.local/state/dual-jack-output` and restored by later plain helper runs, but
 the login hook always forces **both** jacks on, so a saved single-jack choice
-cannot silence headphones after a reboot. To switch back by hand, run
+cannot silence headphones after a reboot. Bluetooth is never saved, and it is
+skipped whenever it is not connected. Press `o` in the mixer for the jack-only
+swap. To switch back by hand, run
 `~/scripts/set-dual-jack-audio --output both` (or `--output headphones` /
 `--output speakers`); a plain `~/scripts/set-dual-jack-audio` still restores the
 saved value.
@@ -74,7 +79,9 @@ classic audio endpoint, printing `N devices match` when it has to choose;
 The bar volume block now follows that sink: while a Bluetooth sink is running,
 has an application stream parked on it, or is the default, it shows the `📶`
 symbol and its volume, and clicks and scrolls control the Bluetooth sink.
-Middle click still toggles the jack pair. `volmix` picks the same sink for its
+Middle click cycles rear speakers, front headphones, then the connected
+Bluetooth sink and back to the rear speakers. `volmix` picks the same sink for
+its
 Master column, so a connected speaker is what Super+V adjusts; the hardware jack
 reappears as Master as soon as the speaker stops and is no longer default.
 
@@ -116,6 +123,19 @@ bt-autoconnect --once --plain            # one manual cycle
 Verify a reclaim by disconnecting and watching the journal: the service
 reports `✅ connected soundcore Boom 2` and the `bluez_output` sink returns
 within about half a minute.
+
+A connected speaker is not enough for sound: each app stream has its own sink.
+Spotify stays on `spotify_cable` by design, so a speaker that is connected and
+default can still be silent. Middle-click the volume block to cycle onto
+Bluetooth, or move the stream by hand:
+
+```sh
+pactl move-sink-input "$(pactl list short sink-inputs | awk '/Spotify/{print $1}')" \
+  "$(pactl list short sinks | awk '$2 ~ /^bluez_output\./ {print $2; exit}')"
+```
+
+`set-dual-jack-audio --cycle-output` does the same switch and also moves every
+other real app stream, leaving the dual-jack loopbacks in place.
 
 The `soundcore Boom 2` has no 3.5 mm AUX and its USB-C port carries no audio, so
 Bluetooth is the only route. Because the speaker advertises SBC only, expect

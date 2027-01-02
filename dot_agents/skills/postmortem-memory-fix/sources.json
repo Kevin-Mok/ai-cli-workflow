@@ -9488,6 +9488,29 @@
    "sources": [
     "76a0719fb77a295eade86e3587cc1bac6e7e89ca8b4c1938ac38895d8ad4de8f"
    ]
+  },
+  {
+   "applicability": "PipeWire desktop with a bluez_output A2DP sink and per-app sinks such as spotify_cable, where a default-sink switch alone does not re-route pinned application streams.",
+   "confidence": "confirmed",
+   "diagnostics": [
+    "Compare pactl get-default-sink with pactl list short sink-inputs and find which sink every real stream is on.",
+    "Play a known wav with paplay -d <bluez sink> to separate a broken speaker link from app routing; a RUNNING sink proves the path.",
+    "Exclude module-loopback sink inputs before moving anything, or the dual-jack mapping breaks."
+   ],
+   "id": "local-bluetooth-sink-parked-app-stream",
+   "limitations": "Delivery (RUNNING sink plus moved stream) is proven, listening was not confirmed. Bluetooth is not persisted as a saved output, so a disconnected speaker falls back. Retry noise while the speaker is off is expected and unchanged.",
+   "reference": "references/dnd-audio.md#local-bluetooth-sink-parked-app-stream",
+   "remedy": "Move the real stream with pactl move-sink-input <index> <bluez sink>, or run set-dual-jack-audio --cycle-output, which walks speakers, headphones, the connected Bluetooth sink and back, sets the default sink and moves every real app stream while leaving loopbacks in place.",
+   "sources": [
+    "8e9bd914702815a60dc625573545d4ce5e2d6db5c9043bf85e55c47ad6b46e8e"
+   ],
+   "status": "verified_fix",
+   "symptoms": [
+    "A Bluetooth speaker reports connected and is the default sink, but no application audio comes out of it.",
+    "The volume block middle click only swaps the two jack outputs, so the speaker cannot be chosen from the bar."
+   ],
+   "verification": "RED cycle tests failed with Unknown option; GREEN 29 tests and 28 subtests passed. Live: three --cycle-output runs printed speakers, headphones, bluetooth; the default sink followed and the Spotify stream index moved back to the Boom 2 sink, which then read RUNNING.",
+   "verification_scope": "runtime"
   }
  ],
  "reports": [
@@ -20438,6 +20461,16 @@
    "reviewed_on": "2027-01-02",
    "findings": [
     "visual-look-flag-reused-tests-pass"
+   ]
+  },
+  {
+   "sha256": "8e9bd914702815a60dc625573545d4ce5e2d6db5c9043bf85e55c47ad6b46e8e",
+   "aliases": [
+    "/home/kevin/linux-config/docs/postmortem/2027-01-02-boom2-connected-silent-routing.md"
+   ],
+   "reviewed_on": "2027-01-02",
+   "findings": [
+    "local-bluetooth-sink-parked-app-stream"
    ]
   }
  ],

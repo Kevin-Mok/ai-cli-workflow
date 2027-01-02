@@ -40,3 +40,16 @@ Use the existing desktop pause state for direct event audio as well as daemon-tr
 - **verification_scope**: runtime
 - **limitations**: The origin of the server-level mute was not identified; recurrence needs wireplumber stream-state inspection. Download verification proves stream presence, not audibility.
 - **Report**: [mpv stream server mute](../../../../docs/postmortem/2026-12-12-mpv-stream-server-mute.md) (SHA-256 `86aacb292757`; updated with the fix-audio follow-up)
+
+## local-bluetooth-sink-parked-app-stream
+
+- **status**: verified_fix
+- **symptoms**: ['A Bluetooth speaker reports connected and is the default sink, but no application audio comes out of it.', 'The volume block middle click only swaps the two jack outputs, so the speaker cannot be chosen from the bar.']
+- **applicability**: PipeWire desktop with a bluez_output A2DP sink and per-app sinks such as spotify_cable; the default-sink switch alone does not re-route new or pinned app streams.
+- **diagnostics**: ['Compare pactl get-default-sink with pactl list short sink-inputs and find which sink each real stream is on.', 'Play a known wav with paplay -d <bluez sink> to separate a broken speaker link from app routing; a loopback-free RUNNING sink proves the path.', 'Exclude module-loopback sink inputs before moving anything, or the dual-jack mapping breaks.']
+- **confidence**: confirmed
+- **remedy**: Move the real stream with pactl move-sink-input <index> <bluez sink>, or run set-dual-jack-audio --cycle-output, which walks speakers, headphones, the connected Bluetooth sink and back, sets the default sink and moves every real app stream while leaving loopbacks in place.
+- **verification**: RED cycle tests failed with "Unknown option"; GREEN 29 tests and 28 subtests passed. Live: three --cycle-output runs printed speakers, headphones, bluetooth; the default sink followed and the Spotify stream index moved back to the Boom 2 sink, which then read RUNNING.
+- **verification_scope**: runtime
+- **limitations**: Delivery (RUNNING sink plus moved stream) is proven, listening was not confirmed. Bluetooth is not persisted as a saved output; a disconnected speaker falls back. The retry noise while the speaker is off is expected and unchanged.
+- **Report**: [Boom 2 connected but silent](../../../../docs/postmortem/2027-01-02-boom2-connected-silent-routing.md)
