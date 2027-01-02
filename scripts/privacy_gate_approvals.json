@@ -992,6 +992,38 @@
         "ip_address"
       ],
       "reason": "Reviewed synthetic privacy/redaction fixtures or environment lookups; no live credential. Any byte edit requires review."
+    },
+    {
+      "path_ref": "aafe749b99c4",
+      "content_sha256": "3bb7b04de92f79e609454ac87fbadea1e8136fdb8f4da1e05a497071e562726a",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bloodstack synthetic URL rejection checks for local or metadata addresses for the Brightwick 4.3 listing. Any byte edit requires review."
+    },
+    {
+      "path_ref": "3d56e3cf3a73",
+      "content_sha256": "9870bc97fd1d0ed580d33f6fee8443a915f77a77b53ed8af98424834fad5ce33",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bullet logo SVG path coordinates for the Brightwick 4.3 listing. Any byte edit requires review."
+    },
+    {
+      "path_ref": "44af81742b54",
+      "content_sha256": "0a646441f344076a9372b9380368b8c9e2bec2a9dad314ebbb2b6d78d9950a8b",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bloodstack synthetic URL rejection checks for local or metadata addresses for the Brightwick 4.3 listing. Any byte edit requires review."
+    },
+    {
+      "path_ref": "d59bf3ed5575",
+      "content_sha256": "d66b97b41f4a429e2b433dec07acefadce942b73b52a4ede1b0bb6bf5a739c95",
+      "categories": [
+        "ip_address"
+      ],
+      "reason": "Reviewed Bloodstack synthetic URL rejection checks for local or metadata addresses for the Brightwick 4.3 listing. Any byte edit requires review."
     }
 
   ]
